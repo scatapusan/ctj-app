@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CTJ Marikina
 
-## Getting Started
+Attendance, retreat sign-ups and follow-up for the Youth and Young Adults of Come To Jesus Community Church of Marikina.
 
-First, run the development server:
+- **Young people** say they're coming, check in at the door with one tap, sign up for retreats, and keep their own details up to date.
+- **Leaders** run the door from their phones, see who is new and who hasn't been around, and know whom to message.
+- **Admins** set up events, manage who has access, and look after the records.
+
+Built with Next.js 15, React 19, Tailwind and Supabase. Runs on Vercel.
+
+## Try it without touching real data
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run demo
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+This starts the whole app on http://localhost:3000 with made-up people and a throwaway database. The sign-ins it prints are for the demo only. Nothing you do in it reaches the real ministry's data, so this is the way to try a change, show someone around, or practise for the door.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`npm run demo -- --skip 20261225` runs it without the two newest database updates, to check that the app still works before they've been applied.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Settings
 
-## Learn More
+Copy `.env.example` to `.env.local` and fill it in. On Vercel, set the same names under Project Settings, Environment Variables.
 
-To learn more about Next.js, take a look at the following resources:
+| Name | What it's for |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | The Supabase project's address |
+| `SUPABASE_SERVICE_ROLE_KEY` | The server's key to the database. It can read everything, so it must never reach a browser or a chat |
+| `ADMIN_SESSION_SECRET` | A long random string that signs leaders' sign-ins and the "remember me" cookie. Changing it signs everybody out |
+| `GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY` | Optional. The Google Sheet that new check-ins are copied to |
+| `NEXT_PUBLIC_SITE_URL` | Optional. The site's address, for link previews when it isn't hosted on Vercel |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+`npm run dev` uses `.env.local`. If that points at the real project, you are looking at real children's records and every tap is real. Prefer the demo.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## The database
 
-## Deploy on Vercel
+The files in `supabase/migrations/` are applied **by hand**, in order, in the Supabase SQL editor. Don't use `supabase db push` or `supabase db reset` on this project: it was set up by hand, so the tool doesn't know which files have already run and would run them all again. `supabase/schema-snapshot.sql` shows how the oldest tables were made.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The app is written to keep working when a migration hasn't been applied yet. The features that need it stay hidden until it has.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Tests
+
+```bash
+npm test
+```
+
+They run against a real Postgres that starts and stops by itself, and never against Supabase. `tests/db` checks the migrations, `tests/integration` runs the API routes against the demo database, and the rest covers the date and attendance rules and the screens that are easy to get wrong.
+
+Before opening a pull request, also run:
+
+```bash
+npx tsc --noEmit && npm run lint && npm run build
+```
+
+## Finding your way around
+
+| Where | What |
+|---|---|
+| `app/page.tsx`, `app/attend`, `app/retreat`, `app/me` | What young people see |
+| `app/admin` | The leader console |
+| `app/api` | The server routes. Each file starts with what it does and who may call it |
+| `lib/insights.ts` | The rules about people: who is new, who hasn't been around, when a list can be trusted |
+| `lib/manila.ts` | Every date and time. The server's clock is in UTC, eight hours behind Marikina, so nothing else should work out what day it is |
+| `components/ui`, `components/brand` | The shared pieces. See `docs/design-tokens.md` |
+| `scripts/demo` | The demo |
+
+## Rules worth keeping
+
+- **Leaders message parents, not children.** For anyone under 18, or with no birthday on file, the app only ever offers their parent's or guardian's number (`app/api/admin/follow-ups/contact`).
+- **Signed up isn't the same as came.** They are never added together. And someone who tapped "Pupunta ako" and didn't make it is left off every list once the fellowship is over (`onRecord` in `lib/insights.ts`).
+- **Not on the list isn't the same as not there.** Someone only counts as missing from a fellowship if the room was counted that night and the list nearly matched.
+- **No free-text notes about a young person.** Anything sensitive belongs in a conversation with the pastor, not in a database.
+- **`1234` means "no PIN yet".** It opens nothing.
+
+More: [`docs/leaders-guide.md`](docs/leaders-guide.md) for the people at the door, and [`docs/update-december-2026.md`](docs/update-december-2026.md) for putting the December 2026 update live.
