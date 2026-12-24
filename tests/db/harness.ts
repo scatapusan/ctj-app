@@ -1,6 +1,6 @@
 import EmbeddedPostgres from "embedded-postgres"
 import { Client } from "pg"
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import os from "node:os"
 import net from "node:net"
@@ -91,6 +91,22 @@ export async function applyRolesAndGrants(client: Client): Promise<void> {
   await client.query(`grant select on public.events to anon, authenticated;`)
   await client.query(`grant all on all tables in schema public to service_role;`)
   await client.query(`grant execute on function public.verify_pin(uuid, text) to anon, authenticated, service_role;`)
+  // Supabase hands every NEW table and function to anon and authenticated BY
+  // NAME. A migration that only revokes from PUBLIC leaves those grants in
+  // place, so without this the "anon is denied" tests pass here and are wrong
+  // in production — which is exactly what happened with register_and_checkin.
+  await client.query(`
+    alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+    alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+    alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+  `)
+}
+
+/** Every migration in the repo, in the order they are applied. */
+export function allMigrations(): string[] {
+  return readdirSync(join(ROOT, "supabase", "migrations"))
+    .filter((name) => name.endsWith(".sql"))
+    .sort()
 }
 
 /** Apply repo migrations (in the given order) to the test DB. */

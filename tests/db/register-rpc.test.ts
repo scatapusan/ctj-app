@@ -75,11 +75,14 @@ describe("register_and_checkin RPC", () => {
     expect(res.rows[0].pin).toBe("1234")
   })
 
-  it("denies anon from executing the RPC directly", async () => {
-    await expect(
-      asRole(db.client, "anon", () =>
-        db.client.query("select register_and_checkin('{\"email\":\"x@y.test\",\"first_name\":\"a\",\"last_name\":\"b\"}'::jsonb, $1::uuid)", [EVENT]),
-      ),
-    ).rejects.toThrow()
+  // This used to assert that anon was denied, and passed, because the harness
+  // did not copy Supabase's default grants. Revoking from PUBLIC is not enough;
+  // 20261225090000_pin_and_access_security.sql closes it for real and is tested
+  // in pin-security.test.ts.
+  it("is NOT protected by this migration alone (Supabase grants anon by name)", async () => {
+    const res = await db.client.query(
+      "select has_function_privilege('anon', 'public.register_and_checkin(jsonb, uuid)', 'execute') as open",
+    )
+    expect(res.rows[0].open).toBe(true)
   })
 })

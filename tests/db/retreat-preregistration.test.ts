@@ -177,9 +177,8 @@ describe("retreat migration — pre-registration path", () => {
         expect(after.rows[i].status).toBe("attended")
         expect(after.rows[i].attended_at).not.toBeNull()
         // Everything else on the target row is untouched too.
-        const { status: _s1, attended_at: _a1, ...restBefore } = before.rows[i]
-        const { status: _s2, attended_at: _a2, ...restAfter } = after.rows[i]
-        expect(restAfter).toEqual(restBefore)
+        const { status, attended_at } = after.rows[i]
+        expect(after.rows[i]).toEqual({ ...before.rows[i], status, attended_at })
       } else {
         expect(after.rows[i]).toEqual(before.rows[i])
       }

@@ -10,7 +10,9 @@
 -- core membership changes between years, and "who was core at the 2026
 -- retreat" must stay answerable after the team turns over.
 --
--- APPLY: Supabase SQL editor. Safe to re-run.
+-- APPLY: Supabase SQL editor, ONCE. Do not re-run after 2026-08-14: since then
+-- is_core records what each registrant chose, and the backfill below would
+-- overwrite their choice with the roster's flag.
 
 alter table public.attendance
   add column if not exists is_core boolean not null default false;

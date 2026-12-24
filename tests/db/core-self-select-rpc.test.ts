@@ -126,16 +126,8 @@ describe("register_and_checkin — self-selected core", () => {
     expect(att.is_core).toBe(false)
   })
 
-  it("anon still cannot execute the RPC", async () => {
-    await expect(
-      asRole(db.client, "anon", () =>
-        db.client.query(
-          `select register_and_checkin('{"email":"anon@x.test","first_name":"a","last_name":"b"}'::jsonb, $1::uuid, 'registered', '{"is_core":true}'::jsonb)`,
-          [EVENT],
-        ),
-      ),
-    ).rejects.toThrow()
-  })
+  // Not asserted here: that anon is denied. It is not, until
+  // 20261225090000_pin_and_access_security.sql — see pin-security.test.ts.
 
   it("re-applying the migration is safe (create or replace, grants intact)", async () => {
     await applyMigrations(db.client, ["20260814150000_core_self_select_rpc.sql"])
