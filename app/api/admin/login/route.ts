@@ -1,94 +1,75 @@
 import { NextResponse } from "next/server"
-import { cookies } from "next/headers"
-import { createClient } from "@supabase/supabase-js"
-import {
-  encodeSession,
-  SESSION_COOKIE,
-  sessionCookieOptions,
-  type AdminRole,
-} from "@/lib/admin-session"
+import { pinMark, writeSession, type AdminRole } from "@/lib/admin-session"
+import { isPinShape, UNSET_PIN } from "@/lib/pin"
+import { verifyPinServer } from "@/lib/pin-server"
+import { getClientIp } from "@/lib/rate-limit"
+import { createRouteHandlerClient } from "@/lib/supabase-server"
+import { clearThrottle, throttle, tooMany } from "@/lib/throttle"
+import { isEmail } from "@/lib/validate"
 
-interface LoginBody {
-  email?: string
-  pin?: string
-}
-
-function isValidEmail(s: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)
-}
-
-function isValidPin(s: string): boolean {
-  return /^\d{4,8}$/.test(s)
-}
+/**
+ * Leader sign-in: email and PIN.
+ *
+ * Every refusal says the same thing, whether the email is unknown, belongs to
+ * someone who isn't a leader, or the PIN is wrong. The old version answered a
+ * member's email with "You don't have leader access", which told a stranger
+ * whose emails were on file.
+ *
+ * A four-digit PIN has ten thousand combinations, and there used to be no limit
+ * on tries here at all.
+ */
+const REFUSED = "That email and PIN don't match. Check both, or ask an admin."
 
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => ({}))) as LoginBody
-  const email = body.email?.trim().toLowerCase()
-  const pin = body.pin?.trim()
-
-  if (!email || !isValidEmail(email)) {
-    return NextResponse.json({ error: "Invalid email or PIN." }, { status: 400 })
-  }
-  if (!pin || !isValidPin(pin)) {
-    return NextResponse.json({ error: "Invalid email or PIN." }, { status: 400 })
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : ""
+  const pin = typeof body.pin === "string" ? body.pin.trim() : ""
+  if (!isEmail(email) || !isPinShape(pin)) {
+    return NextResponse.json({ error: REFUSED }, { status: 401 })
   }
 
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!serviceKey) {
-    return NextResponse.json(
-      { error: "Server is not configured for sign-in." },
-      { status: 500 }
-    )
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.ADMIN_SESSION_SECRET) {
+    console.error("sign-in: SUPABASE_SERVICE_ROLE_KEY or ADMIN_SESSION_SECRET is not set")
+    return NextResponse.json({ error: "Sign-in isn't set up on this server." }, { status: 500 })
   }
 
-  const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
+  const supabase = createRouteHandlerClient()
+  const byEmail = { scope: "login", id: email, limit: 8, windowSeconds: 15 * 60 }
+  const [forIp, forEmail] = await Promise.all([
+    throttle(supabase, { scope: "login-ip", id: getClientIp(request), limit: 40, windowSeconds: 15 * 60 }),
+    throttle(supabase, byEmail),
+  ])
+  if (!forEmail.ok) return tooMany(forEmail)
+  if (!forIp.ok) return tooMany(forIp)
 
-  // 1. Look up member by email + check role
-  const { data: member, error: lookupErr } = await admin
+  const { data: member, error } = await supabase
     .from("members")
-    .select("id, email, is_admin, is_youth_ya_core")
+    .select("id, email, is_admin, is_youth_ya_core, pin")
     .eq("email", email)
     .maybeSingle()
-
-  if (lookupErr || !member) {
-    // Generic error so we don't leak which emails are registered
-    return NextResponse.json({ error: "Invalid email or PIN." }, { status: 401 })
+  if (error) {
+    console.error("sign-in lookup error:", error.message)
+    return NextResponse.json({ error: "Couldn't sign you in just now. Please try again." }, { status: 503 })
   }
 
-  if (!member.is_admin && !member.is_youth_ya_core) {
-    return NextResponse.json(
-      { error: "You don't have admin or core leader access." },
-      { status: 403 }
-    )
+  const role: AdminRole | null = member?.is_admin ? "admin" : member?.is_youth_ya_core ? "core" : null
+  if (!member || !role || member.pin === UNSET_PIN) {
+    return NextResponse.json({ error: REFUSED }, { status: 401 })
   }
 
-  // 2. Verify the PIN via the existing RPC
-  const { data: pinValid, error: rpcErr } = await admin.rpc("verify_pin", {
-    p_member_id: member.id,
-    p_pin: pin,
-  })
-
-  if (rpcErr) {
-    console.error("verify_pin RPC error:", rpcErr)
-    return NextResponse.json({ error: "Sign-in temporarily unavailable." }, { status: 500 })
+  const valid = await verifyPinServer(supabase, member.id, pin)
+  if (valid === null) {
+    return NextResponse.json({ error: "Couldn't sign you in just now. Please try again." }, { status: 503 })
   }
+  if (!valid) return NextResponse.json({ error: REFUSED }, { status: 401 })
 
-  if (pinValid !== true) {
-    return NextResponse.json({ error: "Invalid email or PIN." }, { status: 401 })
-  }
-
-  // 3. Issue signed session cookie
-  const role: AdminRole = member.is_admin ? "admin" : "core"
-  const token = encodeSession({
+  await clearThrottle(supabase, byEmail)
+  await writeSession({
     memberId: member.id,
     email: member.email,
     role,
-    iat: Math.floor(Date.now() / 1000),
+    pinAt: Math.floor(Date.now() / 1000),
+    pinMark: pinMark(member.id, member.pin),
   })
-
-  cookies().set(SESSION_COOKIE, token, sessionCookieOptions())
-
   return NextResponse.json({ ok: true, role })
 }

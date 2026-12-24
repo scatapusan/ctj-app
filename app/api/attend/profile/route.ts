@@ -1,105 +1,136 @@
 import { NextResponse } from "next/server"
-import { createRouteHandlerClient } from "@/lib/supabase-server"
+import { afterResponse } from "@/lib/after-response"
+import { pushMemberToSheets } from "@/lib/attend-sheets"
+import { came } from "@/lib/insights"
+import { pinGate } from "@/lib/pin-gate"
+import { removePhotos, signPhoto, toUploadedPhotoPath } from "@/lib/photos"
 import { MEMBER_COLUMNS } from "@/lib/supabase"
-import { verifyPinServer } from "@/lib/pin-server"
-import { rateLimit, getClientIp } from "@/lib/rate-limit"
-import { syncMemberToSheet } from "@/lib/google-sheets"
-import { signPhoto, toStoredPhotoValue } from "@/lib/photos"
+import { createRouteHandlerClient } from "@/lib/supabase-server"
 import type { Member } from "@/lib/types"
+import { cleanMemberInput, isUuid } from "@/lib/validate"
 
-/** Attach a display-ready photo URL while preserving the stored path for saves. */
-async function withPhoto(supabase: ReturnType<typeof createRouteHandlerClient>, member: Record<string, unknown>) {
-  const stored = (member.photo_url as string | null) ?? null
-  return { ...member, photo_path: stored, photo_url: await signPhoto(supabase, stored) }
-}
+/**
+ * A member's own profile, behind their own PIN.
+ *
+ * POST { memberId, pin }          -> { member, events }
+ * PUT  { memberId, pin, member }  -> { member }
+ */
 
-// Fields a member may edit about themselves. Excludes email, pin, is_guest, and
-// the privilege flags (is_admin, is_youth_ya_core) so a profile edit can never
-// escalate access.
-const EDITABLE_FIELDS = [
-  "first_name", "middle_name", "last_name", "nickname", "gender", "birthdate",
-  "contact_number", "facebook_link", "address", "occupation", "father_name", "mother_name",
-  "emergency_contact_name", "emergency_contact_number", "discipler_name", "disciples",
-  "prospect_disciples", "lifeline_leader", "lifeline_co_leaders", "lifeline_members",
-  "ministry_involvements", "completed_reach", "completed_fresh_start", "completed_freedom_day",
-  "completed_grand_day", "baptized_in_water", "photo_url",
+const NO_STORE = { headers: { "Cache-Control": "no-store, private" } }
+
+/**
+ * What someone may change about themselves. Not here, so a profile edit can
+ * never grant access or rewrite the ministry's record: email, PIN, the leader
+ * flags, and the seminars (leaders record those now).
+ */
+const EDITABLE = [
+  "first_name",
+  "middle_name",
+  "last_name",
+  "nickname",
+  "gender",
+  "birthdate",
+  "contact_number",
+  "facebook_link",
+  "address",
+  "occupation",
+  "father_name",
+  "mother_name",
+  "emergency_contact_name",
+  "emergency_contact_number",
+  "discipler_name",
+  "disciples",
+  "prospect_disciples",
+  "lifeline_leader",
+  "lifeline_co_leaders",
+  "lifeline_members",
+  "ministry_involvements",
 ] as const
 
-function pinGate(request: Request, memberId: string) {
-  const ip = getClientIp(request)
-  return rateLimit(`pin:${memberId}:${ip}`, 8, 60_000)
+type Client = ReturnType<typeof createRouteHandlerClient>
+
+async function forDisplay(supabase: Client, member: Member) {
+  return { ...member, photo_path: member.photo_url, photo_url: await signPhoto(supabase, member.photo_url) }
 }
 
-// Fetch the full profile — gated behind the member's PIN.
-export async function POST(request: Request) {
+async function read(request: Request) {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
-  const memberId = typeof body.memberId === "string" ? body.memberId : ""
+  const memberId = isUuid(body.memberId) ? body.memberId : null
   const pin = typeof body.pin === "string" ? body.pin : ""
-  if (!memberId || !pin) return NextResponse.json({ error: "Missing PIN." }, { status: 400 })
+  return { body, memberId, pin }
+}
 
-  const rl = pinGate(request, memberId)
-  if (!rl.ok) return NextResponse.json({ error: "Too many attempts. Please wait." }, { status: 429, headers: { "Retry-After": String(rl.retryAfter) } })
+export async function POST(request: Request) {
+  const { memberId, pin } = await read(request)
+  if (!memberId || !pin) return NextResponse.json({ error: "Type your PIN." }, { status: 400 })
 
   const supabase = createRouteHandlerClient()
-  const ok = await verifyPinServer(supabase, memberId, pin)
-  if (ok === null) return NextResponse.json({ error: "Something went wrong." }, { status: 500 })
-  if (!ok) return NextResponse.json({ error: "Incorrect PIN." }, { status: 401 })
+  const refused = await pinGate(supabase, request, memberId, pin)
+  if (refused) return refused
+
+  const [{ data: member, error }, { data: rows, error: rowsError }, { data: events, error: eventsError }] = await Promise.all([
+    supabase.from("members").select(MEMBER_COLUMNS).eq("id", memberId).maybeSingle<Member>(),
+    supabase.from("attendance").select("event_id, status").eq("member_id", memberId),
+    supabase.from("events").select("id, name, event_date"),
+  ])
+  if (error || rowsError || eventsError) {
+    console.error("profile read error:", (error ?? rowsError ?? eventsError)!.message)
+    return NextResponse.json({ error: "Couldn't open your profile. Please try again." }, { status: 500 })
+  }
+  if (!member) return NextResponse.json({ error: "We couldn't find your profile." }, { status: 404 })
+
+  const eventById = new Map((events ?? []).map((event) => [event.id as string, event]))
+  const attended = (rows ?? [])
+    .filter((row) => came(row as { status?: string | null }) && eventById.has(row.event_id as string))
+    .map((row) => {
+      const event = eventById.get(row.event_id as string)!
+      return { id: event.id as string, name: event.name as string, day: String(event.event_date).slice(0, 10) }
+    })
+    .sort((a, b) => a.day.localeCompare(b.day))
+  return NextResponse.json({ ok: true, member: await forDisplay(supabase, member), events: attended }, NO_STORE)
+}
+
+export async function PUT(request: Request) {
+  const { body, memberId, pin } = await read(request)
+  if (!memberId || !pin) return NextResponse.json({ error: "Type your PIN." }, { status: 400 })
+  const input = (body.member ?? {}) as Record<string, unknown>
+  const { values, problem } = cleanMemberInput(input, EDITABLE)
+  if (problem) return NextResponse.json({ error: problem }, { status: 400 })
+
+  const supabase = createRouteHandlerClient()
+  const refused = await pinGate(supabase, request, memberId, pin)
+  if (refused) return refused
+
+  const { data: before, error: readError } = await supabase.from("members").select("photo_url").eq("id", memberId).maybeSingle()
+  if (readError) {
+    console.error("profile save read error:", readError.message)
+    return NextResponse.json({ error: "Couldn't save your changes. Please try again." }, { status: 500 })
+  }
+  const oldPhoto = (before?.photo_url as string | null) ?? null
+
+  // A new photo has to be one this app uploaded. Any other address would end up
+  // as an image on a leader's screen, loaded from wherever a stranger chose.
+  if (input.photo_url !== undefined && input.photo_url !== oldPhoto) {
+    if (input.photo_url === null) values.photo_url = null
+    else {
+      const uploaded = toUploadedPhotoPath(input.photo_url)
+      if (uploaded) values.photo_url = uploaded
+    }
+  }
 
   const { data: member, error } = await supabase
     .from("members")
-    .select(MEMBER_COLUMNS)
-    .eq("id", memberId)
-    .maybeSingle()
-
-  if (error || !member) {
-    return NextResponse.json({ error: "Profile not found." }, { status: 404 })
-  }
-  return NextResponse.json({ ok: true, member: await withPhoto(supabase, member) })
-}
-
-// Save profile edits — gated behind the member's PIN.
-export async function PUT(request: Request) {
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
-  const memberId = typeof body.memberId === "string" ? body.memberId : ""
-  const pin = typeof body.pin === "string" ? body.pin : ""
-  const input = (body.member ?? {}) as Record<string, unknown>
-  if (!memberId || !pin) return NextResponse.json({ error: "Missing PIN." }, { status: 400 })
-
-  const rl = pinGate(request, memberId)
-  if (!rl.ok) return NextResponse.json({ error: "Too many attempts. Please wait." }, { status: 429, headers: { "Retry-After": String(rl.retryAfter) } })
-
-  const supabase = createRouteHandlerClient()
-  const ok = await verifyPinServer(supabase, memberId, pin)
-  if (ok === null) return NextResponse.json({ error: "Something went wrong." }, { status: 500 })
-  if (!ok) return NextResponse.json({ error: "Incorrect PIN." }, { status: 401 })
-
-  const update: Record<string, unknown> = { updated_at: new Date().toISOString() }
-  for (const k of EDITABLE_FIELDS) {
-    if (input[k] !== undefined) update[k] = input[k]
-  }
-  // Never persist a signed URL, whatever the client echoed back.
-  if ("photo_url" in update) {
-    update.photo_url = toStoredPhotoValue(update.photo_url as string | null)
-  }
-
-  const { data: updated, error } = await supabase
-    .from("members")
-    .update(update)
+    .update({ ...values, updated_at: new Date().toISOString() })
     .eq("id", memberId)
     .select(MEMBER_COLUMNS)
-    .single()
-
+    .single<Member>()
   if (error) {
-    console.error("profile update error:", error)
-    return NextResponse.json({ error: "Failed to update profile." }, { status: 500 })
+    console.error("profile update error:", error.message)
+    return NextResponse.json({ error: "Couldn't save your changes. Please try again." }, { status: 500 })
   }
 
-  // Best-effort server-side Sheets sync of the updated member.
-  try {
-    await syncMemberToSheet(updated as Member)
-  } catch (err) {
-    console.error("Sheets sync (profile update) failed:", err)
-  }
-
-  return NextResponse.json({ ok: true, member: await withPhoto(supabase, updated) })
+  // When someone replaces or removes their picture, it should be gone.
+  if ("photo_url" in values && oldPhoto !== member.photo_url) await removePhotos(supabase, [oldPhoto])
+  afterResponse(() => pushMemberToSheets(member))
+  return NextResponse.json({ ok: true, member: await forDisplay(supabase, member) }, NO_STORE)
 }

@@ -1,32 +1,80 @@
+import { headers } from "next/headers"
 import { NextResponse } from "next/server"
 import { redirect } from "next/navigation"
-import { readSession, type AdminRole, type AdminSession } from "@/lib/admin-session"
+import { ASKED_FOR } from "@/lib/asked-for"
+import { isPinFresh, readSession, type AdminRole, type AdminSession } from "@/lib/admin-session"
+import { confirmLeader } from "@/lib/leader-check"
 
 export type RoleGuard = { ok: true; session: AdminSession } | { ok: false; response: NextResponse }
 
 /**
- * Reuses the readSession() + role gate (same mechanism as
- * app/api/admin/invite/route.ts). Returns 403 for BOTH no-session and
- * wrong-role, matching the /api/sheets/* routes and the Batch 2b test spec.
+ * The gate on every leader API route. Reads the signed cookie, then confirms
+ * with the database that this person is still a leader (lib/leader-check.ts).
+ *
+ * Returns 403 for BOTH no-session and wrong-role, so an outsider can't tell a
+ * real route from one they simply can't use.
  */
-export function requireRole(...allowed: AdminRole[]): RoleGuard {
-  const session = readSession()
-  if (!session || !allowed.includes(session.role)) {
-    return { ok: false, response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) }
+export async function requireRole(...allowed: AdminRole[]): Promise<RoleGuard> {
+  const cookie = await readSession()
+  if (!cookie) return forbidden()
+
+  const check = await confirmLeader(cookie)
+  if (check.status === "unavailable") {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: "Couldn't check your access. Please try again." }, { status: 503 }),
+    }
   }
-  return { ok: true, session }
+  if (check.status === "ended" || !allowed.includes(check.session.role)) return forbidden()
+  return { ok: true, session: check.session }
+}
+
+/** The error code the console watches for to ask for a PIN and then try again. */
+export const PIN_NEEDED = "PIN_NEEDED"
+
+/**
+ * For anything a stranger holding a leader's unlocked phone must not get:
+ * profiles, phone numbers, guardian details, downloads, deletes. The door list
+ * deliberately doesn't use this. It has names and nothing else, and it has to
+ * open on the first tap.
+ */
+export async function requireFreshPin(...allowed: AdminRole[]): Promise<RoleGuard> {
+  const guard = await requireRole(...allowed)
+  if (!guard.ok || isPinFresh(guard.session)) return guard
+  return {
+    ok: false,
+    response: NextResponse.json({ error: "Enter your PIN to open this.", code: PIN_NEEDED }, { status: 401 }),
+  }
+}
+
+function forbidden(): RoleGuard {
+  return { ok: false, response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) }
+}
+
+/** The sign-in page, with a way back to what was asked for (see middleware.ts). */
+async function signInPage(reason?: "ended"): Promise<string> {
+  const wanted = (await headers()).get(ASKED_FOR)
+  const query = new URLSearchParams()
+  if (reason) query.set("error", reason)
+  // The sign-in page decides for itself whether that's somewhere it will send people.
+  if (wanted && wanted !== "/admin") query.set("next", wanted)
+  return `/admin/login${query.size > 0 ? `?${query}` : ""}`
 }
 
 /**
- * Page-level guard for the admin (dashboard) server layout. Runs in the Node.js
- * runtime, where the Node-crypto session verify works — unlike Edge middleware,
- * which 500s on `crypto.createHmac`. Redirects unauthenticated visitors to the
- * login page; returns the session for callers that want it.
+ * Page-level guard for the leader console layouts. Runs in the Node.js runtime,
+ * where the Node-crypto session verify works — unlike Edge middleware, which
+ * 500s on `crypto.createHmac`. Redirects anyone who isn't a current leader to
+ * the sign-in page.
  */
-export function requireAdminPage(): AdminSession {
-  const session = readSession()
-  if (!session) {
-    redirect("/admin/login")
-  }
-  return session
+export async function requireAdminPage(): Promise<AdminSession> {
+  const cookie = await readSession()
+  if (!cookie) redirect(await signInPage())
+
+  const check = await confirmLeader(cookie)
+  // If the database is down the page still renders: every number on it comes
+  // from an API route that runs the same check, so nothing leaks.
+  if (check.status === "unavailable") return cookie
+  if (check.status === "ended") redirect(await signInPage("ended"))
+  return check.session
 }

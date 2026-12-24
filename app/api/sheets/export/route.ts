@@ -1,74 +1,85 @@
 import { NextResponse } from "next/server"
-import { createRouteHandlerClient } from "@/lib/supabase-server"
-import { exportAllToSheet } from "@/lib/google-sheets"
+import { requireFreshPin } from "@/lib/admin-auth"
+import { fetchAll } from "@/lib/fetch-all"
+import { exportAllToSheet, isSheetsConfigured } from "@/lib/google-sheets"
+import { came } from "@/lib/insights"
+import { logAction } from "@/lib/leader-log"
 import { MEMBER_COLUMNS } from "@/lib/supabase"
-import { readSession } from "@/lib/admin-session"
+import { createRouteHandlerClient } from "@/lib/supabase-server"
+import type { Member } from "@/lib/types"
 
+interface CheckIn {
+  id: string
+  member_id: string
+  event_id: string
+  status: string | null
+  checked_in_at: string
+  attended_at: string | null
+}
+
+/**
+ * Rebuild the ministry's Google Sheet from the database. Admin, with a recent PIN.
+ *
+ * Everything is read and checked before the sheet is touched. A read that failed
+ * or stopped at a thousand rows used to be written over the church's only copy
+ * and reported as "Synced".
+ *
+ * Only people who came are listed, at the time they came. Sign-ups that were
+ * never marked used to be written as attendance.
+ */
 export async function POST() {
-  // Only an authenticated admin may export the full roster to Sheets.
-  const session = readSession()
-  if (!session || session.role !== "admin") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  const guard = await requireFreshPin("admin")
+  if (!guard.ok) return guard.response
+  if (!isSheetsConfigured()) {
+    return NextResponse.json({ error: "No Google Sheet is connected to this server." }, { status: 409 })
+  }
+
+  const supabase = createRouteHandlerClient()
+  let members: Member[]
+  let records: { memberName: string; email: string; eventName: string; checkedInAt: string }[]
+  try {
+    const [people, checkIns, { data: events, error: eventsError }] = await Promise.all([
+      fetchAll<Member>((from, to) =>
+        supabase.from("members").select(MEMBER_COLUMNS).order("last_name").order("id").range(from, to).returns<Member[]>(),
+      ),
+      fetchAll<CheckIn>((from, to) =>
+        supabase
+          .from("attendance")
+          .select("id, member_id, event_id, status, checked_in_at, attended_at")
+          .order("id")
+          .range(from, to)
+          .returns<CheckIn[]>(),
+      ),
+      supabase.from("events").select("id, name"),
+    ])
+    if (eventsError) throw new Error(eventsError.message)
+
+    members = people
+    const memberById = new Map(people.map((member) => [member.id, member]))
+    const eventName = new Map((events ?? []).map((event) => [event.id as string, event.name as string]))
+    records = checkIns
+      .filter(came)
+      .map((row) => {
+        const member = memberById.get(row.member_id)
+        return {
+          memberName: member ? `${member.first_name} ${member.last_name}` : "",
+          email: member?.email ?? "",
+          eventName: eventName.get(row.event_id) ?? "",
+          checkedInAt: row.attended_at ?? row.checked_in_at,
+        }
+      })
+      .sort((a, b) => a.checkedInAt.localeCompare(b.checkedInAt))
+  } catch (error) {
+    console.error("sheet sync read error:", error)
+    return NextResponse.json({ error: "Couldn't read everything, so the sheet was left as it was." }, { status: 500 })
   }
 
   try {
-    const supabase = createRouteHandlerClient()
-
-    // Fetch all members
-    const { data: members, error: membersErr } = await supabase
-      .from("members")
-      .select(MEMBER_COLUMNS)
-      .order("last_name", { ascending: true })
-
-    if (membersErr) {
-      return NextResponse.json({ error: "Failed to fetch members" }, { status: 500 })
-    }
-
-    // Fetch all attendance with member + event info
-    const { data: attendance, error: attErr } = await supabase
-      .from("attendance")
-      .select("id, checked_in_at, member_id, event_id")
-      .order("checked_in_at", { ascending: true })
-
-    if (attErr) {
-      return NextResponse.json({ error: "Failed to fetch attendance" }, { status: 500 })
-    }
-
-    // Enrich attendance with names
-    let attendanceRecords: { memberName: string; email: string; eventName: string; checkedInAt: string }[] = []
-
-    if (attendance && attendance.length > 0) {
-      const memberIds = Array.from(new Set(attendance.map((a) => a.member_id)))
-      const eventIds = Array.from(new Set(attendance.map((a) => a.event_id)))
-
-      const [membersData, eventsData] = await Promise.all([
-        supabase.from("members").select("id, first_name, last_name, email").in("id", memberIds),
-        supabase.from("events").select("id, name").in("id", eventIds),
-      ])
-
-      const memberMap = new Map(
-        (membersData.data || []).map((m) => [m.id, { name: `${m.first_name} ${m.last_name}`, email: m.email }])
-      )
-      const eventMap = new Map(
-        (eventsData.data || []).map((e) => [e.id, e.name])
-      )
-
-      attendanceRecords = attendance.map((a) => ({
-        memberName: memberMap.get(a.member_id)?.name || "Unknown",
-        email: memberMap.get(a.member_id)?.email || "",
-        eventName: eventMap.get(a.event_id) || "Unknown Event",
-        checkedInAt: a.checked_in_at,
-      }))
-    }
-
-    const result = await exportAllToSheet(members || [], attendanceRecords)
-
-    return NextResponse.json({
-      ok: true,
-      exported: result,
-    })
-  } catch (err) {
-    console.error("Sheets export error:", err)
-    return NextResponse.json({ error: "Export failed" }, { status: 500 })
+    const exported = await exportAllToSheet(members, records)
+    await logAction(guard.session, "sync_sheet")
+    return NextResponse.json({ ok: true, exported })
+  } catch (error) {
+    console.error("sheet sync write error:", error)
+    return NextResponse.json({ error: "Google didn't accept the update. Please try again." }, { status: 502 })
   }
 }

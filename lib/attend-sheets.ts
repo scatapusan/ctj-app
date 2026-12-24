@@ -1,4 +1,4 @@
-import { syncMemberToSheet, syncAttendanceToSheet } from "@/lib/google-sheets"
+import { isSheetsConfigured, syncMemberToSheet, syncAttendanceToSheet } from "@/lib/google-sheets"
 import type { Member } from "@/lib/types"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
@@ -16,6 +16,7 @@ async function eventName(supabase: SupabaseClient, eventId: string): Promise<str
  * check-in. Never throws — a Sheets outage must not fail registration.
  */
 export async function pushRegistrationToSheets(supabase: SupabaseClient, member: Member, eventId: string): Promise<void> {
+  if (!isSheetsConfigured()) return
   try {
     const name = await eventName(supabase, eventId)
     await syncMemberToSheet(member)
@@ -33,11 +34,23 @@ export async function pushAttendanceToSheets(
   supabase: SupabaseClient,
   member: { first_name: string; last_name: string; email: string },
   eventId: string,
+  at: string = new Date().toISOString(),
 ): Promise<void> {
+  if (!isSheetsConfigured()) return
   try {
     const name = await eventName(supabase, eventId)
-    await syncAttendanceToSheet(`${member.first_name} ${member.last_name}`, member.email, name, new Date().toISOString())
+    await syncAttendanceToSheet(`${member.first_name} ${member.last_name}`, member.email, name, at)
   } catch (err) {
     console.error("Sheets sync (check-in) failed:", err)
+  }
+}
+
+/** Best-effort copy of one member's details. Never throws. */
+export async function pushMemberToSheets(member: Member): Promise<void> {
+  if (!isSheetsConfigured()) return
+  try {
+    await syncMemberToSheet(member)
+  } catch (err) {
+    console.error("Sheets sync (member) failed:", err)
   }
 }

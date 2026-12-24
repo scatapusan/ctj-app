@@ -1,0 +1,88 @@
+import Link from "next/link"
+import { isReached, isSettled, whoHasIt, whyThem } from "@/components/admin/follow-up/words"
+import { callName, PersonLine } from "@/components/admin/person-line"
+import { Button } from "@/components/ui/button"
+import type { CarePerson, FollowUpAction } from "@/lib/api-types"
+import { cn } from "@/lib/utils"
+
+/**
+ * One person to reach out to. Dashed until someone has, then solid.
+ *
+ * Someone taken off the list keeps their place until the page is opened again:
+ * a wrong tap needs somewhere to be put right, and nothing below jumps.
+ */
+export function PersonCard({
+  person,
+  today,
+  remembers,
+  onMessage,
+  onRecord,
+  onMore,
+  onWasThere,
+}: {
+  person: CarePerson
+  today: string
+  /** The database can save taps. */
+  remembers: boolean
+  onMessage: () => void
+  onRecord: (action: FollowUpAction) => void
+  onMore: () => void
+  /** For people who may have been there all along. Asked first; a message waits under More. */
+  onWasThere?: () => void
+}) {
+  const { latest } = person
+  const name = callName(person)
+  const settled = isSettled(person)
+  const free = !latest || latest.action === "wrong_number"
+
+  return (
+    <li
+      className={cn(
+        "rounded-xl border-2 p-3",
+        isReached(person) ? "border-foreground bg-card" : "border-dashed border-foreground bg-card",
+        settled && "border-solid border-border bg-muted",
+      )}
+    >
+      <PersonLine person={person} detail={whyThem(person, today)} />
+      {latest && (
+        <p className="mt-2.5 text-[15px] font-bold">
+          {whoHasIt(latest, today)}
+          {settled && <span className="font-medium">. Off the list until they come again.</span>}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {settled ? (
+          <Button variant="outline" size="sm" onClick={() => onRecord("claimed")} aria-label={`Keep ${name} on the list, I'll do it`}>
+            Keep them, I&apos;ll do it
+          </Button>
+        ) : onWasThere ? (
+          <Button variant="outline" size="sm" onClick={onWasThere} aria-haspopup="dialog" aria-label={`They were there: ${name}`}>
+            They were there
+          </Button>
+        ) : (
+          <>
+            <Button variant="outline" size="sm" onClick={onMessage} aria-haspopup="dialog" aria-label={`Message ${name}`}>
+              Message
+            </Button>
+            {remembers && free && (
+              <Button variant="outline" size="sm" onClick={() => onRecord("claimed")} aria-label={`I'll message ${name}`}>
+                I&apos;ll do it
+              </Button>
+            )}
+          </>
+        )}
+        {remembers || onWasThere ? (
+          <Button variant="ghost" size="sm" onClick={onMore} aria-haspopup="dialog" aria-label={`More about ${name}`} className="ml-auto px-3">
+            More
+          </Button>
+        ) : (
+          <Button variant="ghost" size="sm" asChild className="ml-auto px-3">
+            <Link href={`/admin/members/${person.memberId}`} aria-label={`Open ${name}'s profile`}>
+              Profile
+            </Link>
+          </Button>
+        )}
+      </div>
+    </li>
+  )
+}

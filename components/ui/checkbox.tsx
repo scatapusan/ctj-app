@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import * as CheckboxPrimitive from "@radix-ui/react-checkbox"
-import { Check } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -13,18 +12,61 @@ const Checkbox = React.forwardRef<
   <CheckboxPrimitive.Root
     ref={ref}
     className={cn(
-      "grid place-content-center peer h-5 w-5 shrink-0 rounded-md border-2 border-foreground bg-card ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground",
-      className
+      "peer grid size-6 shrink-0 place-content-center rounded-sm border-2 border-foreground bg-card data-[state=checked]:bg-foreground disabled:cursor-not-allowed disabled:border-dashed disabled:border-border disabled:bg-disabled",
+      className,
     )}
     {...props}
   >
-    <CheckboxPrimitive.Indicator
-      className={cn("grid place-content-center text-current")}
-    >
-      <Check className="h-4 w-4" />
+    <CheckboxPrimitive.Indicator>
+      <svg viewBox="0 0 16 16" className="size-4 text-primary" aria-hidden="true">
+        <path d="M3 8.5l3.2 3.2L13 5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
     </CheckboxPrimitive.Indicator>
   </CheckboxPrimitive.Root>
 ))
 Checkbox.displayName = CheckboxPrimitive.Root.displayName
+
+/** A checkbox whose whole row can be tapped. */
+export function CheckRow({
+  checked,
+  onCheckedChange,
+  error,
+  disabled,
+  children,
+}: {
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+  error?: string | null
+  disabled?: boolean
+  children: React.ReactNode
+}) {
+  const id = React.useId()
+  return (
+    <div className="space-y-1.5">
+      <label
+        htmlFor={id}
+        className={cn(
+          "flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border-2 bg-secondary px-3.5 py-3.5 text-[15px] font-semibold leading-snug",
+          error ? "border-destructive" : "border-foreground",
+        )}
+      >
+        <Checkbox
+          id={id}
+          checked={checked}
+          disabled={disabled}
+          onCheckedChange={(value) => onCheckedChange(value === true)}
+          aria-describedby={error ? `${id}-error` : undefined}
+          aria-invalid={error ? true : undefined}
+        />
+        <span>{children}</span>
+      </label>
+      {error && (
+        <p id={`${id}-error`} className="text-sm font-bold text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
 
 export { Checkbox }

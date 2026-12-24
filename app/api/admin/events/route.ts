@@ -1,68 +1,67 @@
 import { NextResponse } from "next/server"
 import { requireRole } from "@/lib/admin-auth"
+import { countByEvent, toConsoleEvent } from "@/lib/console-events"
+import { cleanEventInput, writeEvent } from "@/lib/event-input"
+import { fetchAll } from "@/lib/fetch-all"
+import { manilaDay } from "@/lib/manila"
+import { isMissing } from "@/lib/migrated"
+import { loadEvents, toEventRow } from "@/lib/roster"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 
-// Event list with attendance counts (includes inactive + description). Admin or core.
+/** Every event with who came and who only signed up, newest first. Admin or core. */
 export async function GET() {
-  const guard = requireRole("admin", "core")
+  const guard = await requireRole("admin", "core")
   if (!guard.ok) return guard.response
 
   const supabase = createRouteHandlerClient()
-  const { data: events, error } = await supabase
-    .from("events")
-    .select("*")
-    .order("event_date", { ascending: false })
-
-  if (error) {
-    console.error("admin events list error:", error)
-    return NextResponse.json({ error: "Failed to load events." }, { status: 500 })
+  try {
+    const [events, attendance, probe] = await Promise.all([
+      loadEvents(supabase),
+      fetchAll<{ id: string; event_id: string; status: string | null }>((from, to) =>
+        supabase
+          .from("attendance")
+          .select("id, event_id, status")
+          .order("id")
+          .range(from, to)
+          .returns<{ id: string; event_id: string; status: string | null }[]>(),
+      ),
+      supabase.from("events").select("start_time").limit(1),
+    ])
+    const counts = countByEvent(attendance)
+    const today = manilaDay()
+    return NextResponse.json({
+      today,
+      events: events.map((event) => toConsoleEvent(event, counts.get(event.id), today)),
+      /** Time and place need the follow-ups migration. */
+      hasDetails: !isMissing(probe.error),
+    })
+  } catch (error) {
+    console.error("events list error:", error)
+    return NextResponse.json({ error: "Couldn't load events. Please try again." }, { status: 500 })
   }
-
-  const withCounts = await Promise.all(
-    (events ?? []).map(async (event) => {
-      const { count } = await supabase
-        .from("attendance")
-        .select("id", { count: "exact", head: true })
-        .eq("event_id", event.id)
-      return { ...event, attendance_count: count ?? 0 }
-    }),
-  )
-
-  return NextResponse.json({ events: withCounts })
 }
 
-// Create an event. Admin only.
+/**
+ * Create an event. Core leaders can add ordinary ones: when only two admins
+ * could, the door had nothing to open on the days both forgot. A retreat
+ * collects minors' details, so opening one stays with admins.
+ */
 export async function POST(request: Request) {
-  const guard = requireRole("admin")
+  const guard = await requireRole("admin", "core")
   if (!guard.ok) return guard.response
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
-  const name = String(body.name ?? "").trim()
-  const eventDate = typeof body.event_date === "string" ? body.event_date : ""
-  if (!name || !eventDate) {
-    return NextResponse.json({ error: "Event name and date are required." }, { status: 400 })
+  const { values, problem } = cleanEventInput(body, { creating: true })
+  if (problem) return NextResponse.json({ error: problem }, { status: 400 })
+  if (values.registration_mode === "retreat" && guard.session.role !== "admin") {
+    return NextResponse.json({ error: "Only an admin can open a retreat." }, { status: 403 })
   }
-  const description = typeof body.description === "string" && body.description.trim() ? body.description.trim() : null
-  // 'retreat' events use the /retreat pre-registration flow and are hidden
-  // from the ordinary check-in picker.
-  const registrationMode = body.registration_mode === "retreat" ? "retreat" : "checkin"
 
   const supabase = createRouteHandlerClient()
-  const { data, error } = await supabase
-    .from("events")
-    .insert({
-      name,
-      description,
-      event_date: eventDate,
-      is_active: body.is_active !== false,
-      registration_mode: registrationMode,
-    })
-    .select()
-    .single()
-
+  const { data, error } = await writeEvent((fields) => supabase.from("events").insert(fields).select("*").single(), values)
   if (error) {
-    console.error("admin event create error:", error)
-    return NextResponse.json({ error: "Failed to create event." }, { status: 500 })
+    console.error("event create error:", error.message)
+    return NextResponse.json({ error: "Couldn't create the event. Please try again." }, { status: 500 })
   }
-  return NextResponse.json({ ok: true, event: data })
+  return NextResponse.json({ ok: true, event: toConsoleEvent(toEventRow(data!), undefined, manilaDay()) })
 }

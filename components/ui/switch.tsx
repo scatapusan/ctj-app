@@ -11,19 +11,51 @@ const Switch = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SwitchPrimitives.Root
     className={cn(
-      "peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-foreground transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-muted",
-      className
+      "peer inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full border-2 border-foreground transition-colors duration-ui data-[state=checked]:bg-primary data-[state=unchecked]:bg-card disabled:cursor-not-allowed disabled:border-dashed disabled:border-border disabled:bg-disabled",
+      className,
     )}
     {...props}
     ref={ref}
   >
-    <SwitchPrimitives.Thumb
-      className={cn(
-        "pointer-events-none block h-4 w-4 ml-0.5 rounded-full bg-foreground shadow-none ring-0 transition-transform data-[state=checked]:translate-x-[18px] data-[state=unchecked]:translate-x-0"
-      )}
-    />
+    <SwitchPrimitives.Thumb className="pointer-events-none ml-1 block size-5 rounded-full border-2 border-foreground bg-card transition-transform duration-ui data-[state=checked]:translate-x-6 data-[state=checked]:bg-foreground" />
   </SwitchPrimitives.Root>
 ))
 Switch.displayName = SwitchPrimitives.Root.displayName
+
+/** A setting with its switch. The whole row can be tapped. */
+export function SwitchRow({
+  label,
+  hint,
+  checked,
+  onCheckedChange,
+  disabled,
+}: {
+  label: React.ReactNode
+  hint?: React.ReactNode
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+  disabled?: boolean
+}) {
+  const id = React.useId()
+  return (
+    <div className="flex items-center justify-between gap-4 py-2">
+      <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
+        <span className="block text-base font-bold">{label}</span>
+        {hint && (
+          <span id={`${id}-hint`} className="block text-sm text-muted-foreground">
+            {hint}
+          </span>
+        )}
+      </label>
+      <Switch
+        id={id}
+        checked={checked}
+        onCheckedChange={onCheckedChange}
+        disabled={disabled}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+      />
+    </div>
+  )
+}
 
 export { Switch }

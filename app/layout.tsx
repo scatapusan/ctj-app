@@ -1,44 +1,51 @@
-import type { Metadata } from "next";
-import localFont from "next/font/local";
-import { Toaster } from "sonner";
-import { CookieBanner } from "@/components/cookie-banner";
-import "./globals.css";
+import type { Metadata, Viewport } from "next"
+import localFont from "next/font/local"
+import { Toaster } from "@/components/ui/toaster"
+import { siteUrl } from "@/lib/site"
+import "./globals.css"
 
 // Self-hosted (34 KB variable woff2) — no Google Fonts request at build or
-// runtime, which matters on weak connections and for offline-ish reliability.
+// runtime, which matters on weak connections.
 const gabarito = localFont({
   src: "./fonts/Gabarito-Variable.woff2",
   variable: "--font-sans",
   weight: "400 900",
-});
+  display: "swap",
+})
+
+const description = "Check in, see what's coming up, and sign up for retreats. Youth and Young Adults of Come To Jesus Community Church of Marikina."
 
 export const metadata: Metadata = {
-  title: "CTJCC Marikina",
-  description: "Come To Jesus Community Church of Marikina — Youth & YA Attendance",
-};
+  metadataBase: siteUrl(),
+  title: { default: "CTJCC Marikina · Youth & Young Adults", template: "%s · CTJCC Marikina" },
+  description,
+  applicationName: "CTJ Marikina",
+  appleWebApp: { capable: true, title: "CTJ Marikina", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
+  openGraph: {
+    type: "website",
+    siteName: "CTJCC Marikina",
+    locale: "en_PH",
+    title: "CTJCC Marikina · Youth & Young Adults",
+    description,
+  },
+  twitter: { card: "summary_large_image" },
+}
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  themeColor: "#FFFDF6",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+}
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className={`${gabarito.variable} font-sans antialiased`}>
+    <html lang="en-PH">
+      <body className={`${gabarito.variable} font-sans`}>
         {children}
-        <CookieBanner />
-        <Toaster
-          position="top-center"
-          richColors
-          closeButton
-          theme="light"
-          toastOptions={{
-            classNames: {
-              toast: "glass",
-            },
-          }}
-        />
+        <Toaster />
       </body>
     </html>
-  );
+  )
 }

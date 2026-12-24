@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server"
-import { requireRole } from "@/lib/admin-auth"
+import { requireFreshPin } from "@/lib/admin-auth"
+import { onRecord } from "@/lib/insights"
+import { logAction } from "@/lib/leader-log"
+import { manilaDay } from "@/lib/manila"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { signPhotos, babyPhotoObjectPath, PHOTO_EXPORT_TTL_SECONDS } from "@/lib/photos"
 import { buildRetreatCsv, exportFilename, type RetreatExportRow } from "@/lib/retreat-export"
@@ -26,7 +29,7 @@ import type { RetreatCategory } from "@/lib/types"
 // loaded into the attendance table's client-side state to be exportable.
 
 export async function GET(request: Request) {
-  const guard = requireRole("admin", "core")
+  const guard = await requireFreshPin("admin", "core")
   if (!guard.ok) return guard.response
 
   const eventId = new URL(request.url).searchParams.get("eventId") ?? ""
@@ -36,7 +39,7 @@ export async function GET(request: Request) {
 
   const { data: event, error: eventError } = await supabase
     .from("events")
-    .select("id, name, event_date")
+    .select("id, name, event_date, registration_mode")
     .eq("id", eventId)
     .maybeSingle()
 
@@ -48,9 +51,8 @@ export async function GET(request: Request) {
 
   const { data: attendance, error } = await supabase
     .from("attendance")
-    .select(
-      "id, member_id, status, checked_in_at, attended_at, category, is_core, baby_photo_url, guardian_name, guardian_contact",
-    )
+    // "*" so the registration's own birthday comes along once its column exists.
+    .select("*")
     .eq("event_id", eventId)
     .order("checked_in_at", { ascending: true })
 
@@ -59,7 +61,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Failed to build the export." }, { status: 500 })
   }
 
-  const attendanceRows = attendance ?? []
+  const attendanceRows = (attendance ?? []).filter((row) => onRecord(row, event, manilaDay()))
   let rows: RetreatExportRow[] = []
 
   if (attendanceRows.length > 0) {
@@ -101,7 +103,7 @@ export async function GET(request: Request) {
         // Default matches the attendance route: rows read before the retreat
         // migration landed have no status column and were all real check-ins.
         status: (a as { status?: string }).status ?? "attended",
-        birthdate: m?.birthdate ?? null,
+        birthdate: (m?.birthdate ?? a.birthdate ?? null) as string | null,
         address: m?.address ?? null,
         contactNumber: m?.contact_number ?? null,
         guardianName: (a.guardian_name as string | null) ?? null,
@@ -123,6 +125,7 @@ export async function GET(request: Request) {
   // accented characters that would otherwise arrive mojibaked. Written as an
   // escape because the literal character is invisible in an editor.
   const csv = `\uFEFF${buildRetreatCsv(rows, ageOn)}`
+  await logAction(guard.session, "export_event", { eventId })
   const filename = exportFilename(event.name as string, new Date())
 
   return new NextResponse(csv, {

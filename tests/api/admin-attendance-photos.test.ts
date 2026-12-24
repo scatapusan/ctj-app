@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
 // Mock session + service-role client — no DB, no network, no production data.
-vi.mock("@/lib/admin-session", () => ({ readSession: vi.fn() }))
+// These tests are about what the route does, so the cookie is taken at its word.
+// Whether it should be is tested in tests/integration/pins-and-access.test.ts.
+vi.mock("@/lib/admin-session", () => ({ readSession: vi.fn(), isPinFresh: () => true }))
+vi.mock("@/lib/leader-check", () => ({
+  confirmLeader: async (session: unknown) => ({ status: "ok", session }),
+}))
+vi.mock("@/lib/leader-log", () => ({ logAction: vi.fn(async () => {}) }))
 vi.mock("@/lib/supabase-server", () => ({ createRouteHandlerClient: vi.fn() }))
 
 import { readSession } from "@/lib/admin-session"
@@ -108,13 +114,13 @@ describe("GET /api/admin/attendance/photos — access control", () => {
   }
 
   it("403s without a session", async () => {
-    vi.mocked(readSession).mockReturnValue(null)
+    vi.mocked(readSession).mockResolvedValue(null)
     use(oneRow)
     expect((await get()).status).toBe(403)
   })
 
   it("200s for admin", async () => {
-    vi.mocked(readSession).mockReturnValue(ADMIN)
+    vi.mocked(readSession).mockResolvedValue(ADMIN)
     use(oneRow)
     expect((await get()).status).toBe(200)
   })
@@ -125,7 +131,7 @@ describe("GET /api/admin/attendance/photos — access control", () => {
   it("gives CORE the same archive as admin", async () => {
     const archives: string[] = []
     for (const session of [ADMIN, CORE]) {
-      vi.mocked(readSession).mockReturnValue(session)
+      vi.mocked(readSession).mockResolvedValue(session)
       use(oneRow)
       const res = await get()
       expect(res.status).toBe(200)
@@ -138,26 +144,26 @@ describe("GET /api/admin/attendance/photos — access control", () => {
   })
 
   it("400s without an eventId", async () => {
-    vi.mocked(readSession).mockReturnValue(ADMIN)
+    vi.mocked(readSession).mockResolvedValue(ADMIN)
     use(oneRow)
     expect((await get("")).status).toBe(400)
   })
 
   it("404s for an unknown event", async () => {
-    vi.mocked(readSession).mockReturnValue(ADMIN)
+    vi.mocked(readSession).mockResolvedValue(ADMIN)
     use({ ...oneRow, event: null })
     expect((await get()).status).toBe(404)
   })
 
   it("500s when the attendance query fails", async () => {
-    vi.mocked(readSession).mockReturnValue(ADMIN)
+    vi.mocked(readSession).mockResolvedValue(ADMIN)
     use({ attendanceError: { message: "boom" } })
     expect((await get()).status).toBe(500)
   })
 })
 
 describe("GET /api/admin/attendance/photos — response shape", () => {
-  beforeEach(() => vi.mocked(readSession).mockReturnValue(ADMIN))
+  beforeEach(() => vi.mocked(readSession).mockResolvedValue(ADMIN))
 
   it("serves a downloadable zip named after the event", async () => {
     use({ attendanceRows: [row("a1", "m1", "baby-1.jpeg")], memberRows: [JUAN] })
@@ -200,7 +206,7 @@ describe("GET /api/admin/attendance/photos — response shape", () => {
   })
 
   it("refuses the probe for a session that has lapsed", async () => {
-    vi.mocked(readSession).mockReturnValue(null)
+    vi.mocked(readSession).mockResolvedValue(null)
     use({ attendanceRows: [row("a1", "m1", "baby-1.jpeg")], memberRows: [JUAN] })
     // This is the whole point of the probe: the UI can toast rather than
     // navigating the browser to a page of JSON.
@@ -209,7 +215,7 @@ describe("GET /api/admin/attendance/photos — response shape", () => {
 })
 
 describe("GET /api/admin/attendance/photos — naming the files after people", () => {
-  beforeEach(() => vi.mocked(readSession).mockReturnValue(ADMIN))
+  beforeEach(() => vi.mocked(readSession).mockResolvedValue(ADMIN))
 
   it("names each entry after the registrant, not the storage object", async () => {
     use({
@@ -287,7 +293,7 @@ describe("GET /api/admin/attendance/photos — naming the files after people", (
 })
 
 describe("GET /api/admin/attendance/photos — who is in the archive", () => {
-  beforeEach(() => vi.mocked(readSession).mockReturnValue(ADMIN))
+  beforeEach(() => vi.mocked(readSession).mockResolvedValue(ADMIN))
 
   it("skips registrants with no photo without erroring", async () => {
     const downloaded: string[] = []
@@ -456,7 +462,7 @@ describe("GET /api/admin/attendance/photos — who is in the archive", () => {
 })
 
 describe("GET /api/admin/attendance/photos — server-side request safety", () => {
-  beforeEach(() => vi.mocked(readSession).mockReturnValue(ADMIN))
+  beforeEach(() => vi.mocked(readSession).mockResolvedValue(ADMIN))
 
   // attendance.baby_photo_url reaches the database from a PUBLIC form. If this
   // route fetched whatever it found there, a registrant could make the server

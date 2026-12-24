@@ -4,58 +4,86 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
+/*
+ * Pressing moves the button's face into its shadow at once. The shadow itself is
+ * never animated: that repaints on every frame, and shows on cheap phones.
+ *
+ * Disabled is flat and dashed, not faded. A half-transparent yellow button still
+ * looks like something you can tap, and its label was unreadable.
+ */
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-full text-sm font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none active:scale-[0.98] active:shadow-none active:translate-x-[2px] active:translate-y-[2px]",
+  "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full border-2 text-center font-extrabold leading-tight transition-transform duration-press disabled:pointer-events-none disabled:border-dashed disabled:border-border disabled:bg-disabled disabled:text-muted-foreground disabled:shadow-none aria-busy:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground border-2 border-foreground shadow-pop hover:bg-[#FFD166]",
-        // Legacy name from the old theme; now identical to the primary pill so
-        // existing `variant="gradient"` call sites restyle automatically.
-        gradient:
-          "bg-primary text-primary-foreground border-2 border-foreground shadow-pop hover:bg-[#FFD166]",
+          "border-foreground bg-primary text-primary-foreground shadow-pop hover:bg-primary-hover active:translate-x-[3px] active:translate-y-[3px] active:shadow-none",
         destructive:
-          "bg-destructive text-destructive-foreground border-2 border-foreground shadow-pop hover:bg-destructive/90",
-        outline:
-          "border-2 border-foreground bg-card text-foreground hover:bg-secondary/60",
-        secondary:
-          "bg-secondary text-secondary-foreground border-2 border-border hover:bg-secondary/70",
-        ghost:
-          "text-foreground font-semibold hover:bg-foreground/[0.06] active:translate-x-0 active:translate-y-0",
-        link: "text-accent font-semibold underline underline-offset-4 hover:text-accent/80 active:translate-x-0 active:translate-y-0",
+          "border-foreground bg-destructive text-destructive-foreground shadow-pop active:translate-x-[3px] active:translate-y-[3px] active:shadow-none",
+        outline: "border-foreground bg-card text-foreground hover:bg-secondary active:scale-[0.98]",
+        ghost: "border-transparent text-foreground hover:bg-muted active:bg-muted disabled:border-transparent disabled:bg-transparent",
+        /** On an ink surface. */
+        ink: "border-background bg-transparent text-background hover:bg-ink-line active:scale-[0.98]",
+        link: "h-auto border-transparent px-0 text-accent underline underline-offset-4 hover:text-foreground",
       },
       size: {
-        default: "h-10 px-5 py-2",
-        sm: "h-9 px-4",
-        lg: "h-12 px-8",
-        icon: "h-10 w-10",
+        /** Main action on a phone screen. */
+        xl: "min-h-16 px-6 text-[1.375rem] font-black tracking-[-0.01em]",
+        lg: "min-h-14 px-6 text-lg",
+        default: "min-h-12 px-5 text-base",
+        sm: "min-h-11 px-4 text-[15px]",
+        icon: "size-11",
       },
     },
     defaultVariants: {
       variant: "default",
       size: "default",
     },
-  }
+  },
 )
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
   asChild?: boolean
+  /** Shows the words in `busyLabel` (or the usual label) and ignores taps, without losing focus. */
+  busy?: boolean
+  busyLabel?: string
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
-    const Comp = asChild ? Slot : "button"
+  ({ className, variant, size, asChild = false, busy = false, busyLabel, children, onClick, type, ...props }, ref) => {
+    const classes = cn(buttonVariants({ variant, size, className }))
+    if (asChild) {
+      return (
+        <Slot className={classes} ref={ref} onClick={onClick} {...props}>
+          {children}
+        </Slot>
+      )
+    }
     return (
-      <Comp
-        className={cn(buttonVariants({ variant, size, className }))}
+      <button
+        className={classes}
         ref={ref}
+        type={type ?? "button"}
+        aria-busy={busy || undefined}
+        onClick={busy ? (event) => event.preventDefault() : onClick}
         {...props}
-      />
+      >
+        {busy ? (
+          <>
+            <span
+              aria-hidden="true"
+              className="size-4 animate-spin rounded-full border-[3px] border-current border-t-transparent"
+            />
+            {busyLabel ?? children}
+          </>
+        ) : (
+          children
+        )}
+      </button>
     )
-  }
+  },
 )
 Button.displayName = "Button"
 

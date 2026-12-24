@@ -5,46 +5,50 @@ import * as AvatarPrimitive from "@radix-ui/react-avatar"
 
 import { cn } from "@/lib/utils"
 
-const Avatar = React.forwardRef<
-  React.ElementRef<typeof AvatarPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Root>
->(({ className, ...props }, ref) => (
-  <AvatarPrimitive.Root
-    ref={ref}
-    className={cn(
-      "relative flex h-10 w-10 shrink-0 overflow-hidden rounded-full",
-      className
-    )}
-    {...props}
-  />
-))
-Avatar.displayName = AvatarPrimitive.Root.displayName
+/** A fixed tint per person, so two people without photos don't look the same. Never leaf: that means "present". */
+const TINTS = ["bg-secondary", "bg-river", "bg-leather", "bg-foreground text-primary", "bg-primary"]
 
-const AvatarImage = React.forwardRef<
-  React.ElementRef<typeof AvatarPrimitive.Image>,
-  React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Image>
->(({ className, ...props }, ref) => (
-  <AvatarPrimitive.Image
-    ref={ref}
-    className={cn("aspect-square h-full w-full", className)}
-    {...props}
-  />
-))
-AvatarImage.displayName = AvatarPrimitive.Image.displayName
+function tintFor(seed: string): string {
+  let h = 0
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0
+  return TINTS[h % TINTS.length]
+}
 
-const AvatarFallback = React.forwardRef<
-  React.ElementRef<typeof AvatarPrimitive.Fallback>,
-  React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Fallback>
->(({ className, ...props }, ref) => (
-  <AvatarPrimitive.Fallback
-    ref={ref}
-    className={cn(
-      "flex h-full w-full items-center justify-center rounded-full bg-muted",
-      className
-    )}
-    {...props}
-  />
-))
-AvatarFallback.displayName = AvatarPrimitive.Fallback.displayName
+export function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  const first = words[0]?.[0] ?? ""
+  const last = words.length > 1 ? words[words.length - 1][0] : ""
+  return (first + last).toUpperCase()
+}
 
-export { Avatar, AvatarImage, AvatarFallback }
+/** A person's photo, or their initials on their own colour. */
+export function PersonAvatar({
+  name,
+  photoUrl,
+  seed,
+  className,
+}: {
+  name: string
+  photoUrl?: string | null
+  /** What picks the colour; an id is best. Falls back to the name. */
+  seed?: string
+  className?: string
+}) {
+  return (
+    <AvatarPrimitive.Root
+      className={cn(
+        "relative inline-flex size-11 shrink-0 overflow-hidden rounded-full border-2 border-foreground text-[15px]",
+        className,
+      )}
+    >
+      {photoUrl && <AvatarPrimitive.Image src={photoUrl} alt="" className="size-full object-cover" />}
+      <AvatarPrimitive.Fallback
+        delayMs={photoUrl ? 400 : 0}
+        aria-hidden="true"
+        className={cn("flex size-full items-center justify-center font-extrabold", tintFor(seed ?? name))}
+      >
+        {initialsOf(name)}
+      </AvatarPrimitive.Fallback>
+    </AvatarPrimitive.Root>
+  )
+}

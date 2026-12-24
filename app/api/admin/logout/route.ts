@@ -3,7 +3,8 @@ import { cookies } from "next/headers"
 import { SESSION_COOKIE } from "@/lib/admin-session"
 
 export async function POST() {
-  cookies().set(SESSION_COOKIE, "", {
+  const store = await cookies()
+  store.set(SESSION_COOKIE, "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",

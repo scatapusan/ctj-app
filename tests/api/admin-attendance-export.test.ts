@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
 // Mock session + service-role client — no DB, no network, no production data.
-vi.mock("@/lib/admin-session", () => ({ readSession: vi.fn() }))
+// These tests are about what the route does, so the cookie is taken at its word.
+// Whether it should be is tested in tests/integration/pins-and-access.test.ts.
+vi.mock("@/lib/admin-session", () => ({ readSession: vi.fn(), isPinFresh: () => true }))
+vi.mock("@/lib/leader-check", () => ({
+  confirmLeader: async (session: unknown) => ({ status: "ok", session }),
+}))
+vi.mock("@/lib/leader-log", () => ({ logAction: vi.fn(async () => {}) }))
 vi.mock("@/lib/supabase-server", () => ({ createRouteHandlerClient: vi.fn() }))
 
 import { readSession } from "@/lib/admin-session"
@@ -12,7 +18,7 @@ import { GET as exportGET } from "@/app/api/admin/attendance/export/route"
 const ADMIN = { memberId: "x", email: "a@ctj.test", role: "admin" as const, iat: 0 }
 const CORE = { memberId: "y", email: "c@ctj.test", role: "core" as const, iat: 0 }
 
-const EVENT = { id: "e1", name: "CTJ Retreat 2026", event_date: "2026-08-30" }
+const EVENT = { id: "e1", name: "CTJ Retreat 2026", event_date: "2026-08-30", registration_mode: "retreat" }
 
 const MINOR_ATTENDANCE = {
   id: "a1",
@@ -111,13 +117,13 @@ beforeEach(() => vi.clearAllMocks())
 
 describe("GET /api/admin/attendance/export — access control", () => {
   it("403s without a session", async () => {
-    vi.mocked(readSession).mockReturnValue(null)
+    vi.mocked(readSession).mockResolvedValue(null)
     use()
     expect((await get()).status).toBe(403)
   })
 
   it("200s for admin", async () => {
-    vi.mocked(readSession).mockReturnValue(ADMIN)
+    vi.mocked(readSession).mockResolvedValue(ADMIN)
     use({ attendanceRows: [MINOR_ATTENDANCE], memberRows: [MINOR_MEMBER] })
     expect((await get()).status).toBe(200)
   })
@@ -129,41 +135,41 @@ describe("GET /api/admin/attendance/export — access control", () => {
   it("gives CORE the same full export as admin, PII included", async () => {
     const bodies: string[] = []
     for (const session of [ADMIN, CORE]) {
-      vi.mocked(readSession).mockReturnValue(session)
+      vi.mocked(readSession).mockResolvedValue(session)
       use({ attendanceRows: [MINOR_ATTENDANCE], memberRows: [MINOR_MEMBER] })
       const res = await get()
       expect(res.status).toBe(200)
       const lines = await csvLines(res)
       const c = cells(lines[1])
       expect(c[7]).toBe("12 Shoe Ave, Marikina") // Address
-      expect(c[8]).toBe("09171234567") // Contact Number
-      expect(c[10]).toBe("09181234567") // Guardian Contact
+      expect(c[8]).toBe("0917 123 4567") // Contact Number
+      expect(c[10]).toBe("0918 123 4567") // Guardian Contact
       bodies.push(lines.join("\r\n"))
     }
     expect(bodies[0]).toBe(bodies[1])
   })
 
   it("400s without an eventId", async () => {
-    vi.mocked(readSession).mockReturnValue(ADMIN)
+    vi.mocked(readSession).mockResolvedValue(ADMIN)
     use()
     expect((await get("")).status).toBe(400)
   })
 
   it("404s for an unknown event", async () => {
-    vi.mocked(readSession).mockReturnValue(ADMIN)
+    vi.mocked(readSession).mockResolvedValue(ADMIN)
     use({ event: null })
     expect((await get()).status).toBe(404)
   })
 
   it("500s rather than sending a partial file when the query fails", async () => {
-    vi.mocked(readSession).mockReturnValue(ADMIN)
+    vi.mocked(readSession).mockResolvedValue(ADMIN)
     use({ attendanceError: { message: "boom" } })
     expect((await get()).status).toBe(500)
   })
 })
 
 describe("GET /api/admin/attendance/export — response shape", () => {
-  beforeEach(() => vi.mocked(readSession).mockReturnValue(ADMIN))
+  beforeEach(() => vi.mocked(readSession).mockResolvedValue(ADMIN))
 
   it("serves a downloadable CSV named after the event", async () => {
     use({ attendanceRows: [MINOR_ATTENDANCE], memberRows: [MINOR_MEMBER] })
@@ -196,7 +202,7 @@ describe("GET /api/admin/attendance/export — response shape", () => {
 })
 
 describe("GET /api/admin/attendance/export — every submitted field", () => {
-  beforeEach(() => vi.mocked(readSession).mockReturnValue(ADMIN))
+  beforeEach(() => vi.mocked(readSession).mockResolvedValue(ADMIN))
 
   it("joins the member record so birthday, address and contact number are present", async () => {
     use({ attendanceRows: [MINOR_ATTENDANCE], memberRows: [MINOR_MEMBER] })
@@ -207,14 +213,14 @@ describe("GET /api/admin/attendance/export — every submitted field", () => {
     expect(c[2]).toBe("juan@ctj.test")
     expect(c[5]).toBe("2010-09-05") // Birthday
     expect(c[7]).toBe("12 Shoe Ave, Marikina") // Address
-    expect(c[8]).toBe("09171234567") // Contact Number
+    expect(c[8]).toBe("0917 123 4567") // Contact Number
   })
 
   it("carries the guardian details, matching what the detail panel shows", async () => {
     use({ attendanceRows: [MINOR_ATTENDANCE], memberRows: [MINOR_MEMBER] })
     const c = cells((await csvLines(await get()))[1])
     expect(c[9]).toBe("Maria Dela Cruz")
-    expect(c[10]).toBe("09181234567")
+    expect(c[10]).toBe("0918 123 4567")
   })
 
   it("computes age as of the EVENT date, not today", async () => {

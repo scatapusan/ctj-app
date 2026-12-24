@@ -152,9 +152,10 @@ describe("buildRetreatCsv", () => {
       "2010-09-05",
       "15",
       "12 Shoe Ave, Marikina",
-      "09171234567",
+      // Spaced, so a spreadsheet keeps the first 0 and the number still dials.
+      "0917 123 4567",
       "Maria Dela Cruz",
-      "09181234567",
+      "0918 123 4567",
       "baby-1786166356633-ej1nor96lw.jpeg",
       "https://signed.test/baby.jpeg?token=abc",
       "2026-08-15 10:30:00",

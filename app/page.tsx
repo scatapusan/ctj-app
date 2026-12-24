@@ -1,64 +1,103 @@
 import Link from "next/link"
+import { EventActions } from "@/components/public/check-in/event-actions"
+import { EventRow } from "@/components/public/check-in/event-row"
+import { FreshDay } from "@/components/public/check-in/fresh-day"
+import { MyWalkLink, NoEvent } from "@/components/public/check-in/no-event"
+import { EventHero } from "@/components/public/event-hero"
+import { PublicShell } from "@/components/public/shell"
+import { Button } from "@/components/ui/button"
+import { manilaDay } from "@/lib/manila"
+import { getPublicEvents, howManyGoing, type PublicEvent } from "@/lib/public-events"
+import { cn } from "@/lib/utils"
 
-export default function Home() {
+// Made fresh every time. Keeping a ready-made copy would be quicker, but this
+// page gets a few visits on most days, and each visitor would be handed the one
+// made for the visitor before: last Sunday's, with last Sunday's event.
+export const dynamic = "force-dynamic"
+
+/** Today's first, a fellowship before a retreat; then last night's, for a night that runs late; then the next one. */
+function mainEvent(events: PublicEvent[], today: string): PublicEvent | undefined {
+  const onToday = events.filter((event) => event.day === today)
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <main className="flex-1 flex flex-col items-center justify-center px-6 py-12">
-        <div className="text-center space-y-0 max-w-md w-full flex flex-col items-center">
-          {/* CTJ badge */}
-          <div className="w-[76px] h-[76px] rounded-full bg-primary border-[2.5px] border-foreground flex items-center justify-center font-black text-2xl tracking-tight text-foreground">
-            CTJ
-          </div>
+    onToday.find((event) => event.mode === "checkin") ??
+    onToday[0] ??
+    events.find((event) => event.mode === "checkin" && event.window === "open") ??
+    events.find((event) => event.window === "upcoming")
+  )
+}
 
-          {/* Title */}
-          <h1 className="font-black text-4xl text-foreground mt-4 tracking-tight">
-            CTJCC Marikina
-          </h1>
-          <div className="inline-flex mt-3 px-3.5 py-1.5 rounded-full bg-foreground text-background text-xs font-bold tracking-wider uppercase">
-            Youth &amp; Young Adults · Marikina
-          </div>
-          <p className="text-[15px] text-muted-foreground leading-relaxed mt-4 max-w-[290px] text-balance">
-            Attendance and events for our youth ministry. Check in when you
-            arrive — kita-kits!
-          </p>
+export default async function Home() {
+  const today = manilaDay()
+  const events = await getPublicEvents(today)
+  const main = events && mainEvent(events, today)
+  const nothingOn = events !== null && !main
+  const howMany = main?.window === "upcoming" ? await howManyGoing(main.id) : null
+  const more = events?.filter((event) => event !== main && event.day >= today).slice(0, 4) ?? []
 
-          {/* Buttons */}
-          <div className="flex flex-col gap-3 w-full mt-7">
-            <Link
-              href="/attend"
-              className="flex items-center justify-center w-full min-h-[54px] rounded-full bg-primary border-[2.5px] border-foreground text-foreground font-extrabold text-lg shadow-pop transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
-            >
-              Check In
-            </Link>
-            <Link
-              href="/attend"
-              className="flex items-center justify-center w-full min-h-[54px] rounded-full bg-background border-[2.5px] border-foreground text-foreground font-bold text-lg hover:bg-secondary/60 transition-colors"
-            >
-              I&apos;m New Here
-            </Link>
-          </div>
+  return (
+    <PublicShell wide>
+      <FreshDay day={today} />
+      <div
+        className={cn(
+          "grid gap-6 lg:items-start lg:pt-4",
+          nothingOn ? "lg:max-w-xl" : "lg:grid-cols-[1.2fr_1fr] lg:gap-12",
+        )}
+      >
+        {main ? (
+          <EventHero event={main} today={today}>
+            {howMany && <p className="mt-2 font-bold">{howMany} na ang {main.mode === "retreat" ? "naka-sign up" : "pupunta"}</p>}
+          </EventHero>
+        ) : (
+          <NoEvent loaded={nothingOn} />
+        )}
 
-          <Link
-            href="/admin/login"
-            className="text-sm font-bold text-accent mt-6 underline underline-offset-[3px] hover:text-accent/80"
-          >
-            Leader sign-in
-          </Link>
+        <div className="space-y-8">
+          {main?.mode === "retreat" && main.day === today ? (
+            <div>
+              <h2 className="title-lg">Nandito ka na?</h2>
+              <p className="mt-1">Hanapin mo ang leader sa door. Siya ang magche-check in sa&apos;yo.</p>
+            </div>
+          ) : main?.window === "upcoming" ? (
+            <EventActions event={main} />
+          ) : (
+            !nothingOn && <ArriveButtons event={main ?? null} today={today} />
+          )}
+
+          {more.length > 0 && (
+            <section>
+              <h2 className="title-lg">{more[0].day === today ? "Iba pang event" : "Susunod pa"}</h2>
+              <ul className="mt-3 space-y-2.5">
+                {more.map((event) => (
+                  <li key={event.id}>
+                    <EventRow event={event} today={today} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <MyWalkLink />
         </div>
-      </main>
+      </div>
+    </PublicShell>
+  )
+}
 
-      {/* Footer */}
-      <footer className="text-center py-5 px-6 border-t-2 border-foreground">
-        <p className="text-xs font-semibold text-muted-foreground leading-relaxed">
-          Come To Jesus Community Church of Marikina
-        </p>
-        <a
-          href="/privacy"
-          className="text-xs font-semibold text-muted-foreground underline underline-offset-2 hover:text-foreground"
-        >
-          Privacy Policy
-        </a>
-      </footer>
+function ArriveButtons({ event, today }: { event: PublicEvent | null; today: string }) {
+  const query = (isNew: boolean) => [event && `event=${event.id}`, isNew && "new=1"].filter(Boolean).join("&")
+  return (
+    <div className="grid gap-3">
+      <Button size="xl" asChild>
+        <Link href={`/attend?${query(false)}`}>Nandito na ako</Link>
+      </Button>
+      <Button size="lg" variant="outline" asChild>
+        <Link href={`/attend?${query(true)}`}>Bago ako dito</Link>
+      </Button>
+      <p className="text-[15px] text-muted-foreground">
+        {event && event.day < today
+          ? "Kahapon pa 'to, pero puwede ka pang mag-check in ngayon."
+          : "Email o cellphone number lang ang kailangan. First time mo? Walang account na kailangan."}
+      </p>
     </div>
   )
 }

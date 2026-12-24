@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
 // Mock session + service-role client — no DB, no network, no production data.
-vi.mock("@/lib/admin-session", () => ({ readSession: vi.fn() }))
+// These tests are about what the route does, so the cookie is taken at its word.
+// Whether it should be is tested in tests/integration/pins-and-access.test.ts.
+vi.mock("@/lib/admin-session", () => ({ readSession: vi.fn(), isPinFresh: () => true }))
+vi.mock("@/lib/leader-check", () => ({
+  confirmLeader: async (session: unknown) => ({ status: "ok", session }),
+}))
+vi.mock("@/lib/leader-log", () => ({ logAction: vi.fn(async () => {}) }))
 vi.mock("@/lib/supabase-server", () => ({ createRouteHandlerClient: vi.fn() }))
 
 import { readSession } from "@/lib/admin-session"
@@ -89,7 +95,7 @@ function use(cfg: Cfg = {}) {
 
 function get(id = "a1") {
   return detailGET(new Request(`http://localhost/api/admin/attendance/${id}`), {
-    params: { id },
+    params: Promise.resolve({ id }),
   })
 }
 
@@ -101,13 +107,13 @@ beforeEach(() => vi.clearAllMocks())
 
 describe("GET /api/admin/attendance/[id] — access control", () => {
   it("403s without a session", async () => {
-    vi.mocked(readSession).mockReturnValue(null)
+    vi.mocked(readSession).mockResolvedValue(null)
     use()
     expect((await get()).status).toBe(403)
   })
 
   it("200s for admin", async () => {
-    vi.mocked(readSession).mockReturnValue(ADMIN)
+    vi.mocked(readSession).mockResolvedValue(ADMIN)
     use()
     expect((await get()).status).toBe(200)
   })
@@ -119,7 +125,7 @@ describe("GET /api/admin/attendance/[id] — access control", () => {
   it("gives CORE the identical record to admin, PII included", async () => {
     const bodies: string[] = []
     for (const session of [ADMIN, CORE]) {
-      vi.mocked(readSession).mockReturnValue(session)
+      vi.mocked(readSession).mockResolvedValue(session)
       use()
       const res = await get()
       expect(res.status).toBe(200)
@@ -133,26 +139,26 @@ describe("GET /api/admin/attendance/[id] — access control", () => {
   })
 
   it("never caches — the record carries a minor's address and guardian number", async () => {
-    vi.mocked(readSession).mockReturnValue(CORE)
+    vi.mocked(readSession).mockResolvedValue(CORE)
     use()
     expect((await get()).headers.get("Cache-Control")).toContain("no-store")
   })
 
   it("404s for a registration that is gone", async () => {
-    vi.mocked(readSession).mockReturnValue(ADMIN)
+    vi.mocked(readSession).mockResolvedValue(ADMIN)
     use({ attendance: null })
     expect((await get()).status).toBe(404)
   })
 
   it("500s rather than returning a half-built record when the query fails", async () => {
-    vi.mocked(readSession).mockReturnValue(ADMIN)
+    vi.mocked(readSession).mockResolvedValue(ADMIN)
     use({ attendance: null, attendanceError: { message: "boom" } })
     expect((await get()).status).toBe(500)
   })
 })
 
 describe("GET /api/admin/attendance/[id] — the record", () => {
-  beforeEach(() => vi.mocked(readSession).mockReturnValue(ADMIN))
+  beforeEach(() => vi.mocked(readSession).mockResolvedValue(ADMIN))
 
   it("carries every field the retreat form collects", async () => {
     use()

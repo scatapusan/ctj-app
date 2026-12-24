@@ -1,0 +1,108 @@
+import type { SupabaseClient } from "@supabase/supabase-js"
+import { fetchAll } from "@/lib/fetch-all"
+import { buildTimeline, type InsightAttendance, type InsightEvent, type Timeline } from "@/lib/insights"
+import { manilaDay } from "@/lib/manila"
+import { MEMBER_SUMMARY_COLUMNS } from "@/lib/supabase"
+
+/** What a list of people needs. No address, no phone number, no email. */
+export interface PersonRow {
+  id: string
+  first_name: string
+  last_name: string
+  nickname: string | null
+  birthdate: string | null
+  photo_url: string | null
+  is_admin: boolean
+  is_youth_ya_core: boolean
+  is_guest: boolean | null
+  created_at: string
+}
+
+export interface EventRow extends InsightEvent {
+  description: string | null
+  is_active: boolean
+  registration_mode: string
+  start_time: string | null
+  location: string | null
+  headcount: number | null
+  door_closed_at: string | null
+  door_closed_by: string | null
+  created_at: string
+}
+
+export interface AttendanceRow extends InsightAttendance {
+  id: string
+  checked_in_at: string
+  attended_at: string | null
+}
+
+export interface Roster {
+  today: string
+  people: PersonRow[]
+  personById: Map<string, PersonRow>
+  events: EventRow[]
+  eventById: Map<string, EventRow>
+  attendance: AttendanceRow[]
+  timeline: Timeline
+}
+
+export const fullName = (person: Pick<PersonRow, "first_name" | "last_name">) =>
+  `${person.first_name} ${person.last_name}`.trim()
+
+/** Fill in columns that a newer migration adds, so callers never see undefined. */
+export function toEventRow(row: Record<string, unknown>): EventRow {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    description: (row.description as string | null) ?? null,
+    event_date: String(row.event_date).slice(0, 10),
+    is_active: row.is_active !== false,
+    registration_mode: row.registration_mode === "retreat" ? "retreat" : "checkin",
+    start_time: (row.start_time as string | null) ?? null,
+    location: (row.location as string | null) ?? null,
+    headcount: typeof row.headcount === "number" ? row.headcount : null,
+    door_closed_at: (row.door_closed_at as string | null) ?? null,
+    door_closed_by: (row.door_closed_by as string | null) ?? null,
+    created_at: String(row.created_at),
+  }
+}
+
+export async function loadEvents(supabase: SupabaseClient): Promise<EventRow[]> {
+  const { data, error } = await supabase.from("events").select("*").order("event_date", { ascending: false })
+  if (error) throw new Error(error.message)
+  return (data ?? []).map(toEventRow)
+}
+
+/**
+ * Everyone, every event and who came: the whole ministry in three queries. At
+ * this size (hundreds of people, a few thousand check-ins a year) reading it
+ * all is quicker than asking a dozen narrow questions, and every screen then
+ * agrees on the numbers. Throws if any part fails: half a roster looks exactly
+ * like people who stopped coming.
+ */
+export async function loadRoster(supabase: SupabaseClient, today: string = manilaDay()): Promise<Roster> {
+  const [people, events, attendance] = await Promise.all([
+    fetchAll<PersonRow>((from, to) =>
+      supabase.from("members").select(MEMBER_SUMMARY_COLUMNS).order("id").range(from, to).returns<PersonRow[]>(),
+    ),
+    loadEvents(supabase),
+    fetchAll<AttendanceRow>((from, to) =>
+      supabase
+        .from("attendance")
+        .select("id,member_id,event_id,status,checked_in_at,attended_at")
+        .order("id")
+        .range(from, to)
+        .returns<AttendanceRow[]>(),
+    ),
+  ])
+  const joinedOn = new Map(people.map((person) => [person.id, manilaDay(person.created_at)]))
+  return {
+    today,
+    people,
+    personById: new Map(people.map((person) => [person.id, person])),
+    events,
+    eventById: new Map(events.map((event) => [event.id, event])),
+    attendance,
+    timeline: buildTimeline(events, attendance, { today, joinedOn }),
+  }
+}

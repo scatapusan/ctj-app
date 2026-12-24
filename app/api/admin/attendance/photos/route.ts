@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { requireRole } from "@/lib/admin-auth"
+import { requireFreshPin } from "@/lib/admin-auth"
+import { logAction } from "@/lib/leader-log"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
-import { PHOTO_BUCKET, babyPhotoObjectPath } from "@/lib/photos"
+import { isUuid } from "@/lib/validate"
+import { PHOTO_BUCKET, babyPhotoObjectPath, removePhotos } from "@/lib/photos"
 import { extensionForPhoto, uniqueFilename, photoZipFilename } from "@/lib/photo-filenames"
 import { formatExportTimestamp } from "@/lib/retreat-export"
 import { zipStream, type ZipEntry } from "@/lib/zip"
@@ -221,7 +223,7 @@ function manilaNow(now: Date): Date {
 }
 
 export async function GET(request: Request) {
-  const guard = requireRole("admin", "core")
+  const guard = await requireFreshPin("admin", "core")
   if (!guard.ok) return guard.response
 
   const eventId = new URL(request.url).searchParams.get("eventId") ?? ""
@@ -311,6 +313,7 @@ export async function GET(request: Request) {
     formatExportTimestamp(now.toISOString()).slice(0, 10),
   )
 
+  await logAction(guard.session, "export_photos", { eventId })
   return new Response(zipStream(photoEntries(supabase, targets, manilaNow(now))), {
     status: 200,
     headers: {
@@ -324,4 +327,43 @@ export async function GET(request: Request) {
       // a total, which the browser handles as an indeterminate download.
     },
   })
+}
+
+/**
+ * Delete every baby photo for one event, keeping the registrations. Admin.
+ *
+ * The photos are collected for one game. Once it has been played there is no
+ * reason to keep pictures of people as children, and the Data Privacy Act says
+ * not to keep what you no longer need.
+ */
+export async function DELETE(request: Request) {
+  const guard = await requireFreshPin("admin")
+  if (!guard.ok) return guard.response
+
+  const eventId = new URL(request.url).searchParams.get("eventId") ?? ""
+  if (!isUuid(eventId)) return NextResponse.json({ error: "Missing event." }, { status: 400 })
+
+  const supabase = createRouteHandlerClient()
+  const { data: rows, error } = await supabase
+    .from("attendance")
+    .select("id, baby_photo_url")
+    .eq("event_id", eventId)
+    .not("baby_photo_url", "is", null)
+  if (error) {
+    console.error("photo delete read error:", error.message)
+    return NextResponse.json({ error: "Couldn't delete the photos. Nothing was changed." }, { status: 500 })
+  }
+  if (!rows || rows.length === 0) return NextResponse.json({ ok: true, deleted: 0 })
+
+  const { error: updateError } = await supabase
+    .from("attendance")
+    .update({ baby_photo_url: null })
+    .eq("event_id", eventId)
+    .not("baby_photo_url", "is", null)
+  if (updateError) {
+    console.error("photo delete update error:", updateError.message)
+    return NextResponse.json({ error: "Couldn't delete the photos. Nothing was changed." }, { status: 500 })
+  }
+  await removePhotos(supabase, rows.map((row) => row.baby_photo_url as string))
+  return NextResponse.json({ ok: true, deleted: rows.length })
 }

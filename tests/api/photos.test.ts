@@ -55,8 +55,12 @@ function uploadReq(file: File | null, kind = "profile", forcedIp?: string) {
   })
 }
 
-const jpg = (bytes = 100, type = "image/jpeg") =>
-  new File([new Uint8Array(bytes)], "photo.jpg", { type })
+/** A file that starts the way a JPEG does. What it claims to be is up to the caller. */
+const jpg = (bytes = 100, type = "image/jpeg") => {
+  const data = new Uint8Array(bytes)
+  data.set([0xff, 0xd8, 0xff].slice(0, bytes))
+  return new File([data], "photo.jpg", { type })
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -199,9 +203,22 @@ describe("POST /api/photos/upload", () => {
     expect(res.status).toBe(400)
   })
 
-  it("rejects a file over 5MB", async () => {
+  it("goes by what the file is, not what it says it is", async () => {
     use()
-    const res = await uploadPOST(uploadReq(jpg(5 * 1024 * 1024 + 1)))
+    const page = new File(["<html><script>alert(1)</script></html>"], "me.jpg", { type: "image/jpeg" })
+    expect((await uploadPOST(uploadReq(page))).status).toBe(400)
+
+    let stored: unknown
+    use({ onUpload: (_path, _file, opts) => { stored = opts } })
+    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10])], "x.gif", { type: "image/gif" })
+    const { path } = await (await uploadPOST(uploadReq(png))).json()
+    expect(path).toMatch(/\.png$/)
+    expect(stored).toMatchObject({ contentType: "image/png" })
+  })
+
+  it("rejects a file too big for the server to receive", async () => {
+    use()
+    const res = await uploadPOST(uploadReq(jpg(4 * 1024 * 1024 + 1)))
     expect(res.status).toBe(413)
   })
 
@@ -220,7 +237,7 @@ describe("POST /api/photos/upload", () => {
   it("rate-limits by IP", async () => {
     use()
     const sameIp = "10.5.5.5"
-    for (let i = 0; i < 12; i++) await uploadPOST(uploadReq(jpg(), "profile", sameIp))
+    for (let i = 0; i < 40; i++) await uploadPOST(uploadReq(jpg(), "profile", sameIp))
     const res = await uploadPOST(uploadReq(jpg(), "profile", sameIp))
     expect(res.status).toBe(429)
     expect(res.headers.get("Retry-After")).toBeTruthy()

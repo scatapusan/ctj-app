@@ -1,0 +1,60 @@
+"use client"
+
+import { useId, useState } from "react"
+import { fieldClass } from "@/components/ui/input"
+import { PIN_MAX } from "@/lib/pin"
+import { cn } from "@/lib/utils"
+
+/** Choosing a PIN. It can be shown, so nobody has to type it twice to be sure. */
+export function NewPinField({
+  label,
+  value,
+  onChange,
+  error,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  error?: string | null
+}) {
+  const id = useId()
+  const [shown, setShown] = useState(false)
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-[15px] font-bold">
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          type={shown ? "text" : "password"}
+          inputMode="numeric"
+          autoComplete="new-password"
+          maxLength={PIN_MAX}
+          value={value}
+          onChange={(event) => onChange(event.target.value.replace(/\D/g, ""))}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : `${id}-hint`}
+          className={cn(fieldClass, "h-14 pr-24 text-2xl font-black tabular-nums tracking-[0.25em]")}
+        />
+        <button
+          type="button"
+          onClick={() => setShown(!shown)}
+          className="absolute inset-y-1.5 right-1.5 min-w-[5rem] rounded-lg px-3 text-[15px] font-extrabold underline underline-offset-4"
+        >
+          {shown ? "Itago" : "Ipakita"}
+          <span className="sr-only"> ang PIN</span>
+        </button>
+      </div>
+      {error ? (
+        <p id={`${id}-error`} className="text-sm font-bold text-destructive">
+          {error}
+        </p>
+      ) : (
+        <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+          4 to 8 digits. Yung hindi mahuhulaan ng friends mo.
+        </p>
+      )}
+    </div>
+  )
+}

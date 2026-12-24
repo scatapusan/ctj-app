@@ -1,4 +1,55 @@
-/** @type {import('next').NextConfig} */
-const nextConfig = {};
+const dev = process.env.NODE_ENV !== "production"
 
-export default nextConfig;
+/**
+ * What a page may load and who may frame it.
+ *
+ * Scripts allow 'unsafe-inline' because Next writes its own inline bootstrap;
+ * everything else is shut. Images allow any https address because 18 profile
+ * photos still point at the old Bubble app. The demo serves photos from
+ * localhost over plain http.
+ */
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  `img-src 'self' data: blob: https: http://127.0.0.1:*`,
+  "font-src 'self' data:",
+  `connect-src 'self'${dev ? " ws: http://localhost:*" : ""}`,
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ")
+
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  // Lets two servers run from one checkout (the demo beside your own `next dev`).
+  distDir: process.env.NEXT_DIST_DIR || ".next",
+  poweredByHeader: false,
+  // Nothing here uses next/image. Off, so its endpoint isn't there to attack.
+  images: { unoptimized: true },
+  // The share picture reads its fonts from disk. Without this they'd be left
+  // out of what gets deployed.
+  outputFileTracingIncludes: { "/og": ["./app/fonts/*.ttf"] },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: csp },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+      {
+        // Names, addresses, phone numbers: never in a shared or browser cache.
+        source: "/api/:path*",
+        headers: [{ key: "Cache-Control", value: "no-store, private" }],
+      },
+    ]
+  },
+}
+
+export default nextConfig

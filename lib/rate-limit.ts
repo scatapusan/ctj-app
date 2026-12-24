@@ -1,7 +1,6 @@
-// Best-effort, in-memory fixed-window rate limiter. NOTE: serverless instances
-// are ephemeral and not shared, so this is per-instance only — it blunts casual
-// hammering/enumeration but is NOT a hard guarantee. Batch 3 replaces this with
-// a durable, cross-instance store + proper PIN lockout.
+// In-memory fixed-window limiter. Serverless instances are ephemeral and not
+// shared, so on its own this is per-instance only. lib/throttle.ts wraps it with
+// a count kept in the database; use that for anything worth attacking.
 
 interface Bucket {
   count: number
@@ -31,6 +30,18 @@ export function rateLimit(key: string, limit: number, windowMs: number): { ok: b
     return { ok: false, retryAfter: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)) }
   }
   return { ok: true, retryAfter: 0 }
+}
+
+/** Whether a key is already over its limit, without counting this look. */
+export function isLimited(key: string, limit: number): { limited: boolean; retryAfter: number } {
+  const bucket = buckets.get(key)
+  const now = Date.now()
+  if (!bucket || now > bucket.resetAt || bucket.count < limit) return { limited: false, retryAfter: 0 }
+  return { limited: true, retryAfter: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)) }
+}
+
+export function forget(key: string): void {
+  buckets.delete(key)
 }
 
 /** Best-effort client IP from proxy headers (Vercel sets x-forwarded-for). */

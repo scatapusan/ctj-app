@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { requireRole } from "@/lib/admin-auth"
+import { requireFreshPin } from "@/lib/admin-auth"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { signPhoto, babyPhotoObjectPath } from "@/lib/photos"
 import { ageOnDate } from "@/lib/retreat-export"
@@ -18,7 +18,9 @@ import { categoryLabel, type RetreatCategory } from "@/lib/types"
 // deliberately by the ministry. That means every core-role login can read any
 // registrant's home address and phone number, and for minors their guardian's
 // number, one row at a time. Do not widen this further — there is no public
-// path to this data — and keep the no-store header below.
+// path to this data — and keep the no-store header below. It also needs a PIN
+// typed in the last twelve hours, so a leader's phone left unlocked on a table
+// doesn't open it.
 //
 // GET /api/admin/attendance/<attendance id> -> { record }
 //
@@ -26,20 +28,19 @@ import { categoryLabel, type RetreatCategory } from "@/lib/types"
 // minutes is long enough to render the screen without leaving a working link
 // behind in a browser history or a screenshot of the network tab.
 
-export async function GET(_request: Request, { params }: { params: { id: string } }) {
-  const guard = requireRole("admin", "core")
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const guard = await requireFreshPin("admin", "core")
   if (!guard.ok) return guard.response
 
-  const id = params.id
+  const { id } = await params
   if (!id) return NextResponse.json({ error: "Missing registration id." }, { status: 400 })
 
   const supabase = createRouteHandlerClient()
 
   const { data: row, error } = await supabase
     .from("attendance")
-    .select(
-      "id, member_id, event_id, status, checked_in_at, attended_at, category, is_core, baby_photo_url, guardian_name, guardian_contact",
-    )
+    // "*" so the registration's own birthday comes along once its column exists.
+    .select("*")
     .eq("id", id)
     .maybeSingle()
 
@@ -77,6 +78,8 @@ export async function GET(_request: Request, { params }: { params: { id: string 
   const ageOn =
     parsedEventDate && !isNaN(parsedEventDate.getTime()) ? parsedEventDate : new Date()
 
+  // The profile's birthday, or failing that the one given on the form.
+  const birthdate = ((member?.birthdate ?? row.birthdate) as string | null | undefined) ?? null
   const stored = (row.baby_photo_url as string | null) ?? null
   // Only a real bucket object is signed and rendered — see babyPhotoObjectPath.
   const photoPath = babyPhotoObjectPath(stored)
@@ -99,8 +102,8 @@ export async function GET(_request: Request, { params }: { params: { id: string 
     name: member ? `${member.first_name} ${member.last_name}`.trim() : "Unknown",
     nickname: member?.nickname ?? null,
     email: member?.email ?? null,
-    birthdate: member?.birthdate ?? null,
-    age: ageOnDate(member?.birthdate ?? null, ageOn),
+    birthdate,
+    age: ageOnDate(birthdate, ageOn),
     address: member?.address ?? null,
     contactNumber: member?.contact_number ?? null,
 

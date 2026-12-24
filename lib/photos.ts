@@ -15,8 +15,12 @@ export const PHOTO_URL_TTL_SECONDS = 600 // 10 minutes
  */
 export const PHOTO_EXPORT_TTL_SECONDS = 7 * 24 * 60 * 60 // 7 days
 
-export const MAX_PHOTO_BYTES = 5 * 1024 * 1024
-export const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]
+/**
+ * Vercel refuses request bodies over 4.5 MB before our code ever runs, so the
+ * old 5 MB limit was a promise it couldn't keep: photos in between failed with
+ * "check your connection".
+ */
+export const MAX_PHOTO_BYTES = 4 * 1024 * 1024
 
 /**
  * Stored photo values are bucket-relative object paths after the Batch 4
@@ -170,6 +174,59 @@ export function babyPhotoObjectPath(value: string | null | undefined): string | 
   return isUploadedPath(value) ? value : null
 }
 
+/** The bucket object behind any stored photo value, or null for a third-party URL. */
+function storedObjectPath(value: string | null | undefined): string | null {
+  const stored = toStoredPhotoValue(value)
+  return stored && isUploadedPath(stored) ? stored : null
+}
+
+/**
+ * Delete photos from the bucket. Best effort, called after the rows that point
+ * at them are gone: a storage hiccup must not bring back something an admin
+ * has already confirmed deleting.
+ *
+ * A photo that any other record still points at is kept. The retreat form is
+ * public and accepts any well-formed file name, so without this check someone
+ * could sign up with a name they'd seen, cancel, and take a member's profile
+ * photo with them.
+ */
+export async function removePhotos(supabase: SupabaseClient, values: (string | null | undefined)[]): Promise<void> {
+  const paths = [...new Set(values.map(storedObjectPath).filter((path): path is string => path !== null))]
+  for (let i = 0; i < paths.length; i += 100) {
+    const batch = paths.slice(i, i + 100)
+    try {
+      const [profiles, babies] = await Promise.all([
+        supabase.from("members").select("photo_url").in("photo_url", batch),
+        supabase.from("attendance").select("baby_photo_url").in("baby_photo_url", batch),
+      ])
+      if (profiles.error || babies.error) throw new Error((profiles.error ?? babies.error)!.message)
+      const inUse = new Set([
+        ...(profiles.data ?? []).map((row) => row.photo_url as string),
+        ...(babies.data ?? []).map((row) => row.baby_photo_url as string),
+      ])
+      const unused = batch.filter((path) => !inUse.has(path))
+      if (unused.length === 0) continue
+      const { error } = await supabase.storage.from(PHOTO_BUCKET).remove(unused)
+      if (error) console.error("photo delete error:", error.message)
+    } catch (err) {
+      console.error("photo delete failed:", err)
+    }
+  }
+}
+
+/**
+ * What the file really is, from its first bytes. The browser's claim about a
+ * file's type is only a claim, and leaders later open these from a zip.
+ */
+export function sniffPhotoType(bytes: Uint8Array): string | null {
+  const ascii = (from: number, to: number) => String.fromCharCode(...bytes.slice(from, to))
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg"
+  if (bytes[0] === 0x89 && ascii(1, 4) === "PNG") return "image/png"
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "image/webp"
+  if (ascii(4, 8) === "ftyp" && /^(heic|heix|hevc|hevx|heim|heis|mif1|msf1)$/.test(ascii(8, 12))) return "image/heic"
+  return null
+}
+
 /** Server-side filename generation — never trust a client-supplied name. */
 export function generatePhotoPath(kind: "profile" | "baby", contentType: string): string {
   const ext =
@@ -178,5 +235,5 @@ export function generatePhotoPath(kind: "profile" | "baby", contentType: string)
     : contentType === "image/heic" || contentType === "image/heif" ? "heic"
     : "jpg"
   const prefix = kind === "baby" ? "baby" : "photo"
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
+  return `${prefix}-${Date.now()}-${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}.${ext}`
 }

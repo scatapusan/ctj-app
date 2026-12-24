@@ -1,100 +1,35 @@
 import { NextResponse } from "next/server"
-import { google } from "googleapis"
-import { readSession } from "@/lib/admin-session"
+import { requireFreshPin } from "@/lib/admin-auth"
+import { createSpreadsheet, shareWith, spreadsheet } from "@/lib/google-api"
+import { ATTENDANCE_HEADERS, MEMBERS_HEADERS } from "@/lib/google-sheets"
 
-const SCOPES = [
-  "https://www.googleapis.com/auth/spreadsheets",
-  "https://www.googleapis.com/auth/drive",
-]
-
-const MEMBERS_HEADERS = [
-  "Full Name", "Nickname", "Email", "Birthdate", "Age", "Gender", "Occupation",
-  "Address", "Contact #", "Facebook Link", "Discipler / Mentor", "Disciple/s",
-  "Prospect Disciples", "Lifeline Leader/s", "Lifeline Co-Leaders",
-  "Lifeline Members", "Ministry", "Youth/YA Core", "REACH Seminar",
-  "Fresh Start", "Freedom Day", "Grand Day", "Baptized in Water",
-  "Father's Name", "Mother's Name", "Emergency Contact", "Emergency #",
-  "Date Joined CTJCC", "Spiritual Birthday",
-]
-
-const ATTENDANCE_HEADERS = ["Full Name", "Email", "Event", "Checked In At"]
-
-function getAuth() {
-  return new google.auth.GoogleAuth({
-    credentials: {
-      client_email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
-      private_key: process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n"),
-    },
-    scopes: SCOPES,
-  })
-}
-
+/**
+ * Make a new, empty Google Sheet for the app to copy into. Admin, with a recent
+ * PIN. Only needed once, or when the old sheet has been lost.
+ */
 export async function POST() {
-  // Creating + sharing spreadsheets under the service account is admin-only.
-  const session = readSession()
-  if (!session || session.role !== "admin") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
-  }
+  const guard = await requireFreshPin("admin")
+  if (!guard.ok) return guard.response
 
   try {
-    const auth = getAuth()
-    const sheets = google.sheets({ version: "v4", auth })
-    const drive = google.drive({ version: "v3", auth })
-
-    // 1. Create a new spreadsheet with Members and Attendance tabs
-    const newSheet = await sheets.spreadsheets.create({
-      requestBody: {
-        properties: {
-          title: "CTJCC Marikina - Youth & YA (App Sync)",
-        },
-        sheets: [
-          { properties: { title: "Members" } },
-          { properties: { title: "Attendance" } },
-        ],
-      },
-    })
-
-    const newSheetId = newSheet.data.spreadsheetId!
-
-    // 2. Write headers to both tabs
+    const id = await createSpreadsheet("CTJCC Marikina - Youth & YA (App Sync)", ["Members", "Attendance"])
     await Promise.all([
-      sheets.spreadsheets.values.update({
-        spreadsheetId: newSheetId,
-        range: "'Members'!A1",
-        valueInputOption: "RAW",
-        requestBody: { values: [MEMBERS_HEADERS] },
-      }),
-      sheets.spreadsheets.values.update({
-        spreadsheetId: newSheetId,
-        range: "'Attendance'!A1",
-        valueInputOption: "RAW",
-        requestBody: { values: [ATTENDANCE_HEADERS] },
-      }),
+      spreadsheet(id).write("'Members'!A1", [MEMBERS_HEADERS]),
+      spreadsheet(id).write("'Attendance'!A1", [ATTENDANCE_HEADERS]),
     ])
-
-    // 3. Optionally share with the configured owner so they can see it in their Drive.
-    //    Set GOOGLE_SHEET_OWNER_EMAIL to enable; no personal email is hardcoded.
-    const ownerEmail = process.env.GOOGLE_SHEET_OWNER_EMAIL
-    if (ownerEmail) {
-      await drive.permissions.create({
-        fileId: newSheetId,
-        requestBody: {
-          type: "user",
-          role: "writer",
-          emailAddress: ownerEmail,
-        },
-      })
-    }
+    // A sheet made by the service account belongs to it. Without this nobody
+    // else can open it.
+    const owner = process.env.GOOGLE_SHEET_OWNER_EMAIL
+    if (owner) await shareWith(id, owner)
 
     return NextResponse.json({
       ok: true,
-      newSheetId,
-      url: `https://docs.google.com/spreadsheets/d/${newSheetId}/edit`,
-      message: "New sheet created with headers. Update GOOGLE_SHEET_ID in .env.local, then run Bubble import.",
+      newSheetId: id,
+      url: `https://docs.google.com/spreadsheets/d/${id}/edit`,
+      message: "New sheet created. Set GOOGLE_SHEET_ID to this id, then copy everything to it from Admin tools.",
     })
-  } catch (err: unknown) {
-    // Log full diagnostics server-side only; never leak config/secrets to the client.
-    console.error("Sheet init error:", err)
-    return NextResponse.json({ error: "Failed to create sheet" }, { status: 500 })
+  } catch (error) {
+    console.error("sheet create error:", error)
+    return NextResponse.json({ error: "Couldn't create the sheet. Check the Google settings on the server." }, { status: 502 })
   }
 }

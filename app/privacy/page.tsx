@@ -1,172 +1,306 @@
-import Link from "next/link"
-import { ArrowLeft, Shield } from "lucide-react"
+import type { Metadata } from "next"
+import { PublicShell } from "@/components/public/shell"
 
-export const metadata = {
-  title: "Privacy Policy — CTJCC Marikina",
+export const metadata: Metadata = {
+  title: "Privacy policy",
+  description: "What the CTJCC Marikina youth app keeps about you, who can see it, and how to have it changed or deleted.",
 }
 
-export default function PrivacyPolicyPage() {
-  return (
-    <div className="min-h-screen bg-background relative">
-      <div className="relative max-w-2xl mx-auto px-4 py-8 space-y-8">
-        {/* Header */}
-        <div className="space-y-4">
-          <Link
-            href="/"
-            className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <ArrowLeft className="size-4 mr-1" />
-            Back to Home
-          </Link>
+const EMAIL = "samcataps@gmail.com"
 
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-secondary border-2 border-foreground p-3">
-              <Shield className="size-6 text-accent" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold gradient-text">Privacy Policy</h1>
-              <p className="text-sm text-muted-foreground">
-                Come To Jesus Community Church of Marikina (CTJCC Marikina)
-              </p>
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground">Last updated: April 2, 2026</p>
-        </div>
+const Contact = () => (
+  <a href={`mailto:${EMAIL}`} className="link whitespace-nowrap">
+    {EMAIL}
+  </a>
+)
 
-        {/* Content */}
-        <div className="glass rounded-2xl p-6 sm:p-8 space-y-6 text-sm text-foreground/80 leading-relaxed">
-          <Section title="1. Who We Are">
-            <p>
-              This app is operated by <strong className="text-foreground">Come To Jesus Community Church of Marikina</strong> (CTJCC Marikina),
-              a local church community. We use this app to manage attendance tracking,
-              member care, and discipleship records for our Youth, Young Adults, and church community.
-            </p>
-          </Section>
-
-          <Section title="2. What Data We Collect">
-            <p>When you register or check in, we may collect:</p>
-            <ul className="list-disc list-inside space-y-1 ml-2 mt-2">
-              <li><strong className="text-foreground">Personal info:</strong> name, nickname, email, birthdate, gender, contact number, address, occupation</li>
-              <li><strong className="text-foreground">Family info:</strong> parents&apos; names (for youth/emergency purposes)</li>
-              <li><strong className="text-foreground">Emergency contact:</strong> contact person name and number</li>
-              <li><strong className="text-foreground">Church info:</strong> discipleship records, ministry involvements, lifeline group, seminar completions, baptism status</li>
-              <li><strong className="text-foreground">Photo:</strong> optional profile photo</li>
-              <li><strong className="text-foreground">Attendance records:</strong> event name and check-in timestamp</li>
-            </ul>
-            <p className="mt-2">
-              For <strong className="text-foreground">guests</strong>, we only collect: first name, last name, and contact number (optional).
-            </p>
-          </Section>
-
-          <Section title="3. Why We Collect It">
-            <p>We use your data for:</p>
-            <ul className="list-disc list-inside space-y-1 ml-2 mt-2">
-              <li>Tracking attendance at church events and services</li>
-              <li>Member care, follow-up, and discipleship</li>
-              <li>Emergency contact in case of incidents during events</li>
-              <li>Church record-keeping and reporting</li>
-              <li>Communicating about church activities</li>
-            </ul>
-            <p className="mt-2">
-              We collect your data based on your <strong className="text-foreground">consent</strong>,
-              which you provide when you register or check in through this app.
-            </p>
-          </Section>
-
-          <Section title="4. Who Has Access">
-            <p>Your data is accessible to:</p>
-            <ul className="list-disc list-inside space-y-1 ml-2 mt-2">
-              <li><strong className="text-foreground">Church administrators</strong> (superadmin) — full access for member care and church management</li>
-              <li><strong className="text-foreground">Core leaders</strong> — can view member details, manage events, and assign groups</li>
-            </ul>
-            <p className="mt-2">
-              Your data is stored in <strong className="text-foreground">Supabase</strong> (our database provider)
-              and may be synced to <strong className="text-foreground">Google Sheets</strong> for church record-keeping by authorized administrators.
-              These are trusted cloud services with their own security and privacy practices.
-            </p>
-          </Section>
-
-          <Section title="5. Data Storage & Security">
-            <ul className="list-disc list-inside space-y-1 ml-2">
-              <li>All data is transmitted over HTTPS (encrypted in transit)</li>
-              <li>Data is stored in Supabase&apos;s managed PostgreSQL database with row-level security</li>
-              <li>Profile photos are stored in secure cloud storage</li>
-              <li>Your 4-digit security PIN protects your profile from unauthorized edits</li>
-              <li>Admin access is protected by email/password authentication</li>
-            </ul>
-          </Section>
-
-          <Section title="6. Data Retention">
-            <ul className="list-disc list-inside space-y-1 ml-2">
-              <li><strong className="text-foreground">Members:</strong> Your data is kept for the duration of your involvement with the church. You may request deletion at any time.</li>
-              <li><strong className="text-foreground">Guests:</strong> Guest records are kept for church record-keeping purposes. You may request deletion by contacting the church admin.</li>
-              <li><strong className="text-foreground">Attendance records:</strong> Kept as part of church historical records.</li>
-            </ul>
-          </Section>
-
-          <Section title="7. Your Rights">
-            <p>
-              Under the <strong className="text-foreground">Data Privacy Act of 2012</strong> (Republic Act No. 10173)
-              and its Implementing Rules and Regulations, you have the right to:
-            </p>
-            <ul className="list-disc list-inside space-y-1 ml-2 mt-2">
-              <li><strong className="text-foreground">Access</strong> — request a copy of your personal data</li>
-              <li><strong className="text-foreground">Correction</strong> — update or correct inaccurate information (via the app&apos;s Edit Profile feature)</li>
-              <li><strong className="text-foreground">Erasure</strong> — request deletion of your personal data</li>
-              <li><strong className="text-foreground">Object</strong> — object to the processing of your data</li>
-            </ul>
-            <p className="mt-2">
-              To exercise any of these rights, contact the church admin through the details below.
-            </p>
-          </Section>
-
-          <Section title="8. Cookies">
-            <p>
-              This app uses <strong className="text-foreground">functional cookies only</strong> for authentication (keeping you logged in).
-              We do not use tracking cookies, analytics, or advertising cookies.
-            </p>
-          </Section>
-
-          <Section title="9. Children&apos;s Privacy">
-            <p>
-              If you are under 18 years old, we encourage you to register with the knowledge and consent of your parent or guardian.
-              Church leaders and parents/guardians may request access to or deletion of a minor&apos;s data.
-            </p>
-          </Section>
-
-          <Section title="10. Contact Us">
-            <p>
-              For any privacy-related concerns or to exercise your data rights, contact:
-            </p>
-            <div className="mt-2 p-4 rounded-lg bg-card border border-border/30">
-              <p className="font-medium text-foreground">CTJCC Marikina Church Admin</p>
-              <p className="text-muted-foreground">Email: samcataps@gmail.com</p>
-            </div>
-          </Section>
-
-          <Section title="11. Changes to This Policy">
-            <p>
-              We may update this privacy policy from time to time. Any changes will be reflected on this page
-              with an updated &quot;Last updated&quot; date. Continued use of the app after changes constitutes acceptance
-              of the updated policy.
-            </p>
-          </Section>
-        </div>
-
-        {/* Footer */}
-        <p className="text-center text-xs text-muted-foreground">
-          Come To Jesus Community Church of Marikina
+const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
+  {
+    id: "who",
+    title: "Who runs this app",
+    body: (
+      <p>
+        Come To Jesus Community Church of Marikina (CTJCC Marikina), for its Youth and Young Adults ministry. Church volunteers use it to know
+        who came to our events and to look after the people who did. We ask for your consent the first time you check in, and when you sign up
+        for a retreat.
+      </p>
+    ),
+  },
+  {
+    id: "what",
+    title: "What we ask for",
+    body: (
+      <>
+        <h3>When you check in for the first time</h3>
+        <p>
+          Your first and last name, nickname, birthday, cellphone number, email and who invited you. If you&apos;re under 18, also a parent or
+          guardian&apos;s name and number, to call in an emergency. The form marks what you can leave out. After that we record each event you
+          come to, and the time you came in.
         </p>
-      </div>
-    </div>
-  )
-}
+        <p>
+          If you tap &ldquo;Pupunta ako&rdquo; for an event, leaders see that you plan to come. If you can&apos;t make it after all, that
+          isn&apos;t shown on your profile or in the event&apos;s records.
+        </p>
+        <h3>When you sign up for a retreat</h3>
+        <p>
+          Your birthday and whether you&apos;re joining as Youth, YA / Singles or Core. If you&apos;re new, also your name, email and cellphone
+          number, and your address if you want to give it. If you&apos;re under 18 on the day, a parent or guardian&apos;s name and number.
+        </p>
+        <p>
+          YA / Singles also send a baby or childhood photo. It&apos;s for a guessing game, so other people at the retreat will see it. Core
+          leaders can send one too if they want to play. Pick one you&apos;re happy for others to see.
+        </p>
+        <h3>On your own page, &ldquo;Ang lakad ko&rdquo;</h3>
+        <p>
+          Only your name is required there. You can add a photo, gender, occupation, address, Facebook, your parents&apos; names, an emergency
+          contact, and your discipler, lifeline group and ministry. You&apos;ll also see the seminars and baptism that leaders have recorded for
+          you.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "why",
+    title: "What we use it for",
+    body: (
+      <ul>
+        <li>To know who is at an event, and who to call if something happens.</li>
+        <li>
+          To say hello. Leaders see who was new, whose birthday is coming up and who we haven&apos;t seen for a while, and note who has
+          reached out to them.
+        </li>
+        <li>To plan retreats, seminars and lifeline groups.</li>
+        <li>
+          Your birthday also decides two things: whether you&apos;re in Youth (12 to 22) or Young Adults (23 and up), and whether you&apos;re a
+          minor. If we don&apos;t have your birthday, we treat you as a minor when contacting you.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: "see",
+    title: "Who can see it",
+    body: (
+      <>
+        <p>
+          <strong>All our core leaders and admins</strong>, not only your own leader. Once signed in, they can see names, photos, who is
+          Youth or YA, birthdays that are coming up, seminars, and who came to which event. To open someone&apos;s profile, phone numbers,
+          address or retreat answers, or to download a list of them, they need to have typed their PIN within the last 12 hours.
+        </p>
+        <p>
+          <strong>Admins</strong> can also give or remove leader access, reset PINs and delete records.
+        </p>
+        <p>
+          <strong>You</strong>, with your own PIN.
+        </p>
+        <p>
+          <strong>Someone who types your email or cellphone number</strong> to check in sees only your first name, the first letter of your
+          last name, and whether you&apos;re signed up or checked in for that event (for a retreat, also as Youth, YA or Core). Never your photo,
+          address or phone number.
+        </p>
+        <p>We don&apos;t sell your details or give them to advertisers.</p>
+      </>
+    ),
+  },
+  {
+    id: "minors",
+    title: "If you're under 18",
+    body: (
+      <>
+        <p>
+          Ask your parent or guardian first. When you sign up, the form asks you to confirm that they know and agree. We can&apos;t check that
+          through the app, so parents, please message us if something here is news to you.
+        </p>
+        <p>
+          When a leader uses the app to message someone under 18, it gives them the parent or guardian&apos;s number, not the young
+          person&apos;s. If we don&apos;t have one, it tells the leader to ask in person. If you gave us your own number, leaders can still see it
+          on your profile.
+        </p>
+        <p>
+          Parents and guardians can ask to see what we have about their child, correct it, or have it deleted. Email <Contact />.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "where",
+    title: "Where it's kept",
+    body: (
+      <>
+        <ul>
+          <li>
+            <strong>Supabase</strong> holds our database and photos.
+          </li>
+          <li>
+            <strong>Google Sheets</strong> holds a copy for church records: your profile details, including your parents and
+            emergency contact, and the events you came to. It doesn&apos;t include PINs, photos, or what you answered for a retreat.
+          </li>
+          <li>
+            <strong>Vercel</strong> runs the app, so what you send passes through it.
+          </li>
+        </ul>
+        <p>These companies have their own privacy policies.</p>
+        <p>
+          Leaders can also download an event&apos;s list, and a retreat&apos;s childhood photos, to prepare for it. Once a file is downloaded, the app
+          can&apos;t control or delete that copy.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "photos",
+    title: "Photos",
+    body: (
+      <ul>
+        <li>They&apos;re in private storage. There is no public page or link for them.</li>
+        <li>
+          When a leader opens one, the app makes a link that stops working after 10 minutes. Links inside a downloaded retreat list work for 7
+          days.
+        </li>
+        <li>
+          Your phone makes the photo smaller before sending it, which also removes hidden details like where it was taken. If your phone
+          can&apos;t do that, the photo is sent as it is.
+        </li>
+        <li>Replace or remove your profile photo, and the old one is deleted from our storage.</li>
+        <li>Admins can delete all of a retreat&apos;s childhood photos once the game is over. You can ask us to delete yours any time.</li>
+      </ul>
+    ),
+  },
+  {
+    id: "cookies",
+    title: "Cookies, and what stays on your phone",
+    body: (
+      <>
+        <ul>
+          <li>
+            <strong>For leaders:</strong> one cookie keeps them signed in.
+          </li>
+          <li>
+            <strong>For everyone else:</strong> one cookie remembers you on this phone, so you can check in with one tap next time. It&apos;s only
+            there if you said yes. It can&apos;t open your profile. To undo it, tap &ldquo;Kalimutan ako sa phone na &apos;to&rdquo; on the
+            check-in page, or clear your browser&apos;s cookies.
+          </li>
+          <li>
+            <strong>Half-finished forms:</strong> what you typed stays in that browser tab, so you don&apos;t lose it on a weak signal. It goes
+            when you send the form or close the tab.
+          </li>
+        </ul>
+        <p>Nothing here is for ads, and we don&apos;t use tracking or analytics.</p>
+      </>
+    ),
+  },
+  {
+    id: "safe",
+    title: "How we protect it",
+    body: (
+      <ul>
+        <li>Your page opens only with your PIN. Too many wrong tries and it stops accepting any for a while.</li>
+        <li>Your page locks itself if it&apos;s left alone for a while. The old starter PIN, 1234, no longer opens anything.</li>
+        <li>When someone stops being a leader, their access ends right away.</li>
+        <li>
+          The app logs when a leader downloads an event&apos;s list or photos, refreshes the whole Google Sheet, changes who has access, or deletes a
+          person, an event or a sign-up. Admins can read that log.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: "delete",
+    title: "How long we keep it, and how to have it deleted",
+    body: (
+      <>
+        <p>We keep your details until you ask us to delete them, or until the ministry no longer needs them. Nothing is deleted on a timer.</p>
+        <p>
+          To have everything deleted, email <Contact />. An admin will delete your profile, attendance, retreat answers and photos from the
+          app. The Google Sheet and any list a leader has downloaded are separate copies that the app doesn&apos;t clear by itself, so tell us
+          to take you out of those too.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "rights",
+    title: "Your rights",
+    body: (
+      <>
+        <p>Under the Data Privacy Act of 2012 (Republic Act No. 10173), you can:</p>
+        <ul>
+          <li>know what we have about you and how we use it, and get a copy;</li>
+          <li>have mistakes corrected, or fix most of them yourself on your own page;</li>
+          <li>object, or take back your consent at any time;</li>
+          <li>have your details blocked or deleted;</li>
+          <li>
+            complain to the National Privacy Commission at{" "}
+            <a href="https://privacy.gov.ph" className="link">
+              privacy.gov.ph
+            </a>
+            , and claim damages if misuse of your details harmed you.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: "contact",
+    title: "Contact us",
+    body: (
+      <>
+        <p>
+          For any question or request about your details, or your child&apos;s:
+          <br />
+          <strong>CTJCC Marikina Church Admin</strong>
+          <br />
+          <Contact />
+        </p>
+        <p>If we change what we collect or who can see it, we&apos;ll update this page and the date at the top.</p>
+      </>
+    ),
+  },
+]
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+export default function PrivacyPage() {
   return (
-    <div className="space-y-2">
-      <h2 className="text-base font-semibold text-accent/80">{title}</h2>
-      {children}
-    </div>
+    <PublicShell wide>
+      <h1 className="title-xl pt-3">Privacy policy</h1>
+      <p className="mt-2 text-[15px] text-muted-foreground">Last updated: December 25, 2026</p>
+
+      <div className="mt-6 lg:grid lg:grid-cols-[15rem_minmax(0,40rem)] lg:gap-16">
+        <nav aria-label="On this page" className="hidden lg:block">
+          <ul className="sticky top-8 space-y-0.5 text-[15px] font-bold">
+            {SECTIONS.map(({ id, title }) => (
+              <li key={id}>
+                <a href={`#${id}`} className="block py-1.5 leading-snug underline-offset-4 hover:underline">
+                  {title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <div>
+          <section className="panel bg-secondary px-5 pb-5 pt-4">
+            <h2 className="title-lg">The short version</h2>
+            <ul className="mt-3 list-disc space-y-2 pl-5 text-[17px] leading-snug [text-wrap:pretty] marker:text-foreground">
+              <li>We keep your name, birthday, how to reach you, and which events you came to.</li>
+              <li>All our core leaders and admins can see it. The public can&apos;t.</li>
+              <li>If you&apos;re under 18, the app points leaders to your parent or guardian, not to you.</li>
+              <li>We don&apos;t sell it, and there are no ads or tracking.</li>
+              <li>
+                You can ask us to show, fix or delete everything. Email <Contact />.
+              </li>
+            </ul>
+          </section>
+
+          {SECTIONS.map(({ id, title, body }) => (
+            <section key={id} id={id} className="scroll-mt-6 pt-9">
+              <h2 className="title-lg">{title}</h2>
+              <div className="mt-2 space-y-3 text-[17px] leading-relaxed [text-wrap:pretty] [&_h3]:pt-2 [&_h3]:font-extrabold [&_strong]:font-extrabold [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
+                {body}
+              </div>
+            </section>
+          ))}
+        </div>
+      </div>
+    </PublicShell>
   )
 }

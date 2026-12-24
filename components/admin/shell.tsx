@@ -1,0 +1,263 @@
+"use client"
+
+import { useState } from "react"
+import Link from "next/link"
+import { usePathname, useRouter } from "next/navigation"
+import {
+  CalendarDays,
+  ClipboardList,
+  DoorOpen,
+  Dices,
+  HandHeart,
+  House,
+  KeyRound,
+  LogOut,
+  MonitorPlay,
+  MoreHorizontal,
+  SquareArrowOutUpRight,
+  UsersRound,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react"
+import { ChangePinSheet } from "@/components/admin/change-pin-sheet"
+import { useConsole } from "@/components/admin/console"
+import { Mark } from "@/components/brand/mark"
+import { Sheet } from "@/components/ui/sheet"
+import { api, messageOf } from "@/lib/api-client"
+import { toast } from "@/lib/toast"
+import { cn } from "@/lib/utils"
+
+interface Destination {
+  href: string
+  label: string
+  icon: LucideIcon
+}
+
+/** The four a leader needs on the day, always under the thumb. */
+const MAIN: Destination[] = [
+  { href: "/admin", label: "Home", icon: House },
+  { href: "/admin/checkin", label: "Door", icon: DoorOpen },
+  { href: "/admin/members", label: "People", icon: UsersRound },
+  { href: "/admin/events", label: "Events", icon: CalendarDays },
+]
+const MORE: Destination[] = [
+  { href: "/admin/follow-up", label: "Kumustahin", icon: HandHeart },
+  { href: "/admin/attendance", label: "Records", icon: ClipboardList },
+  { href: "/admin/games", label: "Groups and draws", icon: Dices },
+  { href: "/admin/live", label: "Big screen", icon: MonitorPlay },
+]
+const ADMIN_ONLY: Destination = { href: "/admin/tools", label: "Admin tools", icon: Wrench }
+
+export function ConsoleShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname()
+  const router = useRouter()
+  const { isAdmin, email } = useConsole()
+  const [moreOpen, setMoreOpen] = useState(false)
+  const [changingPin, setChangingPin] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+
+  const more = isAdmin ? [...MORE, ADMIN_ONLY] : MORE
+  const isHere = ({ href }: Destination) => (href === "/admin" ? pathname === href : pathname.startsWith(href))
+  // Door mode is a full screen of its own on a phone: every pixel is a name.
+  const atTheDoor = pathname.startsWith("/admin/checkin")
+
+  async function signOut() {
+    if (leaving) return
+    setLeaving(true)
+    try {
+      await api("/api/admin/logout", { method: "POST" })
+      router.replace("/admin/login")
+      router.refresh()
+    } catch (error) {
+      // Someone may be about to hand this phone back. Don't let them think it worked.
+      toast.error("You're still signed in", { description: messageOf(error) })
+      setLeaving(false)
+    }
+  }
+
+  const sideLink = (item: Destination) => {
+    const { href, label, icon: Icon } = item
+    const here = isHere(item)
+    return (
+      <li key={href}>
+        <Link
+          href={href}
+          aria-current={here ? "page" : undefined}
+          className={cn(
+            "flex min-h-12 items-center gap-3 rounded-lg px-3.5 font-extrabold",
+            here ? "bg-primary text-foreground" : "text-on-ink hover:bg-ink-line hover:text-background",
+          )}
+        >
+          <Icon className="size-5" strokeWidth={2.5} aria-hidden="true" />
+          {label}
+        </Link>
+      </li>
+    )
+  }
+  const quietAction =
+    "flex min-h-11 w-full items-center gap-3 rounded-lg px-3.5 text-[15px] font-bold text-on-ink hover:bg-ink-line hover:text-background"
+
+  return (
+    <div className="min-h-dvh lg:pl-60 print:pl-0">
+      <a
+        href="#content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-3 focus:font-extrabold"
+      >
+        Skip to content
+      </a>
+
+      <aside className="on-ink fixed inset-y-0 left-0 hidden w-60 flex-col overflow-y-auto bg-foreground px-4 py-5 text-background lg:flex print:hidden">
+        <Link href="/admin" className="mb-6 flex items-center gap-3 rounded-lg px-1">
+          <Mark />
+          <span className="font-extrabold leading-tight">
+            CTJCC Marikina
+            <span className="block text-[13px] font-semibold text-on-ink">{isAdmin ? "Admin" : "Core leader"}</span>
+          </span>
+        </Link>
+        <nav aria-label="Leader console">
+          <ul className="space-y-1">{MAIN.map(sideLink)}</ul>
+          <ul className="mt-4 space-y-1 border-t-2 border-ink-line pt-4">{more.map(sideLink)}</ul>
+        </nav>
+        <div className="mt-auto space-y-0.5 border-t-2 border-ink-line pt-4">
+          <button type="button" onClick={() => setChangingPin(true)} className={quietAction}>
+            <KeyRound className="size-[18px]" strokeWidth={2.5} aria-hidden="true" />
+            Change my PIN
+          </button>
+          <Link href="/" className={quietAction}>
+            <SquareArrowOutUpRight className="size-[18px]" strokeWidth={2.5} aria-hidden="true" />
+            Public site
+          </Link>
+          <button type="button" onClick={signOut} aria-busy={leaving} className={quietAction}>
+            <LogOut className="size-[18px]" strokeWidth={2.5} aria-hidden="true" />
+            {leaving ? "Signing out" : "Sign out"}
+          </button>
+        </div>
+      </aside>
+
+      <main id="content" tabIndex={-1} className={cn("outline-none", atTheDoor ? "pb-24 lg:pb-10" : "mx-auto max-w-5xl px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8 print:max-w-none print:p-0")}>
+        {children}
+      </main>
+
+      <nav
+        aria-label="Leader console"
+        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t-2 border-foreground bg-background lg:hidden print:hidden"
+      >
+        <ul className="mx-auto grid max-w-lg grid-cols-5">
+          {MAIN.map((item) => {
+            const here = isHere(item)
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  aria-current={here ? "page" : undefined}
+                  className="flex min-h-[60px] flex-col items-center justify-center gap-1 text-xs font-extrabold"
+                >
+                  <span className={cn("rounded-full px-3.5 py-0.5", here && "bg-primary")}>
+                    <item.icon className="size-[22px]" strokeWidth={2.4} aria-hidden="true" />
+                  </span>
+                  {item.label}
+                </Link>
+              </li>
+            )
+          })}
+          <li>
+            <button
+              type="button"
+              onClick={() => setMoreOpen(true)}
+              aria-haspopup="dialog"
+              className="flex min-h-[60px] w-full flex-col items-center justify-center gap-1 text-xs font-extrabold"
+            >
+              <span className={cn("rounded-full px-3.5 py-0.5", more.some(isHere) && "bg-primary")}>
+                <MoreHorizontal className="size-[22px]" strokeWidth={2.4} aria-hidden="true" />
+              </span>
+              More
+            </button>
+          </li>
+        </ul>
+      </nav>
+
+      <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="More" description={email} size="sm">
+        <ul className="-mx-2">
+          {more.map((item) => (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                onClick={() => setMoreOpen(false)}
+                aria-current={isHere(item) ? "page" : undefined}
+                className={cn(
+                  "flex min-h-14 items-center gap-3.5 rounded-xl px-3 text-lg font-extrabold",
+                  isHere(item) ? "bg-primary" : "hover:bg-muted",
+                )}
+              >
+                <item.icon className="size-6" strokeWidth={2.4} aria-hidden="true" />
+                {item.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="-mx-2 mt-2 border-t-2 border-foreground pt-2">
+          <button
+            type="button"
+            onClick={() => {
+              setMoreOpen(false)
+              setChangingPin(true)
+            }}
+            className="flex min-h-12 w-full items-center gap-3.5 rounded-xl px-3 font-bold hover:bg-muted"
+          >
+            <KeyRound className="size-5" strokeWidth={2.4} aria-hidden="true" />
+            Change my PIN
+          </button>
+          <Link href="/" className="flex min-h-12 items-center gap-3.5 rounded-xl px-3 font-bold hover:bg-muted">
+            <SquareArrowOutUpRight className="size-5" strokeWidth={2.4} aria-hidden="true" />
+            Public site
+          </Link>
+          <button
+            type="button"
+            onClick={signOut}
+            aria-busy={leaving}
+            className="flex min-h-12 w-full items-center gap-3.5 rounded-xl px-3 font-bold hover:bg-muted"
+          >
+            <LogOut className="size-5" strokeWidth={2.4} aria-hidden="true" />
+            {leaving ? "Signing out" : "Sign out"}
+          </button>
+        </div>
+      </Sheet>
+
+      <ChangePinSheet open={changingPin} onClose={() => setChangingPin(false)} />
+    </div>
+  )
+}
+
+/** Up one level, to the list a page was opened from. */
+export function BackLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href} className="-ml-1 mb-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-[15px] font-bold text-muted-foreground hover:text-foreground">
+      <svg viewBox="0 0 16 16" className="size-4 shrink-0" aria-hidden="true">
+        <path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {label}
+    </Link>
+  )
+}
+
+/** The top of every console page: what it is, and its one main action. */
+export function PageHeader({
+  title,
+  back,
+  children,
+}: {
+  title: React.ReactNode
+  /** Where Back goes, for pages opened from a list. */
+  back?: { href: string; label: string }
+  children?: React.ReactNode
+}) {
+  return (
+    <header className="mb-5 print:hidden">
+      {back && <BackLink {...back} />}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="title-xl min-w-0">{title}</h1>
+        {children && <div className="flex flex-wrap items-center gap-2.5">{children}</div>}
+      </div>
+    </header>
+  )
+}

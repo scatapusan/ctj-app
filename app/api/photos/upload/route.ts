@@ -4,8 +4,8 @@ import { rateLimit, getClientIp } from "@/lib/rate-limit"
 import {
   PHOTO_BUCKET,
   MAX_PHOTO_BYTES,
-  ALLOWED_PHOTO_TYPES,
   generatePhotoPath,
+  sniffPhotoType,
 } from "@/lib/photos"
 
 // Public photo upload. The browser no longer writes to storage directly — the
@@ -17,11 +17,13 @@ import {
 // caller never receives a URL; reads go through short-lived signed URLs issued
 // to signed-in staff (or to the member themselves via /api/attend/lookup).
 //
-// Guards: IP rate limit, MIME allow-list, size cap, server-generated filename.
+// Guards: IP rate limit, a look at the file's first bytes, size cap,
+// server-generated filename. Phones shrink the picture before sending it
+// (lib/shrink-photo.ts); the cap is for everything else.
 
 export async function POST(request: Request) {
   const ip = getClientIp(request)
-  const rl = rateLimit(`photo-upload:${ip}`, 12, 60_000)
+  const rl = rateLimit(`photo-upload:${ip}`, 40, 60_000)
   if (!rl.ok) {
     return NextResponse.json(
       { error: "Too many uploads. Please wait a moment." },
@@ -43,15 +45,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "No file received." }, { status: 400 })
   }
 
-  const contentType = (file.type || "").toLowerCase()
-  if (!ALLOWED_PHOTO_TYPES.includes(contentType)) {
-    return NextResponse.json({ error: "Please upload a photo (JPG, PNG, or WEBP)." }, { status: 400 })
-  }
   if (file.size <= 0) {
     return NextResponse.json({ error: "That file looks empty." }, { status: 400 })
   }
   if (file.size > MAX_PHOTO_BYTES) {
-    return NextResponse.json({ error: "Photo must be under 5MB." }, { status: 413 })
+    return NextResponse.json({ error: "That photo is too big. Try a smaller one." }, { status: 413 })
+  }
+
+  // Go by what the file is, not by what the browser says it is.
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const contentType = sniffPhotoType(bytes)
+  if (!contentType) {
+    return NextResponse.json({ error: "Please pick a photo (JPG, PNG or WEBP)." }, { status: 400 })
   }
 
   const path = generatePhotoPath(kind, contentType)
@@ -59,7 +64,7 @@ export async function POST(request: Request) {
 
   const { error } = await supabase.storage
     .from(PHOTO_BUCKET)
-    .upload(path, file, { contentType, upsert: false })
+    .upload(path, bytes, { contentType, upsert: false })
 
   if (error) {
     console.error("photo upload error:", error.message)

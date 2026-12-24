@@ -1,0 +1,114 @@
+import { readdirSync } from "node:fs"
+import { join, relative } from "node:path"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+vi.mock("next/headers", async () => {
+  const { jar } = await import("./app")
+  return { cookies: async () => jar }
+})
+
+import { clearCookies, request, startApp } from "./app"
+import { __resetRateLimit } from "@/lib/rate-limit"
+import { POST as login } from "@/app/api/admin/login/route"
+
+startApp()
+
+/**
+ * Every leader route, found by looking, so a new one can't be forgotten.
+ */
+const ROOT = join(process.cwd(), "app", "api")
+const routes = ["admin", "sheets"].flatMap((area) =>
+  readdirSync(join(ROOT, area), { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith("route.ts"))
+    .map((file) => relative(ROOT, join(ROOT, area, file))),
+)
+/** Open to the signed-out by design. */
+const PUBLIC = new Set(["admin/login/route.ts", "admin/logout/route.ts", "admin/me/route.ts"])
+/** For admins only. A core leader must be refused. */
+const ADMIN_ONLY = [
+  "POST admin/invite/route.ts",
+  "POST sheets/export/route.ts",
+  "POST sheets/init/route.ts",
+  "DELETE admin/members/[id]/route.ts",
+  "DELETE admin/events/[id]/route.ts",
+  "DELETE admin/attendance/route.ts",
+  "DELETE admin/attendance/photos/route.ts",
+  "GET admin/repairs/route.ts",
+  "GET admin/log/route.ts",
+  "POST admin/repairs/route.ts",
+]
+/** Names and nothing else, so no PIN is asked. Everything not listed here must want a recent one. */
+const NAMES_ONLY = new Set([
+  "GET admin/checkin/route.ts",
+  "POST admin/checkin/route.ts",
+  "DELETE admin/checkin/route.ts",
+  "POST admin/checkin/new/route.ts",
+  "GET admin/events/route.ts",
+  "POST admin/events/route.ts",
+  "PATCH admin/events/[id]/route.ts",
+  "POST admin/events/[id]/door/route.ts",
+  "DELETE admin/events/[id]/door/route.ts",
+  "GET admin/events/[id]/recap/route.ts",
+  "GET admin/home/route.ts",
+  "GET admin/members/route.ts",
+  "GET admin/follow-ups/route.ts",
+  "POST admin/follow-ups/route.ts",
+  "POST admin/confirm-pin/route.ts",
+])
+
+type Handler = (request: Request, context: { params: Promise<{ id: string }> }) => Promise<Response>
+const ID = "00000000-0000-4000-8000-000000000001"
+
+async function handlers() {
+  const found: { name: string; call: () => Promise<Response> }[] = []
+  for (const file of routes) {
+    if (PUBLIC.has(file)) continue
+    const mod = (await import(join(ROOT, file))) as Record<string, Handler>
+    for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"]) {
+      if (typeof mod[method] !== "function") continue
+      const url = `/?eventId=${ID}&id=${ID}&memberId=${ID}&attendanceId=${ID}`
+      found.push({
+        name: `${method} ${file}`,
+        call: () => mod[method](request(method, method === "GET" ? undefined : {}, { url }), { params: Promise.resolve({ id: ID }) }),
+      })
+    }
+  }
+  return found
+}
+
+beforeEach(() => {
+  clearCookies()
+  __resetRateLimit()
+})
+
+describe("every leader route", () => {
+  it("refuses someone who isn't signed in", async () => {
+    const all = await handlers()
+    expect(all.length).toBeGreaterThan(20)
+    for (const { name, call } of all) expect((await call()).status, name).toBe(403)
+  })
+
+  it("that is for admins refuses a core leader", async () => {
+    await login(request("POST", { email: "core@example.com", pin: "1357" }))
+    const all = new Map((await handlers()).map((handler) => [handler.name, handler]))
+    for (const name of ADMIN_ONLY) {
+      expect(all.has(name), `${name} exists`).toBe(true)
+      expect((await all.get(name)!.call()).status, name).toBe(403)
+    }
+  })
+
+  it("asks for a recent PIN unless it only ever returns names", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    try {
+      await login(request("POST", { email: "admin@example.com", pin: "2468" }))
+      vi.setSystemTime(Date.now() + 13 * 60 * 60 * 1000)
+      for (const { name, call } of await handlers()) {
+        const { status } = await call()
+        if (NAMES_ONLY.has(name)) expect(status, name).not.toBe(401)
+        else expect(status, name).toBe(401)
+      }
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

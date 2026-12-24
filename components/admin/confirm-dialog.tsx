@@ -1,8 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { AlertTriangle } from "lucide-react"
+import { createPortal } from "react-dom"
 import { Button } from "@/components/ui/button"
+import { useBackToClose } from "@/lib/use-back-to-close"
 
 /**
  * One confirmation dialog for every admin action that changes stored data.
@@ -106,12 +107,14 @@ export function ConfirmDialog({
   const panelRef = useRef<HTMLDivElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
   const previouslyFocused = useRef<Element | null>(null)
+  useBackToClose(true, { canClose: true, onClose: onCancel })
 
   // Escape always cancels — never confirms.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.preventDefault()
+        e.stopPropagation()
         onCancel()
         return
       }
@@ -133,8 +136,9 @@ export function ConfirmDialog({
         first.focus()
       }
     }
-    document.addEventListener("keydown", onKeyDown)
-    return () => document.removeEventListener("keydown", onKeyDown)
+    // Capture, so this runs before a sheet underneath hears the same key.
+    document.addEventListener("keydown", onKeyDown, true)
+    return () => document.removeEventListener("keydown", onKeyDown, true)
   }, [onCancel])
 
   // Focus CANCEL, not confirm: a reflexive Enter or Space must not destroy
@@ -150,9 +154,18 @@ export function ConfirmDialog({
     }
   }, [])
 
-  return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center p-4 overflow-y-auto">
-      <div className="fixed inset-0 bg-foreground/60" onClick={onCancel} aria-hidden="true" />
+  // Escape and Tab also reach any sheet underneath, which would close itself as
+  // well. This question is on top, so it answers alone.
+  const swallow = (event: React.KeyboardEvent) => event.stopPropagation()
+
+  return createPortal(
+    <div
+      // `pointer-events-auto`: a sheet underneath switches pointer events off for
+      // the rest of the page, and this renders outside it.
+      className="pointer-events-auto fixed inset-0 z-[70] flex items-end justify-center overflow-y-auto sm:items-center sm:p-4"
+      onKeyDown={swallow}
+    >
+      <div className="scrim-in fixed inset-0 bg-foreground/60" onClick={onCancel} aria-hidden="true" />
 
       <div
         ref={panelRef}
@@ -160,48 +173,37 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
         aria-describedby={body ? "confirm-dialog-body" : undefined}
-        className="relative glass rounded-2xl w-full max-w-md my-8 sm:my-auto p-5 sm:p-6 space-y-4"
+        className="sheet-in relative w-full max-w-md space-y-5 rounded-t-2xl border-2 border-b-0 border-foreground bg-background px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-6 sm:rounded-2xl sm:border-b-2"
       >
-        <div className="flex items-start gap-3">
-          {tone === "destructive" && (
-            <span className="shrink-0 mt-0.5 text-destructive" aria-hidden="true">
-              <AlertTriangle className="size-5" />
-            </span>
+        <div className="space-y-2">
+          <h2 id="confirm-dialog-title" className="title-lg">
+            {title}
+          </h2>
+          {body && (
+            <div id="confirm-dialog-body" className="text-[15px] text-muted-foreground">
+              {body}
+            </div>
           )}
-          <div className="space-y-2 min-w-0">
-            <h2 id="confirm-dialog-title" className="text-base font-extrabold text-foreground">
-              {title}
-            </h2>
-            {body && (
-              <div id="confirm-dialog-body" className="text-sm font-medium text-muted-foreground">
-                {body}
-              </div>
-            )}
-          </div>
         </div>
 
         {/* On a phone (flex-col-reverse) Cancel renders BOTTOM-most, where a
             resting thumb naturally lands, and Confirm sits above it — so the
             easiest button to hit by reflex is the harmless one. On a wider
             screen it is the conventional Cancel-then-Confirm row. */}
-        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3 pt-1">
-          <Button
-            ref={cancelRef}
-            variant="outline"
-            onClick={onCancel}
-            className="min-h-[44px] w-full sm:w-auto"
-          >
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <Button ref={cancelRef} variant="outline" onClick={onCancel} className="w-full sm:w-auto">
             {cancelLabel}
           </Button>
           <Button
             variant={tone === "destructive" ? "destructive" : "default"}
             onClick={onConfirm}
-            className="min-h-[44px] w-full sm:w-auto"
+            className="w-full sm:w-auto"
           >
             {confirmLabel}
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

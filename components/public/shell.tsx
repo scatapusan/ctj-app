@@ -1,0 +1,71 @@
+import Link from "next/link"
+import { Mark } from "@/components/brand/mark"
+import { cn } from "@/lib/utils"
+
+/**
+ * The frame around every public page: one 56px row at the top, the church's
+ * name at the bottom, nothing else competing with the question on screen.
+ */
+export function PublicShell({
+  back,
+  action,
+  wide,
+  className,
+  children,
+}: {
+  /** Replaces the logo with a way back. */
+  back?: React.ReactNode
+  /** Right side of the header. Leave out for the Leaders link; null for nothing. */
+  action?: React.ReactNode | null
+  /** Let the page spread out on a laptop. Off for forms, which read best as a column. */
+  wide?: boolean
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className={cn("mx-auto flex min-h-dvh w-full max-w-md flex-col px-4", wide && "lg:max-w-5xl lg:px-8")}>
+      <header className="flex h-16 shrink-0 items-center justify-between gap-3">
+        {back ?? (
+          <Link href="/" className="flex min-h-11 items-center gap-2.5 rounded-lg">
+            <Mark />
+            <span className="font-extrabold leading-tight">
+              CTJCC Marikina
+              <span className="block text-xs font-semibold text-muted-foreground">Youth &amp; Young Adults</span>
+            </span>
+          </Link>
+        )}
+        {action === undefined ? (
+          <Link href="/admin/login" className="inline-flex min-h-11 items-center px-1 text-sm font-bold">
+            Leaders
+          </Link>
+        ) : (
+          action
+        )}
+      </header>
+      <main className={cn("flex-1 pb-8 pt-1", className)}>{children}</main>
+      <footer className="shrink-0 pb-6 pt-4 text-center text-xs font-semibold text-muted-foreground">
+        <p>Come To Jesus Community Church of Marikina</p>
+        <Link href="/privacy" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">
+          Privacy policy
+        </Link>
+      </footer>
+    </div>
+  )
+}
+
+/** The Back control for the header row. */
+export function BackButton({ onClick, label = "Back", disabled }: { onClick: () => void; label?: string; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-base font-bold disabled:text-muted-foreground"
+    >
+      <svg viewBox="0 0 16 16" className="size-[18px]" aria-hidden="true">
+        <path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {label}
+    </button>
+  )
+}

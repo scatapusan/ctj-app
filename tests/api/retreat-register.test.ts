@@ -2,18 +2,32 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 
 // Mock the service-role client and the Google Sheets lib — no DB / network / prod.
 vi.mock("@/lib/supabase-server", () => ({ createRouteHandlerClient: vi.fn() }))
-vi.mock("@/lib/google-sheets", () => ({
-  syncMemberToSheet: vi.fn(async () => {}),
-  syncAttendanceToSheet: vi.fn(async () => {}),
-}))
 vi.mock("@/lib/attend-sheets", () => ({
   pushRegistrationToSheets: vi.fn(async () => {}),
   pushAttendanceToSheets: vi.fn(async () => {}),
+  pushMemberToSheets: vi.fn(async () => {}),
 }))
+// A retreat happening today. Which events accept sign-ups, and that walk-ins
+// need a leader, is tested in tests/integration/door-and-check-in.test.ts.
+vi.mock("@/lib/public-events", async () => {
+  const { manilaDay } = await import("@/lib/manila")
+  return {
+    getPublicEvent: async (id: string) => ({
+      id,
+      name: "Retreat",
+      day: manilaDay(),
+      startTime: null,
+      location: null,
+      mode: "retreat",
+      window: "open",
+    }),
+  }
+})
+vi.mock("@/lib/admin-auth", () => ({ requireRole: async () => ({ ok: true, session: {} }) }))
 
 import { createRouteHandlerClient } from "@/lib/supabase-server"
-import { syncMemberToSheet, syncAttendanceToSheet } from "@/lib/google-sheets"
-import { pushRegistrationToSheets, pushAttendanceToSheets } from "@/lib/attend-sheets"
+import { addDays, manilaDay } from "@/lib/manila"
+import { pushAttendanceToSheets, pushMemberToSheets, pushRegistrationToSheets } from "@/lib/attend-sheets"
 import { POST as retreatPOST, PATCH as retreatPATCH } from "@/app/api/attend/retreat-register/route"
 import { __resetRateLimit } from "@/lib/rate-limit"
 
@@ -38,13 +52,20 @@ function makeClient(cfg: ClientCfg) {
       Object.assign(qb, {
         select: () => qb,
         eq: () => qb,
+        is: () => qb,
         maybeSingle: async () => cfg.select?.[table] ?? { data: null, error: null },
         insert: async (payload: Record<string, unknown>) => {
           cfg.onInsert?.(table, payload)
           return cfg.insert?.[table] ?? { error: null }
         },
         update: (payload: Record<string, unknown>) => {
-          cfg.onUpdate?.(table, payload)
+          // The birthday is filed with the registration in a write of its own,
+          // because its column may not exist yet. Covered by the integration
+          // tests; left out here so each test sees the write it is about.
+          // Same for the consent date on the member row.
+          const only = Object.keys(payload).join()
+          const aside = (table === "attendance" && only === "birthdate") || (table === "members" && only === "privacy_consent_at")
+          if (!aside) cfg.onUpdate?.(table, payload)
           return qb
         },
         // The update chain (`await ...update().eq().eq()`) awaits the builder
@@ -75,10 +96,8 @@ function req(body: unknown, ip?: string) {
 
 /** Birthdate string for someone exactly `years` old today (plus a margin day). */
 function birthdateForAge(years: number): string {
-  const d = new Date()
-  d.setFullYear(d.getFullYear() - years)
-  d.setDate(d.getDate() - 1)
-  return d.toISOString().slice(0, 10)
+  const today = manilaDay()
+  return addDays(`${Number(today.slice(0, 4)) - years}${today.slice(4)}`.replace("-02-29", "-02-28"), -1)
 }
 
 const okMember = { id: "m1", first_name: "Juan", last_name: "DelaCruz", email: "juan@x.test" }
@@ -93,12 +112,22 @@ describe("POST /api/attend/retreat-register — new person", () => {
     eventId: "e1",
     email: "juan@x.test",
     privacyConsent: true,
+    guardianConsent: true,
     member: { first_name: "Juan", last_name: "DelaCruz", birthdate: birthdateForAge(16) },
     retreat: {
       category: "youth",
       guardian_name: "Maria DelaCruz",
       guardian_contact: "0917 000 1111",
     },
+  })
+
+  it("needs a parent's say-so from anyone under 18 on the day", async () => {
+    use({})
+    const { guardianConsent, ...withoutIt } = validBody()
+    expect(guardianConsent).toBe(true)
+    const res = await retreatPOST(req(withoutIt))
+    expect(res.status).toBe(400)
+    expect((await res.json()).error).toMatch(/parent or guardian/)
   })
 
   it("pre-registers with status='registered' and passes retreat meta to the RPC", async () => {
@@ -115,8 +144,8 @@ describe("POST /api/attend/retreat-register — new person", () => {
   it("syncs the member to Sheets but NOT an attendance line (pre-reg is not attendance)", async () => {
     use({ rpc: { data: okMember, error: null } })
     await retreatPOST(req(validBody()))
-    expect(syncMemberToSheet).toHaveBeenCalledTimes(1)
-    expect(syncAttendanceToSheet).not.toHaveBeenCalled()
+    expect(pushMemberToSheets).toHaveBeenCalledTimes(1)
+    expect(pushAttendanceToSheets).not.toHaveBeenCalled()
   })
 
   it("rejects a missing birthday (400)", async () => {
@@ -191,7 +220,7 @@ describe("POST /api/attend/retreat-register — new person", () => {
 describe("POST /api/attend/retreat-register — existing member", () => {
   const validBody = () => ({
     eventId: "e1",
-    memberId: "m1",
+    memberId: "m1", privacyConsent: true,
     retreat: {
       birthdate: birthdateForAge(24),
       category: "ya",
@@ -241,7 +270,7 @@ describe("POST /api/attend/retreat-register — existing member", () => {
 describe("POST /api/attend/retreat-register — self-selected core", () => {
   const body = () => ({
     eventId: "e1",
-    memberId: "m1",
+    memberId: "m1", privacyConsent: true,
     retreat: { birthdate: birthdateForAge(24), category: "ya", baby_photo_url: "baby-1786166356633-abc.jpeg" },
   })
   const plainMember = { id: "m1", first_name: "Plain", last_name: "Member", email: "p@x.test", is_youth_ya_core: false }
@@ -439,7 +468,7 @@ describe("POST /api/attend/retreat-register — walk-in mode (day-of)", () => {
     expect(res.status).toBe(200)
     expect(rpcArgs!.p_status).toBe("attended")
     expect(pushRegistrationToSheets).toHaveBeenCalledTimes(1)
-    expect(syncMemberToSheet).not.toHaveBeenCalled()
+    expect(pushMemberToSheets).not.toHaveBeenCalled()
   })
 
   it("existing member walk-in inserts status='attended' with attended_at stamped and pushes an attendance line", async () => {
@@ -451,7 +480,7 @@ describe("POST /api/attend/retreat-register — walk-in mode (day-of)", () => {
     const res = await retreatPOST(
       req({
         eventId: "e1",
-        memberId: "m1",
+        memberId: "m1", privacyConsent: true,
         walkIn: true,
         retreat: { birthdate: birthdateForAge(24), category: "ya", baby_photo_url: "baby-1786166356633-abc.jpeg" },
       }),
@@ -471,7 +500,7 @@ describe("POST /api/attend/retreat-register — walk-in mode (day-of)", () => {
     const res = await retreatPOST(
       req({
         eventId: "e1",
-        memberId: "m1",
+        memberId: "m1", privacyConsent: true,
         retreat: { birthdate: birthdateForAge(24), category: "ya", baby_photo_url: "baby-1786166356633-abc.jpeg" },
       }),
     )
@@ -500,7 +529,7 @@ describe("PATCH /api/attend/retreat-register — fix an existing registration", 
     })
   const body = () => ({
     eventId: "e1",
-    memberId: "m1",
+    memberId: "m1", privacyConsent: true,
     retreat: { birthdate: birthdateForAge(24), category: "ya" },
   })
 
@@ -616,7 +645,7 @@ describe("PATCH /api/attend/retreat-register — fix an existing registration", 
   it("is rate limited like the register path", async () => {
     use({ select: { attendance: { data: existingRow } } })
     const ip = "10.7.7.7"
-    for (let i = 0; i < 10; i++) await retreatPATCH(patchReq(body(), ip))
+    for (let i = 0; i < 60; i++) await retreatPATCH(patchReq(body(), ip))
     const res = await retreatPATCH(patchReq(body(), ip))
     expect(res.status).toBe(429)
   })
@@ -681,7 +710,7 @@ describe("retreat-register — the photo value a public caller may store", () =>
         headers: { "Content-Type": "application/json", "x-forwarded-for": `10.2.0.${++ipCounter}` },
         body: JSON.stringify({
           eventId: "e1",
-          memberId: "m1",
+          memberId: "m1", privacyConsent: true,
           retreat: { birthdate: birthdateForAge(24), category: "ya", baby_photo_url: HOSTILE },
         }),
       }),
@@ -693,11 +722,11 @@ describe("retreat-register — the photo value a public caller may store", () =>
 })
 
 describe("POST /api/attend/retreat-register — rate limiting", () => {
-  it("returns 429 after 10 requests from the same IP within a minute", async () => {
+  it("lets a full hall through on one Wi-Fi, then says to wait", async () => {
     use({})
     const ip = "10.9.9.9"
-    for (let i = 0; i < 10; i++) {
-      await retreatPOST(req({ eventId: "" }, ip)) // 400s, but they count
+    for (let i = 0; i < 60; i++) {
+      expect((await retreatPOST(req({ eventId: "" }, ip))).status).toBe(400)
     }
     const res = await retreatPOST(req({ eventId: "" }, ip))
     expect(res.status).toBe(429)

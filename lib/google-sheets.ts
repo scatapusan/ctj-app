@@ -1,27 +1,23 @@
-import { google } from "googleapis"
+import { spreadsheet } from "@/lib/google-api"
+import { ageOn, clockTime, manilaDay } from "@/lib/manila"
 import type { Member } from "./types"
 
-const SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
+const sheet = () => spreadsheet(process.env.GOOGLE_SHEET_ID!)
 
-function getAuth() {
-  return new google.auth.GoogleAuth({
-    credentials: {
-      client_email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
-      private_key: process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n"),
-    },
-    scopes: SCOPES,
-  })
+/**
+ * Whether there is a sheet to write to. Without this check a deployment with no
+ * Google settings (a preview, the local demo) spent seconds per check-in
+ * looking for credentials that aren't there.
+ */
+export function isSheetsConfigured(): boolean {
+  return Boolean(
+    process.env.GOOGLE_SHEET_ID && process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL && process.env.GOOGLE_PRIVATE_KEY,
+  )
 }
-
-function getSheets() {
-  return google.sheets({ version: "v4", auth: getAuth() })
-}
-
-const SHEET_ID = () => process.env.GOOGLE_SHEET_ID!
 
 // --- Column mapping ---
 
-const MEMBERS_HEADERS = [
+export const MEMBERS_HEADERS = [
   "Full Name", "Nickname", "Email", "Birthdate", "Age", "Gender", "Occupation",
   "Address", "Contact #", "Facebook Link", "Discipler / Mentor", "Disciple/s",
   "Prospect Disciples", "Lifeline Leader/s", "Lifeline Co-Leaders",
@@ -31,22 +27,18 @@ const MEMBERS_HEADERS = [
   "Date Joined CTJCC", "Spiritual Birthday", "Member Group", "Guest",
 ]
 
-const ATTENDANCE_HEADERS = ["Full Name", "Email", "Event", "Checked In At"]
+export const ATTENDANCE_HEADERS = ["Full Name", "Email", "Event", "Checked In At"]
 
 function computeAge(birthdate: string | null): string {
-  if (!birthdate) return ""
-  const birth = new Date(birthdate)
-  const now = new Date()
-  let age = now.getFullYear() - birth.getFullYear()
-  const monthDiff = now.getMonth() - birth.getMonth()
-  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < birth.getDate())) {
-    age--
-  }
-  return age >= 0 ? String(age) : ""
+  const age = ageOn(birthdate)
+  return age === null ? "" : String(age)
 }
 
+/** M/D/YYYY. Reads a plain date as the day it says, never shifted by a time zone. */
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return ""
+  const plain = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (plain) return `${Number(plain[2])}/${Number(plain[3])}/${plain[1]}`
   const d = new Date(dateStr)
   if (isNaN(d.getTime())) return ""
   return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`
@@ -107,149 +99,65 @@ export function attendanceToRow(
   eventName: string,
   checkedInAt: string
 ): string[] {
+  // Manila time. This runs on a server in UTC, and used to write every check-in
+  // eight hours early: a 3:00 PM fellowship showed up in the sheet as 7:00 AM.
   const d = new Date(checkedInAt)
-  const formatted = isNaN(d.getTime())
-    ? checkedInAt
-    : `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()} ${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })}`
+  const formatted = isNaN(d.getTime()) ? checkedInAt : `${formatDate(manilaDay(d))} ${clockTime(d)}`
   return [memberName, email, eventName, formatted]
 }
 
 // --- Sheet operations ---
 
-async function ensureTab(tabName: string, headers: string[]) {
-  const sheets = getSheets()
-  const spreadsheetId = SHEET_ID()
-
-  // Check if tab exists
-  const meta = await sheets.spreadsheets.get({ spreadsheetId })
-  const exists = meta.data.sheets?.some(
-    (s) => s.properties?.title === tabName
-  )
-
-  if (!exists) {
-    await sheets.spreadsheets.batchUpdate({
-      spreadsheetId,
-      requestBody: {
-        requests: [{ addSheet: { properties: { title: tabName } } }],
-      },
-    })
-    // Write headers
-    await sheets.spreadsheets.values.update({
-      spreadsheetId,
-      range: `'${tabName}'!A1`,
-      valueInputOption: "RAW",
-      requestBody: { values: [headers] },
-    })
-  }
+async function ensureTab(tab: string, headers: string[]) {
+  if ((await sheet().tabNames()).includes(tab)) return
+  await sheet().addTab(tab)
+  await sheet().write(`'${tab}'!A1`, [headers])
 }
 
-/** Upsert a member row — find by email (col C), update or append */
+/** Upsert a member row: find them by email (column C), then update or append. */
 export async function syncMemberToSheet(member: Member) {
-  const sheets = getSheets()
-  const spreadsheetId = SHEET_ID()
   const tab = "Members"
-
   await ensureTab(tab, MEMBERS_HEADERS)
 
-  // Read email column to find existing row
-  const emailCol = await sheets.spreadsheets.values.get({
-    spreadsheetId,
-    range: `'${tab}'!C:C`,
-  })
-
-  const emails = emailCol.data.values || []
-  const rowIndex = emails.findIndex(
-    (row) => row[0]?.toLowerCase().trim() === member.email.toLowerCase().trim()
-  )
-
+  const emails = await sheet().read(`'${tab}'!C:C`)
+  const index = emails.findIndex((row) => row[0]?.toLowerCase().trim() === member.email.toLowerCase().trim())
   const row = memberToRow(member)
-
-  if (rowIndex > 0) {
-    // Update existing row (rowIndex is 0-based, row 0 is header, so sheet row = rowIndex + 1)
-    await sheets.spreadsheets.values.update({
-      spreadsheetId,
-      range: `'${tab}'!A${rowIndex + 1}`,
-      valueInputOption: "RAW",
-      requestBody: { values: [row] },
-    })
-  } else {
-    // Append new row
-    await sheets.spreadsheets.values.append({
-      spreadsheetId,
-      range: `'${tab}'!A:AE`,
-      valueInputOption: "RAW",
-      insertDataOption: "INSERT_ROWS",
-      requestBody: { values: [row] },
-    })
-  }
+  // Row 0 is the headings, and sheets count from 1.
+  if (index > 0) await sheet().write(`'${tab}'!A${index + 1}`, [row])
+  else await sheet().append(`'${tab}'!A:AE`, [row])
 }
 
-/** Append an attendance record row */
-export async function syncAttendanceToSheet(
-  memberName: string,
-  email: string,
-  eventName: string,
-  checkedInAt: string
-) {
-  const sheets = getSheets()
-  const spreadsheetId = SHEET_ID()
+/** Add one line to the Attendance tab. */
+export async function syncAttendanceToSheet(memberName: string, email: string, eventName: string, checkedInAt: string) {
   const tab = "Attendance"
-
   await ensureTab(tab, ATTENDANCE_HEADERS)
-
-  const row = attendanceToRow(memberName, email, eventName, checkedInAt)
-
-  await sheets.spreadsheets.values.append({
-    spreadsheetId,
-    range: `'${tab}'!A:D`,
-    valueInputOption: "RAW",
-    insertDataOption: "INSERT_ROWS",
-    requestBody: { values: [row] },
-  })
+  await sheet().append(`'${tab}'!A:D`, [attendanceToRow(memberName, email, eventName, checkedInAt)])
 }
 
-/** Full export: clear and rewrite both tabs */
+/**
+ * Replace a tab's contents.
+ *
+ * Writes first and clears what's left over second. The other way round, a
+ * dropped connection between the two calls left the ministry with an empty
+ * sheet.
+ */
+async function replaceTab(tab: string, headers: string[], rows: string[][], lastColumn: string) {
+  await ensureTab(tab, headers)
+  await sheet().write(`'${tab}'!A1`, [headers, ...rows])
+  await sheet().clear(`'${tab}'!A${rows.length + 2}:${lastColumn}`)
+}
+
+/** Full export: rewrite both tabs from the database. */
 export async function exportAllToSheet(
   members: Member[],
   attendanceRecords: { memberName: string; email: string; eventName: string; checkedInAt: string }[]
 ) {
-  const sheets = getSheets()
-  const spreadsheetId = SHEET_ID()
-
-  // --- Members tab ---
-  await ensureTab("Members", MEMBERS_HEADERS)
-  // Clear existing data (keep nothing)
-  await sheets.spreadsheets.values.clear({
-    spreadsheetId,
-    range: "'Members'!A:AE",
-  })
-  // Write headers + all rows
-  const memberRows = [MEMBERS_HEADERS, ...members.map(memberToRow)]
-  await sheets.spreadsheets.values.update({
-    spreadsheetId,
-    range: "'Members'!A1",
-    valueInputOption: "RAW",
-    requestBody: { values: memberRows },
-  })
-
-  // --- Attendance tab ---
-  await ensureTab("Attendance", ATTENDANCE_HEADERS)
-  await sheets.spreadsheets.values.clear({
-    spreadsheetId,
-    range: "'Attendance'!A:D",
-  })
-  const attendanceRows = [
+  await replaceTab("Members", MEMBERS_HEADERS, members.map(memberToRow), "AE")
+  await replaceTab(
+    "Attendance",
     ATTENDANCE_HEADERS,
-    ...attendanceRecords.map((r) =>
-      attendanceToRow(r.memberName, r.email, r.eventName, r.checkedInAt)
-    ),
-  ]
-  await sheets.spreadsheets.values.update({
-    spreadsheetId,
-    range: "'Attendance'!A1",
-    valueInputOption: "RAW",
-    requestBody: { values: attendanceRows },
-  })
-
+    attendanceRecords.map((r) => attendanceToRow(r.memberName, r.email, r.eventName, r.checkedInAt)),
+    "D",
+  )
   return { members: members.length, attendance: attendanceRecords.length }
 }

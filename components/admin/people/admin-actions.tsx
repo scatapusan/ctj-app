@@ -1,0 +1,259 @@
+"use client"
+
+import { useState } from "react"
+import { useConfirm, type ConfirmOptions } from "@/components/admin/confirm-dialog"
+import { PinDeclined, useConsole } from "@/components/admin/console"
+import { ADMIN_CAN, CORE_CAN, MinorWarning } from "@/components/admin/people/add-leader-sheet"
+import type { MemberPatch } from "@/components/admin/people/fields"
+import { NewPinSheet, type SignIn } from "@/components/admin/people/new-pin-sheet"
+import { Button } from "@/components/ui/button"
+import { ApiFailure, messageOf } from "@/lib/api-client"
+import type { PersonDetail } from "@/lib/api-types"
+import { toast } from "@/lib/toast"
+
+type Doing = "core" | "admin" | "pin" | "delete"
+
+/** Access, PIN and deleting. Admins only, last on the page, and nothing happens without a yes. */
+export function AdminActions({
+  id,
+  detail,
+  onChange,
+  reload,
+  onExport,
+  onDeleted,
+}: {
+  id: string
+  detail: PersonDetail
+  onChange: (patch: MemberPatch) => void
+  reload: () => Promise<void>
+  onExport: () => void
+  onDeleted: () => void
+}) {
+  const { call, memberId: leaderId } = useConsole()
+  const { confirm, confirmDialog } = useConfirm()
+  const [doing, setDoing] = useState<Doing | null>(null)
+  const [signIn, setSignIn] = useState<SignIn | null>(null)
+
+  const { member, minor, age, pinUnset } = detail
+  const { is_admin: admin, is_youth_ya_core: core } = member
+  const name = member.nickname || member.first_name
+  const fullName = `${member.first_name} ${member.last_name}`
+  const myself = id === leaderId
+
+  /** Ask, do it, and put the result on screen. Every one of these is one call. */
+  async function run(what: Doing, question: ConfirmOptions, body: Record<string, unknown> | null, done: (pin: string | null) => void) {
+    if (doing || !(await confirm(question))) return
+    setDoing(what)
+    try {
+      const reply = await call<{ pin?: string }>(`/api/admin/members/${id}`, body ? { method: "PATCH", body } : { method: "DELETE" })
+      done(reply.pin ?? null)
+    } catch (failure) {
+      if (failure instanceof PinDeclined) return
+      if (failure instanceof ApiFailure && failure.offline) {
+        // It may have gone through with only the answer lost, so look instead of guessing.
+        toast.error("No answer, so it may or may not have saved", { description: "Check their page before you try again." })
+        void reload()
+      } else toast.error(`Nothing changed for ${name}`, { description: messageOf(failure) })
+    } finally {
+      setDoing(null)
+    }
+  }
+
+  function changeAccess(role: "core" | "admin", value: boolean) {
+    const label = role === "admin" ? "admin" : "core"
+    const keeps = role === "admin" ? core : admin
+    const keptRole = role === "admin" ? "core leader" : "admin"
+    const question: ConfirmOptions = value
+      ? {
+          title: `Give ${fullName} ${label} access?`,
+          body: (
+            <div className="space-y-3">
+              <p>{role === "admin" ? ADMIN_CAN : CORE_CAN}</p>
+              {minor && <MinorWarning name={name} age={age} />}
+              <p>
+                {pinUnset
+                  ? "They've never chosen a PIN, so they get a new one now. You'll see it once, to give to them."
+                  : `They sign in with ${member.email} and the PIN they already have.`}
+              </p>
+            </div>
+          ),
+          confirmLabel: `Give ${label} access`,
+          tone: "default",
+        }
+      : {
+          title: `Remove ${fullName}'s ${label} access?`,
+          body: keeps
+            ? `${myself ? "You stay" : "They stay"} signed in as ${keptRole === "admin" ? "an admin" : "a core leader"}. ${
+                role === "admin"
+                  ? "Adding leaders, deleting people and opening retreats stop at once."
+                  : "An admin can do everything a core leader can, so nothing else changes."
+              }`
+            : `${
+                myself ? "You'll be" : "They're"
+              } signed out everywhere at once, on every phone. Their own record and check-ins stay as they are.`,
+          confirmLabel: `Remove ${label} access`,
+        }
+    void run(
+      role,
+      question,
+      { action: role === "admin" ? "toggleAdmin" : "toggleCore", value },
+      (pin) => {
+        // Changing your own access changes this whole console, so start it again.
+        if (myself) return window.location.assign("/admin")
+        onChange(role === "admin" ? { is_admin: value } : { is_youth_ya_core: value })
+        if (pin) setSignIn({ name, pin, email: member.email })
+        else toast.success(value ? `${name} has ${label} access` : `${name}'s ${label} access is removed`)
+      },
+    )
+  }
+
+  function resetPin() {
+    const leader = admin || core
+    void run(
+      "pin",
+      {
+        title: `Give ${fullName} a new PIN?`,
+        body: leader
+          ? "Their old PIN stops working and they're signed out everywhere at once. You'll see the new one once, to give to them."
+          : "Their old PIN stops working at once. You'll see the new one once, to give to them. It opens their own profile.",
+        confirmLabel: "Make a new PIN",
+        tone: "default",
+      },
+      { action: "resetPin" },
+      (pin) => pin && setSignIn({ name, pin, email: leader ? member.email : null }),
+    )
+  }
+
+  function remove() {
+    const events = detail.attendance.length
+    void run(
+      "delete",
+      {
+        title: `Delete ${fullName} for good?`,
+        body: (
+          <div className="space-y-3">
+            <p>This can&apos;t be undone. It deletes:</p>
+            <ul className="list-disc space-y-0.5 pl-5">
+              <li>their record: name, birthday, numbers, address and seminars</li>
+              <li>{events === 0 ? "their attendance (nothing yet)" : `their place at ${events} ${events === 1 ? "event" : "events"}, sign-ups included`}</li>
+              <li>their photos, retreat photos included</li>
+              {(admin || core) && <li>their leader sign-in</li>}
+            </ul>
+            <Button variant="outline" size="sm" onClick={onExport}>
+              Export their record first
+            </Button>
+          </div>
+        ),
+        confirmLabel: `Delete ${name} for good`,
+        cancelLabel: "Keep them",
+      },
+      null,
+      () => {
+        toast.success(`${fullName} is deleted`)
+        onDeleted()
+      },
+    )
+  }
+
+  return (
+    <section aria-labelledby="admin-only" className="panel p-4 sm:p-5">
+      <h2 id="admin-only" className="title-lg">
+        Admin only
+      </h2>
+      <div className="mt-1 divide-y-2 divide-muted">
+        {member.is_guest ? (
+          <p className="py-3 text-[15px] text-muted-foreground">
+            A guest can&apos;t be a leader or have a PIN. Make them a member first.
+          </p>
+        ) : (
+          <>
+            <Action
+              title="Core access"
+              text={core ? `${name} is a core leader.` : "Runs the door and sees everyone's details."}
+              button={core ? "Remove" : "Give"}
+              label={core ? "Remove core access" : "Give core access"}
+              busy={doing === "core"}
+              onClick={() => changeAccess("core", !core)}
+            />
+            <Action
+              title="Admin access"
+              text={admin ? `${name} is an admin.` : "Adds leaders and deletes records."}
+              button={admin ? "Remove" : "Give"}
+              label={admin ? "Remove admin access" : "Give admin access"}
+              busy={doing === "admin"}
+              onClick={() => changeAccess("admin", !admin)}
+            />
+            {!myself && (
+              <Action
+                title="PIN"
+                text={pinUnset ? "They haven't chosen one yet." : "For when they forget theirs."}
+                button="Reset"
+                label="Reset PIN"
+                busy={doing === "pin"}
+                onClick={resetPin}
+              />
+            )}
+          </>
+        )}
+        {!myself && (
+          <Action
+            title="Delete"
+            text="Removes their record for good."
+            button="Delete"
+            label={`Delete ${fullName}`}
+            busy={doing === "delete"}
+            onClick={remove}
+            danger
+          />
+        )}
+      </div>
+      {confirmDialog}
+      <NewPinSheet
+        signIn={signIn}
+        onDone={() => {
+          setSignIn(null)
+          // They have a PIN now, whatever they had before.
+          void reload()
+        }}
+      />
+    </section>
+  )
+}
+
+function Action({
+  title,
+  text,
+  button,
+  label,
+  busy,
+  onClick,
+  danger,
+}: {
+  title: string
+  text: string
+  button: string
+  /** The whole action, for a screen reader. */
+  label: string
+  busy: boolean
+  onClick: () => void
+  danger?: boolean
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-3">
+      <div className="min-w-0">
+        <h3 className="font-extrabold leading-tight">{title}</h3>
+        <p className="mt-0.5 text-sm leading-snug text-muted-foreground">{text}</p>
+      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        className={danger ? "border-destructive text-destructive" : undefined}
+        aria-label={label}
+        busy={busy}
+        onClick={onClick}
+      >
+        {button}
+      </Button>
+    </div>
+  )
+}

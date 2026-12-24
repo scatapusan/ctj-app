@@ -1,81 +1,81 @@
-import type { Config } from "tailwindcss";
+import type { Config } from "tailwindcss"
+import animate from "tailwindcss-animate"
+
+const token = (name: string) => `hsl(var(--${name}))`
 
 const config: Config = {
-  content: [
-    "./pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./app/**/*.{js,ts,jsx,tsx,mdx}",
-  ],
+  content: ["./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}"],
   theme: {
+    // The whole radius scale, smallest to largest. It used to run backwards
+    // (lg was rounder than xl), so boxes inside a card were rounder than the
+    // card. Rule of thumb: inner radius = outer radius minus the gap.
+    borderRadius: {
+      none: "0",
+      sm: "6px", // checkbox, tags
+      md: "8px",
+      lg: "12px", // rows inside a panel
+      xl: "14px", // fields, list rows
+      "2xl": "20px", // panels, the pass
+      full: "9999px", // buttons
+    },
     extend: {
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
       },
+      fontSize: {
+        // The floor. Nothing smaller: it is unreadable on the phones people use.
+        xs: ["0.75rem", { lineHeight: "1rem" }],
+      },
       colors: {
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
+        border: token("border"),
+        input: token("input"),
+        ring: token("ring"),
+        background: token("background"),
+        foreground: token("foreground"),
         primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
+          DEFAULT: token("primary"),
+          foreground: token("primary-foreground"),
+          hover: token("primary-hover"),
         },
         secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
+          DEFAULT: token("secondary"),
+          foreground: token("secondary-foreground"),
         },
         destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
+          DEFAULT: token("destructive"),
+          foreground: token("destructive-foreground"),
         },
         muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
+          DEFAULT: token("muted"),
+          foreground: token("muted-foreground"),
         },
         accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
+          DEFAULT: token("accent"),
+          foreground: token("accent-foreground"),
         },
         popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
+          DEFAULT: token("popover"),
+          foreground: token("popover-foreground"),
         },
         card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
+          DEFAULT: token("card"),
+          foreground: token("card-foreground"),
         },
+        coral: token("coral"),
+        leaf: { DEFAULT: token("leaf"), deep: token("leaf-deep") },
+        river: token("river"),
+        leather: token("leather"),
+        sky: token("sky"),
+        disabled: token("disabled"),
+        "on-ink": token("on-ink"),
+        "ink-line": token("ink-line"),
       },
-      borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
-      },
-      boxShadow: {
-        // Barkada hard offset shadows (legacy "glow" names kept so existing
-        // usages restyle automatically — there is no glow in this theme).
-        glow: "3px 3px 0 0 #1F2B4D",
-        "glow-sm": "2px 2px 0 0 #1F2B4D",
-        "glow-blue": "3px 3px 0 0 #56618A",
-        pop: "3px 3px 0 0 #1F2B4D",
-        "pop-sm": "2px 2px 0 0 #1F2B4D",
-      },
-      keyframes: {
-        "accordion-down": {
-          from: { height: "0" },
-          to: { height: "var(--radix-accordion-content-height)" },
-        },
-        "accordion-up": {
-          from: { height: "var(--radix-accordion-content-height)" },
-          to: { height: "0" },
-        },
-      },
-      animation: {
-        "accordion-down": "accordion-down 0.2s ease-out",
-        "accordion-up": "accordion-up 0.2s ease-out",
+      transitionDuration: {
+        press: "var(--t-press)",
+        ui: "var(--t-ui)",
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
-};
-export default config;
+  plugins: [animate],
+}
+export default config

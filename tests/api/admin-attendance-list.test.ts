@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
 // Mock session + service-role client — no DB, no network, no production data.
-vi.mock("@/lib/admin-session", () => ({ readSession: vi.fn() }))
+// These tests are about what the route does, so the cookie is taken at its word.
+// Whether it should be is tested in tests/integration/pins-and-access.test.ts.
+vi.mock("@/lib/admin-session", () => ({ readSession: vi.fn(), isPinFresh: () => true }))
+vi.mock("@/lib/leader-check", () => ({
+  confirmLeader: async (session: unknown) => ({ status: "ok", session }),
+}))
+vi.mock("@/lib/leader-log", () => ({ logAction: vi.fn(async () => {}) }))
 vi.mock("@/lib/supabase-server", () => ({ createRouteHandlerClient: vi.fn() }))
 
 import { readSession } from "@/lib/admin-session"
@@ -45,6 +51,7 @@ function use(cfg: Cfg = {}) {
           data: cfg.attendanceRows ?? [],
           error: cfg.attendanceError ?? null,
         }),
+        maybeSingle: async () => ({ data: { event_date: "2026-08-30", registration_mode: "retreat" }, error: null }),
         then: (resolve: (v: unknown) => void) =>
           resolve(
             table === "members"
@@ -69,7 +76,7 @@ beforeEach(() => vi.clearAllMocks())
 
 describe("GET /api/admin/attendance — access control", () => {
   it("403s without a session", async () => {
-    vi.mocked(readSession).mockReturnValue(null)
+    vi.mocked(readSession).mockResolvedValue(null)
     use()
     expect((await get()).status).toBe(403)
   })
@@ -77,7 +84,7 @@ describe("GET /api/admin/attendance — access control", () => {
   it("serves admin and core the identical list", async () => {
     const bodies: string[] = []
     for (const session of [ADMIN, CORE]) {
-      vi.mocked(readSession).mockReturnValue(session)
+      vi.mocked(readSession).mockResolvedValue(session)
       use({ attendanceRows: [row("a1", "m1", "baby-1.jpeg")], memberRows: [JUAN] })
       const res = await get()
       expect(res.status).toBe(200)
@@ -87,13 +94,13 @@ describe("GET /api/admin/attendance — access control", () => {
   })
 
   it("500s when the query fails", async () => {
-    vi.mocked(readSession).mockReturnValue(ADMIN)
+    vi.mocked(readSession).mockResolvedValue(ADMIN)
     use({ attendanceError: { message: "boom" } })
     expect((await get()).status).toBe(500)
   })
 
   it("returns an empty list rather than erroring without an eventId", async () => {
-    vi.mocked(readSession).mockReturnValue(ADMIN)
+    vi.mocked(readSession).mockResolvedValue(ADMIN)
     use()
     const res = await get("")
     expect(res.status).toBe(200)
@@ -102,7 +109,7 @@ describe("GET /api/admin/attendance — access control", () => {
 })
 
 describe("GET /api/admin/attendance — the row shape", () => {
-  beforeEach(() => vi.mocked(readSession).mockReturnValue(CORE))
+  beforeEach(() => vi.mocked(readSession).mockResolvedValue(CORE))
 
   // has_baby_photo drives the row marker AND the count on the download button,
   // which is what tells a leader whether the archive is worth downloading.
@@ -132,7 +139,7 @@ describe("GET /api/admin/attendance — the row shape", () => {
     expect(keys).toEqual(
       [
         "attended_at", "category", "checked_in_at", "email", "has_baby_photo",
-        "id", "is_core", "member_name", "status",
+        "id", "is_core", "member_name", "nickname", "status",
       ].sort(),
     )
   })

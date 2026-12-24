@@ -1,0 +1,46 @@
+import type { ConsoleEvent } from "@/lib/api-types"
+import type { EventRow, Roster } from "@/lib/roster"
+import { came, isListComplete, onRecord } from "@/lib/insights"
+
+/** Attended and signed-up counts per event. Never added together: signing up isn't coming. */
+export function countByEvent(attendance: { event_id: string; status?: string | null }[]) {
+  const counts = new Map<string, { attended: number; registered: number }>()
+  for (const row of attendance) {
+    const count = counts.get(row.event_id) ?? { attended: 0, registered: 0 }
+    if (came(row)) count.attended++
+    else count.registered++
+    counts.set(row.event_id, count)
+  }
+  return counts
+}
+
+export function toConsoleEvent(
+  event: EventRow,
+  counts: { attended: number; registered: number } | undefined,
+  today: string,
+): ConsoleEvent {
+  const attended = counts?.attended ?? 0
+  const registered = onRecord({ status: "registered" }, event, today) ? (counts?.registered ?? 0) : 0
+  return {
+    id: event.id,
+    name: event.name,
+    description: event.description,
+    day: event.event_date,
+    startTime: event.start_time,
+    location: event.location,
+    mode: event.registration_mode === "retreat" ? "retreat" : "checkin",
+    visible: event.is_active,
+    phase: event.event_date === today ? "today" : event.event_date > today ? "upcoming" : "past",
+    attended,
+    registered,
+    headcount: event.headcount,
+    doorClosedAt: event.door_closed_at,
+    doorClosedBy: event.door_closed_by,
+    complete: isListComplete(event.headcount, attended),
+  }
+}
+
+export function consoleEvents(roster: Pick<Roster, "events" | "attendance" | "today">): Map<string, ConsoleEvent> {
+  const counts = countByEvent(roster.attendance)
+  return new Map(roster.events.map((event) => [event.id, toConsoleEvent(event, counts.get(event.id), roster.today)]))
+}

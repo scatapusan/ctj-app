@@ -2,113 +2,243 @@
 @tailwind components;
 @tailwind utilities;
 
-/* "Barkada" theme (design direction 1c): warm white paper, navy ink, sunshine
-   yellow actions, coral accent. Everything outlined — nothing disappears in
-   daylight. All button/text pairs measured >= 4.5:1, input borders >= 3:1. */
+/*
+ * "Tara!" — the Barkada theme, made in Marikina. See docs/design-tokens.md.
+ *
+ * Rules that keep it from drifting:
+ *   - Outline carries state. Dashed = expected, not yet. Solid = done, present.
+ *   - A shadow means "you can press this". Panels are flat.
+ *   - Never fade text, borders or disabled things with /NN opacity. It vanishes
+ *     in daylight, which is where most of these screens are used.
+ * Every pair below was measured with the WCAG 2.1 formula.
+ */
 @layer base {
   :root {
     --background: 46.7 100% 98.2%; /* #FFFDF6 paper */
-    --foreground: 224.3 42.6% 21.2%; /* #1F2B4D navy ink */
-    --card: 0 0% 100%; /* #FFFFFF */
+    --foreground: 224.3 42.6% 21.2%; /* #1F2B4D ink — 13.7 on paper */
+    --card: 0 0% 100%;
     --card-foreground: 224.3 42.6% 21.2%;
     --popover: 0 0% 100%;
     --popover-foreground: 224.3 42.6% 21.2%;
-    --primary: 42.1 100% 62%; /* #FFC53D sunshine yellow */
-    --primary-foreground: 224.3 42.6% 21.2%; /* navy on yellow = 9.1:1 */
-    --secondary: 44.3 100% 91%; /* #FFF3D1 yellow tint */
+    --primary: 42.1 100% 62%; /* #FFC53D sunshine — fills only, never lines or text on light */
+    --primary-foreground: 224.3 42.6% 21.2%; /* 8.8 */
+    --primary-hover: 42 100% 70%; /* #FFD166 */
+    --secondary: 44.3 100% 91%; /* #FFF3D1 cream */
     --secondary-foreground: 224.3 42.6% 21.2%;
-    --muted: 43.2 55.6% 91.2%; /* #F5EEDC cream */
-    --muted-foreground: 227.3 23.2% 43.9%; /* #56618A slate = 5.9:1 on paper */
-    --accent: 15.4 73% 45.1%; /* #C74A1F coral = 4.7:1 on paper */
+    --muted: 43.2 55.6% 91.2%; /* #F5EEDC */
+    --muted-foreground: 227.3 23.2% 43.9%; /* #56618A slate — 5.9 on paper */
+    --accent: 15.5 77.1% 39.4%; /* #B23F17 coral ink — small text and links, 5.7 on paper */
     --accent-foreground: 0 0% 100%;
+    --coral: 15.4 73% 45.1%; /* #C74A1F — the lace and prints */
     --destructive: 3.2 71.3% 41%; /* #B3261E */
     --destructive-foreground: 0 0% 100%;
-    --border: 227.3 23.2% 43.9%; /* #56618A — visible outlines by default */
-    --input: 224.3 42.6% 21.2%; /* navy input borders = 13:1 */
+    --border: 227.7 17.5% 56.3%; /* #7C84A3 soft outline — 3.6 on paper */
+    --input: 224.3 42.6% 21.2%;
     --ring: 224.3 42.6% 21.2%;
-    --radius: 1rem;
+
+    --leaf: 130.9 44.7% 75.9%; /* #A6DDB0 — "present", and nothing else */
+    --leaf-deep: 147.6 62.3% 23.9%; /* #17633A — the stamp, 7.2 on paper */
+    --river: 200.7 64.7% 83.3%; /* #B9DDF0 — Youth */
+    --leather: 34 65.2% 72.9%; /* #E7C08D — Young Adults */
+    --sky: 224.4 67.2% 54.5%; /* #3D6BD9 — charts */
+    --disabled: 43.2 43.9% 88.8%; /* #EFE8D6 */
+    --on-ink: 226.2 27.7% 81.6%; /* #C3C9DD — secondary text on ink, 8.4 */
+    --ink-line: 224.7 36.6% 31.6%; /* #33426E — rules on ink */
+
+    --t-press: 90ms;
+    --t-ui: 160ms;
+    --t-enter: 240ms;
+    --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
   * {
     @apply border-border;
   }
 
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background font-medium text-foreground antialiased;
+  }
+
+  /* One focus rule for the whole app. Ink on light, sunshine on ink. */
+  :focus-visible {
+    outline: 3px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+  .on-ink :focus-visible {
+    outline-color: hsl(var(--primary));
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+@layer components {
+  /* A flat panel. Only things you can press get a shadow. */
+  .panel {
+    @apply rounded-2xl border-2 border-foreground bg-card;
+  }
+
+  .link {
+    @apply font-bold text-accent underline underline-offset-[3px] hover:text-foreground;
+  }
+
+  /* The question each step opens with. */
+  .title-xl {
+    @apply text-[2rem] font-black leading-[1.03] tracking-[-0.025em];
+  }
+  .title-lg {
+    @apply text-[1.375rem] font-extrabold leading-[1.18] tracking-[-0.01em];
+  }
+  .title-md {
+    @apply text-lg font-extrabold leading-snug;
   }
 }
 
 @layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
-
-  /* Card surface. Kept under its legacy name (.glass) so every existing usage
-     picks up the outlined Barkada card automatically. No blur, no glow. */
-  .glass {
-    @apply bg-card border-2 border-foreground shadow-sm;
-  }
-
-  .glass-hover {
-    @apply hover:bg-secondary/60 transition-colors duration-200;
-  }
-
-  /* Legacy name: headings that used the orange gradient are now solid ink. */
-  .gradient-text {
-    @apply text-foreground;
-    background: none;
-  }
-
-  /* Legacy glow names → flat outline emphasis (no glow in this theme). */
-  .glow-orange,
-  .glow-orange-strong {
-    box-shadow: 3px 3px 0 0 #1f2b4d;
-  }
-
-  /* Hard offset "sticker" shadow from the 1c mocks. */
   .shadow-pop {
-    box-shadow: 3px 3px 0 0 #1f2b4d;
+    box-shadow: 3px 3px 0 0 hsl(var(--foreground));
   }
   .shadow-pop-sm {
-    box-shadow: 2px 2px 0 0 #1f2b4d;
+    box-shadow: 2px 2px 0 0 hsl(var(--foreground));
+  }
+  /* The pass, and only the pass. */
+  .shadow-pop-lg {
+    box-shadow: 6px 6px 0 0 hsl(var(--foreground));
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
 
-@keyframes check-scale {
-  0% { transform: scale(0) rotate(-10deg); opacity: 0; }
-  60% { transform: scale(1.15) rotate(2deg); }
-  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+/*
+ * Motion. Still is the default: every keyframe lives inside this query, so
+ * someone who asked for less motion simply never gets any, and nobody has to
+ * remember to add a class to a list.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .stamp-in {
+    animation: stamp 280ms var(--ease-out) 180ms both;
+  }
+  .thud {
+    animation: thud 200ms var(--ease-out) 330ms both;
+  }
+  .sheet-in {
+    animation: sheet-in var(--t-enter) var(--ease-out) both;
+  }
+  .scrim-in {
+    animation: fade-in var(--t-ui) linear both;
+  }
+  .pop-in {
+    animation: pop-in var(--t-enter) var(--ease-out) both;
+  }
+  .shake {
+    animation: shake 0.4s ease-in-out;
+  }
+  .skeleton {
+    animation: breathe 1.6s ease-in-out infinite;
+  }
+  .lace-draw {
+    animation: lace-draw 420ms var(--ease-out) both;
+  }
 }
 
-.animate-check-scale {
-  animation: check-scale 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-}
-
-@keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-8px); }
-  40% { transform: translateX(8px); }
-  60% { transform: translateX(-6px); }
-  80% { transform: translateX(6px); }
-}
-
-.animate-shake {
-  animation: shake 0.4s ease-in-out;
-}
-
-/* Respect users who prefer reduced motion — disable decorative animations and tone down transitions */
 @media (prefers-reduced-motion: reduce) {
-  .animate-check-scale,
-  .animate-shake,
-  .animate-pulse,
+  /* A frozen ring looks broken, so loading is words only. */
   .animate-spin {
-    animation: none !important;
+    display: none;
   }
+}
 
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-14deg) scale(1.7);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(-8deg) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-8deg) scale(1);
+  }
+}
+@keyframes thud {
+  40% {
+    transform: translateY(3px);
+  }
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-7px);
+  }
+  40%,
+  80% {
+    transform: translateX(7px);
+  }
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes lace-draw {
+  from {
+    stroke-dashoffset: var(--lace-length, 400);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  body {
+    background: #fff;
+  }
+  /* A message that happens to be on screen isn't part of the poster. */
+  [data-sonner-toaster] {
+    display: none;
   }
 }

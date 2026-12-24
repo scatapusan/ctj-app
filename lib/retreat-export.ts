@@ -1,3 +1,4 @@
+import { formatMobile } from "@/lib/mobile"
 import { categoryLabel, type RetreatCategory } from "@/lib/types"
 
 /**
@@ -73,6 +74,15 @@ function neutralizeFormula(value: string): string {
   return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
 }
 
+/**
+ * A mobile number spaced as '0917 123 4567'. Without the spaces a spreadsheet
+ * reads it as a number and drops the first 0, and on retreat day a leader is
+ * looking at a guardian's number that doesn't dial.
+ */
+function phoneCell(value: string | null): string | null {
+  return value ? formatMobile(value) : value
+}
+
 /** One RFC 4180 cell: always quoted, inner quotes doubled, formulas defused. */
 export function csvCell(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '""'
@@ -138,9 +148,9 @@ export function buildRetreatCsv(rows: RetreatExportRow[], ageOn: Date): string {
       csvCell(row.birthdate ? row.birthdate.slice(0, 10) : ""),
       csvCell(ageOnDate(row.birthdate, ageOn)),
       csvCell(row.address),
-      csvCell(row.contactNumber),
+      csvCell(phoneCell(row.contactNumber)),
       csvCell(row.guardianName),
-      csvCell(row.guardianContact),
+      csvCell(phoneCell(row.guardianContact)),
       csvCell(row.babyPhotoFile),
       csvCell(row.babyPhotoLink),
       csvCell(formatExportTimestamp(row.registeredAt)),

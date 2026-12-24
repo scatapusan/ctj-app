@@ -1,0 +1,172 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import Link from "next/link"
+import { useSearchParams } from "next/navigation"
+import { useDoor } from "@/components/admin/door/use-door"
+import { useWakeLock } from "@/components/admin/door/use-wake-lock"
+import { useChosenEvent } from "@/components/admin/event-switcher"
+import { ScanToCheckIn } from "@/components/admin/live/scan-to-check-in"
+import { callName } from "@/components/admin/person-line"
+import { EventPrint } from "@/components/brand/event-print"
+import { Button } from "@/components/ui/button"
+import { Empty } from "@/components/ui/empty"
+import { LoadError } from "@/components/ui/load-error"
+import { checkInWindow } from "@/lib/check-in-window"
+import type { ConsoleEvent } from "@/lib/api-types"
+import { clockTime } from "@/lib/manila"
+import { cn } from "@/lib/utils"
+
+const REFRESH_MS = 6_000
+const BEFORE_THEM = 3
+
+export function BigScreen() {
+  const { event, error, loading, reload } = useChosenEvent()
+  useWakeLock()
+
+  if (event) return <Room key={event.id} chosen={event} />
+  return (
+    <main className="mx-auto max-w-lg px-4 py-12">
+      <h1 className="title-xl mb-5">Big screen</h1>
+      {loading ? (
+        <p role="status">Loading the event</p>
+      ) : error ? (
+        <LoadError message={error} onRetry={() => void reload()} />
+      ) : (
+        <Empty
+          title="No events yet"
+          action={
+            <Button asChild>
+              <Link href="/admin/events?new=1">Create an event</Link>
+            </Button>
+          }
+        >
+          This shows who has arrived, once there&apos;s an event.
+        </Empty>
+      )}
+    </main>
+  )
+}
+
+/**
+ * What the whole room sees. First names and an initial, only for people who are
+ * already in the room, and nothing else about anyone.
+ */
+function Room({ chosen }: { chosen: ConsoleEvent }) {
+  const { door, state } = useDoor(chosen.id, { refreshMs: REFRESH_MS })
+  const event = state.event ?? chosen
+  const { people, marks } = state
+
+  const arrivedAt = (memberId: string) => marks.get(memberId)?.attendedAt ?? ""
+  const here = (people ?? [])
+    .filter((person) => marks.get(person.memberId)?.state === "attended")
+    .sort((a, b) => arrivedAt(b.memberId).localeCompare(arrivedAt(a.memberId)))
+  const [latest, ...earlier] = here
+  const count = people ? [...marks.values()].filter((mark) => mark.state === "attended").length : null
+
+  const params = useSearchParams()
+  const namesHidden = params.get("names") === "0"
+  function toggleNames() {
+    const next = new URLSearchParams(window.location.search)
+    if (namesHidden) next.delete("names")
+    else next.set("names", "0")
+    // In the address, so a refresh in the middle of the event can't bring them back.
+    window.history.replaceState(null, "", `?${next}`)
+  }
+
+  const empty = count === 0
+  return (
+    <main className="flex min-h-dvh flex-col lg:h-dvh lg:flex-row lg:overflow-hidden">
+      <section className="flex min-w-0 flex-1 flex-col gap-6 px-5 pb-6 pt-6 lg:gap-[2.5vh] lg:px-[4vw] lg:pb-[3.5vh] lg:pt-[6vh]">
+        <h1 className="line-clamp-2 break-words text-[clamp(1.5rem,min(5.5vh,8vw),4rem)] font-extrabold leading-[1.1] tracking-[-0.02em]">
+          {event.name}
+        </h1>
+
+        <div className="flex min-h-0 flex-1 flex-col justify-center">
+          {count === null ? (
+            state.error ? (
+              <LoadError message={state.error} onRetry={() => void door?.refresh()} className="w-full max-w-lg" />
+            ) : (
+              <p role="status" className="text-[clamp(1.25rem,4vh,3rem)] font-bold text-muted-foreground">
+                Loading
+              </p>
+            )
+          ) : empty ? (
+            <p className="text-[clamp(3.5rem,min(17vh,18vw),12rem)] font-black leading-[0.95] tracking-[-0.04em]">Sino ang una?</p>
+          ) : (
+            <>
+              <p className="flex flex-wrap items-baseline gap-x-[0.12em] gap-y-4 font-black leading-[0.8] tracking-[-0.05em]">
+                <span className={cn("-ml-[0.04em] tabular-nums", count < 100 ? "text-[min(45vh,46vw)]" : "text-[min(40vh,40vw)]")}>{count}</span>
+                <span className="text-[clamp(1.75rem,min(7vh,9vw),5rem)] leading-none tracking-[-0.03em]">nandito na</span>
+              </p>
+              {!namesHidden && latest && (
+                <div className="mt-[5.5vh] lg:min-h-[22vh]">
+                  <p
+                    key={latest.memberId}
+                    className="pop-in origin-left break-words text-[clamp(2.25rem,min(9.5vh,11vw),6.5rem)] font-black leading-none tracking-[-0.03em]"
+                  >
+                    Kumusta, <span className="inline-block">{callName(latest)}!</span>
+                  </p>
+                  <p className="mt-[2.5vh] text-[clamp(1.25rem,min(4vh,5vw),2.75rem)] font-bold leading-snug text-muted-foreground lg:line-clamp-1">
+                    {earlier.slice(0, BEFORE_THEM).map((person, i, shown) => (
+                      <span key={person.memberId}>
+                        {callName(person)} {person.lastName[0]}.{i < shown.length - 1 && ", "}
+                      </span>
+                    ))}
+                  </p>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        <div className="-ml-2 flex min-h-11 flex-wrap items-center gap-x-2 text-[15px] font-bold text-muted-foreground">
+          {!empty && count !== null && (
+            <button type="button" onClick={toggleNames} className="min-h-11 rounded-lg px-2 hover:bg-muted hover:text-foreground">
+              {namesHidden ? "Show names" : "Hide names"}
+            </button>
+          )}
+          <FullScreenButton />
+          {state.error && people && (
+            <p role="status" className="px-2">
+              No signal. {state.freshAt && `Last updated ${clockTime(state.freshAt)}.`}
+            </p>
+          )}
+        </div>
+      </section>
+
+      <section
+        className={cn(
+          "relative flex shrink-0 items-center justify-center border-foreground p-6 max-lg:border-t-2 lg:border-l-4",
+          empty ? "lg:w-[52vw]" : "lg:w-[37vw]",
+        )}
+      >
+        <EventPrint seed={event.id} width={700} height={1080} tile={72} pivot={0.8} pivotAt={[0.86, 0.04]} className="absolute inset-0" />
+        <ScanToCheckIn event={event} open={event.mode === "checkin" && checkInWindow(event.day) !== "over"} large={empty} />
+      </section>
+    </main>
+  )
+}
+
+/** iPhones can't fill the screen with a web page, so the button isn't offered there. */
+function FullScreenButton() {
+  const [state, setState] = useState<"unsupported" | "off" | "on">("unsupported")
+
+  useEffect(() => {
+    const look = () => setState(!document.fullscreenEnabled ? "unsupported" : document.fullscreenElement ? "on" : "off")
+    look()
+    document.addEventListener("fullscreenchange", look)
+    return () => document.removeEventListener("fullscreenchange", look)
+  }, [])
+
+  if (state === "unsupported") return null
+  return (
+    <button
+      type="button"
+      onClick={() => void (state === "on" ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})}
+      className="min-h-11 rounded-lg px-2 hover:bg-muted hover:text-foreground"
+    >
+      {state === "on" ? "Exit full screen" : "Full screen"}
+    </button>
+  )
+}

@@ -1,0 +1,311 @@
+/**
+ * Fictional data for the local demo. Every name here is made up and every email
+ * is on example.com — nothing is copied from the real ministry database.
+ *
+ * Dates are relative to today (Manila), so the demo always has an event
+ * happening now, birthdays coming up, new faces to follow up, and a few people
+ * who have quietly stopped coming.
+ */
+
+/** Small deterministic PRNG so every demo run looks the same. */
+function mulberry32(seed) {
+  let a = seed
+  return () => {
+    a |= 0
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const DAY = 24 * 60 * 60 * 1000
+
+function manilaToday() {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date())
+  return new Date(`${parts}T00:00:00Z`)
+}
+
+function addDays(date, days) {
+  return new Date(date.getTime() + days * DAY)
+}
+
+function ymd(date) {
+  return date.toISOString().slice(0, 10)
+}
+
+/** A moment on a Manila calendar day, as a UTC timestamp. */
+function atManila(date, hour, minute) {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), hour - 8, minute)).toISOString()
+}
+
+const PEOPLE = [
+  // [first, last, nickname, gender, age, pattern]
+  ["Andrea", "Villanueva", "Andi", "Female", 27, "regular"],
+  ["Paolo", "Marasigan", "Pao", "Male", 25, "regular"],
+  ["Bea", "Santiago", null, "Female", 24, "regular"],
+  ["Miguel", "Ocampo", "Migs", "Male", 28, "regular"],
+  ["Tricia", "Del Rosario", "Trish", "Female", 23, "regular"],
+  ["Joshua", "Magno", "Josh", "Male", 21, "regular"],
+  ["Hannah", "Pascual", null, "Female", 19, "regular"],
+  ["Gabriel", "Lazaro", "Gab", "Male", 18, "regular"],
+  ["Princess", "Abad", "Cess", "Female", 17, "regular"],
+  ["Nathaniel", "Robles", "Nate", "Male", 16, "regular"],
+  ["Kyla", "Evangelista", null, "Female", 15, "regular"],
+  ["Ezekiel", "Tan", "Zeke", "Male", 20, "regular"],
+  ["Sofia", "Manalo", "Sofi", "Female", 22, "sometimes"],
+  ["Carl", "Dimaculangan", null, "Male", 24, "sometimes"],
+  ["Janine", "Cabrera", "Jaja", "Female", 26, "sometimes"],
+  ["Rafael", "Buenaventura", "Raf", "Male", 23, "sometimes"],
+  ["Alyssa", "Concepcion", "Aly", "Female", 18, "sometimes"],
+  ["Marco", "Salonga", null, "Male", 17, "sometimes"],
+  ["Denise", "Aguinaldo", "Den", "Female", 16, "sometimes"],
+  ["Elijah", "Quiambao", "Eli", "Male", 14, "sometimes"],
+  ["Faith", "Macaraeg", null, "Female", 13, "sometimes"],
+  ["Christian", "Lumibao", "Ian", "Male", 19, "sometimes"],
+  ["Louise", "Panganiban", "Wise", "Female", 21, "sometimes"],
+  ["Vince", "Alcantara", null, "Male", 25, "sometimes"],
+  ["Mikaela", "Rosales", "Mika", "Female", 20, "lapsed"],
+  ["Jerome", "Catindig", null, "Male", 22, "lapsed"],
+  ["Angelica", "Fajardo", "Angel", "Female", 24, "lapsed"],
+  ["Daniel", "Sarmiento", "Dan", "Male", 18, "lapsed"],
+  ["Patricia", "Yumul", "Pat", "Female", 17, "lapsed"],
+  ["Kenneth", "Arellano", "Ken", "Male", 27, "lapsed"],
+  ["Rica", "Baluyot", null, "Female", 16, "lapsed"],
+  ["Samuel", "Tolentino", "Sam T", "Male", 23, "lapsed"],
+  ["Jasmine", "Laxamana", "Jas", "Female", 19, "new"],
+  ["Adrian", "Pineda", null, "Male", 17, "new"],
+  ["Chloe", "Natividad", null, "Female", 15, "new"],
+  ["Timothy", "Garcia-Uy", "Tim", "Male", 22, "new"],
+  ["Bianca", "Soriano", "Bibi", "Female", 24, "new"],
+  ["Luis", "Peñaflor", null, "Male", 14, "new"],
+  ["Grace", "Atienza", null, "Female", 20, "never"],
+  ["Noel", "Batungbakal", null, "Male", 26, "never"],
+]
+
+const GUESTS = [
+  ["Jomar", "Reyes"],
+  ["Shaina", "Cruz"],
+  ["Migo", "Velasco"],
+]
+
+const BARANGAYS = ["Concepcion Uno", "Concepcion Dos", "Parang", "Malanday", "Sto. Niño", "Tañong", "Nangka", "Fortune", "San Roque", "Marikina Heights"]
+const MINISTRIES = ["Worship Team", "Tech", "Ushering", "Kids Ministry", "Media", "Hospitality"]
+
+const PALETTE = ["#FFC53D", "#F4875F", "#8FD3C1", "#A9C7F5", "#F7B6C2", "#FFE08A"]
+const SKIN = ["#E8B58C", "#D79B6E", "#C68557", "#F0C6A0"]
+const HAIR = ["#1F2B4D", "#3A2A25", "#4B2E22"]
+
+/** A simple illustrated face — no photograph of anyone is used in the demo. */
+function faceSvg(index, baby = false) {
+  const bg = PALETTE[index % PALETTE.length]
+  const skin = SKIN[index % SKIN.length]
+  const hair = HAIR[index % HAIR.length]
+  const long = index % 2 === 0
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="400" height="400">
+  <rect width="200" height="200" fill="${bg}"/>
+  ${long && !baby ? `<path d="M48 96c0-38 22-62 52-62s52 24 52 62v56H48z" fill="${hair}"/>` : ""}
+  <path d="M40 200c4-34 28-50 60-50s56 16 60 50z" fill="${baby ? "#fff" : PALETTE[(index + 2) % PALETTE.length]}" stroke="#1F2B4D" stroke-width="4"/>
+  <circle cx="100" cy="100" r="${baby ? 54 : 44}" fill="${skin}" stroke="#1F2B4D" stroke-width="4"/>
+  ${baby
+    ? `<path d="M88 46c6-16 26-14 24 0" fill="none" stroke="${hair}" stroke-width="6" stroke-linecap="round"/>`
+    : `<path d="M56 92c2-34 22-46 44-46s42 12 44 46c-20-6-30-20-34-26-10 14-30 24-54 26z" fill="${hair}"/>`}
+  <circle cx="84" cy="104" r="5" fill="#1F2B4D"/><circle cx="116" cy="104" r="5" fill="#1F2B4D"/>
+  <path d="M84 120c8 10 24 10 32 0" fill="none" stroke="#1F2B4D" stroke-width="5" stroke-linecap="round"/>
+  ${baby ? `<circle cx="70" cy="118" r="8" fill="#F4875F" opacity=".5"/><circle cx="130" cy="118" r="8" fill="#F4875F" opacity=".5"/>` : ""}
+</svg>`
+}
+
+export async function seed(client, shim) {
+  const random = mulberry32(20261224)
+  const pick = (list) => list[Math.floor(random() * list.length)]
+  const today = manilaToday()
+
+  // ---- Events: monthly fellowships, one retreat, one event today ------------
+  const events = []
+  async function addEvent(name, date, { active = false, mode = "checkin", description = null } = {}) {
+    const { rows } = await client.query(
+      `insert into public.events (name, description, event_date, is_active, registration_mode, created_at)
+       values ($1, $2, $3, $4, $5, $6) returning id`,
+      [name, description, ymd(date), active, mode, addDays(date, -14).toISOString()],
+    )
+    const event = { id: rows[0].id, name, date, mode }
+    events.push(event)
+    return event
+  }
+
+  const offsets = [-238, -210, -175, -147, -84, -56, -28]
+  const titles = ["Kickoff Fellowship", "Love Month Fellowship", "Summer Fellowship", "Youth & YA Fellowship", "Redirection Night", "Barkada Night", "Worship Night"]
+  const past = []
+  for (let i = 0; i < offsets.length; i++) {
+    past.push(await addEvent(titles[i], addDays(today, offsets[i]), { active: i === offsets.length - 1 }))
+  }
+  const retreat = await addEvent("Youth & YA Retreat", addDays(today, -115), { active: true, mode: "retreat" })
+  const tonight = await addEvent("Christmas Fellowship", today, {
+    active: true,
+    description: "Bring a friend and a P100 exchange gift.",
+  })
+  await addEvent("New Year Fellowship", addDays(today, 31), { active: true })
+
+  // ---- Members --------------------------------------------------------------
+  const lifelineLeaders = ["Andrea Villanueva", "Paolo Marasigan", "Bea Santiago"]
+  // Real data has the same leader typed several ways. The demo does too.
+  const typedLeader = (name) => pick([name, name, name.toLowerCase(), `Ate/Kuya ${name.split(" ")[0]}`, `${name} `])
+
+  const members = []
+  for (let i = 0; i < PEOPLE.length; i++) {
+    const [first, last, nickname, gender, age, pattern] = PEOPLE[i]
+    const isAdmin = i === 0
+    const isCore = i < 5
+    // Spread birthdays, but guarantee a few land within the next weeks.
+    const birthdayOffset = i % 7 === 0 ? (i / 7) * 5 : Math.floor(random() * 340) + 20
+    const birthday = addDays(today, birthdayOffset)
+    const birthdate = new Date(Date.UTC(birthday.getUTCFullYear() - age - (birthdayOffset > 0 ? 1 : 0), birthday.getUTCMonth(), birthday.getUTCDate()))
+    const seasoned = i < 24
+    const joined = pattern === "new" ? past[past.length - 1 - (i % 2)].date : addDays(today, -260 + (i % 40))
+
+    const row = {
+      email: isAdmin ? "admin@example.com" : i === 1 ? "core@example.com" : `${first}.${last}`.toLowerCase().normalize("NFD").replace(/[^a-z.]/g, "") + "@example.com",
+      first_name: first,
+      last_name: last,
+      nickname,
+      gender,
+      birthdate: pattern === "never" ? null : ymd(birthdate),
+      contact_number: pattern === "never" && i % 2 ? null : `0917${String(5550100 + i * 37).padStart(7, "0")}`,
+      facebook_link: i % 2 === 0 ? `facebook.com/${first.toLowerCase()}.demo` : null,
+      address: i % 5 === 4 ? null : `${12 + i} Sampaguita St., ${BARANGAYS[i % BARANGAYS.length]}, Marikina City`,
+      occupation: age < 22 ? "Student" : pick(["Teacher", "Designer", "Nurse", "BPO", "Engineer"]),
+      discipler_name: seasoned && i > 4 && i % 3 !== 0 ? pick(lifelineLeaders) : null,
+      lifeline_leader: seasoned && i > 4 && i % 4 !== 3 ? typedLeader(lifelineLeaders[i % 3]) : null,
+      ministry_involvements: i < 14 && i % 2 === 0 ? pick(MINISTRIES) : null,
+      emergency_contact_name: age < 18 ? `Mrs. ${last}` : null,
+      emergency_contact_number: age < 18 ? `0918${String(5550200 + i * 41).padStart(7, "0")}` : null,
+      completed_reach: i < 20 && i % 6 !== 5,
+      completed_fresh_start: i < 18 && i % 5 !== 4,
+      completed_freedom_day: i < 12 && i % 4 !== 3,
+      completed_grand_day: i < 7,
+      baptized_in_water: i < 6 && i % 2 === 0,
+      is_admin: isAdmin,
+      is_youth_ya_core: isCore,
+      pin: isAdmin ? "2468" : i === 1 ? "1357" : isCore ? "8642" : i % 4 === 1 ? "4321" : "1234",
+      // The first dozen came over from the old app: no consent on record, and
+      // birthdays saved a day early, the way the real import did it.
+      privacy_consent_at: i >= 5 && i < 12 ? null : joined.toISOString(),
+      created_at: joined.toISOString(),
+      updated_at: joined.toISOString(),
+      photo_url: i % 3 !== 2 && pattern !== "never" ? `photo-demo-${i}.svg` : null,
+    }
+    const names = Object.keys(row)
+    const { rows } = await client.query(
+      `insert into public.members (${names.join(", ")}) values (${names.map((_, n) => `$${n + 1}`).join(", ")}) returning id`,
+      Object.values(row),
+    )
+    members.push({ id: rows[0].id, pattern, age, index: i, isCore, ...row })
+    if (row.photo_url) shim.putObject("member-photos", row.photo_url, faceSvg(i), "image/svg+xml")
+  }
+
+  // ---- Attendance -----------------------------------------------------------
+  async function attend(memberId, event, minute, extra = {}) {
+    const when = atManila(event.date, 15 + Math.floor(minute / 60), minute % 60)
+    await client.query(
+      `insert into public.attendance (member_id, event_id, checked_in_at, status, attended_at, category, is_core, guardian_name, guardian_contact, baby_photo_url)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [
+        memberId,
+        event.id,
+        extra.registeredAt ?? when,
+        extra.status ?? "attended",
+        extra.status === "registered" ? null : when,
+        extra.category ?? null,
+        extra.isCore ?? false,
+        extra.guardianName ?? null,
+        extra.guardianContact ?? null,
+        extra.babyPhoto ?? null,
+      ],
+    )
+  }
+
+  for (const member of members) {
+    for (let e = 0; e < past.length; e++) {
+      const recent = past.length - 1 - e
+      const chance =
+        member.pattern === "regular" ? 0.88
+        : member.pattern === "sometimes" ? 0.5
+        : member.pattern === "lapsed" ? (recent >= 3 ? 0.85 : 0)
+        : member.pattern === "new" ? (recent === member.index % 2 ? 1 : recent === 0 ? 0.6 : 0)
+        : 0
+      if (random() < chance) await attend(member.id, past[e], Math.floor(random() * 75))
+    }
+  }
+
+  for (const member of members.filter((m) => m.pattern !== "new" && m.pattern !== "never" && m.index % 5 !== 3)) {
+    const minor = member.age < 18
+    const youth = member.age <= 22
+    const babyPhoto = !youth || member.isCore ? `baby-demo-${member.index}.svg` : null
+    if (babyPhoto) shim.putObject("member-photos", babyPhoto, faceSvg(member.index, true), "image/svg+xml")
+    await attend(member.id, retreat, Math.floor(random() * 60), {
+      status: member.index % 9 === 4 ? "registered" : "attended",
+      registeredAt: addDays(retreat.date, -12).toISOString(),
+      category: youth ? "youth" : "ya",
+      isCore: member.isCore,
+      guardianName: minor ? `Mrs. ${member.last_name}` : null,
+      guardianContact: minor ? member.emergency_contact_number : null,
+      babyPhoto,
+    })
+  }
+
+  // A few people are already in at today's event.
+  for (const member of members.filter((m) => [0, 1, 4, 6, 9, 13].includes(m.index))) {
+    const now = new Date()
+    await client.query(
+      `insert into public.attendance (member_id, event_id, checked_in_at) values ($1, $2, $3)`,
+      [member.id, tonight.id, new Date(now.getTime() - (member.index + 3) * 60_000).toISOString()],
+    )
+  }
+
+  for (let g = 0; g < GUESTS.length; g++) {
+    const event = past[past.length - 1 - (g % 2)]
+    const { rows } = await client.query(
+      `insert into public.members (email, first_name, last_name, contact_number, is_guest, privacy_consent_at, created_at)
+       values ($1, $2, $3, $4, true, $5, $5) returning id`,
+      [`guest-${1760000000000 + g}-demo@guest.local`, ...GUESTS[g], g === 1 ? null : `0919555030${g}`, event.date.toISOString()],
+    )
+    await attend(rows[0].id, event, 20 + g)
+  }
+
+  // ---- Times, headcounts and follow-ups, once their migration has run --------
+  const { rows: migrated } = await client.query(
+    `select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'events' and column_name = 'headcount'`,
+  )
+  if (migrated.length > 0) {
+    await client.query(`update public.events set start_time = '15:00', location = 'CTJCC Marikina, 2nd floor' where registration_mode = 'checkin'`)
+    await client.query(`update public.events set start_time = '08:00', location = 'Camp Sampaguita, Antipolo' where registration_mode = 'retreat'`)
+    // Most lists nearly match the room. One doesn't, so nobody who isn't on it
+    // can be said to have missed that night. The latest is still open.
+    for (const event of [...past.slice(0, -1), retreat]) {
+      const missedNames = event.name === "Redirection Night" ? 11 : 1
+      await client.query(
+        `update public.events e
+            set headcount = $2 + (select count(*) from public.attendance a where a.event_id = e.id and a.status = 'attended'),
+                door_closed_at = $3, door_closed_by = 'Paolo'
+          where id = $1`,
+        [event.id, missedNames, atManila(event.date, 18, 10)],
+      )
+    }
+    const newcomers = members.filter((member) => member.pattern === "new")
+    for (const [i, member] of newcomers.entries()) {
+      const friend = members[(i * 3 + 5) % 12]
+      if (i % 3 !== 2) await client.query("update public.members set invited_by = $2 where id = $1", [member.id, friend.first_name])
+    }
+    const leader = members[1]
+    for (const [person, action, hoursAgo] of [[newcomers[0], "messaged", 60], [newcomers[2], "claimed", 20]]) {
+      await client.query(
+        `insert into public.follow_ups (member_id, leader_id, leader_name, action, created_at) values ($1, $2, $3, $4, $5)`,
+        [person.id, leader.id, leader.first_name, action, new Date(Date.now() - hoursAgo * 60 * 60_000).toISOString()],
+      )
+    }
+  }
+
+  return { members: members.length + GUESTS.length, events: events.length, todayEventId: tonight.id }
+}

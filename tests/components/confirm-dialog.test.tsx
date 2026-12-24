@@ -57,8 +57,9 @@ describe("ConfirmDialog", () => {
   })
 
   it("cancels when the backdrop is tapped", async () => {
-    const { container } = render(<ConfirmDialog {...props} />)
-    const backdrop = container.querySelector('[aria-hidden="true"]')!
+    render(<ConfirmDialog {...props} />)
+    // Rendered at the end of the page, not inside whatever opened it.
+    const backdrop = screen.getByRole("alertdialog").parentElement!.querySelector('[aria-hidden="true"]')!
     await userEvent.click(backdrop)
     expect(props.onCancel).toHaveBeenCalledTimes(1)
     expect(props.onConfirm).not.toHaveBeenCalled()

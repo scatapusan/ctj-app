@@ -1,137 +1,305 @@
 import { NextResponse } from "next/server"
-import { requireRole } from "@/lib/admin-auth"
-import { createRouteHandlerClient } from "@/lib/supabase-server"
+import { requireFreshPin } from "@/lib/admin-auth"
+import { afterResponse } from "@/lib/after-response"
+import type { PersonDetail } from "@/lib/api-types"
+import { pushMemberToSheets } from "@/lib/attend-sheets"
+import { ageGroup, came, careKind, onRecord, treatAsMinor, type MilestoneKey } from "@/lib/insights"
+import { logAction } from "@/lib/leader-log"
+import { addDays, ageOn } from "@/lib/manila"
+import { isMissing } from "@/lib/migrated"
+import { isGuestEmail } from "@/lib/new-person"
+import { loadFollowUps } from "@/lib/people"
+import { removePhotos, signPhoto } from "@/lib/photos"
+import { UNSET_PIN } from "@/lib/pin"
+import { randomPin } from "@/lib/pin-server"
+import { loadRoster } from "@/lib/roster"
 import { MEMBER_COLUMNS } from "@/lib/supabase"
-import { signPhoto, PHOTO_BUCKET, isLegacyAbsoluteUrl } from "@/lib/photos"
+import { createRouteHandlerClient } from "@/lib/supabase-server"
+import type { Member } from "@/lib/types"
+import { cleanMemberInput, isEmail, isUuid } from "@/lib/validate"
 
-type Params = { params: { id: string } }
+type Params = { params: Promise<{ id: string }> }
 
-// Member detail + attendance history. Admin or core.
+const GONE = () => NextResponse.json({ error: "That person is no longer on file." }, { status: 404 })
+const NO_STORE = { headers: { "Cache-Control": "no-store, private" } }
+
+const MILESTONES: MilestoneKey[] = [
+  "completed_reach",
+  "completed_fresh_start",
+  "completed_freedom_day",
+  "completed_grand_day",
+  "baptized_in_water",
+]
+
+/** What any leader may correct: how to reach someone, and where they are in the church. */
+const CORE_FIELDS = [
+  "nickname",
+  "birthdate",
+  "contact_number",
+  "facebook_link",
+  "address",
+  "emergency_contact_name",
+  "emergency_contact_number",
+  "discipler_name",
+  "lifeline_leader",
+  "ministry_involvements",
+] as const
+
+/** Names are how someone is found and what goes on every record, so admins only. */
+const ADMIN_FIELDS = [
+  ...CORE_FIELDS,
+  "first_name",
+  "middle_name",
+  "last_name",
+  "gender",
+  "occupation",
+  "father_name",
+  "mother_name",
+  "disciples",
+  "prospect_disciples",
+  "lifeline_co_leaders",
+  "lifeline_members",
+  "date_joined_ctjcc",
+  "spiritual_birthday",
+] as const
+
+/** One person's whole record. Needs a recent PIN: it has their address and their parents' numbers. */
 export async function GET(_request: Request, { params }: Params) {
-  const guard = requireRole("admin", "core")
+  const guard = await requireFreshPin("admin", "core")
   if (!guard.ok) return guard.response
+  const { id } = await params
+  if (!isUuid(id)) return GONE()
 
   const supabase = createRouteHandlerClient()
-  const { data: member, error } = await supabase
-    .from("members")
-    .select(MEMBER_COLUMNS)
-    .eq("id", params.id)
-    .maybeSingle()
+  try {
+    const [{ data: row, error }, roster, { data: attendance, error: attendanceError }, followUps, invited] =
+      await Promise.all([
+        supabase.from("members").select(`${MEMBER_COLUMNS},pin`).eq("id", id).maybeSingle<Member & { pin: string }>(),
+        loadRoster(supabase),
+        supabase
+          .from("attendance")
+          .select("id, event_id, status, checked_in_at, attended_at, guardian_name, guardian_contact")
+          .eq("member_id", id)
+          .order("checked_in_at", { ascending: false }),
+        loadFollowUps(supabase),
+        supabase.from("members").select("invited_by").eq("id", id).maybeSingle(),
+      ])
+    if (error) throw new Error(error.message)
+    if (attendanceError) throw new Error(attendanceError.message)
+    if (!row) return GONE()
 
-  if (error) {
-    console.error("admin member detail error:", error)
-    return NextResponse.json({ error: "Failed to load member." }, { status: 500 })
+    const { pin, ...member } = row
+    const progress = roster.timeline.progress(id)
+    const signUp = member.emergency_contact_number ? undefined : attendance?.find((entry) => entry.guardian_contact)
+    const yearStart = addDays(roster.today, -365)
+
+    const detail: PersonDetail = {
+      member: {
+        ...member,
+        photo_path: member.photo_url,
+        photo_url: await signPhoto(supabase, member.photo_url),
+        invited_by: isMissing(invited.error) ? null : ((invited.data?.invited_by as string | null) ?? null),
+      },
+      group: ageGroup(member.birthdate, roster.today),
+      age: ageOn(member.birthdate, roster.today),
+      minor: treatAsMinor(member.birthdate, roster.today),
+      signUpGuardian: signUp
+        ? { name: (signUp.guardian_name as string | null) ?? null, number: signUp.guardian_contact as string }
+        : null,
+      steps: progress.steps,
+      kind: careKind(progress),
+      attendance: (attendance ?? []).flatMap((entry) => {
+        const event = roster.eventById.get(entry.event_id as string)
+        const attended = came(entry as { status?: string | null })
+        if (event && !onRecord(entry as { status?: string | null }, event, roster.today)) return []
+        return {
+          attendanceId: entry.id as string,
+          eventId: entry.event_id as string,
+          eventName: event?.name ?? "An event that was deleted",
+          day: event?.event_date ?? String(entry.checked_in_at).slice(0, 10),
+          state: attended ? ("attended" as const) : ("registered" as const),
+          at: (attended ? (entry.attended_at ?? entry.checked_in_at) : entry.checked_in_at) as string,
+        }
+      }),
+      year: roster.timeline.held
+        .filter((event) => event.event_date > yearStart)
+        .map((event) => ({
+          eventId: event.id,
+          name: event.name,
+          day: event.event_date,
+          came: roster.timeline.attendees(event.id).includes(id),
+        })),
+      pinUnset: pin === UNSET_PIN,
+      followUps: followUps.rows
+        .filter((entry) => entry.member_id === id)
+        .slice(0, 10)
+        .map((entry) => ({ action: entry.action, by: entry.leader_name, at: entry.created_at })),
+    }
+    return NextResponse.json(detail, NO_STORE)
+  } catch (error) {
+    console.error("person detail error:", error)
+    return NextResponse.json({ error: "Couldn't load this person. Please try again." }, { status: 500 })
   }
-  if (!member) return NextResponse.json({ error: "Member not found." }, { status: 404 })
-
-  const { data: attendance } = await supabase
-    .from("attendance")
-    .select("id, checked_in_at, event_id")
-    .eq("member_id", params.id)
-    .order("checked_in_at", { ascending: false })
-    .limit(50)
-
-  let attendanceHistory: { id: string; event_name: string; checked_in_at: string }[] = []
-  const rows = attendance ?? []
-  if (rows.length > 0) {
-    const eventIds = Array.from(new Set(rows.map((a) => a.event_id)))
-    const { data: events } = await supabase.from("events").select("id, name").in("id", eventIds)
-    const eventMap = new Map((events ?? []).map((e) => [e.id, e.name]))
-    attendanceHistory = rows.map((a) => ({
-      id: a.id,
-      event_name: eventMap.get(a.event_id) ?? "Unknown Event",
-      checked_in_at: a.checked_in_at,
-    }))
-  }
-
-  const withPhoto = {
-    ...member,
-    photo_path: member.photo_url,
-    photo_url: await signPhoto(supabase, member.photo_url as string | null),
-  }
-
-  return NextResponse.json({ member: withPhoto, attendanceHistory })
 }
 
-// Mutations. Per-action role rules:
-//   setGroup                          -> admin OR core
-//   toggleAdmin / toggleCore / resetPin -> admin only
+/**
+ * Change one thing about someone.
+ *
+ *   setMilestone   { milestone, value }   core and admin
+ *   updateDetails  { fields }             core and admin (names and email: admin)
+ *   makeMember     { email }              core and admin; a guest becomes a member
+ *   toggleAdmin / toggleCore { value }    admin
+ *   resetPin                              admin; returns the new PIN, once
+ */
 export async function PATCH(request: Request, { params }: Params) {
-  // Must be at least a core leader.
-  const base = requireRole("admin", "core")
-  if (!base.ok) return base.response
+  const guard = await requireFreshPin("admin", "core")
+  if (!guard.ok) return guard.response
+  const { session } = guard
+  const { id } = await params
+  if (!isUuid(id)) return GONE()
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   const action = typeof body.action === "string" ? body.action : ""
-  const adminOnly = ["toggleAdmin", "toggleCore", "resetPin"]
-
-  if (adminOnly.includes(action) && base.session.role !== "admin") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  const admin = session.role === "admin"
+  if (["toggleAdmin", "toggleCore", "resetPin"].includes(action) && !admin) {
+    return NextResponse.json({ error: "Only an admin can do that." }, { status: 403 })
   }
 
-  let patch: Record<string, unknown>
+  const supabase = createRouteHandlerClient()
+  const { data: member, error: readError } = await supabase
+    .from("members")
+    .select("id, email, pin, is_admin, is_youth_ya_core, is_guest")
+    .eq("id", id)
+    .maybeSingle()
+  if (readError) {
+    console.error("person read error:", readError.message)
+    return NextResponse.json({ error: "Couldn't save that. Please try again." }, { status: 500 })
+  }
+  if (!member) return GONE()
+
+  let patch: Record<string, unknown> = {}
+  let newPin: string | null = null
+
   switch (action) {
+    case "setMilestone": {
+      if (!MILESTONES.includes(body.milestone as MilestoneKey) || typeof body.value !== "boolean") {
+        return NextResponse.json({ error: "Couldn't save that." }, { status: 400 })
+      }
+      patch = { [body.milestone as string]: body.value }
+      break
+    }
+    case "updateDetails": {
+      const { values, problem } = cleanMemberInput(
+        (body.fields ?? {}) as Record<string, unknown>,
+        admin ? ADMIN_FIELDS : CORE_FIELDS,
+      )
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 })
+      patch = values
+      // Their email is how they are found, so a mistyped one locks them out of
+      // checking in, and they can't fix it themselves.
+      const typed = (body.fields as Record<string, unknown> | undefined)?.email
+      if (admin && typed !== undefined && !member.is_guest) {
+        const email = typeof typed === "string" ? typed.trim().toLowerCase() : ""
+        if (!isEmail(email) || isGuestEmail(email)) return NextResponse.json({ error: "Check the email address." }, { status: 400 })
+        if (email !== member.email) patch.email = email
+      }
+      if (Object.keys(patch).length === 0) return NextResponse.json({ error: "Nothing to change." }, { status: 400 })
+      break
+    }
+    case "makeMember": {
+      const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : ""
+      if (!isEmail(email) || isGuestEmail(email)) {
+        return NextResponse.json({ error: "Type their email, so they can check in with it." }, { status: 400 })
+      }
+      if (!member.is_guest) return NextResponse.json({ error: "They're already a member." }, { status: 409 })
+      patch = { email, is_guest: false }
+      break
+    }
     case "toggleAdmin":
-      patch = { is_admin: body.value === true }
+    case "toggleCore": {
+      const value = body.value === true
+      if (action === "toggleAdmin" && !value) {
+        // Without this the last admin can lock everyone out of the console.
+        const { count } = await supabase.from("members").select("id", { count: "exact", head: true }).eq("is_admin", true)
+        if ((count ?? 0) <= 1) {
+          return NextResponse.json({ error: "They're the only admin. Make someone else an admin first." }, { status: 409 })
+        }
+      }
+      patch = { [action === "toggleAdmin" ? "is_admin" : "is_youth_ya_core"]: value }
+      // A new leader who never chose a PIN couldn't sign in. Give them one.
+      if (value && member.pin === UNSET_PIN) newPin = randomPin(6)
       break
-    case "toggleCore":
-      patch = { is_youth_ya_core: body.value === true }
-      break
+    }
     case "resetPin":
-      // NOTE: still resets to the default 1234 (matches current behavior).
-      // Batch 3 replaces this with a hashed, non-default reset.
-      patch = { pin: "1234" }
-      break
-    case "setGroup":
-      patch = { member_group: typeof body.group === "string" ? body.group : null }
+      newPin = randomPin(member.is_admin || member.is_youth_ya_core ? 6 : 4)
       break
     default:
       return NextResponse.json({ error: "Unknown action." }, { status: 400 })
   }
 
-  const supabase = createRouteHandlerClient()
-  const { error } = await supabase.from("members").update(patch).eq("id", params.id)
-  if (error) {
-    console.error(`admin member ${action} error:`, error)
-    return NextResponse.json({ error: "Update failed." }, { status: 500 })
+  // Only when their own details change. Birthdays from the old app that nobody
+  // has edited still need putting right (see /api/admin/repairs), and this date
+  // is how they are told apart: recording a seminar mustn't look like an edit.
+  if (action === "updateDetails" || action === "makeMember") patch.updated_at = new Date().toISOString()
+  if (newPin) patch.pin = newPin
+
+  const { data: saved, error } = await supabase
+    .from("members")
+    .update(patch)
+    .eq("id", id)
+    .select(MEMBER_COLUMNS)
+    .maybeSingle<Member>()
+  if (error?.code === "23505") {
+    return NextResponse.json({ error: "Someone else already uses that email." }, { status: 409 })
   }
-  return NextResponse.json({ ok: true })
+  if (error) {
+    console.error(`person ${action} error:`, error.message)
+    return NextResponse.json({ error: "Couldn't save that. Please try again." }, { status: 500 })
+  }
+  if (!saved) return GONE()
+
+  if (action === "toggleAdmin") await logAction(session, body.value === true ? "grant_admin" : "remove_admin", { subjectId: id })
+  if (action === "toggleCore") await logAction(session, body.value === true ? "grant_core" : "remove_core", { subjectId: id })
+  if (action === "resetPin") await logAction(session, "reset_pin", { subjectId: id })
+  if (action === "updateDetails" && patch.email) await logAction(session, "change_email", { subjectId: id })
+  if (!saved.is_guest) afterResponse(() => pushMemberToSheets(saved))
+
+  // The one time a PIN is ever sent: to the admin who has to pass it on.
+  return NextResponse.json({ ok: true, ...(newPin ? { pin: newPin } : {}) }, NO_STORE)
 }
 
-// Delete a member. Admin only. Attendance rows cascade via the FK
-// (attendance_member_id_fkey ON DELETE CASCADE); the photo is removed best-effort.
+/**
+ * Erase someone: their record, everything they registered for, and every photo.
+ * Admin, with a recent PIN. A parent's right to have this done is in the
+ * privacy policy, so it has to be complete: photos from retreats used to be
+ * left in storage with nothing pointing at them.
+ */
 export async function DELETE(_request: Request, { params }: Params) {
-  const guard = requireRole("admin")
+  const guard = await requireFreshPin("admin")
   if (!guard.ok) return guard.response
+  const { id } = await params
+  if (!isUuid(id)) return GONE()
+  if (id === guard.session.memberId) {
+    return NextResponse.json({ error: "You can't delete your own account." }, { status: 409 })
+  }
 
   const supabase = createRouteHandlerClient()
-
-  const { data: member } = await supabase
-    .from("members")
-    .select("photo_url")
-    .eq("id", params.id)
-    .maybeSingle()
-
-  // photo_url now stores the object path directly; legacy rows may still hold
-  // an absolute URL, so fall back to its last segment.
-  if (member?.photo_url) {
-    const stored = member.photo_url as string
-    const objectPath = isLegacyAbsoluteUrl(stored)
-      ? stored.split("/").pop()?.split("?")[0]
-      : stored
-    if (objectPath) {
-      try {
-        await supabase.storage.from(PHOTO_BUCKET).remove([objectPath])
-      } catch (err) {
-        console.error("member photo delete failed:", err)
-      }
-    }
+  const [{ data: member, error: readError }, { data: rows, error: rowsError }] = await Promise.all([
+    supabase.from("members").select("photo_url").eq("id", id).maybeSingle(),
+    supabase.from("attendance").select("baby_photo_url").eq("member_id", id).not("baby_photo_url", "is", null),
+  ])
+  if (readError || rowsError) {
+    console.error("person delete read error:", (readError ?? rowsError)!.message)
+    return NextResponse.json({ error: "Couldn't delete them. Nothing was changed." }, { status: 500 })
   }
+  if (!member) return GONE()
 
-  const { error } = await supabase.from("members").delete().eq("id", params.id)
+  const { error } = await supabase.from("members").delete().eq("id", id)
   if (error) {
-    console.error("admin member delete error:", error)
-    return NextResponse.json({ error: "Delete failed." }, { status: 500 })
+    console.error("person delete error:", error.message)
+    return NextResponse.json({ error: "Couldn't delete them. Nothing was changed." }, { status: 500 })
   }
+  await removePhotos(supabase, [member.photo_url as string | null, ...(rows ?? []).map((row) => row.baby_photo_url as string)])
+  await logAction(guard.session, "delete_member", { subjectId: id })
   return NextResponse.json({ ok: true })
 }

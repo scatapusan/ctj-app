@@ -1,29 +1,22 @@
-import { Sidebar } from "@/components/admin/sidebar"
-import { Breadcrumbs } from "@/components/admin/breadcrumbs"
-import { RoleProvider } from "@/components/admin/role-provider"
+import type { Metadata } from "next"
+import { ConsoleProvider } from "@/components/admin/console"
+import { ConsoleShell } from "@/components/admin/shell"
 import { requireAdminPage } from "@/lib/admin-auth"
 
-export default function AdminLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
-  // Auth guard for all /admin/(dashboard)/* pages. Runs in the Node.js runtime
-  // (server component), replacing the removed Edge middleware that crashed on
-  // Node crypto. Per-action authorization is still enforced in the API routes.
-  requireAdminPage()
+export const metadata: Metadata = {
+  title: { default: "Leaders", template: "%s · CTJ leaders" },
+  robots: { index: false, follow: false },
+}
 
+/**
+ * Every console page. The guard runs in the Node.js runtime (a server
+ * component), and each API route checks again for itself.
+ */
+export default async function ConsoleLayout({ children }: { children: React.ReactNode }) {
+  const { memberId, email, role } = await requireAdminPage()
   return (
-    <RoleProvider>
-      <div className="min-h-screen bg-background">
-        <Sidebar />
-        <main className="lg:ml-64 min-h-screen">
-          <div className="p-6 pt-20 lg:pt-6 max-w-7xl mx-auto">
-            <Breadcrumbs />
-            {children}
-          </div>
-        </main>
-      </div>
-    </RoleProvider>
+    <ConsoleProvider leader={{ memberId, email, role }}>
+      <ConsoleShell>{children}</ConsoleShell>
+    </ConsoleProvider>
   )
 }
