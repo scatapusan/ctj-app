@@ -2,7 +2,7 @@ import Link from "next/link"
 import { EventActions } from "@/components/public/check-in/event-actions"
 import { EventRow } from "@/components/public/check-in/event-row"
 import { FreshDay } from "@/components/public/check-in/fresh-day"
-import { MyWalkLink, NoEvent } from "@/components/public/check-in/no-event"
+import { MyPageLink, NoEvent } from "@/components/public/check-in/no-event"
 import { EventHero } from "@/components/public/event-hero"
 import { PublicShell } from "@/components/public/shell"
 import { Button } from "@/components/ui/button"
@@ -45,7 +45,7 @@ export default async function Home() {
       >
         {main ? (
           <EventHero event={main} today={today}>
-            {howMany && <p className="mt-2 font-bold">{howMany} na ang {main.mode === "retreat" ? "naka-sign up" : "pupunta"}</p>}
+            {howMany && <p className="mt-2 font-bold">{howMany} {main.mode === "retreat" ? "people have signed up" : "people are coming"}</p>}
           </EventHero>
         ) : (
           <NoEvent loaded={nothingOn} />
@@ -54,8 +54,8 @@ export default async function Home() {
         <div className="space-y-8">
           {main?.mode === "retreat" && main.day === today ? (
             <div>
-              <h2 className="title-lg">Nandito ka na?</h2>
-              <p className="mt-1">Hanapin mo ang leader sa door. Siya ang magche-check in sa&apos;yo.</p>
+              <h2 className="title-lg">Are you here?</h2>
+              <p className="mt-1">Find a leader at the door. They&apos;ll check you in.</p>
             </div>
           ) : main?.window === "upcoming" ? (
             <EventActions event={main} />
@@ -65,7 +65,7 @@ export default async function Home() {
 
           {more.length > 0 && (
             <section>
-              <h2 className="title-lg">{more[0].day === today ? "Iba pang event" : "Susunod pa"}</h2>
+              <h2 className="title-lg">{more[0].day === today ? "Also today" : "Coming up"}</h2>
               <ul className="mt-3 space-y-2.5">
                 {more.map((event) => (
                   <li key={event.id}>
@@ -76,7 +76,7 @@ export default async function Home() {
             </section>
           )}
 
-          <MyWalkLink />
+          <MyPageLink />
         </div>
       </div>
     </PublicShell>
@@ -88,15 +88,15 @@ function ArriveButtons({ event, today }: { event: PublicEvent | null; today: str
   return (
     <div className="grid gap-3">
       <Button size="xl" asChild>
-        <Link href={`/attend?${query(false)}`}>Nandito na ako</Link>
+        <Link href={`/attend?${query(false)}`}>I&apos;m here</Link>
       </Button>
       <Button size="lg" variant="outline" asChild>
-        <Link href={`/attend?${query(true)}`}>Bago ako dito</Link>
+        <Link href={`/attend?${query(true)}`}>I&apos;m new here</Link>
       </Button>
       <p className="text-[15px] text-muted-foreground">
         {event && event.day < today
-          ? "Kahapon pa 'to, pero puwede ka pang mag-check in ngayon."
-          : "Email o cellphone number lang ang kailangan. First time mo? Walang account na kailangan."}
+          ? "This started yesterday, but you can still check in."
+          : "All you need is your email or cellphone number. First time? You don't need an account."}
       </p>
     </div>
   )

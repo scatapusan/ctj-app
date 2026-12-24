@@ -1,6 +1,6 @@
 import { qrPath } from "@/lib/qr"
 import { treadSvg } from "@/components/brand/tread"
-import { filipinoWeekday, parseDay } from "@/lib/manila"
+import { monthName, parseDay, weekday } from "@/lib/manila"
 
 /**
  * Where everything goes on an A4 poster, in millimetres.
@@ -97,11 +97,6 @@ function fit(typed: string, sizes: number[], weight: number, maxHeight: number, 
   throw new Error("No sizes to try")
 }
 
-const MONTHS = [
-  "Enero", "Pebrero", "Marso", "Abril", "Mayo", "Hunyo",
-  "Hulyo", "Agosto", "Setyembre", "Oktubre", "Nobyembre", "Disyembre",
-]
-
 export function layoutPoster(content: PosterContent, measure: Measure): PosterLayout {
   const texts: PosterText[] = []
 
@@ -123,7 +118,7 @@ export function layoutPoster(content: PosterContent, measure: Measure): PosterLa
   texts.push({ text: "Tara!", x: beside, y: baseline - 1.5, size: tara.size, weight: 900 })
 
   const address = content.url.replace(/^https?:\/\//, "").replace(/\?.*/, "")
-  const typeIt = `Ayaw ma-scan? I-type ang ${address}`
+  const typeIt = `Can't scan it? Go to ${address}`
   texts.push({ text: typeIt, x: EDGE, y: 290.5, size: Math.min(4.8, COLUMN / measure(typeIt, 1, 700)), weight: 700 })
 
   let y = frame.y - 9
@@ -143,11 +138,11 @@ export function layoutPoster(content: PosterContent, measure: Measure): PosterLa
 
   // Bottom up again: month, number, weekday. The church's own poster has no weekday.
   const date = parseDay(content.day)
-  const [weekday, number, month] = date
-    ? [filipinoWeekday(content.day!), String(date.getUTCDate()), MONTHS[date.getUTCMonth()]]
+  const [top, number, month] = date
+    ? [weekday(content.day!), String(date.getUTCDate()), monthName(content.day!)]
     : ["", "CTJ", "Youth & YA"]
   const plateHeight = date ? 60 : 52
-  const plateWidth = 18 + Math.max(measure(weekday, 8.5, 800), measure(number, 36, 900), measure(month, 8.5, 800))
+  const plateWidth = 18 + Math.max(measure(top, 8.5, 800), measure(number, 36, 900), measure(month, 8.5, 800))
   const plate = { x: EDGE, y: y - 5 - plateHeight, width: plateWidth, height: plateHeight }
   const inside = plate.x + 9
   const foot = plate.y + plateHeight
@@ -155,7 +150,7 @@ export function layoutPoster(content: PosterContent, measure: Measure): PosterLa
     { text: month, x: inside, y: foot - 7, size: 8.5, weight: 800 },
     { text: number, x: inside - 1.5, y: foot - 18, size: 36, weight: 900 },
   )
-  if (weekday) texts.push({ text: weekday, x: inside, y: foot - 48, size: 8.5, weight: 800 })
+  if (top) texts.push({ text: top, x: inside, y: foot - 48, size: 8.5, weight: 800 })
 
   // The plate hangs over the bottom edge of the print, with the church's name beside it.
   const height = foot - 20

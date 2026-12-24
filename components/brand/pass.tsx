@@ -1,6 +1,6 @@
 import { EventPrint } from "@/components/brand/event-print"
 import { timeShort } from "@/lib/event-texts"
-import { clockTime, filipinoWeekday, fullDay } from "@/lib/manila"
+import { clockTime, fullDay, weekday } from "@/lib/manila"
 import { cn } from "@/lib/utils"
 
 interface PassProps {
@@ -78,16 +78,16 @@ export function Pass({ eventId, eventName, day, firstName, lastName, state, time
           !present && "divide-dashed border-dashed",
         )}
       >
-        <Box label="Araw" value={filipinoWeekday(day)} detail={fullDay(day)} />
+        <Box label="Day" value={weekday(day)} detail={fullDay(day)} />
         {present ? (
           <Box label="Time in" value={time ? clockTime(time) : "Now"} />
         ) : (
-          <Box label="Status" value="Naka-list" detail="Kita-kits!" />
+          <Box label="Status" value="On the list" detail="See you there!" />
         )}
         {arrival ? (
-          <Box label="Pang-ilan" value={`#${arrival}`} detail={tag ?? undefined} />
+          <Box label="Arrival" value={`#${arrival}`} detail={tag ?? undefined} />
         ) : starts ? (
-          <Box label="Oras" value={timeShort(starts)} />
+          <Box label="Time" value={timeShort(starts)} />
         ) : (
           <Box label="Group" value={tag || "CTJ"} />
         )}

@@ -105,7 +105,7 @@ export function FollowUp() {
   if (!data) {
     return (
       <>
-        <PageHeader title="Kumustahin" />
+        <PageHeader title="Follow-ups" />
         {error ? <LoadError message={error} onRetry={reload} /> : <Loading label="Loading who to say hello to" rows={5} />}
       </>
     )
@@ -122,7 +122,7 @@ export function FollowUp() {
 
   return (
     <>
-      <PageHeader title="Kumustahin" />
+      <PageHeader title="Follow-ups" />
       <div className="space-y-5">
         {error && <StaleNote message={error} onRetry={reload} />}
         {!nobody && (

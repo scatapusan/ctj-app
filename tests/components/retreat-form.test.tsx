@@ -30,7 +30,7 @@ function typeBirthday([day, month, year]: readonly [string, string, string]) {
   fireEvent.change(screen.getByLabelText("Year"), { target: { value: year } })
 }
 const consent = () => screen.getByRole("checkbox", { name: /privacy policy/ })
-const send = (name = "Sasama ako") => userEvent.click(screen.getByRole("button", { name }))
+const send = (name = "Sign me up") => userEvent.click(screen.getByRole("button", { name }))
 const pickPhoto = (container: HTMLElement) =>
   fireEvent.change(container.querySelector("input[type=file]")!, {
     target: { files: [new File(["x"], "baby.jpg", { type: "image/jpeg" })] },
@@ -56,10 +56,10 @@ describe("retreat sign-up form", () => {
     for (const box of screen.getAllByRole("checkbox")) await userEvent.click(box)
     await send()
     expect(api).not.toHaveBeenCalled()
-    expect(screen.getByLabelText("Pangalan nila")).toHaveFocus()
+    expect(screen.getByLabelText("Their name")).toHaveFocus()
 
-    await userEvent.type(screen.getByLabelText("Pangalan nila"), "Mrs. Santiago")
-    await userEvent.type(screen.getByLabelText("Cellphone number nila"), "0918 555 0200")
+    await userEvent.type(screen.getByLabelText("Their name"), "Mrs. Santiago")
+    await userEvent.type(screen.getByLabelText("Their cellphone number"), "0918 555 0200")
     await send()
     await waitFor(() => expect(onSent).toHaveBeenCalled())
     expect(sent().retreat).toMatchObject({ category: "youth", guardian_name: "Mrs. Santiago", guardian_contact: "0918 555 0200" })
@@ -68,8 +68,8 @@ describe("retreat sign-up form", () => {
   it("asks an under-18 to confirm their guardian knows", async () => {
     show()
     typeBirthday(MINOR)
-    await userEvent.type(screen.getByLabelText("Pangalan nila"), "Mrs. Santiago")
-    await userEvent.type(screen.getByLabelText("Cellphone number nila"), "0918 555 0200")
+    await userEvent.type(screen.getByLabelText("Their name"), "Mrs. Santiago")
+    await userEvent.type(screen.getByLabelText("Their cellphone number"), "0918 555 0200")
     await userEvent.click(consent())
     await send()
     expect(api).not.toHaveBeenCalled()
@@ -78,12 +78,12 @@ describe("retreat sign-up form", () => {
   it("doesn't ask again for a guardian who is on file, but won't mix two people's details", async () => {
     show({ onFile: { ...ON_FILE, has_guardian: true } })
     typeBirthday(MINOR)
-    await userEvent.type(screen.getByLabelText(/Pangalan nila/), "Lola Nene")
-    await send("I-save")
+    await userEvent.type(screen.getByLabelText(/Their name/), "Lola Nene")
+    await send("Save")
     expect(api).not.toHaveBeenCalled()
 
-    await userEvent.clear(screen.getByLabelText(/Pangalan nila/))
-    await send("I-save")
+    await userEvent.clear(screen.getByLabelText(/Their name/))
+    await send("Save")
     await waitFor(() => expect(onSent).toHaveBeenCalled())
     expect(api.mock.calls[0][1].method).toBe("PATCH")
     expect(sent().retreat).not.toHaveProperty("guardian_name")
@@ -95,12 +95,12 @@ describe("retreat sign-up form", () => {
     await userEvent.click(consent())
     await send()
     expect(api).not.toHaveBeenCalled()
-    expect(screen.getByText(/Kailangan ng photo/)).toBeInTheDocument()
+    expect(screen.getByText(/need to add a photo/)).toBeInTheDocument()
     first.unmount()
 
     show({ onFile: { ...ON_FILE, category: "ya", has_baby_photo: true } })
     typeBirthday(YOUNG_ADULT)
-    await send("I-save")
+    await send("Save")
     await waitFor(() => expect(onSent).toHaveBeenCalled())
   })
 
@@ -142,7 +142,7 @@ describe("retreat sign-up form", () => {
     api.mockClear()
     show({ onFile: ON_FILE })
     typeBirthday(["1", "1", "2007"])
-    await send("I-save")
+    await send("Save")
     await waitFor(() => expect(api).toHaveBeenCalledTimes(1))
     expect(sent()).not.toHaveProperty("privacyConsent")
   })
@@ -158,7 +158,7 @@ describe("retreat sign-up form", () => {
     await userEvent.click(consent())
     await send()
 
-    expect(await screen.findByText(/Hindi na-send ang photo.*No signal/)).toBeInTheDocument()
+    expect(await screen.findByText(/The photo wasn't sent.*No signal/)).toBeInTheDocument()
     expect(api).not.toHaveBeenCalled()
     expect(screen.getByLabelText("First name")).toHaveValue("Bea")
     expect(screen.getByLabelText("Email")).toHaveValue("bea@example.com")
@@ -174,8 +174,8 @@ describe("retreat sign-up form", () => {
   it("doesn't ask an under-12 for anything more", () => {
     show()
     typeBirthday(["1", "1", "2018"])
-    expect(screen.getByText(/Para sa 12 pataas/)).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Sasama ako" })).not.toBeInTheDocument()
+    expect(screen.getByText(/for ages 12 and up/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Sign me up" })).not.toBeInTheDocument()
   })
 
   it("marks a walk-in as here even if they turn out to be signed up already", async () => {

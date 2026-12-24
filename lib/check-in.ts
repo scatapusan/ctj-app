@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import type { AttendanceState, KnownPerson, PassInfo } from "@/lib/api-types"
 import { ageGroup, came } from "@/lib/insights"
-import { filipinoWeekday, shortDay } from "@/lib/manila"
+import { shortDay, weekday } from "@/lib/manila"
 import { getPublicEvent, type PublicEvent } from "@/lib/public-events"
 
 /**
@@ -18,7 +18,7 @@ export async function openForCheckIn(eventId: string): Promise<OpenEvent> {
   if (event.mode === "retreat") {
     return { event, problem: "Retreats have their own sign-up. A leader will check you in at the door." }
   }
-  const when = `${filipinoWeekday(event.day)}, ${shortDay(event.day)}`
+  const when = `${weekday(event.day)}, ${shortDay(event.day)}`
   if (event.window === "upcoming") return { event, problem: `${event.name} is on ${when}. Check in when you get there.` }
   if (event.window === "over") {
     return { event, problem: `${event.name} was on ${when}. If you were there, tell your leader and they'll add you.` }

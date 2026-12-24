@@ -7,7 +7,7 @@ import { tooMany } from "@/lib/throttle"
 import { isUuid } from "@/lib/validate"
 
 /**
- * "Pupunta ako." Lets leaders know how many chairs and how much food, and puts
+ * "I'm coming." Lets leaders know how many chairs and how much food, and puts
  * the person at the top of the door list on the day.
  *
  * It is a sign-up, so it never counts as having come, and nothing is said or

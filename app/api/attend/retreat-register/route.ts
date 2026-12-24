@@ -47,7 +47,7 @@ const ALLOWED_MEMBER_FIELDS = [
   "first_name", "last_name", "nickname", "birthdate", "address", "contact_number",
 ] as const
 
-/** From one address. "Mag-sign up na!" from the stage sends a whole hall here on one Wi-Fi. */
+/** From one address. "Sign up now!" from the stage sends a whole hall here on one Wi-Fi. */
 const PER_MINUTE = 60
 
 /** The retreat, if it can still be signed up for. Otherwise a reply saying why not. */

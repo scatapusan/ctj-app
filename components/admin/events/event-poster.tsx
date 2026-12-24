@@ -40,7 +40,7 @@ export function EventPoster({ id, origin }: { id: string; origin: string }) {
             url: origin + publicPath(event),
             title: event.name,
             details: whereAndWhen(event),
-            instruction: retreat ? "I-scan para mag-sign up" : "I-scan para mag-check in",
+            instruction: retreat ? "Scan to sign up" : "Scan to check in",
             day: event.day,
           }}
         >

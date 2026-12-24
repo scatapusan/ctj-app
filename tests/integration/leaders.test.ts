@@ -115,7 +115,7 @@ describe("who a leader may message", () => {
     const body = await ask("kyla.evangelista@example.com", "welcome")
     expect(body).toMatchObject({ who: "guardian", name: "Mrs. Evangelista", missingGuardian: false })
     expect(body.number.replace(/ /g, "")).toBe(emergency_contact_number)
-    expect(body.message).toMatch(/^Magandang araw po! Si Paolo po ito/)
+    expect(body.message).toMatch(/^Good day po! This is Paolo/)
   })
 
   it("is never the minor, even when no parent is on file", async () => {
@@ -138,7 +138,7 @@ describe("who a leader may message", () => {
     const body = await ask("rafael.buenaventura@example.com")
     expect(body.who).toBe("self")
     expect(body.number).toMatch(/^09\d\d \d{3} \d{4}$/)
-    expect(body.message).toMatch(/^Hi Raf! Si Paolo 'to/)
+    expect(body.message).toMatch(/^Hi Raf! This is Paolo/)
   })
 })
 

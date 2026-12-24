@@ -52,7 +52,7 @@ export interface CheckInProps {
   next: PublicEvent | null
   /** A leader is signed in here, so this is a phone that gets passed around. */
   leaderPhone: boolean
-  /** They tapped "Bago ako dito" before getting here. */
+  /** They tapped "I'm new here" before getting here. */
   isNew: boolean
   /** There is somewhere to save who invited them. */
   askInviter: boolean
@@ -107,7 +107,7 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
       // They pressed Back while it was sending, and the phone may be in someone
       // else's hands by now. Say whose it was; don't show it as theirs.
       if (current.current !== from) {
-        toast.success(`Naka-check in na si ${who}.`)
+        toast.success(`Checked in: ${who}`)
         return true
       }
       finish({ at: "pass", passes: reply.passes, known: reply.known === true })
@@ -115,7 +115,7 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
       return true
     } catch (failure) {
       if (current.current === from) throw failure
-      toast.error(`Hindi na-check in si ${who}.`, { description: "Balikan at subukan ulit." })
+      toast.error(`Not checked in: ${who}`, { description: "Go back and try again." })
       return false
     } finally {
       if (inFlight.current === from) inFlight.current = null
@@ -145,7 +145,7 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
   }
 
   function forgotten() {
-    toast.success("Sige, nakalimutan na ng phone na 'to.")
+    toast.success("Done. This phone has forgotten you.")
     finish({ at: "find" })
     // So that coming Back to this page doesn't greet them by name again.
     router.refresh()
@@ -170,12 +170,12 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
         <div className="space-y-5">
           <div className="space-y-3.5">
             <EventStrip event={event} today={today} />
-            {step.at === "find" && <LaceProgress step={1} of={3} label="sino ka?" />}
-            {step.at === "confirm" && <LaceProgress step={2} of={3} label="ikaw ba 'to?" />}
+            {step.at === "find" && <LaceProgress step={1} of={3} label="who you are" />}
+            {step.at === "confirm" && <LaceProgress step={2} of={3} label="is this you?" />}
             {step.at === "new" && (
-              <LaceProgress step={step === root ? 1 : 2} of={step === root ? 2 : 3} label="tungkol sa'yo" />
+              <LaceProgress step={step === root ? 1 : 2} of={step === root ? 2 : 3} label="about you" />
             )}
-            {step.at === "remembered" && <LaceProgress step={1} of={2} label="nandito na?" />}
+            {step.at === "remembered" && <LaceProgress step={1} of={2} label="are you here?" />}
           </div>
 
           {step.at === "remembered" && (
@@ -191,13 +191,13 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
           )}
 
           {step.at === "find" && (
-            <Step title={step.companion ? "Sino ang kasama mo?" : "Sino ka?"} announce={moved}>
+            <Step title={step.companion ? "Who's with you?" : "Who's checking in?"} announce={moved}>
               <FindMe
                 eventId={event.id}
                 initialQuery={step.query}
                 onFound={found}
                 onNew={startCard}
-                newHint="First time mo dito? Walang account na kailangan, mga isang minuto lang."
+                newHint="First time here? You don't need an account. It takes about a minute."
               />
             </Step>
           )}
@@ -244,17 +244,17 @@ function Confirm({
     }
   }
   return (
-    <Step title="Ikaw ba 'to?">
+    <Step title="Is this you?">
       <p className="break-words rounded-2xl border-2 border-dashed border-foreground bg-card px-4 py-6 text-[2.75rem] font-black leading-[0.95] tracking-[-0.03em]">
         {person.firstName} {person.lastInitial}
       </p>
       <div className="mt-5 grid gap-3">
         <SendError failure={failure} />
-        <Button size="xl" busy={busy} busyLabel="Sandali lang" onClick={submit}>
-          Oo, nandito na ako
+        <Button size="xl" busy={busy} busyLabel="One moment" onClick={submit}>
+          Yes, I&apos;m here
         </Button>
         <Button size="lg" variant="outline" disabled={busy} onClick={onNotMe}>
-          Hindi ako &apos;to
+          That&apos;s not me
         </Button>
       </div>
     </Step>

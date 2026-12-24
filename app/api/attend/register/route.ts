@@ -14,7 +14,7 @@ import type { Member } from "@/lib/types"
 import { cleanMemberInput, isEmail, isUuid } from "@/lib/validate"
 
 /**
- * "Bago ako dito." One short card for everyone new, and they're checked in.
+ * "I'm new here." One short card for everyone new, and they're checked in.
  *
  * This replaced a 35-field form that asked a fourteen-year-old at the door for
  * the "Names of Disciples". Everything else waits for their profile.

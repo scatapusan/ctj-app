@@ -55,7 +55,7 @@ export function EventStrip({ event, today, className }: { event: Shown; today: s
       </div>
       <p className="min-w-0">
         <span className="line-clamp-2 font-extrabold leading-tight">{event.name}</span>
-        <span className="mt-0.5 block text-sm text-muted-foreground">
+        <span className="mt-0.5 block text-sm text-muted-foreground [text-wrap:balance]">
           {[howSoon(event.day, today), details].filter(Boolean).join(", ")}
         </span>
       </p>

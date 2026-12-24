@@ -25,9 +25,9 @@ export function whoIsHere(people: DoorPerson[]): RoomPerson[] {
     })
 }
 
-/** Places and things everybody in Marikina knows. More than one room will need. */
+/** Places everybody in Marikina knows. More than one room will need. */
 const NAMES = [
-  "Riverbanks", "Kapitan Moy", "Sapatos", "Ilog", "Concepcion", "Tumana", "Sta. Elena", "Bayan",
+  "Riverbanks", "Kapitan Moy", "Shoe Museum", "River Park", "Concepcion", "Tumana", "Sta. Elena", "Sports Center",
   "Barangka", "Lilac", "Malanday", "Parang", "San Roque", "Nangka", "Calumpang", "Sto. Niño",
   "Tañong", "Fortune", "Shoe Avenue", "Marikina Heights",
 ]
@@ -57,5 +57,5 @@ export function groupsAsText(eventName: string, groups: NamedGroup[]): string {
   const lines = groups.map(
     ({ name, people }) => `${name}: ${people.map((person) => (person.leader ? `${person.name} (leader)` : person.name)).join(", ")}`,
   )
-  return [`Mga group natin sa ${eventName}`, ...lines].join("\n\n")
+  return [`Our groups at ${eventName}`, ...lines].join("\n\n")
 }

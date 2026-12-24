@@ -41,8 +41,8 @@ interface AnswersFormProps {
 
 const CATEGORIES: { value: RetreatSelection; label: string; hint: string }[] = [
   { value: "youth", label: "Youth", hint: "12 to 22" },
-  { value: "ya", label: "YA / Singles", hint: "23 pataas" },
-  { value: "core", label: "Core", hint: "Kasama sa core leaders" },
+  { value: "ya", label: "YA / Singles", hint: "23 and up" },
+  { value: "core", label: "Core", hint: "One of the core leaders" },
 ]
 
 export function AnswersForm({ event, person, onFile = null, typed = { email: "", mobile: "" }, walkIn = false, onSent }: AnswersFormProps) {
@@ -105,7 +105,7 @@ export function AnswersForm({ event, person, onFile = null, typed = { email: "",
         try {
           photoPath = await uploadPhoto(photo, "baby")
         } catch (failure) {
-          show({ photo: `Hindi na-send ang photo. ${messageOf(failure)} Nandito pa ang mga sagot mo.` })
+          show({ photo: `The photo wasn't sent. ${messageOf(failure)} Your answers are still here.` })
           return
         }
       }
@@ -238,7 +238,7 @@ export function AnswersForm({ event, person, onFile = null, typed = { email: "",
 
       {tooYoung ? (
         <p role="status" className="rounded-2xl border-2 border-dashed border-foreground px-4 py-4 font-bold">
-          Para sa 12 pataas ang retreat. Kausapin mo muna ang leader, sila ang makakatulong sa&apos;yo.
+          The retreat is for ages 12 and up. Please talk to a leader first. They can help you.
         </p>
       ) : (
         <>
@@ -271,7 +271,7 @@ export function AnswersForm({ event, person, onFile = null, typed = { email: "",
 
           <div data-ask="choice">
             <ChoiceGroup
-              legend="Saan ka kasama?"
+              legend="Which group are you in?"
               value={selection}
               onChange={(choice) => change({ choice })}
               options={CATEGORIES}
@@ -282,20 +282,20 @@ export function AnswersForm({ event, person, onFile = null, typed = { email: "",
           {minor && (
             <section className="space-y-4 rounded-2xl border-2 border-foreground bg-card px-4 pb-5 pt-4">
               <div>
-                <h2 className="title-md">Parent o guardian mo</h2>
+                <h2 className="title-md">Your parent or guardian</h2>
                 <p className="mt-0.5 text-[15px] text-muted-foreground">
                   {onFile?.has_guardian
-                    ? "Naka-save na sila sa amin. Punan mo lang 'to kung may babaguhin."
-                    : "Under 18 ka sa araw ng retreat. Kailangan namin ng matatawagan kung may emergency."}
+                    ? "We have them on file already. Fill this in only to change something."
+                    : "You'll be under 18 at the retreat, so we need someone to call in an emergency."}
                 </p>
               </div>
               <div data-ask="guardianName">
-                <Field label="Pangalan nila" optional={onFile?.has_guardian} error={problems.guardianName}>
+                <Field label="Their name" optional={onFile?.has_guardian} error={problems.guardianName}>
                   <Input autoComplete="off" autoCapitalize="words" maxLength={120} {...text("guardianName")} />
                 </Field>
               </div>
               <div data-ask="guardianNumber">
-                <Field label="Cellphone number nila" optional={onFile?.has_guardian} error={problems.guardianNumber}>
+                <Field label="Their cellphone number" optional={onFile?.has_guardian} error={problems.guardianNumber}>
                   <Input type="tel" inputMode="tel" autoComplete="off" placeholder="0917 123 4567" maxLength={40} {...text("guardianNumber")} />
                 </Field>
               </div>
@@ -305,12 +305,12 @@ export function AnswersForm({ event, person, onFile = null, typed = { email: "",
           {asksPhoto && (
             <div data-ask="photo">
               <PhotoField
-                label="Baby o childhood photo mo"
+                label="Your baby or childhood photo"
                 optional={!needsPhoto}
                 hint={
                   onFile?.has_baby_photo
-                    ? "May photo ka na sa amin. Pumili lang kung gusto mong palitan."
-                    : "Para sa isang game sa retreat, kaya pumili ka ng okay lang makita ng iba."
+                    ? "We have your photo already. Pick another only if you want to change it."
+                    : "It's for a game at the retreat, so pick one you're happy for others to see."
                 }
                 error={problems.photo}
                 file={photo}
@@ -318,9 +318,6 @@ export function AnswersForm({ event, person, onFile = null, typed = { email: "",
                   setPhoto(file)
                   forget("photo")
                 }}
-                chooseLabel="Pumili ng photo"
-                changeLabel="Palitan"
-                removeLabel="Tanggalin"
                 disabled={busy}
               />
             </div>
@@ -338,7 +335,7 @@ export function AnswersForm({ event, person, onFile = null, typed = { email: "",
                     forget("consent")
                   }}
                 >
-                  Payag ako na itago at gamitin ng CTJCC Marikina ang details ko, ayon sa{" "}
+                  It&apos;s okay for CTJCC Marikina to keep and use my details, as explained in the{" "}
                   <Link href="/privacy" target="_blank" className="link">
                     privacy policy
                   </Link>
@@ -355,7 +352,7 @@ export function AnswersForm({ event, person, onFile = null, typed = { email: "",
                       forget("guardianConsent")
                     }}
                   >
-                    Alam ng parent o guardian ko na sasama ako, at payag sila na ibigay ko ang details na &apos;to.
+                    My parent or guardian knows I&apos;m joining, and it&apos;s okay with them that I give these details.
                   </CheckRow>
                 </div>
               )}
@@ -365,11 +362,11 @@ export function AnswersForm({ event, person, onFile = null, typed = { email: "",
           <FormError>{error}</FormError>
           {Object.keys(problems).length > 0 && (
             <p role="alert" className="font-bold text-destructive">
-              May kailangan pang ayusin sa taas.
+              Something above still needs fixing.
             </p>
           )}
-          <Button type="submit" size="xl" className="w-full" busy={busy} busyLabel={asksPhoto && photo ? "Sine-send ang photo" : "Sandali lang"}>
-            {onFile ? "I-save" : walkIn ? "Check them in" : "Sasama ako"}
+          <Button type="submit" size="xl" className="w-full" busy={busy} busyLabel={asksPhoto && photo ? "Sending the photo" : "One moment"}>
+            {onFile ? "Save" : walkIn ? "Check them in" : "Sign me up"}
           </Button>
         </>
       )}

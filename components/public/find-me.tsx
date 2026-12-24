@@ -38,7 +38,7 @@ interface FindMeProps {
 }
 
 /**
- * "Email o cellphone number." The one question that finds anyone on file.
+ * "Email or cellphone number." The one question that finds anyone on file.
  *
  * Someone who isn't found is told plainly and offered another try first: people
  * forget which email they used, and that's how the same person ends up on the
@@ -46,10 +46,10 @@ interface FindMeProps {
  */
 export function FindMe({
   eventId,
-  submitLabel = "Hanapin ako",
+  submitLabel = "Find me",
   onFound,
   onNew,
-  newLabel = "Bago ako dito",
+  newLabel = "I'm new here",
   newHint,
   initialQuery = "",
 }: FindMeProps) {
@@ -86,7 +86,7 @@ export function FindMe({
     setSlip(emailSlip(query))
     const { email, mobile } = typed()
     if (!email && !mobile) {
-      setFieldError(query.trim() ? "I-check mo: email, o number na gaya ng 0917 123 4567." : "I-type ang email o number mo.")
+      setFieldError(query.trim() ? "Check it. It should be an email, or a number like 0917 123 4567." : "Type your email or number.")
       input.current?.focus()
       return
     }
@@ -147,7 +147,7 @@ export function FindMe({
   return (
     <div className="space-y-5">
       <form onSubmit={submit} noValidate className="space-y-4">
-        <Field label="Email o cellphone number" error={fieldError}>
+        <Field label="Email or cellphone number" error={fieldError}>
           <Input
             ref={input}
             type="text"
@@ -157,18 +157,18 @@ export function FindMe({
             autoCorrect="off"
             spellCheck={false}
             enterKeyHint="go"
-            placeholder="hal. bea@gmail.com o 0917 123 4567"
+            placeholder="bea@gmail.com or 0917 123 4567"
             value={query}
             onChange={(event) => edit(event.target.value)}
           />
         </Field>
         {slip && (fieldError || notFound) && (
           <button type="button" onClick={() => edit(slip)} className="link !mt-1 min-h-11 break-all text-left text-[15px]">
-            {slip} ba dapat?
+            Did you mean {slip}?
           </button>
         )}
         <FormError>{error}</FormError>
-        <Button type="submit" size="lg" className="w-full" busy={busy} busyLabel="Hinahanap ka" disabled={!ready}>
+        <Button type="submit" size="lg" className="w-full" busy={busy} busyLabel="Looking" disabled={!ready}>
           {submitLabel}
         </Button>
       </form>
@@ -176,8 +176,8 @@ export function FindMe({
       <div aria-live="polite">
         {several && (
           <div className="space-y-2.5">
-            <h2 className="title-lg">Sino ka rito?</h2>
-            <p className="text-[15px] text-muted-foreground">Iisa ang number ninyo, kaya pili ka.</p>
+            <h2 className="title-lg">Which one is you?</h2>
+            <p className="text-[15px] text-muted-foreground">You share a number, so pick your name.</p>
             <ul className="space-y-2.5">
               {several.map((person) => (
                 <li key={person.id}>
@@ -191,10 +191,10 @@ export function FindMe({
         )}
         {notFound && (
           <div className="rounded-2xl border-2 border-dashed border-foreground px-4 py-4">
-            <h2 className="title-md">Hindi ka namin makita</h2>
+            <h2 className="title-md">We can&apos;t find you</h2>
             <p className="mt-1 break-words text-[15px]">
-              Walang <strong className="font-extrabold">{notFound}</strong> sa list. Baka iba ang ginamit mo dati, kaya subukan mo
-              rin ang iba mong email o number.
+              <strong className="font-extrabold">{notFound}</strong> isn&apos;t on our list. You may have used another email or number
+              before, so try that too.
             </p>
             {onNew && (
               <Button variant="outline" className="mt-3.5 w-full" onClick={() => onNew(typed())}>

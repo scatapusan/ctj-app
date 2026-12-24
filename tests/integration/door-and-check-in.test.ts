@@ -445,7 +445,7 @@ describe("closing the door", () => {
   })
 })
 
-describe("pupunta ako", () => {
+describe("I'm coming", () => {
   const soon = async () =>
     (await app.sql<{ id: string }>("select id from events where name = 'New Year Fellowship'"))[0].id
 

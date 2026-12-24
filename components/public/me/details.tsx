@@ -41,15 +41,15 @@ export function Details({ member, today, onEdit }: { member: Member; today: stri
                 id={`open-${topic.key}`}
                 variant="outline"
                 size="sm"
-                aria-label={`${filled.length > 0 ? "Baguhin" : "Dagdagan"}: ${topic.title}`}
+                aria-label={`${filled.length > 0 ? "Edit" : "Add"}: ${topic.title}`}
                 onClick={() => onEdit(topic.key)}
               >
-                {filled.length > 0 ? "Baguhin" : "Dagdagan"}
+                {filled.length > 0 ? "Edit" : "Add"}
               </Button>
             </div>
             {ask && (
               <p className="mt-1 text-[15px] font-bold">
-                Wala pa kaming number ng parent o guardian mo. Idagdag mo sana, para may matawagan kami kung may mangyari.
+                We don&apos;t have your parent or guardian&apos;s number yet. Please add it, so we know who to call if something happens.
               </p>
             )}
             {filled.length > 0 && (
@@ -64,7 +64,7 @@ export function Details({ member, today, onEdit }: { member: Member; today: stri
             )}
             {missing.length > 0 && !ask && (
               <p className={cn("text-sm text-muted-foreground", filled.length > 0 && "mt-3")}>
-                {filled.length > 0 ? `Pwede pang idagdag: ${missing.join(", ")}` : topic.whenEmpty}
+                {filled.length > 0 ? `You can still add: ${missing.join(", ")}` : topic.whenEmpty}
               </p>
             )}
           </section>

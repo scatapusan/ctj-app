@@ -37,7 +37,7 @@ export interface TopicField {
   wide?: boolean
 }
 
-export type TopicKey = "ako" | "contact" | "emergency" | "pamilya" | "discipleship"
+export type TopicKey = "me" | "contact" | "emergency" | "family" | "discipleship"
 
 export interface Topic {
   key: TopicKey
@@ -49,8 +49,8 @@ export interface Topic {
 
 export const TOPICS: Topic[] = [
   {
-    key: "ako",
-    title: "Ako",
+    key: "me",
+    title: "About me",
     fields: [
       { key: "first_name", label: "First name", required: true, autoComplete: "given-name", maxLength: 80 },
       { key: "middle_name", label: "Middle name", autoComplete: "additional-name", maxLength: 80 },
@@ -66,23 +66,23 @@ export const TOPICS: Topic[] = [
     title: "Contact",
     fields: [
       { key: "contact_number", label: "Cellphone number", kind: "mobile", autoComplete: "tel" },
-      { key: "facebook_link", label: "Facebook", wide: true, placeholder: "Link o pangalan mo doon", maxLength: 300 },
+      { key: "facebook_link", label: "Facebook", wide: true, placeholder: "Your link, or your name there", maxLength: 300 },
       { key: "address", label: "Address", wide: true, placeholder: "Street, barangay, city", autoComplete: "street-address", maxLength: 300 },
     ],
   },
   {
     key: "emergency",
-    title: "Kung may emergency",
-    whenEmpty: "Sino ang tatawagan namin, at ang number nila.",
+    title: "In an emergency",
+    whenEmpty: "Who we should call, and their number.",
     fields: [
-      { key: "emergency_contact_name", label: "Tatawagan", maxLength: 120 },
-      { key: "emergency_contact_number", label: "Number nila", kind: "mobile" },
+      { key: "emergency_contact_name", label: "Who to call", maxLength: 120 },
+      { key: "emergency_contact_number", label: "Their number", kind: "mobile" },
     ],
   },
   {
-    key: "pamilya",
-    title: "Pamilya",
-    whenEmpty: "Pangalan ng parents mo.",
+    key: "family",
+    title: "Family",
+    whenEmpty: "Your parents' names.",
     fields: [
       { key: "father_name", label: "Father", maxLength: 120 },
       { key: "mother_name", label: "Mother", maxLength: 120 },
@@ -91,12 +91,12 @@ export const TOPICS: Topic[] = [
   {
     key: "discipleship",
     title: "Discipleship",
-    whenEmpty: "Discipler, lifeline, at ministry mo.",
+    whenEmpty: "Your discipler, lifeline and ministry.",
     fields: [
       { key: "discipler_name", label: "Discipler", maxLength: 120 },
       { key: "lifeline_leader", label: "Lifeline leader", maxLength: 120 },
       { key: "ministry_involvements", label: "Ministry", wide: true, placeholder: "Worship Team, Tech, Ushering", maxLength: 500 },
-      { key: "disciples", label: "Disciples", kind: "long", wide: true, placeholder: "Isang pangalan kada linya", maxLength: 1000 },
+      { key: "disciples", label: "Disciples", kind: "long", wide: true, placeholder: "One name on each line", maxLength: 1000 },
       { key: "prospect_disciples", label: "Prospect disciples", kind: "long", wide: true, maxLength: 1000 },
       { key: "lifeline_co_leaders", label: "Lifeline co-leaders", wide: true, maxLength: 300 },
       { key: "lifeline_members", label: "Lifeline members", kind: "long", wide: true, maxLength: 1000 },

@@ -5,17 +5,18 @@ import {
   arrivalStamp,
   clockTime,
   daysBetween,
-  filipinoWeekday,
   isDay,
   lastSundayOfMonth,
   manilaDay,
   manilaDayStart,
   momentLabel,
+  monthName,
   nextBirthday,
   parseDay,
   relativeDay,
   shortDay,
   startTimeLabel,
+  weekday,
 } from "@/lib/manila"
 
 describe("what day is it in Marikina", () => {
@@ -83,9 +84,9 @@ describe("labels", () => {
     expect(shortDay("2027-01-31", "2026-12-25")).toBe("Jan 31, 2027")
   })
 
-  it("names the weekday in Filipino without a time-zone slip", () => {
-    expect(filipinoWeekday("2026-11-22")).toBe("Linggo")
-    expect(filipinoWeekday("2026-12-25")).toBe("Biyernes")
+  it("names the weekday and the month without a time-zone slip", () => {
+    expect([weekday("2026-11-22"), weekday("2026-11-22", "short")]).toEqual(["Sunday", "Sun"])
+    expect([monthName("2026-12-01"), monthName("2026-12-31", "short")]).toEqual(["December", "Dec"])
   })
 
   it("shows Manila clock times wherever the code runs", () => {

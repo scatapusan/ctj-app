@@ -18,7 +18,7 @@ interface MemberRow {
 }
 
 /**
- * "Nandito na ako." Checks in one person, or up to four who share a phone.
+ * "I'm here." Checks in one person, or up to four who share a phone.
  *
  * Doing it twice is fine: the second time returns the same pass. Someone who
  * signed up beforehand is marked as arrived; they used to be told "you're

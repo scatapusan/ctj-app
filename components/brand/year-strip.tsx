@@ -1,11 +1,8 @@
 import Link from "next/link"
-import { SHORT_MONTHS } from "@/components/brand/date-plate"
 import { EventPrint } from "@/components/brand/event-print"
-import { shortDay } from "@/lib/manila"
+import { monthName, shortDay } from "@/lib/manila"
 import { lastTwelveMonths } from "@/lib/months"
 import { cn } from "@/lib/utils"
-
-const monthName = (month: string) => SHORT_MONTHS[Number(month.slice(5)) - 1]
 
 function byMonth<T extends { day: string }>(points: T[], today?: string) {
   return lastTwelveMonths(today).map((month) => ({ month, points: points.filter((point) => point.day.startsWith(month)) }))
@@ -80,7 +77,7 @@ export function TurnoutStrip({ points, today, className }: { points: TurnoutPoin
                 events.length === 0 && "text-muted-foreground",
               )}
             >
-              {monthName(month)}
+              {monthName(`${month}-01`, "short")}
               {events.length === 0 && <span className="sr-only">: no event</span>}
             </span>
           </li>
@@ -131,7 +128,7 @@ export function WalkStrip({ points, today, className }: { points: WalkPoint[]; t
               )}
             </div>
             <span className={cn("mt-1 block text-xs font-extrabold", !came && "text-muted-foreground")}>
-              {monthName(month)}
+              {monthName(`${month}-01`, "short")}
               {spoken && <span className="sr-only">: {spoken}</span>}
             </span>
           </li>

@@ -7,7 +7,7 @@ import { PinField } from "@/components/ui/pin-field"
 import { Sheet } from "@/components/ui/sheet"
 import { api, messageOf } from "@/lib/api-client"
 
-/** "PIN muna." Opens personal details for the next twelve hours. */
+/** "Your PIN first." Opens personal details for the next twelve hours. */
 export function PinDialog({ open, onDone, onCancel }: { open: boolean; onDone: () => void; onCancel: () => void }) {
   const [pin, setPin] = useState("")
   const [busy, setBusy] = useState(false)
@@ -40,7 +40,7 @@ export function PinDialog({ open, onDone, onCancel }: { open: boolean; onDone: (
     <Sheet
       open={open}
       onClose={onCancel}
-      title="PIN muna"
+      title="Your PIN first"
       description="This opens people's personal details, so type your PIN. You won't be asked again tonight."
       size="sm"
     >

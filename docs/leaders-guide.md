@@ -8,7 +8,7 @@ Add the site to your home screen so it opens like an app. On iPhone: Share, then
 
 Open the event in **Events**. **Share it** has the link, a picture, and messages ready to paste: one for the group chat, one for parents, and a short one for a story.
 
-People can tap **Pupunta ako** on the event's page. You'll see how many said they're coming, so you know how much food to get. On the day they're at the top of the door list. If someone says yes and doesn't make it, nothing is kept about it and there's nothing to ask them.
+People can tap **I'm coming** on the event's page. You'll see how many said they're coming, so you know how much food to get. On the day they're at the top of the door list. If someone says yes and doesn't make it, nothing is kept about it and there's nothing to ask them.
 
 ## Before people arrive
 
@@ -41,7 +41,7 @@ You also get a recap, and two messages ready to paste, one for everyone's group 
 
 ## In the days after
 
-Open **Kumustahin**, under More. It shows who came for the first time and who hasn't been around. Home shows the first few.
+Open **Follow-ups**, under More. It shows who came for the first time and who hasn't been around. Home shows the first few.
 
 - Tap **I'll do it** so two people don't send the same message.
 - Tap **Message** for words you can send as they are or change. It opens on your phone. The app never sends anything by itself.

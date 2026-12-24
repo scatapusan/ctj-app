@@ -63,7 +63,7 @@ export function came(row: Pick<InsightAttendance, "status">): boolean {
 }
 
 /**
- * Whether a row belongs on a list of what happened. Saying "Pupunta ako" to a
+ * Whether a row belongs on a list of what happened. Saying "I'm coming" to a
  * fellowship is only that: once it's over, who said so and didn't make it is
  * nobody's business. A retreat's sign-ups stay, with everything they answered.
  */

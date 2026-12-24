@@ -55,17 +55,17 @@ async function server(...[url, { method, body }]: Call) {
 
 async function findMyself() {
   render(<MyWalk today="2026-12-25" />)
-  await userEvent.type(screen.getByLabelText("Email o cellphone number"), "hannah@example.com")
-  await userEvent.click(screen.getByRole("button", { name: "Hanapin ako" }))
+  await userEvent.type(screen.getByLabelText("Email or cellphone number"), "hannah@example.com")
+  await userEvent.click(screen.getByRole("button", { name: "Find me" }))
 }
 async function openMyPage() {
   await findMyself()
-  await userEvent.type(await screen.findByLabelText("PIN mo"), PIN)
-  await userEvent.click(screen.getByRole("button", { name: "Buksan" }))
+  await userEvent.type(await screen.findByLabelText("Your PIN"), PIN)
+  await userEvent.click(screen.getByRole("button", { name: "Open" }))
   await screen.findByRole("heading", { name: "Seminars" })
 }
 async function edit(topic: string) {
-  await userEvent.click(screen.getByRole("button", { name: `Baguhin: ${topic}` }))
+  await userEvent.click(screen.getByRole("button", { name: `Edit: ${topic}` }))
   return within(await screen.findByRole("dialog"))
 }
 const everywhereItCouldLeak = () =>
@@ -95,13 +95,13 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe("Ang lakad ko", () => {
+describe("a person's own page", () => {
   it("keeps the PIN out of storage, the address and the history", async () => {
     await openMyPage()
     const sheet = await edit("Contact")
     expect(everywhereItCouldLeak()).not.toContain(PIN)
     await userEvent.type(sheet.getByLabelText(/Facebook/), "hannah.p")
-    await userEvent.click(sheet.getByRole("button", { name: "I-save" }))
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
     expect(everywhereItCouldLeak()).not.toContain(PIN)
   })
@@ -109,18 +109,18 @@ describe("Ang lakad ko", () => {
   it("has someone without a PIN choose one before showing anything about them", async () => {
     pinSetup = { needed: true, asks: ["mobile"], askLeader: false }
     await findMyself()
-    expect(await screen.findByRole("heading", { name: "Gawa muna tayo ng PIN mo" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "First, choose a PIN" })).toBeInTheDocument()
     expect(callsTo("/api/attend/profile")).toHaveLength(0)
     expect(screen.queryByText(/Pascual/)).not.toBeInTheDocument()
 
-    await userEvent.type(screen.getByLabelText(/Huling 4 digits/), "0100")
-    await userEvent.type(screen.getByLabelText("Bagong PIN"), "1234")
-    await userEvent.click(screen.getByRole("button", { name: "I-save ang PIN" }))
+    await userEvent.type(screen.getByLabelText(/Last 4 digits/), "0100")
+    await userEvent.type(screen.getByLabelText("New PIN"), "1234")
+    await userEvent.click(screen.getByRole("button", { name: "Save PIN" }))
     expect(screen.getByText(/too easy to guess/)).toBeInTheDocument()
 
-    await userEvent.clear(screen.getByLabelText("Bagong PIN"))
-    await userEvent.type(screen.getByLabelText("Bagong PIN"), "80517")
-    await userEvent.click(screen.getByRole("button", { name: "I-save ang PIN" }))
+    await userEvent.clear(screen.getByLabelText("New PIN"))
+    await userEvent.type(screen.getByLabelText("New PIN"), "80517")
+    await userEvent.click(screen.getByRole("button", { name: "Save PIN" }))
     expect(await screen.findByRole("heading", { name: "Seminars" })).toBeInTheDocument()
     expect(callsTo("/api/attend/pin-setup").at(-1)).toEqual({ memberId: ID, mobileLast4: "0100", newPin: "80517" })
   })
@@ -130,71 +130,71 @@ describe("Ang lakad ko", () => {
     failNextSave = new ApiFailure("No signal. Check your connection and try again.", 0)
     const sheet = await edit("Contact")
     await userEvent.type(sheet.getByLabelText(/Address/), "12 Sampaguita St.")
-    await userEvent.click(sheet.getByRole("button", { name: "I-save" }))
-    expect(await sheet.findByRole("alert")).toHaveTextContent("Hindi na-save. No signal.")
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }))
+    expect(await sheet.findByRole("alert")).toHaveTextContent("Not saved. No signal.")
     expect(sheet.getByLabelText(/Address/)).toHaveValue("12 Sampaguita St.")
 
-    await userEvent.click(sheet.getByRole("button", { name: "I-save" }))
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
     expect(screen.getByText("12 Sampaguita St.")).toBeInTheDocument()
   })
 
   it("sends only what changed, and never the display link of the photo", async () => {
     await openMyPage()
-    const sheet = await edit("Ako")
+    const sheet = await edit("About me")
     await userEvent.type(sheet.getByLabelText(/Nickname/), "Han")
-    await userEvent.click(sheet.getByRole("button", { name: "I-save" }))
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(callsTo("/api/attend/profile", "PUT")).toHaveLength(1))
     expect(callsTo("/api/attend/profile", "PUT")[0].member).toEqual({ nickname: "Han" })
   })
 
   it("removes the photo only when asked to", async () => {
     await openMyPage()
-    const sheet = await edit("Ako")
-    await userEvent.click(sheet.getByRole("button", { name: "Tanggalin ang photo" }))
-    await userEvent.click(sheet.getByRole("button", { name: "I-save" }))
+    const sheet = await edit("About me")
+    await userEvent.click(sheet.getByRole("button", { name: "Remove the photo" }))
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(callsTo("/api/attend/profile", "PUT")).toHaveLength(1))
     expect(callsTo("/api/attend/profile", "PUT")[0].member).toEqual({ photo_url: null })
   })
 
   it("saves with the new PIN after it has been changed", async () => {
     await openMyPage()
-    await userEvent.click(screen.getByRole("button", { name: "Palitan ang PIN" }))
+    await userEvent.click(screen.getByRole("button", { name: "Change PIN" }))
     const pinSheet = within(await screen.findByRole("dialog"))
-    await userEvent.type(pinSheet.getByLabelText("PIN mo ngayon"), PIN)
+    await userEvent.type(pinSheet.getByLabelText("Current PIN"), PIN)
     // The keyboard's Go key has to work too.
-    await userEvent.type(pinSheet.getByLabelText("Bagong PIN"), "60284{Enter}")
+    await userEvent.type(pinSheet.getByLabelText("New PIN"), "60284{Enter}")
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
 
-    const sheet = await edit("Ako")
+    const sheet = await edit("About me")
     await userEvent.type(sheet.getByLabelText(/Nickname/), "Han")
-    await userEvent.click(sheet.getByRole("button", { name: "I-save" }))
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(callsTo("/api/attend/profile", "PUT")).toHaveLength(1))
     expect(callsTo("/api/attend/profile", "PUT")[0].pin).toBe("60284")
   })
 
   it("asks for the PIN again when it was changed elsewhere, without losing what was typed", async () => {
     await openMyPage()
-    const sheet = await edit("Ako")
+    const sheet = await edit("About me")
     await userEvent.type(sheet.getByLabelText(/Nickname/), "Han")
     realPin = "95173"
-    await userEvent.click(sheet.getByRole("button", { name: "I-save" }))
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }))
 
-    await userEvent.type(await screen.findByLabelText("PIN mo"), "95173{Enter}")
+    await userEvent.type(await screen.findByLabelText("Your PIN"), "95173{Enter}")
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
     expect(callsTo("/api/attend/profile", "PUT").at(-1)).toEqual({ memberId: ID, pin: "95173", member: { nickname: "Han" } })
   })
 
   it("stays on the page when Back was pressed while it was saving", async () => {
     await openMyPage()
-    const sheet = await edit("Ako")
+    const sheet = await edit("About me")
     await userEvent.type(sheet.getByLabelText(/Nickname/), "Han")
     let finishSaving = () => {}
     api.mockImplementationOnce(async (...call: Call) => {
       await new Promise<void>((resolve) => (finishSaving = resolve))
       return server(...call)
     })
-    await userEvent.click(sheet.getByRole("button", { name: "I-save" }))
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }))
     window.history.back()
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
 
@@ -213,7 +213,7 @@ describe("Ang lakad ko", () => {
     act(() => {
       document.dispatchEvent(new Event("visibilitychange"))
     })
-    expect(await screen.findByText(/Ni-lock muna namin/)).toBeInTheDocument()
+    expect(await screen.findByText(/We locked your page/)).toBeInTheDocument()
     expect(screen.queryByText(/Pascual/)).not.toBeInTheDocument()
   })
 })

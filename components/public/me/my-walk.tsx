@@ -79,7 +79,7 @@ export function MyWalk({ today }: { today: string }) {
             onSaved={(member) => {
               setOpened((now) => now && { ...now, profile: { ...now.profile, member } })
               closeSheet(topic.key)
-              toast.success("Na-save na")
+              toast.success("Saved")
             }}
           />
         )}
@@ -90,7 +90,7 @@ export function MyWalk({ today }: { today: string }) {
             onChanged={(newPin) => {
               setOpened((now) => now && { ...now, pin: newPin })
               closeSheet("change-pin")
-              toast.success("Napalitan na ang PIN mo")
+              toast.success("Your PIN is changed")
             }}
           />
         )}
@@ -101,11 +101,11 @@ export function MyWalk({ today }: { today: string }) {
   if (step.at !== "who") {
     const { person } = step
     return (
-      <PublicShell back={<BackButton label="Bumalik" onClick={() => finish({ at: "who" })} />} action={null}>
+      <PublicShell back={<BackButton onClick={() => finish({ at: "who" })} />} action={null}>
         <Step
           key={person.id}
           title={`Hi, ${person.firstName}!`}
-          intro={step.at === "pin" && step.lockedItself ? "Ni-lock muna namin ang page mo, kasi matagal nang walang gumagamit." : undefined}
+          intro={step.at === "pin" && step.lockedItself ? "We locked your page because nobody had used it for a while." : undefined}
         >
           <AskPin
             memberId={person.id}
@@ -121,10 +121,10 @@ export function MyWalk({ today }: { today: string }) {
 
   return (
     <PublicShell action={null}>
-      <Step key="who" title="Sino ka?" intro="Para makita mo ang mga event na napuntahan mo, at ma-update ang details mo." announce={false}>
+      <Step key="who" title="Let's find you" intro="Then you can see the events you've been to and update your details." announce={false}>
         <FindMe onFound={(person) => go({ at: "pin", person })} />
         <p className="mt-6 text-[15px] text-muted-foreground">
-          Wala ka pa sa list? Mag-check in ka muna sa susunod na event, tapos balik ka dito.
+          Not on the list yet? Check in at the next event first, then come back here.
         </p>
       </Step>
     </PublicShell>

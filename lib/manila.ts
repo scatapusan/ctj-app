@@ -16,17 +16,6 @@ export const MANILA = "Asia/Manila"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** Days of the week as people here say them. Index 0 is Sunday. */
-export const FILIPINO_DAYS = [
-  "Linggo",
-  "Lunes",
-  "Martes",
-  "Miyerkules",
-  "Huwebes",
-  "Biyernes",
-  "Sabado",
-] as const
-
 const YMD = /^(\d{4})-(\d{2})-(\d{2})/
 
 /** The calendar day in Manila at a given moment, as 'yyyy-mm-dd'. */
@@ -120,14 +109,14 @@ export function fullDay(day: string): string {
   return formatDay(day, { month: "short", day: "numeric", year: "numeric" })
 }
 
-/** 'Sunday' */
-export function weekday(day: string): string {
-  return formatDay(day, { weekday: "long" })
+/** 'Sunday', or 'Sun'. */
+export function weekday(day: string, length: "long" | "short" = "long"): string {
+  return formatDay(day, { weekday: length })
 }
 
-export function filipinoWeekday(day: string): string {
-  const date = parseDay(day)
-  return date ? FILIPINO_DAYS[date.getUTCDay()] : ""
+/** 'January', or 'Jan'. */
+export function monthName(day: string, length: "long" | "short" = "long"): string {
+  return formatDay(day, { month: length })
 }
 
 /** 'Today', 'Tomorrow', 'in 5 days', '3 weeks ago'. */
@@ -142,6 +131,9 @@ export function relativeDay(day: string, today: string = manilaDay()): string {
     days < 14 ? `${days} days` : days < 60 ? `${Math.round(days / 7)} weeks` : `${Math.round(days / 30)} months`
   return diff > 0 ? `in ${amount}` : `${amount} ago`
 }
+
+/** The same, to stand on its own line: 'In 5 days'. */
+export const howFar = (day: string, today?: string) => relativeDay(day, today).replace(/^in/, "In")
 
 /** '3:42 PM', Manila time. */
 export function clockTime(moment: string | Date): string {

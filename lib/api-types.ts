@@ -127,7 +127,7 @@ export interface Recap {
   birthdays: PersonBrief[]
   /** Under 18, or no birthday on file, with nobody to call. */
   noGuardian: number
-  /** The next event, for the "kita-kits" message. */
+  /** The next event, for the "see you there" message. */
   next: { name: string; day: string; startTime: string | null } | null
 }
 

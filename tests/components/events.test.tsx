@@ -228,7 +228,7 @@ describe("the poster", () => {
           url: `https://ctj-marikina.example/attend?event=${ID}`,
           title,
           details: "3:00 PM, Bernadette Marie Villanueva-Concepcion Memorial Hall, Barangay San Roque, Marikina City",
-          instruction: "I-scan para mag-check in",
+          instruction: "Scan to check in",
           day: "2027-04-14",
         },
         measure,

@@ -59,7 +59,7 @@ export async function GET(request: Request) {
 
   const minor = treatAsMinor(member.birthdate as string | null)
   const name = (member.nickname || member.first_name) as string
-  const me = (leader?.first_name as string | undefined) ?? "ang leader"
+  const me = (leader?.first_name as string | undefined) ?? "a leader"
   const next = events?.[0]
   const nextDay = next ? String(next.event_date).slice(0, 10) : null
   const nextLine = nextDay ? (minor ? whenLong(nextDay) : whenShort(nextDay)) : null
@@ -74,14 +74,14 @@ export async function GET(request: Request) {
         number: guardianNumber ? formatMobile(guardianNumber) : null,
         missingGuardian: !guardianNumber,
         message:
-          `Magandang araw po! Si ${me} po ito, youth leader sa CTJCC Marikina. ` +
+          `Good day po! This is ${me} from the youth ministry of CTJCC Marikina. ` +
           (about === "welcome"
-            ? `Nakasama po namin si ${name} sa Youth & YA fellowship, at gusto lang po naming magpakilala.`
+            ? `${name} joined our Youth & YA fellowship, and we just wanted to introduce ourselves.`
             : about === "birthday"
-              ? `Maligayang kaarawan po kay ${name} mula sa amin sa CTJ!`
-              : `Naalala lang po namin si ${name}. Kumusta po siya?`) +
-          (nextLine && about !== "birthday" ? ` Sa ${nextLine} po ang susunod naming fellowship.` : "") +
-          ` Kung may tanong po kayo, i-message n'yo lang po ako. Salamat po!`,
+              ? `Happy birthday to ${name} from all of us at CTJ!`
+              : `We were thinking of ${name}. How are they doing?`) +
+          (nextLine && about !== "birthday" ? ` Our next fellowship is on ${nextLine}.` : "") +
+          ` If you have any questions, please message me po. Thank you!`,
       }
     : {
         who: "self",
@@ -90,12 +90,12 @@ export async function GET(request: Request) {
         missingGuardian: false,
         message:
           about === "welcome"
-            ? `Hi ${name}! Si ${me} 'to ng CTJ Youth & YA. Salamat sa pagpunta, masaya kami na nakasama ka! Kumusta naman ang experience mo?` +
-              (nextLine ? ` Sa ${nextLine} ang susunod. Kita-kits!` : "")
+            ? `Hi ${name}! This is ${me} from CTJ Youth & YA. Thank you for coming, we're so glad you were with us! How was it for you?` +
+              (nextLine ? ` The next one is on ${nextLine}. Hope to see you there!` : "")
             : about === "birthday"
-              ? `Happy birthday, ${name}! Masaya kami na kasama ka namin sa CTJ. Ipinagdarasal ka namin ngayon.`
-              : `Hi ${name}! Si ${me} 'to ng CTJ. Naalala ka namin. Kumusta ka na? Walang pressure ha, gusto lang naming malaman kung okay ka.` +
-                (nextLine ? ` May fellowship ulit sa ${nextLine}.` : ""),
+              ? `Happy birthday, ${name}! We're glad you're part of CTJ. We're praying for you today.`
+              : `Hi ${name}! This is ${me} from CTJ. We were thinking of you. How have you been? No pressure, we'd just love to hear how you're doing.` +
+                (nextLine ? ` We're having another fellowship on ${nextLine}.` : ""),
       }
   return NextResponse.json(response, { headers: { "Cache-Control": "no-store, private" } })
 }

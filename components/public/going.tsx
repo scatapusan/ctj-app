@@ -19,7 +19,7 @@ const HEADING = "going-heading"
 const passId = (memberId: string) => `pass-${memberId}`
 
 /**
- * "Pupunta ako." Leaders learn how many to cook for, and the person gets their
+ * "I'm coming." Leaders learn how many to cook for, and the person gets their
  * pass early: dashed, waiting for its stamp.
  *
  * Changing your mind is one quiet tap, with no "are you sure" and no reason
@@ -44,7 +44,7 @@ export function Going({
   remembered: KnownPerson[]
   /** A leader is signed in here, so this isn't one person's own phone. */
   leaderPhone: boolean
-  /** They tapped "Pupunta ako" on the front page, so go straight to who they are. */
+  /** They tapped "I'm coming" on the front page, so go straight to who they are. */
   ask?: boolean
 }) {
   const [people, setPeople] = useState(remembered)
@@ -82,7 +82,7 @@ export function Going({
     try {
       await say(person, yes)
       arrive()?.focus()
-      if (!yes) toast.success(`Sige, tinanggal na namin si ${person.firstName} sa list.`)
+      if (!yes) toast.success(`Okay, ${person.firstName} is off the list.`)
     } catch (failure) {
       toast.error(messageOf(failure))
     } finally {
@@ -96,12 +96,12 @@ export function Going({
     <div className="space-y-5">
       <div>
         <h1 id={HEADING} tabIndex={-1} className="title-xl outline-none">
-          {going.length > 0 ? `Kita-kits ${tomorrow ? "bukas" : `sa ${when}`}!` : tomorrow ? "Bukas pa 'to." : `Sa ${when} pa 'to.`}
+          {going.length > 0 ? `See you ${tomorrow ? "tomorrow" : `on ${when}`}!` : `It's ${tomorrow ? "tomorrow" : `on ${when}`}.`}
         </h1>
         <p className="mt-2 text-muted-foreground">
           {going.length > 0
-            ? "I-save mo sa calendar para hindi makalimutan."
-            : `${howMany ? `${howMany} na ang pupunta. ` : ""}Sabihin mo na kung pupunta ka, para mapaghandaan ka namin.`}
+            ? "Add it to your calendar so you don't forget."
+            : `${howMany ? `${howMany} people are coming. Tell us if you are too` : "Tell us if you're coming"}, so we can prepare for you.`}
         </p>
       </div>
 
@@ -118,17 +118,17 @@ export function Going({
                 firstName={`${person.firstName} ${person.lastInitial}`.trim()}
                 state="registered"
                 starts={event.startTime}
-                note="Tatatakan 'to pagdating mo."
+                note="This gets stamped when you arrive."
               />
               <Button
                 variant="ghost"
                 size="sm"
                 className="mt-1 w-full"
                 busy={sending === person.id}
-                busyLabel="Sandali lang"
+                busyLabel="One moment"
                 onClick={() => tap(person, false)}
               >
-                Hindi na pala makakapunta
+                I can&apos;t make it after all
               </Button>
             </li>
           ))}
@@ -138,7 +138,7 @@ export function Going({
       <div className="grid gap-3">
         {undecided.length > 0 && (
           <h2 className="title-lg">
-            {undecided.length === 1 ? `Pupunta ka ba, ${undecided[0].firstName}?` : "Sino ang pupunta?"}
+            {undecided.length === 1 ? `Are you coming, ${undecided[0].firstName}?` : "Who's coming?"}
           </h2>
         )}
         {undecided.map((person) => (
@@ -147,19 +147,19 @@ export function Going({
             size="xl"
             className="whitespace-normal"
             busy={sending === person.id}
-            busyLabel="Sandali lang"
+            busyLabel="One moment"
             onClick={() => tap(person, true)}
           >
-            {undecided.length === 1 ? "Pupunta ako" : `Pupunta si ${person.firstName}`}
+            {undecided.length === 1 ? "I'm coming" : `${person.firstName} is coming`}
           </Button>
         ))}
         {people.length === 0 ? (
           <Button size="xl" onClick={() => setAsking(true)}>
-            Pupunta ako
+            I&apos;m coming
           </Button>
         ) : (
           <Button variant="outline" size="lg" onClick={() => setAsking(true)}>
-            {undecided.length === 1 && going.length === 0 ? `Hindi ako si ${undecided[0].firstName}` : "May kasama pa akong pupunta"}
+            {undecided.length === 1 && going.length === 0 ? `I'm not ${undecided[0].firstName}` : "Someone else is coming too"}
           </Button>
         )}
       </div>
@@ -219,7 +219,7 @@ function Ask({
   }
 
   return (
-    <Sheet open={open} onClose={close} title={person ? "Ikaw ba 'to?" : "Sino ka?"} size="sm" focusAfter={focusAfter}>
+    <Sheet open={open} onClose={close} title={person ? "Is this you?" : "Who's coming?"} size="sm" focusAfter={focusAfter}>
       {person ? (
         <div className="space-y-4">
           <p className="break-words text-[2.25rem] font-black leading-none tracking-[-0.03em]">
@@ -227,23 +227,23 @@ function Ask({
           </p>
           {!leaderPhone && (
             <CheckRow checked={remember} onCheckedChange={setRemember}>
-              Tandaan ako sa phone na &apos;to, para one tap na lang next time
+              Remember me on this phone, so next time it&apos;s one tap
             </CheckRow>
           )}
           <FormError>{error}</FormError>
           <div className="grid gap-2.5">
-            <Button size="lg" busy={busy} busyLabel="Sandali lang" onClick={yes}>
-              Oo, pupunta ako
+            <Button size="lg" busy={busy} busyLabel="One moment" onClick={yes}>
+              Yes, I&apos;m coming
             </Button>
             <Button variant="outline" disabled={busy} onClick={() => setPerson(null)}>
-              Hindi ako &apos;to
+              That&apos;s not me
             </Button>
           </div>
         </div>
       ) : (
         <div className="space-y-4">
           <FindMe eventId={eventId} onFound={setPerson} />
-          <p className="text-[15px] text-muted-foreground">Unang beses mo? Hindi na kailangang mag-sign up. Punta ka lang.</p>
+          <p className="text-[15px] text-muted-foreground">First time? You don&apos;t need to sign up. Just come.</p>
         </div>
       )}
     </Sheet>

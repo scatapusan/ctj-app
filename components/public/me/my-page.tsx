@@ -34,7 +34,7 @@ export function MyPage({
         <span className="flex items-center gap-3.5">
           <PersonAvatar name={name} photoUrl={member.photo_url} seed={member.id} className="size-16 text-xl" />
           <span className="min-w-0">
-            Ang lakad ko
+            My page
             <span className="mt-1 block break-words text-[17px] font-bold leading-tight tracking-normal text-muted-foreground">{name}</span>
           </span>
         </span>
@@ -47,13 +47,13 @@ export function MyPage({
         </div>
         <section className="mt-9 lg:mt-0" aria-labelledby="details">
           <h2 id="details" className="title-lg mb-3 lg:sr-only">
-            Details ko
+            My details
           </h2>
           <Details member={member} today={today} onEdit={onEdit} />
           <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border-2 border-foreground bg-card py-3 pl-4 pr-4">
             <h3 className="title-md">PIN</h3>
             <Button id="open-change-pin" variant="outline" size="sm" onClick={onChangePin}>
-              Palitan ang PIN
+              Change PIN
             </Button>
           </div>
         </section>
@@ -78,7 +78,7 @@ function Seminars({ member }: { member: Member }) {
           Baptized in water
         </p>
       )}
-      {open && <p className="mt-4 text-[15px] text-muted-foreground">May natapos ka na wala dito? Sabihin mo sa leader mo.</p>}
+      {open && <p className="mt-4 text-[15px] text-muted-foreground">Finished one that isn&apos;t here? Tell your leader.</p>}
     </section>
   )
 }
@@ -86,8 +86,8 @@ function Seminars({ member }: { member: Member }) {
 function Year({ events, today }: { events: Profile["events"]; today: string }) {
   if (events.length === 0) {
     return (
-      <Empty title="Dito magsisimula ang lakad mo">
-        Bawat event na mapupuntahan mo, may sariling print dito. Kita-kits sa susunod!
+      <Empty title="Your year starts here">
+        Every event you come to adds its own print. See you at the next one!
       </Empty>
     )
   }
@@ -97,7 +97,7 @@ function Year({ events, today }: { events: Profile["events"]; today: string }) {
   return (
     <section className="panel px-4 pb-3 pt-3.5">
       <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="title-md">{thisYear ? `${today.slice(0, 4)} mo` : "Nitong nakaraang taon"}</h2>
+        <h2 className="title-md">{thisYear ? `Your ${today.slice(0, 4)}` : "Your last twelve months"}</h2>
         {recent.length > 0 && (
           <p className="shrink-0 text-[15px] font-bold tabular-nums">
             {recent.length} {recent.length === 1 ? "event" : "events"}
@@ -105,7 +105,7 @@ function Year({ events, today }: { events: Profile["events"]; today: string }) {
         )}
       </div>
       <WalkStrip points={recent.map(({ id, name, day }) => ({ eventId: id, name, day }))} today={today} />
-      <Disclosure title="Lahat ng napuntahan mo" className="mt-4 border-t-2 border-foreground pt-1.5">
+      <Disclosure title="Everything you've been to" className="mt-4 border-t-2 border-foreground pt-1.5">
         <ul className="space-y-3 pb-2">
           {[...events].reverse().map((event) => (
             <li key={event.id} className="flex items-center gap-3">

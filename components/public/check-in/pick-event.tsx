@@ -8,8 +8,8 @@ import type { PublicEvent } from "@/lib/public-events"
 export function PickEvent({ events, isNew }: { events: PublicEvent[]; isNew: boolean }) {
   return (
     <div>
-      <h1 className="title-xl">Nasaan ka ngayon?</h1>
-      <p className="mt-2 text-muted-foreground">Higit sa isa ang event ngayon. I-tap kung nasaan ka.</p>
+      <h1 className="title-xl">Which one are you at?</h1>
+      <p className="mt-2 text-muted-foreground">There&apos;s more than one event today. Tap yours.</p>
       <ul className="mt-5 space-y-5">
         {events.map((event) => (
           <li key={event.id}>
@@ -20,7 +20,7 @@ export function PickEvent({ events, isNew }: { events: PublicEvent[]; isNew: boo
               <EventPrint seed={event.id} width={360} height={88} pivot={1.05} className="h-[5.5rem] border-b-2 border-foreground" />
               <span className="block px-4 pb-4 pt-3">
                 <span className="title-lg block break-words">{event.name}</span>
-                <span className="mt-1 block text-[15px] font-semibold text-muted-foreground">{whereAndWhen(event) || "Ngayon na"}</span>
+                <span className="mt-1 block text-[15px] font-semibold text-muted-foreground">{whereAndWhen(event) || "Today"}</span>
               </span>
             </Link>
           </li>

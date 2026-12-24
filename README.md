@@ -68,7 +68,7 @@ npx tsc --noEmit && npm run lint && npm run build
 ## Rules worth keeping
 
 - **Leaders message parents, not children.** For anyone under 18, or with no birthday on file, the app only ever offers their parent's or guardian's number (`app/api/admin/follow-ups/contact`).
-- **Signed up isn't the same as came.** They are never added together. And someone who tapped "Pupunta ako" and didn't make it is left off every list once the fellowship is over (`onRecord` in `lib/insights.ts`).
+- **Signed up isn't the same as came.** They are never added together. And someone who tapped "I'm coming" and didn't make it is left off every list once the fellowship is over (`onRecord` in `lib/insights.ts`).
 - **Not on the list isn't the same as not there.** Someone only counts as missing from a fellowship if the room was counted that night and the list nearly matched.
 - **No free-text notes about a young person.** Anything sensitive belongs in a conversation with the pastor, not in a database.
 - **`1234` means "no PIN yet".** It opens nothing.

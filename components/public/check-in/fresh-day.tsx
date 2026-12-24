@@ -5,7 +5,7 @@ import { useEffect } from "react"
 import { manilaDay } from "@/lib/manila"
 
 /**
- * A tab left open since yesterday still says "Bukas na", with no way to check
+ * A tab left open since yesterday still says "Tomorrow", with no way to check
  * in. This notices and asks for today's. Three tries, because a phone can have
  * the wrong date.
  */

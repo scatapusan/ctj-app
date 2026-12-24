@@ -97,27 +97,27 @@ const canCall = (text: string) => mobileKey(text) !== null || /^\+\d{8,}$/.test(
 function check(card: Card, birthdayUnfinished: boolean): Problems {
   const problems: Problems = {}
   const minor = Boolean(card.birthdate) && treatAsMinor(card.birthdate)
-  if (!card.firstName.trim()) problems.firstName = "Anong first name mo?"
-  if (!card.lastName.trim()) problems.lastName = "Anong last name mo?"
+  if (!card.firstName.trim()) problems.firstName = "What's your first name?"
+  if (!card.lastName.trim()) problems.lastName = "What's your last name?"
   if (!card.birthdate) {
-    problems.birthdate = birthdayUnfinished ? "Kumpletuhin ang birthday: day, month, at buong year." : "Kailan ang birthday mo?"
+    problems.birthdate = birthdayUnfinished ? "Finish your birthday: day, month and the full year." : "When's your birthday?"
   }
-  if (minor && !card.guardianName.trim()) problems.guardianName = "Sino ang parent o guardian mo?"
+  if (minor && !card.guardianName.trim()) problems.guardianName = "Who's your parent or guardian?"
   if (minor && !card.guardianMobileUnknown && !canCall(card.guardianMobile)) {
     problems.guardianMobile = card.guardianMobile.trim()
-      ? "I-check ang number, gaya ng 0917 123 4567."
-      : "Ilagay ang number nila, o i-tick ang nasa baba."
+      ? "Check the number. It should look like 0917 123 4567."
+      : "Add their number, or tick the box below."
   }
   if (card.mobile.trim() ? !canCall(card.mobile) : !minor) {
-    problems.mobile = card.mobile.trim() ? "I-check ang number, gaya ng 0917 123 4567." : "Anong cellphone number mo?"
+    problems.mobile = card.mobile.trim() ? "Check the number. It should look like 0917 123 4567." : "What's your cellphone number?"
   }
-  if (card.email.trim() && !isEmail(card.email.trim())) problems.email = "Kulang ang email. Dapat gaya ng bea@gmail.com."
-  if (!card.consent) problems.consent = "Kailangan namin ang okay mo bago ka namin i-list."
-  if (minor && !card.guardianConsent) problems.guardianConsent = "Kailangang alam ng magulang o guardian mo."
+  if (card.email.trim() && !isEmail(card.email.trim())) problems.email = "Check the email. It should look like bea@gmail.com."
+  if (!card.consent) problems.consent = "We need your okay before we can add you."
+  if (minor && !card.guardianConsent) problems.guardianConsent = "Your parent or guardian needs to know."
   return problems
 }
 
-/** "Bago ako dito." What safety and saying hello next week need, and nothing else. */
+/** "I'm new here." What safety and saying hello next week need, and nothing else. */
 export function FirstTimer({
   eventId,
   typed,
@@ -225,7 +225,7 @@ export function FirstTimer({
       if (error instanceof ApiFailure && error.body?.field === "email") {
         const taken = error.status === 409
         setEmailTaken(taken)
-        setProblems({ email: taken ? "May naka-list na sa email na 'to." : "I-check ang email mo." })
+        setProblems({ email: taken ? "That email is already on our list." : "Check your email." })
         setAttempts((count) => count + 1)
       } else {
         setFailure(error)
@@ -237,14 +237,14 @@ export function FirstTimer({
   const slip = emailSlip(card.email)
 
   return (
-    <Step title="Welcome! Kilalanin ka muna namin." intro="Mga isang minuto lang 'to." announce={announce}>
+    <Step title="Welcome! Tell us about yourself." intro="It takes about a minute." announce={announce}>
       {continuing && (
         <div className="mb-5 rounded-xl bg-secondary px-4 py-3 text-[15px]">
           <p>
-            Itinuloy namin ang sinimulan ni <strong className="break-words font-extrabold">{continuing}</strong>.
+            We kept what <strong className="break-words font-extrabold">{continuing}</strong> started typing.
           </p>
           <button type="button" onClick={onStartOver} className="link min-h-11">
-            Hindi ikaw? Magsimula ng bago
+            Not you? Start over
           </button>
         </div>
       )}
@@ -258,8 +258,8 @@ export function FirstTimer({
               <Input {...text("lastName")} autoComplete="family-name" autoCapitalize="words" maxLength={80} />
             </Field>
           </div>
-          <Field label="Anong tawag sa'yo?" optional>
-            <Input {...text("nickname")} autoComplete="nickname" autoCapitalize="words" maxLength={60} placeholder="Nickname mo" />
+          <Field label="What do people call you?" optional>
+            <Input {...text("nickname")} autoComplete="nickname" autoCapitalize="words" maxLength={60} placeholder="Your nickname" />
           </Field>
           <BirthdayField
             value={card.birthdate}
@@ -273,8 +273,8 @@ export function FirstTimer({
           <div aria-live="polite">
             {tooYoung && (
               <div className="rounded-2xl border-2 border-foreground bg-secondary px-4 py-4">
-                <p className="title-lg">Under 12 ka pa!</p>
-                <p className="mt-1 font-semibold">Hanapin mo muna ang leader sa door, sila na ang bahala sa&apos;yo.</p>
+                <p className="title-lg">You&apos;re not 12 yet!</p>
+                <p className="mt-1 font-semibold">Find a leader at the door first. They&apos;ll take care of you.</p>
               </div>
             )}
           </div>
@@ -283,14 +283,14 @@ export function FirstTimer({
             <>
               {minor && (
                 <fieldset className="panel min-w-0 px-4 pb-4">
-                  <legend className="title-md -ml-1.5 px-1.5">Parent o guardian mo</legend>
-                  <p className="mt-1 text-[15px] text-muted-foreground">Para may matatawagan kami kung may emergency.</p>
+                  <legend className="title-md -ml-1.5 px-1.5">Your parent or guardian</legend>
+                  <p className="mt-1 text-[15px] text-muted-foreground">So we know who to call in an emergency.</p>
                   <div className="mt-4 space-y-4">
-                    <Field label="Pangalan nila" error={problems.guardianName}>
+                    <Field label="Their name" error={problems.guardianName}>
                       <Input {...text("guardianName")} autoComplete="off" autoCapitalize="words" maxLength={120} />
                     </Field>
                     {!card.guardianMobileUnknown && (
-                      <Field label="Cellphone number nila" error={problems.guardianMobile}>
+                      <Field label="Their cellphone number" error={problems.guardianMobile}>
                         <Input {...text("guardianMobile")} {...phone} autoComplete="off" />
                       </Field>
                     )}
@@ -301,16 +301,16 @@ export function FirstTimer({
                         setProblems((now) => ({ ...now, guardianMobile: undefined }))
                       }}
                     >
-                      Hindi ko alam ang number ngayon
+                      I don&apos;t know their number right now
                     </CheckRow>
                   </div>
                 </fieldset>
               )}
-              <Field label="Cellphone number mo" optional={minor} error={problems.mobile}>
+              <Field label="Your cellphone number" optional={minor} error={problems.mobile}>
                 <Input {...text("mobile")} {...phone} autoComplete="tel" />
               </Field>
               <div>
-                <Field label="Email" optional hint="Para madali kang mahanap next time." error={problems.email}>
+                <Field label="Email" optional hint="So we can find you faster next time." error={problems.email}>
                   <Input
                     {...text("email")}
                     type="email"
@@ -324,27 +324,27 @@ export function FirstTimer({
                 </Field>
                 {slip && (
                   <button type="button" onClick={() => set("email", slip)} className="link min-h-11 break-all text-left text-[15px]">
-                    {slip} ba dapat?
+                    Did you mean {slip}?
                   </button>
                 )}
                 {emailTaken && (
                   <button type="button" onClick={() => onBeenHere(card.email.trim())} className="link min-h-11 text-left text-[15px]">
-                    Ako &apos;yon, hanapin ako
+                    That&apos;s me, find me
                   </button>
                 )}
               </div>
               {askInviter && (
-                <Field label="Sino ang nag-invite sa'yo?" optional>
+                <Field label="Who invited you?" optional>
                   <Input {...text("invitedBy")} autoComplete="off" autoCapitalize="words" maxLength={120} />
                 </Field>
               )}
 
               <div className="space-y-3">
                 <CheckRow checked={card.consent} error={problems.consent} onCheckedChange={(on) => set("consent", on)}>
-                  Okay sa akin na itago ng CTJCC Marikina ang details ko, ayon sa{" "}
+                  It&apos;s okay for CTJCC Marikina to keep my details, as explained in the{" "}
                   <a href="/privacy" target="_blank" rel="noopener" className="link">
                     privacy policy
-                    <span className="sr-only"> (bubukas sa bagong tab)</span>
+                    <span className="sr-only"> (opens in a new tab)</span>
                   </a>
                   .
                 </CheckRow>
@@ -354,7 +354,7 @@ export function FirstTimer({
                     error={problems.guardianConsent}
                     onCheckedChange={(on) => set("guardianConsent", on)}
                   >
-                    Alam ng magulang o guardian ko na sasali ako, at okay sa kanila.
+                    My parent or guardian knows I&apos;m joining, and it&apos;s okay with them.
                   </CheckRow>
                 )}
               </div>
@@ -363,14 +363,14 @@ export function FirstTimer({
                 <SendError failure={failure} />
                 {missing > 0 && !failure && (
                   <p role="alert" className="text-[15px] font-bold text-destructive">
-                    {missing === 1 ? "May isa pang kailangang ayusin." : `May ${missing} pang kailangang ayusin.`}
+                    {missing === 1 ? "One thing still needs fixing." : `${missing} things still need fixing.`}
                   </p>
                 )}
-                <Button type="submit" size="xl" className="w-full" busy={busy} busyLabel="Sandali lang">
-                  Nandito na ako
+                <Button type="submit" size="xl" className="w-full" busy={busy} busyLabel="One moment">
+                  I&apos;m here
                 </Button>
                 <Button variant="ghost" className="w-full" disabled={busy} onClick={() => onBeenHere()}>
-                  Nakapunta na ako dati
+                  I&apos;ve been here before
                 </Button>
               </div>
             </>

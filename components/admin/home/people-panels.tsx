@@ -53,7 +53,7 @@ export function SayHello({
     <section aria-labelledby="say-hello" className="panel overflow-hidden">
       <div className="flex items-center justify-between gap-3 px-4 py-2">
         <h2 id="say-hello" className="title-lg">
-          Say hello
+          Follow-ups
         </h2>
         <Link href="/admin/follow-up" className="link inline-flex min-h-11 items-center text-[15px]">
           {waiting > people.length ? `See all ${waiting}` : "See all"}

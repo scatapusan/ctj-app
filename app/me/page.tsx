@@ -3,8 +3,8 @@ import { MyWalk } from "@/components/public/me/my-walk"
 import { manilaDay } from "@/lib/manila"
 
 export const metadata: Metadata = {
-  title: "Ang lakad ko",
-  description: "Ang mga event na napuntahan mo sa CTJCC Marikina, at ang details mo.",
+  title: "My page",
+  description: "The events you've been to at CTJCC Marikina, and your details.",
 }
 
 // "This year" has to be this year, not the year the app was last deployed.

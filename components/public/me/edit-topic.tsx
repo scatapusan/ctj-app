@@ -40,7 +40,7 @@ export function EditTopic({ topic, member, pin, onClose, onSaved, onPin }: EditT
   const [busy, setBusy] = useState(false)
   const [pinChanged, setPinChanged] = useState(false)
 
-  const hasPhoto = topic.key === "ako"
+  const hasPhoto = topic.key === "me"
   const onFile = (key: FieldKey) => member[key] ?? ""
   const value = (key: FieldKey) => typed[key] ?? onFile(key)
   const changes = Object.fromEntries(Object.entries(typed).filter(([key, text]) => text.trim() !== onFile(key as FieldKey)))
@@ -54,8 +54,8 @@ export function EditTopic({ topic, member, pin, onClose, onSaved, onPin }: EditT
   function findProblems(): Problems {
     const found: Problems = {}
     for (const field of topic.fields) {
-      if (field.required && !value(field.key).trim()) found[field.key] = `Kailangan ang ${field.label.toLowerCase()}.`
-      if (field.kind === "birthday" && birthdayUnfinished) found[field.key] = "Kulang pa ang birthday. Kailangan ang day, month, at year."
+      if (field.required && !value(field.key).trim()) found[field.key] = `We need your ${field.label.toLowerCase()}.`
+      if (field.kind === "birthday" && birthdayUnfinished) found[field.key] = "Finish your birthday: day, month and the full year."
     }
     return found
   }
@@ -79,7 +79,7 @@ export function EditTopic({ topic, member, pin, onClose, onSaved, onPin }: EditT
         try {
           input.photo_url = await uploadPhoto(photo, "profile")
         } catch (failure) {
-          setProblems({ photo: `Hindi na-send ang photo. ${messageOf(failure)}` })
+          setProblems({ photo: `The photo wasn't sent. ${messageOf(failure)}` })
           return
         }
       } else if (removePhoto) input.photo_url = null
@@ -90,7 +90,7 @@ export function EditTopic({ topic, member, pin, onClose, onSaved, onPin }: EditT
       onSaved(saved.member)
     } catch (failure) {
       if (failure instanceof ApiFailure && (failure.status === 401 || failure.status === 409)) setPinChanged(true)
-      else setError(`Hindi na-save. ${messageOf(failure)}`)
+      else setError(`Not saved. ${messageOf(failure)}`)
     } finally {
       setBusy(false)
     }
@@ -102,8 +102,8 @@ export function EditTopic({ topic, member, pin, onClose, onSaved, onPin }: EditT
         open
         onClose={onClose}
         dismissible={false}
-        title="PIN muna ulit"
-        description="Napalitan ang PIN mo. Nandito pa ang mga tinype mo, mase-save sila pagkatapos nito."
+        title="Your PIN again, please"
+        description="Your PIN was changed. What you typed is still here, and it saves after this."
       >
         <AskPin
           memberId={member.id}
@@ -114,7 +114,7 @@ export function EditTopic({ topic, member, pin, onClose, onSaved, onPin }: EditT
           }}
         />
         <Button variant="ghost" className="mt-2 w-full" onClick={onClose}>
-          Huwag nang i-save
+          Don&apos;t save
         </Button>
       </Sheet>
     )
@@ -131,10 +131,10 @@ export function EditTopic({ topic, member, pin, onClose, onSaved, onPin }: EditT
           <FormError>{error}</FormError>
           <div className="grid grid-cols-[auto_1fr] gap-3">
             <Button variant="outline" size="lg" onClick={onClose} disabled={busy}>
-              Huwag na
+              Cancel
             </Button>
-            <Button type="submit" form={formId} size="lg" busy={busy} busyLabel="Sine-save">
-              I-save
+            <Button type="submit" form={formId} size="lg" busy={busy} busyLabel="Saving">
+              Save
             </Button>
           </div>
         </div>
@@ -152,10 +152,10 @@ export function EditTopic({ topic, member, pin, onClose, onSaved, onPin }: EditT
         {hasPhoto && (
           <div>
             <PhotoField
-              label="Photo mo"
+              label="Your photo"
               optional
               shape="circle"
-              hint="Para makilala ka ng leaders."
+              hint="So leaders know who you are."
               error={problems.photo}
               file={photo}
               currentUrl={removePhoto ? null : member.photo_url}
@@ -164,20 +164,17 @@ export function EditTopic({ topic, member, pin, onClose, onSaved, onPin }: EditT
                 setRemovePhoto(false)
                 setProblems((now) => ({ ...now, photo: undefined }))
               }}
-              chooseLabel="Pumili ng photo"
-              changeLabel="Palitan"
-              removeLabel="Tanggalin"
               disabled={busy}
             />
             {member.photo_url && !photo && (
               <Button variant="link" size="sm" disabled={busy} onClick={() => setRemovePhoto(!removePhoto)}>
-                {removePhoto ? "Ibalik ang photo" : "Tanggalin ang photo"}
+                {removePhoto ? "Put the photo back" : "Remove the photo"}
               </Button>
             )}
           </div>
         )}
         {topic.key === "contact" && (
-          <Field label="Email" hint="Ito ang gamit mo sa check-in. Leader ang makakapagpalit nito.">
+          <Field label="Email" hint="You check in with this. A leader can change it for you.">
             <Input readOnly value={member.email} />
           </Field>
         )}
@@ -223,7 +220,7 @@ function TextField({
     <Field label={field.label} optional={!field.required} error={error}>
       {field.kind === "gender" ? (
         <NativeSelect {...common}>
-          <option value="">Pumili</option>
+          <option value="">Pick one</option>
           <option value="Male">Male</option>
           <option value="Female">Female</option>
         </NativeSelect>

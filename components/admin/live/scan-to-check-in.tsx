@@ -16,7 +16,7 @@ export function ScanToCheckIn({ event, open, large }: { event: ConsoleEvent; ope
     if (event.mode !== "retreat" || event.phase === "past") return null
     return (
       <p className="relative w-full max-w-[28rem] rounded-2xl border-4 border-foreground bg-card p-[4vh] text-[clamp(1.5rem,5vh,3.25rem)] font-black leading-[1.08] tracking-[-0.02em] lg:max-w-[27vw]">
-        Hanapin ang leader sa pinto para ma-check in ka.
+        Find a leader at the door to check in.
       </p>
     )
   }
@@ -32,7 +32,7 @@ export function ScanToCheckIn({ event, open, large }: { event: ConsoleEvent; ope
         {origin && <QrCode text={`${origin}/attend?event=${event.id}`} label="QR code for checking in" />}
       </div>
       <p className="mt-[0.7em] text-balance text-center text-xl font-black leading-tight tracking-[-0.02em] lg:text-[length:min(3.6vh,1.85vw)]">
-        I-scan para mag-check in
+        Scan to check in
       </p>
     </div>
   )

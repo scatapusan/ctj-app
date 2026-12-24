@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { ImageResponse } from "next/og"
 import { treadSvg } from "@/components/brand/tread"
-import { filipinoWeekday, parseDay, startTimeLabel } from "@/lib/manila"
+import { monthName, parseDay, startTimeLabel, weekday } from "@/lib/manila"
 import { getPublicEvent } from "@/lib/public-events"
 
 /**
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
   const event = id ? await getPublicEvent(id) : null
   const [black, bold] = await Promise.all([font("Gabarito-Black.ttf"), font("Gabarito-Bold.ttf")])
 
-  const name = event?.name ?? "Tara, kita-kits!"
+  const name = event?.name ?? "Come and join us!"
   const day = event && parseDay(event.day)
   const print = treadSvg(event?.id ?? "ctj-marikina", {
     width: 440,
@@ -96,9 +96,9 @@ export async function GET(request: Request) {
                 lineHeight: 1.1,
               }}
             >
-              <span>{filipinoWeekday(event.day)}</span>
+              <span>{weekday(event.day)}</span>
               <span style={{ fontSize: 132, fontWeight: 900, letterSpacing: "-0.04em", lineHeight: 0.98 }}>{day.getUTCDate()}</span>
-              <span>{day.toLocaleDateString("fil-PH", { month: "long", timeZone: "UTC" })}</span>
+              <span>{monthName(event.day)}</span>
             </div>
           )}
         </div>

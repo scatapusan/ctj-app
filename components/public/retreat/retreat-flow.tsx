@@ -49,8 +49,8 @@ export function RetreatFlow({ event, today, walkIn }: RetreatFlowProps) {
   const findMe = (
     <FindMe
       eventId={event.id}
-      submitLabel={atDoor ? "Find them" : "Sasama ako"}
-      newLabel={atDoor ? "They're new" : "Bago ako dito"}
+      submitLabel={atDoor ? "Find them" : "Continue"}
+      newLabel={atDoor ? "They're new" : "I'm new here"}
       onFound={found}
       onNew={(typed) => go({ at: "form", person: null, typed })}
     />
@@ -75,7 +75,7 @@ export function RetreatFlow({ event, today, walkIn }: RetreatFlowProps) {
   const start = step.at === "start"
   // At the door the big picture only pushes the search box off the screen.
   const poster = start && !atDoor
-  const header = poster ? undefined : start ? <DoorLink href={doorLink} /> : <BackButton onClick={back} label={atDoor ? "Back" : "Bumalik"} />
+  const header = poster ? undefined : start ? <DoorLink href={doorLink} /> : <BackButton onClick={back} />
   return (
     <PublicShell wide back={header} action={poster ? undefined : null}>
       <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-12">
@@ -84,7 +84,7 @@ export function RetreatFlow({ event, today, walkIn }: RetreatFlowProps) {
             event={event}
             today={today}
             heading={poster ? "h1" : "h2"}
-            note="Abangan sa GC ang oras at lugar"
+            note="The time and place will be in the group chat"
             className={poster ? undefined : "hidden lg:block"}
           />
           {!poster && <EventStrip event={event} today={today} className="lg:hidden" />}
@@ -108,8 +108,8 @@ export function RetreatFlow({ event, today, walkIn }: RetreatFlowProps) {
                   For leaders: it isn&apos;t the day yet, so this signs people up. It doesn&apos;t check them in.
                 </p>
               )}
-              <h2 className="title-xl">Sasama ka ba?</h2>
-              <p className="mb-4 mt-1.5 text-muted-foreground">Hanapin muna natin kung nasa list ka na. Kung bago ka, email mo ang i-type.</p>
+              <h2 className="title-xl">Are you joining?</h2>
+              <p className="mb-4 mt-1.5 text-muted-foreground">Let&apos;s see if we have you on file. If you&apos;re new, type your email.</p>
               {findMe}
             </section>
           )}
@@ -130,14 +130,14 @@ export function RetreatFlow({ event, today, walkIn }: RetreatFlowProps) {
           )}
 
           {step.at === "edit" && (
-            <Step key="edit" title="Baguhin ang details" intro="I-type ulit ang birthday mo, para sigurado kaming ikaw 'to.">
+            <Step key="edit" title="Change my details" intro="Type your birthday again, so we're sure it's you.">
               <AnswersForm
                 event={event}
                 person={step.signedUp.person}
                 onFile={step.signedUp.answers}
                 onSent={(saved) => {
                   finish({ at: "pass", signedUp: { ...saved, lastName: step.signedUp.lastName } })
-                  toast.success("Na-save na ang changes")
+                  toast.success("Changes saved")
                 }}
               />
             </Step>
@@ -156,8 +156,8 @@ export function RetreatFlow({ event, today, walkIn }: RetreatFlowProps) {
 function formHeading(person: FoundPerson | null, atDoor: boolean): { title: string; intro: string } {
   if (atDoor && person) return { title: `${person.firstName} ${person.lastInitial}`, intro: "Not signed up yet. A few questions first." }
   if (atDoor) return { title: "Someone new", intro: "A few details, then they're checked in." }
-  if (person) return { title: `Hi, ${person.firstName}!`, intro: "Kilala ka na namin, kaya ilang tanong na lang." }
-  return { title: "Tara, sama ka!", intro: "Ilang details lang para masama ka sa list." }
+  if (person) return { title: `Hi, ${person.firstName}!`, intro: "We know you already, so there are only a few questions." }
+  return { title: "Great, join us!", intro: "A few details, and you're on the list." }
 }
 
 function DoorLink({ href }: { href: string }) {
@@ -221,8 +221,8 @@ function SignedUpPass({ event, signedUp, atDoor, doorLink, onEdit, onNext }: Sig
   const title = atDoor
     ? `${person.firstName} is in`
     : present
-      ? `Nandito ka na, ${person.firstName}!`
-      : `Naka-list ka na, ${person.firstName}!`
+      ? `You're in, ${person.firstName}!`
+      : `You're on the list, ${person.firstName}!`
   const place = whereAndWhen(event)
 
   return (
@@ -239,10 +239,10 @@ function SignedUpPass({ event, signedUp, atDoor, doorLink, onEdit, onNext }: Sig
           tag={categoryLabel(answers.category, answers.is_core) || null}
           note={
             !present
-              ? "Tatatakan 'to ng leader pagdating mo."
+              ? "A leader will stamp this when you arrive."
               : atDoor
                 ? "Checked in by a leader."
-                : "Ipakita 'to sa leader kung tanungin ka."
+                : "Show this to a leader if they ask."
           }
         />
         <div className="mt-8 space-y-8 lg:mt-0">
@@ -259,26 +259,26 @@ function SignedUpPass({ event, signedUp, atDoor, doorLink, onEdit, onNext }: Sig
           {!atDoor && !present && (
             <>
               <section>
-                <h2 className="title-lg">Sa araw ng retreat</h2>
+                <h2 className="title-lg">On the day</h2>
                 <p className="mt-1.5 text-[17px] [text-wrap:pretty]">
                   <strong className="font-extrabold">{whenLong(event.day)}</strong>
-                  {place ? `, ${place}.` : ". Abangan sa GC ang oras at lugar."} Pagdating mo, hanapin mo ang leader. Sila ang{" "}
-                  <span className="whitespace-nowrap">magche-check in</span> sa&apos;yo.
+                  {place ? `, ${place}.` : ". The time and place will be in the group chat."} When you arrive, look for a leader.
+                  They&apos;ll check you in.
                 </p>
                 <ShareAndSave event={event} primary className="mt-5" />
               </section>
               <section>
-                <h2 className="title-lg">May nagbago ba?</h2>
-                <p className="mt-1.5 text-[17px] [text-wrap:pretty]">Pwede mo pang palitan ang category, guardian, at photo mo.</p>
+                <h2 className="title-lg">Did something change?</h2>
+                <p className="mt-1.5 text-[17px] [text-wrap:pretty]">You can still change your category, guardian and photo.</p>
                 <Button size="lg" variant="outline" className="mt-4 w-full" onClick={onEdit}>
-                  Baguhin ang details
+                  Change my details
                 </Button>
               </section>
             </>
           )}
           {!atDoor && (
             <Button variant="ghost" className="w-full" onClick={onNext}>
-              Mag-sign up ng kasama
+              Sign up someone else
             </Button>
           )}
         </div>

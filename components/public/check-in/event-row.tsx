@@ -28,9 +28,9 @@ export function EventRow({ event, today }: { event: PublicEvent; today: string }
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 break-words font-extrabold leading-tight">{event.name}</span>
         <span className="mt-0.5 block text-sm text-muted-foreground">
-          {[event.day === today ? "Ngayon na" : whenShort(event.day), timeShort(event.startTime)].filter(Boolean).join(", ")}
+          {[event.day === today ? "Today" : whenShort(event.day), timeShort(event.startTime)].filter(Boolean).join(", ")}
         </span>
-        {event.mode === "retreat" && <span className="block text-sm font-bold text-accent">Mag-sign up</span>}
+        {event.mode === "retreat" && <span className="block text-sm font-bold text-accent">Sign up</span>}
       </span>
       <Chevron />
     </Link>

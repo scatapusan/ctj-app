@@ -1,12 +1,12 @@
 import Link from "next/link"
 import { DatePlate } from "@/components/brand/date-plate"
 import { EventPrint } from "@/components/brand/event-print"
-import { countPhrases, howFar } from "@/components/admin/events/planning"
+import { countPhrases } from "@/components/admin/events/planning"
 import { Button } from "@/components/ui/button"
 import { Tag } from "@/components/ui/tag"
 import type { ConsoleEvent } from "@/lib/api-types"
 import { checkInWindow } from "@/lib/check-in-window"
-import { startTimeLabel } from "@/lib/manila"
+import { howFar, startTimeLabel } from "@/lib/manila"
 
 /** The strip of print down the left of a card, with a plate on it. */
 export function PrintStrip({ seed, children }: { seed: string; children: React.ReactNode }) {

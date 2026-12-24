@@ -54,30 +54,30 @@ export default async function RetreatPage({ searchParams }: { searchParams: Sear
 
   if (problem === "none-open") {
     return (
-      <Notice title="Walang retreat na bukas ngayon" action={<HomeLink />}>
-        Abangan sa GC ang susunod. Dito ka rin magsa-sign up kapag bukas na.
+      <Notice title="No retreat is open right now" action={<HomeLink />}>
+        Watch the group chat for the next one. You&apos;ll sign up here once it opens.
       </Notice>
     )
   }
   if (problem === "not-found") {
     return (
-      <Notice title="Hindi namin makita ang retreat na 'yan" action={<HomeLink />}>
-        Baka luma na o putol ang link. Hingin sa leader ang bago, o i-scan ulit ang QR.
+      <Notice title="We can't find that retreat" action={<HomeLink />}>
+        The link may be old or cut short. Ask a leader for the new one, or scan the QR code again.
       </Notice>
     )
   }
   if (!event) {
     return (
       <Notice
-        title="Hindi ma-load ang retreat"
+        title="We couldn't load the retreat"
         action={
           <Button size="lg" className="w-full" asChild>
             {/* A plain link, so the browser really asks the server again. */}
-            <a href={id ? `/retreat?event=${encodeURIComponent(id)}` : "/retreat"}>Subukan ulit</a>
+            <a href={id ? `/retreat?event=${encodeURIComponent(id)}` : "/retreat"}>Try again</a>
           </Button>
         }
       >
-        Sa amin ang problema, hindi sa link mo. Subukan ulit maya-maya.
+        That&apos;s on us, not your link. Please try again in a bit.
       </Notice>
     )
   }
@@ -87,8 +87,8 @@ export default async function RetreatPage({ searchParams }: { searchParams: Sear
   const leaderWalkIn = one(params.walkin) === "1" && (await leaderIsSignedIn())
   if (event.day < today && !leaderWalkIn) {
     return (
-      <Notice title={`Tapos na ang ${event.name}`} action={<HomeLink />}>
-        Noong {whenLong(event.day)} pa &apos;to. Kung nandoon ka pero wala ka sa list, sabihin mo lang sa leader mo.
+      <Notice title={`${event.name} is over`} action={<HomeLink />}>
+        It was on {whenLong(event.day)}. If you were there but you&apos;re not on the list, just tell your leader.
       </Notice>
     )
   }
@@ -100,7 +100,7 @@ export default async function RetreatPage({ searchParams }: { searchParams: Sear
 
 const HomeLink = () => (
   <Button variant="outline" size="lg" className="w-full" asChild>
-    <Link href="/">Tingnan ang susunod na event</Link>
+    <Link href="/">See the next event</Link>
   </Button>
 )
 

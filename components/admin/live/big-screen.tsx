@@ -92,12 +92,12 @@ function Room({ chosen }: { chosen: ConsoleEvent }) {
               </p>
             )
           ) : empty ? (
-            <p className="text-[clamp(3.5rem,min(17vh,18vw),12rem)] font-black leading-[0.95] tracking-[-0.04em]">Sino ang una?</p>
+            <p className="text-[clamp(3.5rem,min(17vh,18vw),12rem)] font-black leading-[0.95] tracking-[-0.04em]">Who&apos;s first?</p>
           ) : (
             <>
               <p className="flex flex-wrap items-baseline gap-x-[0.12em] gap-y-4 font-black leading-[0.8] tracking-[-0.05em]">
                 <span className={cn("-ml-[0.04em] tabular-nums", count < 100 ? "text-[min(45vh,46vw)]" : "text-[min(40vh,40vw)]")}>{count}</span>
-                <span className="text-[clamp(1.75rem,min(7vh,9vw),5rem)] leading-none tracking-[-0.03em]">nandito na</span>
+                <span className="text-[clamp(1.75rem,min(7vh,9vw),5rem)] leading-none tracking-[-0.03em]">here</span>
               </p>
               {!namesHidden && latest && (
                 <div className="mt-[5.5vh] lg:min-h-[22vh]">
@@ -105,7 +105,7 @@ function Room({ chosen }: { chosen: ConsoleEvent }) {
                     key={latest.memberId}
                     className="pop-in origin-left break-words text-[clamp(2.25rem,min(9.5vh,11vw),6.5rem)] font-black leading-none tracking-[-0.03em]"
                   >
-                    Kumusta, <span className="inline-block">{callName(latest)}!</span>
+                    Welcome, <span className="inline-block">{callName(latest)}!</span>
                   </p>
                   <p className="mt-[2.5vh] text-[clamp(1.25rem,min(4vh,5vw),2.75rem)] font-bold leading-snug text-muted-foreground lg:line-clamp-1">
                     {earlier.slice(0, BEFORE_THEM).map((person, i, shown) => (

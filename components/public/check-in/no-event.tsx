@@ -14,11 +14,11 @@ export function NoEvent({ loaded }: { loaded: boolean }) {
         className="h-[clamp(9rem,42vw,13rem)] border-b-2 border-foreground"
       />
       <div className="px-4 pb-5 pt-4">
-        <h1 className="title-xl">{loaded ? "Pahinga muna tayo." : "Tara, kita-kits!"}</h1>
+        <h1 className="title-xl">{loaded ? "Nothing on right now." : "See you there!"}</h1>
         <p className="mt-2 text-[17px] font-semibold text-muted-foreground">
           {loaded
-            ? "Wala pang naka-schedule na event. Abangan sa GC!"
-            : "Hindi namin ma-load ang event ngayon, pero kung nandito ka na, puwede kang mag-check in."}
+            ? "The next event isn't set yet. Watch the group chat!"
+            : "We couldn't load today's event, but if you're here you can still check in."}
         </p>
       </div>
     </article>
@@ -26,13 +26,13 @@ export function NoEvent({ loaded }: { loaded: boolean }) {
 }
 
 /** The way to someone's own page, for when there's nothing else to do here. */
-export function MyWalkLink() {
+export function MyPageLink() {
   return (
     <Link href="/me" className="flex items-center gap-3 border-t-2 border-dashed border-border pt-5">
       <span className="min-w-0 flex-1">
-        <span className="title-md block">Ang lakad ko</span>
+        <span className="title-md block">My page</span>
         <span className="block text-[15px] text-muted-foreground">
-          Ang mga napuntahan mo, at ang details mo.
+          The events you&apos;ve been to, and your details.
         </span>
       </span>
       <Chevron />

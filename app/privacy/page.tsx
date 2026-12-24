@@ -38,7 +38,7 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
           come to, and the time you came in.
         </p>
         <p>
-          If you tap &ldquo;Pupunta ako&rdquo; for an event, leaders see that you plan to come. If you can&apos;t make it after all, that
+          If you tap &ldquo;I&apos;m coming&rdquo; for an event, leaders see that you plan to come. If you can&apos;t make it after all, that
           isn&apos;t shown on your profile or in the event&apos;s records.
         </p>
         <h3>When you sign up for a retreat</h3>
@@ -50,7 +50,7 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
           YA / Singles also send a baby or childhood photo. It&apos;s for a guessing game, so other people at the retreat will see it. Core
           leaders can send one too if they want to play. Pick one you&apos;re happy for others to see.
         </p>
-        <h3>On your own page, &ldquo;Ang lakad ko&rdquo;</h3>
+        <h3>On your own page</h3>
         <p>
           Only your name is required there. You can add a photo, gender, occupation, address, Facebook, your parents&apos; names, an emergency
           contact, and your discipler, lifeline group and ministry. You&apos;ll also see the seminars and baptism that leaders have recorded for
@@ -177,7 +177,7 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
           </li>
           <li>
             <strong>For everyone else:</strong> one cookie remembers you on this phone, so you can check in with one tap next time. It&apos;s only
-            there if you said yes. It can&apos;t open your profile. To undo it, tap &ldquo;Kalimutan ako sa phone na &apos;to&rdquo; on the
+            there if you said yes. It can&apos;t open your profile. To undo it, tap &ldquo;Forget me on this phone&rdquo; on the
             check-in page, or clear your browser&apos;s cookies.
           </li>
           <li>

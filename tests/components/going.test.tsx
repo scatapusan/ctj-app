@@ -25,11 +25,11 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe("pupunta ako", () => {
+describe("I'm coming", () => {
   it("is one tap for someone this phone remembers, and turns the event into their pass", async () => {
     show([bea])
     expect(sent()).toEqual([]) // never just because the page opened
-    await userEvent.click(screen.getByRole("button", { name: "Pupunta ako" }))
+    await userEvent.click(screen.getByRole("button", { name: "I'm coming" }))
     expect(sent()).toEqual([{ eventId: "e1", memberIds: ["bea"], going: true, remember: false }])
     expect(await screen.findByText("Bea S.")).toBeInTheDocument()
     expect(screen.queryByText("the event")).toBeNull()
@@ -37,12 +37,12 @@ describe("pupunta ako", () => {
     expect(screen.queryByText("PRESENT")).toBeNull()
     // The button they tapped is gone, so focus goes to the pass that replaced it.
     expect(screen.getByRole("listitem")).toHaveFocus()
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Kita-kits sa Linggo, Jan 24!")
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("See you on Sunday, Jan 24!")
   })
 
   it("lets them change their mind, with no questions asked", async () => {
     show([{ ...bea, state: "registered" }])
-    await userEvent.click(screen.getByRole("button", { name: "Hindi na pala makakapunta" }))
+    await userEvent.click(screen.getByRole("button", { name: "I can't make it after all" }))
     expect(sent()).toEqual([{ eventId: "e1", memberIds: ["bea"], going: false, remember: false }])
     expect(await screen.findByText("the event")).toBeInTheDocument()
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus()
@@ -52,18 +52,18 @@ describe("pupunta ako", () => {
   it("doesn't pretend it worked when it didn't", async () => {
     api.mockRejectedValue(new ApiFailure("No signal. Check your connection and try again.", 0))
     show([bea])
-    await userEvent.click(screen.getByRole("button", { name: "Pupunta ako" }))
+    await userEvent.click(screen.getByRole("button", { name: "I'm coming" }))
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
     expect(screen.getByText("the event")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Pupunta ako" })).toBeEnabled()
+    expect(screen.getByRole("button", { name: "I'm coming" })).toBeEnabled()
   })
 
   it("remembers a phone only when asked to, and never offers it on a leader's", async () => {
     api.mockImplementation(async (url: string) => (url.endsWith("/lookup") ? { people: [{ ...bea, core: false }], registration: null } : { ok: true }))
     const find = async () => {
-      await userEvent.click(screen.getByRole("button", { name: "Pupunta ako" }))
-      await userEvent.type(await screen.findByLabelText("Email o cellphone number"), "bea@example.com{Enter}")
-      return screen.findByRole("button", { name: "Oo, pupunta ako" })
+      await userEvent.click(screen.getByRole("button", { name: "I'm coming" }))
+      await userEvent.type(await screen.findByLabelText("Email or cellphone number"), "bea@example.com{Enter}")
+      return screen.findByRole("button", { name: "Yes, I'm coming" })
     }
     show([])
     await userEvent.click(await find())

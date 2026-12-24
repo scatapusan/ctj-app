@@ -276,7 +276,7 @@ export async function DELETE(request: Request) {
   const { data: event } = await supabase.from("events").select("registration_mode").eq("id", row.event_id).maybeSingle()
 
   // Were they on the list before they arrived? A row made by the mark itself has
-  // the same time twice; one made by a sign-up or "Pupunta ako" is older.
+  // the same time twice; one made by a sign-up or "I'm coming" is older.
   const signedUpFirst =
     event?.registration_mode === "retreat" ||
     Math.abs(new Date(row.attended_at ?? row.checked_in_at).getTime() - new Date(row.checked_in_at).getTime()) > 5000

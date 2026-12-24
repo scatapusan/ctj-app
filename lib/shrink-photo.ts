@@ -11,7 +11,7 @@
 const LONG_SIDE = 1600
 const SENDABLE = 4 * 1024 * 1024
 
-/** Only young people send photos, so the words are for them. */
+/** Carries words for whoever picked the photo. */
 export class PhotoProblem extends Error {}
 
 async function open(file: File): Promise<{ image: HTMLImageElement; done: () => void }> {
@@ -52,6 +52,6 @@ export async function shrinkPhoto(file: File): Promise<Blob> {
     // Some Androids can't open an iPhone's HEIC. If the server can take the
     // file as it is, send that. If not, say what to do instead.
     if (/^image\/(jpeg|png|webp)$/.test(file.type) && file.size <= SENDABLE) return file
-    throw new PhotoProblem("Hindi mabuksan ng phone mo ang photo na 'yan dito. Pumili ng iba, o i-screenshot mo muna at 'yon ang gamitin.")
+    throw new PhotoProblem("Your phone can't open that photo here. Pick another one, or take a screenshot of it and use that.")
   }
 }

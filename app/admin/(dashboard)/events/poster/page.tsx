@@ -15,9 +15,9 @@ export default async function DoorPosterPage() {
         content={{
           seed: "ctj-marikina",
           url: `${origin}/attend`,
-          title: "Dito ang check-in",
-          details: "Para sa lahat ng fellowship. Hindi nagbabago ang QR na ito.",
-          instruction: "I-scan para mag-check in",
+          title: "Check in here",
+          details: "For every fellowship. This QR code never changes.",
+          instruction: "Scan to check in",
           day: null,
         }}
       >

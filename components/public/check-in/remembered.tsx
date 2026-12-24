@@ -40,7 +40,7 @@ export function Remembered({
   async function submit() {
     setFailure(null)
     try {
-      await onSend("/api/attend/check-in", { memberIds: chosen }, names.join(" at "))
+      await onSend("/api/attend/check-in", { memberIds: chosen }, names.join(" and "))
     } catch (error) {
       setFailure(error)
     }
@@ -60,8 +60,8 @@ export function Remembered({
 
   return (
     <Step
-      title={alone ? `Kumusta, ${alone.firstName}!` : "Sino ang nandito?"}
-      intro={alone ? "Nandito ka na ba?" : "I-tap ang lahat ng kasama mo ngayon."}
+      title={alone ? `Hi, ${alone.firstName}!` : "Who's here?"}
+      intro={alone ? "Are you here?" : "Tap everyone who's with you today."}
       announce={announce}
     >
       {!alone && (
@@ -79,7 +79,7 @@ export function Remembered({
                       {person.firstName} {person.lastInitial}
                     </span>
                     <span className="block text-sm font-bold">
-                      Nandito na{person.attendedAt && `, ${clockTime(person.attendedAt)}`}
+                      Here{person.attendedAt && ` since ${clockTime(person.attendedAt)}`}
                     </span>
                   </span>
                   <span className="shrink-0 text-sm font-bold underline underline-offset-4">Pass</span>
@@ -104,20 +104,20 @@ export function Remembered({
 
       <div className="grid gap-3">
         <SendError failure={failure} />
-        <Button size="xl" className="whitespace-normal" busy={busy} busyLabel="Sandali lang" disabled={!ready || chosen.length === 0} onClick={submit}>
+        <Button size="xl" className="whitespace-normal" busy={busy} busyLabel="One moment" disabled={!ready || chosen.length === 0} onClick={submit}>
           {alone
-            ? "Oo, nandito na ako"
+            ? "Yes, I'm here"
             : names.length === 0
-              ? "Pumili muna"
+              ? "Pick someone first"
               : names.length === 1
-                ? `Nandito na si ${names[0]}`
-                : `Nandito na kaming ${names.length}`}
+                ? `${names[0]} is here`
+                : `All ${names.length} of us are here`}
         </Button>
         <Button size="lg" variant="outline" className="whitespace-normal" disabled={busy || !ready} onClick={onSomeoneElse}>
-          {alone ? `Hindi ako si ${alone.firstName}` : "Wala ako sa list"}
+          {alone ? `I'm not ${alone.firstName}` : "I'm not on this list"}
         </Button>
         <Button variant="ghost" className="justify-self-start px-0 text-[15px] text-muted-foreground underline underline-offset-4" disabled={busy} busy={forgetting} onClick={forget}>
-          Kalimutan {alone ? "ako" : "kami"} sa phone na &apos;to
+          Forget {alone ? "me" : "us"} on this phone
         </Button>
       </div>
     </Step>

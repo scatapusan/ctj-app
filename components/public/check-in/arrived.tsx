@@ -18,9 +18,9 @@ const GROUPS = { youth: "Youth", ya: "YA", kids: null }
 function intro(passes: PassInfo[], known: boolean): string | null {
   if (passes.length > 1) return null
   const [pass] = passes
-  if (pass.already) return `Naka-check in ka na kanina${pass.attendedAt && `, ${clockTime(pass.attendedAt)}`}.`
-  if (known) return "Naka-list ka na pala sa amin. Next time, number mo na lang ang i-type."
-  if (pass.steps === 1) return "First time mo dito! Welcome sa CTJ."
+  if (pass.already) return pass.attendedAt ? `You checked in at ${clockTime(pass.attendedAt)}.` : "You're already checked in."
+  if (known) return "You're on our list already. Next time, just type your number."
+  if (pass.steps === 1) return "Your first time here. Welcome to CTJ!"
   return null
 }
 
@@ -48,7 +48,7 @@ export function Arrived({
     <Step
       title={
         <span className="block text-[1.625rem]">
-          {passes.length > 1 ? "Ayan, nandito na kayo!" : `Ayan, nandito ka na, ${passes[0].firstName}!`}
+          {passes.length > 1 ? "You're all in!" : `You're in, ${passes[0].firstName}!`}
         </span>
       }
       intro={line && <span className="block text-[15px] font-semibold">{line}</span>}
@@ -74,7 +74,7 @@ export function Arrived({
               time={pass.attendedAt || null}
               arrival={pass.arrival}
               tag={pass.group && GROUPS[pass.group]}
-              note="Ipakita sa leader kung tanungin ka."
+              note="Show this to a leader if they ask."
             />
           </li>
         ))}
@@ -83,18 +83,18 @@ export function Arrived({
       <div className="mt-5 grid gap-2.5">
         {askToRemember && <RememberMe memberIds={passes.map((pass) => pass.memberId)} />}
         <Button size="lg" variant="outline" onClick={onNextPerson}>
-          Check in a kasama
+          Check in someone else
         </Button>
         <Button variant="ghost" asChild>
-          <Link href="/me">Ang lakad ko</Link>
+          <Link href="/me">My page</Link>
         </Button>
       </div>
 
       {next && (
         <p className="mt-4 border-t-2 border-dashed border-border pt-4 text-[15px]">
-          Susunod: <strong className="break-words font-extrabold">{next.name}</strong>
+          Next: <strong className="break-words font-extrabold">{next.name}</strong>
           <span className="block text-muted-foreground">
-            {[whenShort(next.day), timeShort(next.startTime)].filter(Boolean).join(", ")}. Kita-kits!
+            {[whenShort(next.day), timeShort(next.startTime)].filter(Boolean).join(", ")}. See you there!
           </span>
         </p>
       )}
@@ -124,17 +124,17 @@ function RememberMe({ memberIds }: { memberIds: string[] }) {
     <div className="flex min-h-[7.25rem] flex-col justify-center rounded-xl bg-secondary px-3.5 py-2.5" aria-live="polite">
       {answer ? (
         <p className="font-bold">
-          {answer === "yes" ? "Sige, tanda ka na ng phone na 'to. One tap ka na lang next time." : "Sige, hindi ka namin tatandaan."}
+          {answer === "yes" ? "Done. Next time it's just one tap." : "Okay, this phone won't remember you."}
         </p>
       ) : (
         <>
-          <p className="text-[15px] font-bold leading-snug">Tandaan ka namin sa phone na &apos;to? One tap ka na lang next time.</p>
+          <p className="text-[15px] font-bold leading-snug">Should this phone remember you? Next time it&apos;s just one tap.</p>
           <div className="mt-2 flex gap-2.5">
             <Button size="sm" variant="ink" className="flex-1 border-foreground bg-foreground" busy={busy} onClick={remember}>
-              Oo
+              Yes
             </Button>
             <Button size="sm" variant="outline" className="flex-1" disabled={busy} onClick={() => setAnswer("no")}>
-              Huwag na
+              No thanks
             </Button>
           </div>
         </>

@@ -17,7 +17,7 @@ export default function GlobalError() {
           color: "#1F2B4D",
         }}
       >
-        <h1 style={{ margin: 0, fontSize: 28 }}>Naku, that didn&apos;t load.</h1>
+        <h1 style={{ margin: 0, fontSize: 28 }}>That didn&apos;t load.</h1>
         <p style={{ margin: 0 }}>It&apos;s usually weak signal. Please try again.</p>
         <button
           type="button"

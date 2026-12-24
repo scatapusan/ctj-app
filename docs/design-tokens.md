@@ -72,4 +72,4 @@ The font has no peso sign, tick, cross, star, arrow or non-breaking hyphen. Draw
 
 ## Words
 
-Young people's screens are light Taglish, short and warm, the way an ate or kuya would say it. The console is plain English. Buttons say what they do. An error says what to do next. A failed load never looks like an empty list.
+Everything is in plain English, short and warm, the way an ate or kuya would say it. Tagalog in an app tends to come out stiff, so there are two exceptions only: "Tara!" on the poster, and "po" in the messages for parents. Buttons say what they do. An error says what to do next. A failed load never looks like an empty list.

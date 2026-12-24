@@ -3,7 +3,7 @@ import { forgetPerson, rememberedIds, rememberPeople } from "@/lib/people-cookie
 import { isUuid } from "@/lib/validate"
 
 /**
- * "Tandaan ako sa phone na 'to", and "kalimutan ako".
+ * "Remember me on this phone", and "forget me".
  *
  * POST   { memberIds }  after a check-in, so next month it's one tap
  * DELETE ?memberId=     forget one person; leave it out to forget everyone

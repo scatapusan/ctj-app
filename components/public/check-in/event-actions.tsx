@@ -11,7 +11,7 @@ export function EventActions({ event }: { event: PublicEvent }) {
     <div>
       <div className="grid gap-3">
         <Button size="xl" asChild>
-          <Link href={retreat ? eventHref(event) : `${eventHref(event)}&going=1`}>{retreat ? "Mag-sign up" : "Pupunta ako"}</Link>
+          <Link href={retreat ? eventHref(event) : `${eventHref(event)}&going=1`}>{retreat ? "Sign up" : "I'm coming"}</Link>
         </Button>
         <ShareAndSave event={event} />
       </div>
@@ -23,7 +23,7 @@ export function EventActions({ event }: { event: PublicEvent }) {
 export function JustComeNote({ className }: { className?: string }) {
   return (
     <p className={`text-[15px] text-muted-foreground ${className ?? ""}`}>
-      Bago ka? Punta ka lang. Walang account na kailangan, at may sasalubong sa&apos;yo.
+      New here? Just come. You don&apos;t need an account, and someone will be there to welcome you.
     </p>
   )
 }

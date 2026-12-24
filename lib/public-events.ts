@@ -84,7 +84,7 @@ export async function getPublicEvent(id: string, today: string = manilaDay()): P
 
 /**
  * How many have said they're coming, once that's an invitation in itself.
- * "2 na ang pupunta" only tells people that nobody is going.
+ * "2 people are coming" only tells people that nobody is.
  */
 export async function howManyGoing(eventId: string): Promise<number | null> {
   try {

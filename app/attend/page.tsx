@@ -36,7 +36,7 @@ const eventById = cache(
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const id = one((await searchParams).event)
   const event = id ? await eventById(id) : null
-  if (!event) return { title: "Check in", description: "Nandito ka na? Mag-check in na." }
+  if (!event) return { title: "Check in", description: "Here already? Check in with your email or cellphone number." }
   const description = [whenShort(event.day), whereAndWhen(event)].filter(Boolean).join(", ")
   return {
     title: event.name,
@@ -144,7 +144,7 @@ export default async function AttendPage({ searchParams }: Props) {
           <JustComeNote />
           {onToday.length > 0 && (
             <section className="space-y-3">
-              <h2 className="title-lg">Ito ang event ngayon</h2>
+              <h2 className="title-lg">Happening today</h2>
               <EventRow event={onToday[0]} today={today} />
             </section>
           )}

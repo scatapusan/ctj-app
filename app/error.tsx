@@ -11,7 +11,7 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 px-5 py-10">
       <div>
-        <h1 className="title-xl">Naku, that didn&apos;t load.</h1>
+        <h1 className="title-xl">That didn&apos;t load.</h1>
         <p className="mt-2 text-muted-foreground">
           It&apos;s usually weak signal. Nothing you already saved is lost.
         </p>

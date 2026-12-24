@@ -41,7 +41,7 @@ const MAIN: Destination[] = [
   { href: "/admin/events", label: "Events", icon: CalendarDays },
 ]
 const MORE: Destination[] = [
-  { href: "/admin/follow-up", label: "Kumustahin", icon: HandHeart },
+  { href: "/admin/follow-up", label: "Follow-ups", icon: HandHeart },
   { href: "/admin/attendance", label: "Records", icon: ClipboardList },
   { href: "/admin/games", label: "Groups and draws", icon: Dices },
   { href: "/admin/live", label: "Big screen", icon: MonitorPlay },

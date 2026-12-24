@@ -3,7 +3,7 @@ import { cookies } from "next/headers"
 import { isUuid } from "@/lib/validate"
 
 /**
- * "Tandaan ako sa phone na 'to": the people who use this phone, so next month
+ * "Remember me on this phone": the people who use this phone, so next month
  * they check in with one tap instead of typing an email.
  *
  * A cookie set by the server, not localStorage. Safari clears a site's

@@ -1,11 +1,8 @@
 import type { ConsoleEvent } from "@/lib/api-types"
-import { addDays, fullDay, lastSundayOfMonth, parseDay, relativeDay, weekday } from "@/lib/manila"
+import { addDays, fullDay, lastSundayOfMonth, parseDay, weekday } from "@/lib/manila"
 
 /** 'Sunday, Jan 31, 2027' */
 export const dayWithWeekday = (day: string) => `${weekday(day)}, ${fullDay(day)}`
-
-/** 'Today', 'In 5 days', '3 weeks ago', to stand on its own line. */
-export const howFar = (day: string, today: string) => relativeDay(day, today).replace(/^in/, "In")
 
 /** The page people open for this event. A retreat has its own form. */
 export const publicPath = (event: Pick<ConsoleEvent, "id" | "mode">) =>

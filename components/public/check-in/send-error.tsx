@@ -12,7 +12,7 @@ export function SendError({ failure }: { failure: unknown }) {
         // A full page load: this page has been open since another day.
         // eslint-disable-next-line @next/next/no-html-link-for-pages
         <a href="/attend" className="mt-1 flex min-h-11 items-center text-foreground underline underline-offset-4">
-          Tingnan ang event ngayon
+          See what&apos;s on today
         </a>
       )}
     </FormError>

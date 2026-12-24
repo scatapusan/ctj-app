@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { EventActions } from "@/components/public/check-in/event-actions"
 import { eventHref } from "@/components/public/check-in/event-row"
-import { MyWalkLink, NoEvent } from "@/components/public/check-in/no-event"
+import { MyPageLink, NoEvent } from "@/components/public/check-in/no-event"
 import { EventHero, EventStrip } from "@/components/public/event-hero"
 import { Button } from "@/components/ui/button"
 import type { PublicEvent } from "@/lib/public-events"
@@ -15,15 +15,15 @@ function words(reason: NoCheckInReason): { title: string; line: string } {
   switch (reason.why) {
     case "over":
       return {
-        title: "Tapos na ang event na 'to.",
-        line: "Kung nandoon ka pero hindi ka na-check in, sabihin mo lang sa leader mo.",
+        title: "This event is over.",
+        line: "If you were there but didn't get checked in, just tell your leader.",
       }
     case "nothing-today":
-      return { title: "Wala pang fellowship ngayon.", line: "Ito ang susunod. Kita-kits!" }
+      return { title: "There's no fellowship today.", line: "Here's the next one. See you there!" }
     case "unknown":
-      return { title: "Hindi namin makita ang event na 'to.", line: "Luma na siguro ang link o QR code." }
+      return { title: "We can't find this event.", line: "The link or QR code may be an old one." }
     case "not-loaded":
-      return { title: "Hindi namin makuha ang event ngayon.", line: "Subukan mo ulit, o lumapit ka sa leader sa door." }
+      return { title: "We couldn't load today's event.", line: "Try again, or go to a leader at the door." }
   }
 }
 
@@ -44,7 +44,7 @@ export function NoCheckIn({
     return (
       <div className="space-y-8">
         <NoEvent loaded />
-        <MyWalkLink />
+        <MyPageLink />
       </div>
     )
   }
@@ -61,13 +61,13 @@ export function NoCheckIn({
 
       {reason.why === "not-loaded" && (
         <Button size="xl" className="w-full" asChild>
-          <a href={reason.retryHref}>Subukan ulit</a>
+          <a href={reason.retryHref}>Try again</a>
         </Button>
       )}
 
       {upcoming && (
         <section className="space-y-5">
-          {(reason.why === "over" || reason.why === "unknown") && <h2 className="title-lg">Ito ang susunod</h2>}
+          {(reason.why === "over" || reason.why === "unknown") && <h2 className="title-lg">Here&apos;s the next one</h2>}
           <EventHero event={upcoming} today={today} heading="h2" />
           <EventActions event={upcoming} />
         </section>
@@ -75,10 +75,10 @@ export function NoCheckIn({
 
       {current && (
         <section className="space-y-3">
-          <h2 className="title-lg">Ito ang event ngayon</h2>
+          <h2 className="title-lg">Happening today</h2>
           <EventStrip event={current} today={today} />
           <Button size="xl" className="w-full" asChild>
-            <Link href={eventHref(current)}>{current.mode === "retreat" ? "Pumunta sa retreat" : "Mag-check in dito"}</Link>
+            <Link href={eventHref(current)}>{current.mode === "retreat" ? "Go to the retreat" : "Check in here"}</Link>
           </Button>
         </section>
       )}

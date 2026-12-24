@@ -21,16 +21,16 @@ export function ShareAndSave({
     const path = event.mode === "retreat" ? "/retreat" : "/attend"
     const text = inviteForGroup(event, `${window.location.origin}${path}?event=${event.id}`)
     const result = await shareText(text, event.name)
-    if (result === "copied") toast.success("Na-copy na!", { description: "I-paste mo sa GC o sa friend mo." })
-    if (result === "failed") toast.error("Hindi ma-share dito", { description: "I-copy mo na lang ang link sa taas ng browser." })
+    if (result === "copied") toast.success("Copied!", { description: "Paste it in your group chat, or send it to a friend." })
+    if (result === "failed") toast.error("Couldn't share it here", { description: "Copy the link at the top of your browser instead." })
   }
   return (
     <div className={cn("grid gap-3", className)}>
       <Button size={primary ? "xl" : "lg"} variant={primary ? "default" : "outline"} onClick={share}>
-        Isama ang friend
+        Invite a friend
       </Button>
       <Button size="lg" variant="outline" asChild>
-        <a href={`/calendar?event=${event.id}`}>I-save sa calendar</a>
+        <a href={`/calendar?event=${event.id}`}>Add to calendar</a>
       </Button>
     </div>
   )

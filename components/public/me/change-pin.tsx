@@ -26,7 +26,7 @@ export function ChangePin({ memberId, onClose, onChanged }: { memberId: string; 
     if (busy) return
     setError(null)
     const weak = newPinProblem(newPin)
-    const found = { ...(!currentPin && { current: "I-type ang PIN mo ngayon." }), ...(weak && { next: weak }) }
+    const found = { ...(!currentPin && { current: "Type your current PIN." }), ...(weak && { next: weak }) }
     setProblems(found)
     if (found.current) current.current?.focus()
     if (found.current || found.next) return
@@ -48,17 +48,17 @@ export function ChangePin({ memberId, onClose, onChanged }: { memberId: string; 
   }
 
   return (
-    <Sheet open onClose={onClose} title="Palitan ang PIN" size="sm">
+    <Sheet open onClose={onClose} title="Change PIN" size="sm">
       <form onSubmit={submit} noValidate className="space-y-4 pt-1">
         <div aria-live="assertive">
-          <Field label="PIN mo ngayon" error={problems.current}>
+          <Field label="Current PIN" error={problems.current}>
             <PinField ref={current} autoComplete="current-password" value={currentPin} onValueChange={setCurrentPin} />
           </Field>
         </div>
-        <NewPinField label="Bagong PIN" value={newPin} onChange={setNewPin} error={problems.next} />
+        <NewPinField label="New PIN" value={newPin} onChange={setNewPin} error={problems.next} />
         <FormError>{error}</FormError>
-        <Button type="submit" size="lg" className="w-full" busy={busy} busyLabel="Sine-save">
-          Palitan ang PIN
+        <Button type="submit" size="lg" className="w-full" busy={busy} busyLabel="Saving">
+          Change PIN
         </Button>
       </form>
     </Sheet>

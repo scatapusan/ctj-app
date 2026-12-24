@@ -50,7 +50,7 @@ export function AskPin({ memberId, onOpen }: { memberId: string; onOpen: OnOpen 
   if (!status) {
     return (
       <div role="status" className="space-y-3">
-        <span className="sr-only">Sandali lang</span>
+        <span className="sr-only">One moment</span>
         <Skeleton className="h-4 w-20" />
         <Skeleton className="h-14 w-full rounded-xl" />
         <Skeleton className="h-14 w-full rounded-full" />
@@ -61,9 +61,9 @@ export function AskPin({ memberId, onOpen }: { memberId: string; onOpen: OnOpen 
   if (status.askLeader) {
     return (
       <div className="rounded-2xl border-2 border-dashed border-foreground px-4 py-4">
-        <h2 className="title-md">Kailangan mo ng leader dito</h2>
+        <h2 className="title-md">You&apos;ll need a leader for this</h2>
         <p className="mt-1 text-[15px]">
-          Wala ka pang PIN, at sila ang maglalagay ng una para sigurado kaming ikaw &apos;to. Kapag nabigyan ka na, balik ka lang dito.
+          You don&apos;t have a PIN yet, and a leader sets the first one so we&apos;re sure it&apos;s you. Once you have it, come back here.
         </p>
       </div>
     )
@@ -103,7 +103,7 @@ function EnterPin({
     event.preventDefault()
     if (busy) return
     if (!pin) {
-      setError("I-type ang PIN mo.")
+      setError("Type your PIN.")
       input.current?.focus()
       return
     }
@@ -128,14 +128,14 @@ function EnterPin({
     <form onSubmit={submit} noValidate className="space-y-4">
       {note && <p className="rounded-xl bg-secondary px-4 py-3 text-[15px] font-bold">{note}</p>}
       <div aria-live="assertive">
-        <Field label="PIN mo" error={error}>
+        <Field label="Your PIN" error={error}>
           <PinField ref={input} autoComplete="current-password" enterKeyHint="go" autoFocus value={pin} onValueChange={setPin} />
         </Field>
       </div>
-      <Button type="submit" size="xl" className="w-full" busy={busy} busyLabel="Binubuksan">
-        Buksan
+      <Button type="submit" size="xl" className="w-full" busy={busy} busyLabel="Opening">
+        Open
       </Button>
-      <p className="text-[15px] text-muted-foreground">Nakalimutan mo? Sabihin sa leader para ma-reset.</p>
+      <p className="text-[15px] text-muted-foreground">Forgot it? Ask a leader to reset it.</p>
     </form>
   )
 }
@@ -168,8 +168,8 @@ function ChoosePin({
     event.preventDefault()
     if (busy) return
     const found: typeof problems = {}
-    if (asks.includes("birthdate") && !birthdate) found.birthdate = "Ilagay ang buong birthday mo."
-    if (asks.includes("mobile") && last4.length !== 4) found.last4 = "Ilagay ang huling 4 digits."
+    if (asks.includes("birthdate") && !birthdate) found.birthdate = "Add your full birthday."
+    if (asks.includes("mobile") && last4.length !== 4) found.last4 = "Add the last 4 digits."
     const weak = newPinProblem(newPin)
     if (weak) found.newPin = weak
     setProblems(found)
@@ -199,7 +199,7 @@ function ChoosePin({
       } catch (failure) {
         if (!here.current) return
         const saved = !(failure instanceof ApiFailure && failure.status === 401)
-        onHasPin(saved ? "Na-save na ang PIN mo. I-type mo lang para mabuksan." : "May PIN ka na pala. I-type mo lang.")
+        onHasPin(saved ? "Your PIN is saved. Type it to open your page." : "You already have a PIN. Just type it.")
       }
     } catch (failure) {
       if (failure instanceof ApiFailure && failure.body?.field === "newPin") setProblems({ newPin: failure.message })
@@ -212,20 +212,20 @@ function ChoosePin({
   return (
     <form ref={form} onSubmit={submit} noValidate className="space-y-5">
       <div>
-        <h2 className="title-lg">Gawa muna tayo ng PIN mo</h2>
-        <p className="mt-1 text-muted-foreground">Para ikaw at ang leaders lang ang makakakita ng details mo.</p>
+        <h2 className="title-lg">First, choose a PIN</h2>
+        <p className="mt-1 text-muted-foreground">So only you and the leaders can see your details.</p>
       </div>
       {asks.includes("birthdate") && (
         <BirthdayField
-          label="Birthday mo"
+          label="Your birthday"
           value={birthdate}
           error={problems.birthdate}
-          hint="Para sigurado kaming ikaw 'to."
+          hint="So we're sure it's you."
           onChange={(value) => setBirthdate(value)}
         />
       )}
       {asks.includes("mobile") && (
-        <Field label="Huling 4 digits ng cellphone mo" error={problems.last4} hint="Yung number na binigay mo sa amin dati.">
+        <Field label="Last 4 digits of your cellphone number" error={problems.last4} hint="The number you gave us before.">
           <Input
             inputMode="numeric"
             autoComplete="off"
@@ -236,10 +236,10 @@ function ChoosePin({
           />
         </Field>
       )}
-      <NewPinField label="Bagong PIN" value={newPin} onChange={setNewPin} error={problems.newPin} />
+      <NewPinField label="New PIN" value={newPin} onChange={setNewPin} error={problems.newPin} />
       <FormError>{error}</FormError>
-      <Button type="submit" size="xl" className="w-full" busy={busy} busyLabel="Sine-save">
-        I-save ang PIN
+      <Button type="submit" size="xl" className="w-full" busy={busy} busyLabel="Saving">
+        Save PIN
       </Button>
     </form>
   )
