@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
+import { countInRoom } from "@/lib/full-room"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
-import { rateLimit, getClientIp } from "@/lib/rate-limit"
 import {
   PHOTO_BUCKET,
   MAX_PHOTO_BYTES,
@@ -20,15 +20,13 @@ import {
 // server-generated filename. Phones shrink the picture before sending it
 // (lib/shrink-photo.ts); the cap is for everything else.
 
+/** A full room that signs up for a retreat adds one photo each, and some choose another. Nobody else needs three hundred in a day. */
+const UPLOADS = { scope: "photo", limit: 100, windowSeconds: 60, aDay: 300 }
+
 export async function POST(request: Request) {
-  const ip = getClientIp(request)
-  const rl = rateLimit(`photo-upload:${ip}`, 40, 60_000)
-  if (!rl.ok) {
-    return NextResponse.json(
-      { error: "Too many uploads. Please wait a moment." },
-      { status: 429, headers: { "Retry-After": String(rl.retryAfter) } },
-    )
-  }
+  const supabase = createRouteHandlerClient()
+  const tooMany = await countInRoom(supabase, request, UPLOADS)
+  if (tooMany) return tooMany
 
   let form: FormData
   try {
@@ -59,8 +57,6 @@ export async function POST(request: Request) {
   }
 
   const path = generatePhotoPath(kind, contentType)
-  const supabase = createRouteHandlerClient()
-
   const { error } = await supabase.storage
     .from(PHOTO_BUCKET)
     .upload(path, bytes, { contentType, upsert: false })

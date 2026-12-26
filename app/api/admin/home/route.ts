@@ -7,8 +7,9 @@ import { loadDiscipling } from "@/lib/discipling"
 import { leads, meetsOn } from "@/lib/discipling-rules"
 import { isWaiting } from "@/lib/follow-ups"
 import { isBubbleFile, isImported, isUntouched } from "@/lib/imported"
-import { upcomingBirthdays } from "@/lib/insights"
-import { addDays } from "@/lib/manila"
+import { treatAsMinor, upcomingBirthdays } from "@/lib/insights"
+import { laceOf, longestWaitFirst } from "@/lib/keeping-up"
+import { addDays, manilaDay } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
 import { birthdayWindow, briefs, careList, loadFollowUps } from "@/lib/people"
 import { UNSET_PIN } from "@/lib/pin"
@@ -16,6 +17,7 @@ import { countWaiting, loadPrayers } from "@/lib/prayers"
 import { loadRoster } from "@/lib/roster"
 import { loadLibrary, toBrief } from "@/lib/studies/library"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
+import { lastTimesOf, loadTalks } from "@/lib/talks"
 
 const STEPS = "The steps are in docs/update-december-2026.md, with the app's code."
 
@@ -119,13 +121,15 @@ export async function GET() {
 
   const supabase = createRouteHandlerClient()
   try {
-    const [roster, followUps, { lifelines, met }, library, { prayers }] = await Promise.all([
+    const [roster, followUps, discipling, library, { prayers }, talks] = await Promise.all([
       loadRoster(supabase),
       loadFollowUps(supabase),
       loadDiscipling(supabase),
       loadLibrary(supabase),
       loadPrayers(supabase),
+      loadTalks(supabase, manilaDay()),
     ])
+    const { lifelines, met } = discipling
     const { today, timeline } = roster
     const events = consoleEvents(roster)
     const byDay = [...events.values()].sort(byStart)
@@ -166,6 +170,17 @@ export async function GET() {
         return { id, name, startTime, place, study: study ? toBrief(study) : null, ownStudy: study !== undefined && study.id === studyId, met: tonight }
       })
 
+    const { memberId: me } = guard.session
+    const lately = lastTimesOf(roster, discipling, talks, followUps.rows)
+    const longWait = discipling.links
+      .filter((link) => link.kind === "disciple" && link.disciplerId === me)
+      .flatMap((link) => roster.personById.get(link.discipleId) ?? [])
+      .map((person) => ({ person, talked: lately(person.id).talked }))
+      .filter(({ talked }) => laceOf(talked, today) !== "tight")
+      .sort(longestWaitFirst)
+    const first = longWait.slice(0, 3)
+    const disciple = await briefs(supabase, first.map(({ person }) => person), today)
+
     const yearStart = addDays(today, -365)
     const checks =
       guard.session.role === "admin"
@@ -201,6 +216,14 @@ export async function GET() {
         })),
       followUps: { waiting: waiting.length, people: waiting.slice(0, 3) },
       birthdays: { ...window, people: birthdays },
+      disciples: {
+        waiting: longWait.length,
+        people: first.map(({ person, talked }) => ({
+          ...disciple.get(person.id)!,
+          minor: treatAsMinor(person.birthdate, today),
+          talked: talked && { ...talked, by: talked.by === me ? "You" : (roster.personById.get(talked.by ?? "")?.first_name ?? null) },
+        })),
+      },
       lifelinesToday,
       prayers: countWaiting(prayers),
       checks,

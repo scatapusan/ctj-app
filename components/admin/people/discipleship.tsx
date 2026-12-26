@@ -6,15 +6,18 @@ import { useRouter } from "next/navigation"
 import { useConsole } from "@/components/admin/console"
 import { mayChange, personIn } from "@/components/admin/disciples/changes"
 import { DisciplerFor, LifelineFor } from "@/components/admin/disciples/choose"
+import { LastTimes } from "@/components/admin/disciples/last-times"
 import { lifelineHref } from "@/components/admin/disciples/lifeline-card"
 import { MetRow } from "@/components/admin/disciples/met-row"
 import { useDisciples } from "@/components/admin/disciples/use-disciples"
 import { useLifelines } from "@/components/admin/disciples/use-lifelines"
 import { useLinks } from "@/components/admin/disciples/use-links"
+import { useTalked } from "@/components/admin/disciples/use-talked"
 import { useWeMet } from "@/components/admin/disciples/use-we-met"
 import { andList, onDay } from "@/components/admin/disciples/words"
 import { personHref } from "@/components/admin/people/person-href"
 import { stillOnlyWritten } from "@/components/admin/people/still-only-written"
+import { Talks } from "@/components/admin/people/talks"
 import { callName, Chevron } from "@/components/admin/person-line"
 import { Button } from "@/components/ui/button"
 import { LoadError } from "@/components/ui/load-error"
@@ -62,6 +65,14 @@ export function Discipleship({
 
   const { data } = disciples
   const person = data && personIn(data, id)
+  const setTalks = (change: (talks: PersonDetail["talks"]) => PersonDetail["talks"]) => setDetail((now) => now && { ...now, talks: change(now.talks) })
+  const talked = useTalked(disciples, {
+    show: ({ id: talkId, how, day }) =>
+      setTalks((talks) =>
+        [{ id: talkId, how, day, by: { memberId: me, name: nameIn(data!)(me) ?? "" } }, ...talks].sort((a, b) => b.day.localeCompare(a.day)),
+      ),
+    hide: (talkId) => setTalks((talks) => talks.filter((one) => one.id !== talkId)),
+  })
   const now = person ? disciplingOf(id, { ...data!, met: [] }, nameIn(data!)) : discipling
   const { discipler, hopedBy } = now
   const lifelines = now.lifelines.filter((one) => one.active)
@@ -156,6 +167,25 @@ export function Discipleship({
         </Part>
       )}
 
+      {person && (
+        <Part title="Keeping in touch">
+          <LastTimes person={person} data={data!} me={me} className="mt-1.5" />
+          {!isMe && (
+            <Button className="mt-3 w-full" variant="outline" onClick={() => void talked.say(person)}>
+              We talked
+            </Button>
+          )}
+          <Talks
+            talks={detail.talks}
+            onChange={(talks, saved) => {
+              setTalks(() => talks)
+              // What came before the one that went, only the server knows.
+              if (saved) void disciples.reload()
+            }}
+          />
+        </Part>
+      )}
+
       <Part title={isMe ? "When you met" : "When they met"}>
         <Meetings met={discipling.met} me={me} onChange={(met) => weMet.open({ earlier: met })} />
         {!isMe && (
@@ -198,6 +228,7 @@ export function Discipleship({
         />
       )}
       {weMet.sheet}
+      {talked.sheet}
       {links.confirmDialog}
     </section>
   )

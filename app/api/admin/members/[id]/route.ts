@@ -25,6 +25,7 @@ import { loadWalks } from "@/lib/sheet-walks"
 import { loadLibrary } from "@/lib/studies/library"
 import { MEMBER_COLUMNS } from "@/lib/supabase"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
+import { talksWith } from "@/lib/talks"
 import type { Member } from "@/lib/types"
 import { cleanMemberInput, isEmail, isUuid } from "@/lib/validate"
 
@@ -85,7 +86,7 @@ export async function GET(_request: Request, { params }: Params) {
 
   const supabase = createRouteHandlerClient()
   try {
-    const [{ data: row, error }, roster, { data: attendance, error: attendanceError }, followUps, invited, discipling, library] =
+    const [{ data: row, error }, roster, { data: attendance, error: attendanceError }, followUps, invited, discipling, library, talks] =
       await Promise.all([
         supabase.from("members").select(`${MEMBER_COLUMNS},pin`).eq("id", id).maybeSingle<Member & { pin: string }>(),
         loadRoster(supabase),
@@ -98,6 +99,7 @@ export async function GET(_request: Request, { params }: Params) {
         supabase.from("members").select("invited_by").eq("id", id).maybeSingle(),
         loadDiscipling(supabase),
         loadLibrary(supabase),
+        talksWith(supabase, id),
       ])
     if (error) throw new Error(error.message)
     if (attendanceError) throw new Error(attendanceError.message)
@@ -149,6 +151,10 @@ export async function GET(_request: Request, { params }: Params) {
         .filter((entry) => entry.member_id === id)
         .slice(0, 10)
         .map((entry) => ({ action: entry.action, by: entry.leader_name, at: entry.created_at })),
+      talks: talks.map((talk) => {
+        const by = talk.leader_id ? roster.personById.get(talk.leader_id) : undefined
+        return { id: talk.id, day: talk.talked_on.slice(0, 10), how: talk.how, by: by ? { memberId: by.id, name: fullName(by) } : null }
+      }),
       discipling: discipling.enabled
         ? disciplingOf(id, { ...discipling, studies: library.studies }, (other) => {
             const person = roster.personById.get(other)

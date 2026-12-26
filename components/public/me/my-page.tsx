@@ -24,6 +24,7 @@ export function MyPage({
   onReloadCircle,
   onEdit,
   onMet,
+  onTalked,
   onChangeLast,
   onChangePin,
   remembered,
@@ -36,6 +37,8 @@ export function MyPage({
   onEdit: (topic: TopicKey) => void
   /** With whom: the id of a Lifeline, or of someone they disciple. */
   onMet: (id: string) => void
+  /** With whom: the id of someone they disciple. */
+  onTalked: (id: string) => void
   /** The last time that Lifeline met wasn't recorded right. */
   onChangeLast: (id: string) => void
   onChangePin: () => void
@@ -59,7 +62,7 @@ export function MyPage({
     >
       <div className="gap-10 lg:grid lg:grid-cols-2 lg:items-start">
         <div className="space-y-4">
-          {circle && <Circle circle={circle} today={today} leader={member.is_admin || member.is_youth_ya_core} onMet={onMet} onChangeLast={onChangeLast} />}
+          {circle && <Circle circle={circle} today={today} leader={member.is_admin || member.is_youth_ya_core} onMet={onMet} onTalked={onTalked} onChangeLast={onChangeLast} />}
           {circleFailed && <CircleFailed onRetry={onReloadCircle} />}
           <Seminars member={member} />
           <Year events={events} today={today} />

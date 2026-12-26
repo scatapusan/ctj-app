@@ -56,7 +56,7 @@ function detailOf(id: string, member: Partial<PersonDetail["member"]> = {}, disc
       emergency_contact_number: "09185550002", occupation: null, date_joined_ctjcc: null, spiritual_birthday: null, member_group: null, is_guest: false,
       privacy_consent_at: null, invited_by: null, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z", ...member,
     },
-    group: "youth", age: 20, minor, signUpGuardian: null, steps: 1, kind: "steady", attendance: [], year: [], pinUnset: false, followUps: [], discipling, sheet: false,
+    group: "youth", age: 20, minor, signUpGuardian: null, steps: 1, kind: "steady", attendance: [], year: [], pinUnset: false, followUps: [], talks: [], discipling, sheet: false,
   }
 }
 
@@ -67,6 +67,29 @@ describe("a person's page", () => {
     await screen.findByRole("heading", { name: "Details" })
   }
   const part = () => screen.getByRole("heading", { name: "Discipleship" }).closest("section")!
+
+  it("says when somebody last talked with them, and lets a wrong one go", async () => {
+    const talks = [
+      { id: "t2", day: "2026-12-22", how: "called" as const, by: { memberId: "paolo", name: "Paolo Marasigan" } },
+      { id: "t1", day: "2026-12-02", how: "talked" as const, by: { memberId: "hannah", name: "Hannah Pascual" } },
+    ]
+    const withTalk = { ...DATA, people: DATA.people.map((one) => (one.memberId === "joshua" ? { ...one, talked: { day: "2026-12-22", how: "called" as const, by: "paolo" } } : one)) }
+    await open({ ...detailOf("joshua"), talks }, withTalk)
+    await once(() => expect(part()).toHaveTextContent(/Keeping in touch\s*Talked: Dec 22, you called/))
+    await tap("We talked", part())
+    expect(part()).toHaveTextContent(/Talked: today, with you/)
+    await once(() => expect(server.saved.map(said)).toEqual([["POST", "talks", { personId: "joshua", day: "2026-12-26", how: "talked" }]]))
+
+    await tap("Show each talk", part())
+    // Hannah's is hers, or an admin's, to take away.
+    expect(within(part()).getAllByRole("button", { name: /^Remove: / }).map((one) => one.getAttribute("aria-label")!.replace(/\u00a0/g, " "))).toEqual(["Remove: today, with you", "Remove: Dec 22, you called"])
+    expect(part()).toHaveTextContent("Dec 2, with Hannah Pascual")
+    await tap(/^Remove: Dec.22, you called/, part())
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(/Remove this talk\?.*Dec 22, you called\./)
+    await tap("Remove", screen.getByRole("alertdialog"))
+    await once(() => expect(server.saved.at(-1)).toMatchObject({ method: "DELETE", url: "/api/admin/talks", body: { id: "t2" } }))
+    expect(within(part()).queryByRole("button", { name: /^Remove: Dec.22/ })).toBeNull()
+  })
 
   it("says who disciples them, their Lifeline, and when they met and what they read", async () => {
     await open(detailOf("joshua"))
@@ -319,6 +342,7 @@ describe("home", () => {
   })
   const home = (more: object = {}) => ({
     today: "2026-12-26", focus: null, next: null, last: null, year: [], followUps: { waiting: 0, people: [] }, birthdays: { until: "2027-01-25", untilEvent: null, people: [] }, checks: [], prayers: { waiting: 0, serious: false },
+    disciples: { waiting: 0, people: [] },
     lifelinesToday: [{ id: "concepcion", name: "Concepcion Lifeline", startTime: "19:00:00", place: "Paolo's house", study: STUDIES[3], ownStudy: false, met: null }],
     ...more,
   }) as unknown as HomeResponse

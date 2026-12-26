@@ -82,15 +82,28 @@ People sign up at the event's link, and answer a few more questions. On the day:
 
 ## Disciples
 
-Open **Disciples**. **Mine** has your own people. **Lifelines** has every group. **Everyone** shows who doesn't have a discipler or a Lifeline yet, the newest first.
+Open **Disciples**. **Mine** has your own people. **Map** shows who walks with whom. **Lifelines** has every group. **Everyone** shows who doesn't have a discipler or a Lifeline yet, the newest first.
 
 - **Begin with one person.** Under **Mine**, tap **Choose someone**. If they already have a discipler, it says who. Talk to that person first.
 - **Hoping to disciple** is for people you're praying for and want to ask. When they say yes, tap **Start**. Other leaders can see your list. The person can't.
+- **After you talk, tap We talked.** One tap, for a talk in person, a call or a chat. It wasn't today? Tap **Not today** right after. **Message** remembers by itself that you wrote to them.
 - **After you meet, tap We met.** The day and the lesson are filled in already, so it takes two taps. That's how the app knows what you two could read next.
+- **Each card has the last time** somebody talked with them, their last Bible study, and the last time they came. The small marks beside it are the last twelve weeks. Whoever has waited longest is first, and **Home** reminds you after two weeks.
 - **Message** has words ready to ask someone to meet. For anyone under 18, it asks their parent or guardian.
-- **You don't have to be a core leader to disciple someone.** Under **Everyone**, tap **Choose** and pick who will. They find their people on their own page, under **My page**, with **We met** there too. They see first names, when they met and what to read next, and nothing else. On their own phone, **Remember me**, at the bottom of that page, saves them typing their email every time.
+- **You don't have to be a core leader to disciple someone.** Under **Everyone**, tap **Choose** and pick who will. They find their people on their own page, under **My page**, with **We talked** and **We met** there too. They see first names, when they met and what to read next, and nothing else. On their own phone, **Remember me**, at the bottom of that page, saves them typing their email every time.
 
 There is nowhere to write what you talked about. That stays between you.
+
+### The map
+
+Under **Map**, everyone who disciples someone stands in the middle of a web, with their people around them. A thick lace means that somebody talked with them in the last two weeks, a thin one that it's been two weeks to six, and a dotted one that there's no talk on record in six weeks. It only knows what leaders tap, so ask before you worry.
+
+- **Tap anyone** to see their last talk, Bible study and event, to say that you talked, or to message them.
+- **To move someone to another discipler**, hold them and drag them there. On a phone, everyone who can take them comes up at the bottom. Would you rather not drag? Tap them, then **Move**. If they already have a discipler, the app asks you first, and you can always tap **Undo**.
+- **Not talked with lately** and **No Bible study lately** put a yellow ring around the people to ask about.
+- Whoever has nobody yet is under **No discipler yet**. Drag them to a leader, or tap them and then **Choose**.
+
+Talk to both disciplers before you move anyone. The map is quick, and people aren't.
 
 ### Connect the names people wrote
 

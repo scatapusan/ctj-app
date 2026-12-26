@@ -38,7 +38,7 @@ function person(id: string, first: string, last: string, over: Partial<PersonDet
       created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
       ...member,
     },
-    group: "ya", age: 26, minor: false, signUpGuardian: null, steps: 1, kind: "steady", attendance: [], year: [], pinUnset: false, followUps: [], discipling: null, sheet: false,
+    group: "ya", age: 26, minor: false, signUpGuardian: null, steps: 1, kind: "steady", attendance: [], year: [], pinUnset: false, followUps: [], talks: [], discipling: null, sheet: false,
     ...over,
   }
 }
@@ -164,6 +164,16 @@ describe("exporting a record", () => {
     expect(recordAsCsv(asked)).toContain('"Privacy notice accepted","Nov 27, 2026"')
     const typedInByALeader = person("x", "Totoy", "Bagong", {}, { is_guest: true, privacy_consent_at: null, created_at: "2026-12-25T07:00:00Z" })
     expect(recordAsCsv(typedInByALeader)).toContain('"Privacy notice accepted","Not asked yet"')
+  })
+
+  it("has when leaders talked with them, and says that nothing else was kept", () => {
+    const talks = [
+      { id: "t1", day: "2026-12-22", how: "called" as const, by: { memberId: "x", name: "Andrea Villanueva" } },
+      { id: "t2", day: "2026-12-02", how: "talked" as const, by: null },
+    ]
+    const csv = recordAsCsv(person("a", "Bea", "Santiago", { talks }), "2026-12-26")
+    expect(csv).toContain('"Talked","Andrea Villanueva called","Dec 22, 2026"')
+    expect(csv).toContain('"Talked","With a leader","Dec 2, 2026"')
   })
 
   it("tells a parent in words what leaders did, not in the names of buttons", () => {

@@ -3,7 +3,7 @@
 The app of the Youth and Young Adults of Come To Jesus Community Church of Marikina. It has four jobs:
 
 - **Gather.** Young people say they're coming, check in at the door with one tap, and sign up for retreats. Leaders run the door from their phones, see who is new and who hasn't been around, and know whom to message.
-- **Disciple.** Who walks with whom, which Lifelines meet when, and when people last met and what they read. Leaders see it in the console, and everyone sees their own part on My page.
+- **Disciple.** Who walks with whom, on a map where people can be moved from one discipler to another, which Lifelines meet when, and when somebody last talked with each person, met with them and read the Bible with them. Leaders see it in the console, and everyone sees their own part on My page.
 - **Study.** The church's own lessons, for a group around a table or for two people, with the Bible, reading plans and verses to share. Open to everyone, without signing in.
 - **Pray.** Anyone can ask for prayer or thank God without saying who they are. A leader reads each one before anybody else does.
 

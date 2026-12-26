@@ -7,12 +7,14 @@ import { pushWalksToSheets } from "@/lib/attend-sheets"
 import { coveredBy, lastMetOf, loadDiscipling, NEEDS_UPDATE, withItsMeetings } from "@/lib/discipling"
 import { fetchAll } from "@/lib/fetch-all"
 import { treatAsMinor, type MilestoneKey } from "@/lib/insights"
+import { manilaDay } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
 import { hopesToShow, splitNames } from "@/lib/name-match"
-import { briefs } from "@/lib/people"
+import { briefs, loadFollowUps } from "@/lib/people"
 import { loadRoster } from "@/lib/roster"
 import { loadLibrary, toBrief } from "@/lib/studies/library"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
+import { lastTimesOf, loadTalks } from "@/lib/talks"
 import { isUuid } from "@/lib/validate"
 
 type ProfileRow = Record<MilestoneKey, boolean> & {
@@ -45,13 +47,16 @@ export async function GET() {
 
   const supabase = createRouteHandlerClient()
   try {
-    const [roster, profiles, discipling, library] = await Promise.all([
+    const [roster, profiles, discipling, library, talks, followUps] = await Promise.all([
       loadRoster(supabase),
       loadProfiles(supabase),
       loadDiscipling(supabase),
       loadLibrary(supabase),
+      loadTalks(supabase, manilaDay()),
+      loadFollowUps(supabase),
     ])
     const { today, timeline } = roster
+    const lately = lastTimesOf(roster, discipling, talks, followUps.rows)
     const { enabled, links, lifelines, met } = discipling
     const brief = await briefs(supabase, roster.people, today)
     const everyone = [...brief.values()]
@@ -78,6 +83,7 @@ export async function GET() {
           lastSeen: last ? { name: last.name, day: last.event_date } : null,
           lastMet: lastMet.get(id) ?? null,
           lastOneOnOne: lastOneOnOne.get(id) ?? null,
+          ...lately(id),
           covered: covered.get(id) ?? [],
           milestones,
           wrote: {

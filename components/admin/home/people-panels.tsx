@@ -2,10 +2,13 @@
 
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
+import { howTheyTalked } from "@/components/admin/disciples/last-times"
+import { onDay } from "@/components/admin/disciples/words"
 import { whoHasIt, whyThemShort } from "@/components/admin/follow-up/words"
 import { callName, Chevron, PersonLine } from "@/components/admin/person-line"
+import { Button } from "@/components/ui/button"
 import { Tag } from "@/components/ui/tag"
-import type { BirthdayItem, CarePerson, HomeResponse, PersonBrief } from "@/lib/api-types"
+import type { BirthdayItem, CarePerson, HomeResponse, PersonBrief, WaitingDisciple } from "@/lib/api-types"
 import { relativeDay, shortDay } from "@/lib/manila"
 
 function PersonButton({
@@ -14,6 +17,7 @@ function PersonButton({
   detail,
   tags,
   lines,
+  beside,
   onClick,
 }: {
   person: PersonBrief
@@ -22,25 +26,74 @@ function PersonButton({
   tags?: React.ReactNode
   /** Under the name, for what won't fit beside the tag on a phone. */
   lines?: React.ReactNode
+  /** Another thing to do about them, in place of the arrow. */
+  beside?: React.ReactNode
   onClick: () => void
 }) {
   return (
-    <li>
+    <li className={beside ? "flex items-center pr-4" : undefined}>
       <button
         type="button"
         onClick={onClick}
         aria-haspopup="dialog"
-        className="block w-full px-4 py-3 hover:bg-secondary"
+        className="block w-full min-w-0 px-4 py-3 hover:bg-secondary"
       >
         <span className="sr-only">{label} </span>
-        <PersonLine person={person} detail={detail} tags={tags} end={<Chevron />} />
+        <PersonLine person={person} detail={detail} tags={tags} end={!beside && <Chevron />} />
         {lines && <span className="mt-1 block pl-14 text-left text-sm">{lines}</span>}
       </button>
+      {beside}
     </li>
   )
 }
 
 const rows = "divide-y-2 divide-disabled border-t-2 border-disabled"
+
+/** This leader's own disciples, when it's been two weeks or more. Up to three, whoever has waited longest first. */
+export function ItsBeenAWhile({
+  waiting,
+  people,
+  today,
+  onMessage,
+  onTalked,
+}: HomeResponse["disciples"] & { today: string; onMessage: (person: WaitingDisciple) => void; onTalked: (person: WaitingDisciple) => void }) {
+  return (
+    <section aria-labelledby="been-a-while" className="panel overflow-hidden">
+      <div className="flex items-center justify-between gap-3 px-4 py-2">
+        <h2 id="been-a-while" className="title-lg">
+          Your disciples
+        </h2>
+        <Link href="/admin/disciples" className="link inline-flex min-h-11 items-center text-[15px]">
+          {waiting > people.length ? `See all ${waiting}` : "See all"}
+        </Link>
+      </div>
+      <p className="-mt-1.5 px-4 pb-3 text-[15px] text-muted-foreground">Has it been a while? Tap a name to message them.</p>
+      <ul className={rows}>
+        {people.map((person) => (
+          <PersonButton
+            key={person.memberId}
+            person={person}
+            label="Message"
+            onClick={() => onMessage(person)}
+            detail={lastTalk(person, today)}
+            beside={
+              <Button variant="outline" size="sm" className="px-3" onClick={() => onTalked(person)} aria-label={`We talked: ${callName(person)}`}>
+                We talked
+              </Button>
+            }
+          />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** 'Dec 2, you messaged' */
+function lastTalk({ talked }: WaitingDisciple, today: string): string {
+  if (!talked) return "No talk on record"
+  const how = howTheyTalked(talked.how, talked.by === "You" ? "you" : talked.by)
+  return [onDay(talked.day, today).replace(/^./, (letter) => letter.toUpperCase()), how].filter(Boolean).join(", ")
+}
 
 /** Up to three people still waiting for a message. */
 export function SayHello({

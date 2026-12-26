@@ -7,6 +7,7 @@ import { fetchAll } from "@/lib/fetch-all"
 import { treatAsMinor } from "@/lib/insights"
 import { manilaDay, parseDay } from "@/lib/manila"
 import { loadLibrary, toBrief, type Library } from "@/lib/studies/library"
+import { loadTalks, type TalkRow } from "@/lib/talks"
 
 /**
  * What someone sees of it all on their own page: their Lifeline, who disciples
@@ -29,17 +30,19 @@ export interface Everything {
   discipling: Discipling
   library: Library
   people: PersonRow[]
+  talks: TalkRow[]
 }
 
 export async function loadEverything(supabase: SupabaseClient): Promise<Everything> {
-  const [discipling, library, people] = await Promise.all([
+  const [discipling, library, people, talks] = await Promise.all([
     loadDiscipling(supabase),
     loadLibrary(supabase),
     fetchAll<PersonRow>((from, to) =>
       supabase.from("members").select("id, first_name, last_name, birthdate").order("id").range(from, to).returns<PersonRow[]>(),
     ),
+    loadTalks(supabase, manilaDay()),
   ])
-  return { discipling, library, people }
+  return { discipling, library, people, talks }
 }
 
 const firstName = (person: PersonRow) => person.first_name.trim()
@@ -129,6 +132,8 @@ export function circleOf(memberId: string, everything: Everything, today: string
         memberId: person.id,
         name: shortName(person),
         minor: treatAsMinor(person.birthdate, today),
+        // Only their own. What another leader notes is for leaders.
+        talked: everything.talks.find((talk) => talk.member_id === person.id && talk.leader_id === memberId)?.talked_on.slice(0, 10) ?? null,
         ...lastTime(withMe),
         // On from what the two of them last read, leaving out what this person has read at a Lifeline or with someone else.
         next: nextStudy(lessons, [met.find(withMe)?.studyId ?? "", ...(read.get(person.id) ?? [])]),

@@ -14,8 +14,8 @@ function MeetsPlate({ day, startTime }: Pick<Lifeline, "day" | "startTime">) {
   if (day === null && !time) return null
   return (
     <span aria-hidden="true" className="block min-w-14 rounded-md border-2 border-foreground bg-background px-1.5 py-1.5 text-center font-extrabold leading-none">
-      {day !== null && <span className="block text-[min(1.25rem,28px)] font-black tracking-[-0.02em]">{WEEKDAYS[day].slice(0, 3)}</span>}
-      {time && <span className="mt-1 block text-[min(0.75rem,15px)] tabular-nums">{time}</span>}
+      {day !== null && <span className="block py-1 text-[min(1.25rem,28px)] font-black tracking-[-0.02em]">{WEEKDAYS[day].slice(0, 3)}</span>}
+      {time && <span className="mt-1.5 block pb-0.5 text-[min(0.75rem,15px)] tabular-nums">{time}</span>}
     </span>
   )
 }

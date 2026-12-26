@@ -8,6 +8,7 @@ import { ChangePin } from "@/components/public/me/change-pin"
 import { EditTopic, type Typing } from "@/components/public/me/edit-topic"
 import { MyPage } from "@/components/public/me/my-page"
 import { openProfile, type Profile } from "@/components/public/me/profile"
+import { TalkedWhenSheet } from "@/components/public/me/talked-when"
 import { topicsFor, type TopicKey } from "@/components/public/me/topics"
 import { useAutoLock } from "@/components/public/me/use-auto-lock"
 import { groupFor, WeMet, type MeetingDraft, type SentMeeting } from "@/components/public/me/we-met"
@@ -15,7 +16,9 @@ import { BackButton, PublicShell } from "@/components/public/shell"
 import { Step } from "@/components/public/step"
 import { Button } from "@/components/ui/button"
 import { api, messageOf } from "@/lib/api-client"
-import type { KnownPerson, MyCircle } from "@/lib/api-types"
+import type { KnownPerson, MyCircle, MyDisciple } from "@/lib/api-types"
+import { whenWas } from "@/lib/event-texts"
+import { newId } from "@/lib/new-id"
 import { toast } from "@/lib/toast"
 import { useSteps } from "@/lib/use-steps"
 
@@ -23,10 +26,10 @@ interface PageStep {
   at: "page"
   person: KnownPerson
   /**
-   * A sheet is a step too, so the phone's Back button closes it instead of leaving. "We met" has the id of whom with,
-   * and so has putting the last time right.
+   * A sheet is a step too, so the phone's Back button closes it instead of leaving. "We met" and "We talked" have the
+   * id of whom with, and so has putting the last time right.
    */
-  sheet?: TopicKey | "change-pin" | `met-${string}` | `last-${string}`
+  sheet?: TopicKey | "change-pin" | `met-${string}` | `talked-${string}` | `last-${string}`
   /** To carry on with. */
   typed?: Typing
   meeting?: MeetingDraft
@@ -126,6 +129,32 @@ export function MyWalk({
     }
   }
 
+  /** "We talked", on the day they say. It comes with a way back. */
+  async function talked(memberId: string, disciple: MyDisciple, day: string, today: string) {
+    const about = { memberId, id: newId() }
+    const send = async (method: "POST" | "DELETE") => {
+      const { circle } = await api<{ circle: MyCircle }>("/api/attend/talked", {
+        method,
+        body: { ...about, pin: pinNow.current, personId: disciple.memberId, day },
+      })
+      update(memberId, { circle })
+    }
+    const attempt = async (method: "POST" | "DELETE") => {
+      try {
+        await send(method)
+        if (method === "DELETE") toast.success("Undone")
+        // Once it has locked, an Undo would have no PIN to go with.
+        else toast.success(`You talked with ${disciple.name} ${whenWas(day, today)}`, pinNow.current ? { action: { label: "Undo", onClick: () => void attempt("DELETE") } } : undefined)
+      } catch (failure) {
+        toast.error(method === "POST" ? "Not saved" : "Couldn't undo that", {
+          description: messageOf(failure),
+          action: { label: "Try again", onClick: () => void attempt(method) },
+        })
+      }
+    }
+    await attempt("POST")
+  }
+
   function lock(next: MeStep) {
     // An Undo that's still up would hold on to the PIN.
     toast.dismiss()
@@ -143,6 +172,7 @@ export function MyWalk({
     const topic = topicsFor(circle).find((one) => one.key === sheet)
     const [, about, whom] = sheet?.match(/^(met|last)-(.+)$/) ?? []
     const metWith = circle && whom ? groupFor(circle, whom, member.id, today) : null
+    const talkedWith = circle?.disciples.find((one) => sheet === `talked-${one.memberId}`)
 
     return (
       <PublicShell
@@ -163,6 +193,7 @@ export function MyWalk({
           }}
           onEdit={(key) => go({ at: "page", person, sheet: key })}
           onMet={(id) => go({ at: "page", person, sheet: `met-${id}` })}
+          onTalked={(id) => go({ at: "page", person, sheet: `talked-${id}` })}
           onChangeLast={(id) => go({ at: "page", person, sheet: `last-${id}` })}
           onChangePin={() => go({ at: "page", person, sheet: "change-pin" })}
           remembered={known.some((one) => one.id === member.id)}
@@ -211,6 +242,17 @@ export function MyWalk({
             onRemove={(meeting) => {
               closeSheet(step)
               void remove(member.id, meeting)
+            }}
+          />
+        )}
+        {talkedWith && (
+          <TalkedWhenSheet
+            name={talkedWith.name}
+            today={today}
+            onClose={back}
+            onDay={(day) => {
+              closeSheet(step)
+              void talked(member.id, talkedWith, day, today)
             }}
           />
         )}

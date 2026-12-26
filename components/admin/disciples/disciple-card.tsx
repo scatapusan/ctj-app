@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { LastTimes } from "@/components/admin/disciples/last-times"
 import { LessonLine, studyHref } from "@/components/admin/disciples/lesson"
 import { onDay } from "@/components/admin/disciples/words"
 import { personHref } from "@/components/admin/people/person-href"
@@ -10,28 +11,33 @@ import type { DisciplePerson, DisciplesResponse } from "@/lib/api-types"
 import { nextForTwo, whatTheyRead } from "@/lib/discipling-rules"
 import { SEMINARS } from "@/lib/insights"
 
-/** One disciple: when you last met, what you read, and what's next. The top of the card opens their page. */
+/** Three beside each other, also on the smallest phone. */
+const small = "px-1 text-[14px] min-[360px]:px-2 min-[400px]:text-[15px]"
+
+/** One disciple: when you last talked, met and read, and what's next. The top of the card opens their page. */
 export function DiscipleCard({
   person,
   data,
-  loud,
+  me,
+  first,
+  onTalked,
   onWeMet,
   onMessage,
 }: {
   person: DisciplePerson
   data: DisciplesResponse
-  /** Nothing else on the screen is more pressing than this. */
-  loud: boolean
+  me: string
+  /** It's been a while, and nobody has waited longer. */
+  first: boolean
+  onTalked: () => void
   onWeMet: () => void
   onMessage: () => void
 }) {
-  const { lastMet, lastOneOnOne, milestones } = person
+  const { lastOneOnOne, milestones } = person
   const name = callName(person)
   const read = lastOneOnOne && whatTheyRead(lastOneOnOne, data.studies)
   const next = nextForTwo(data.studies, person)
   const seminar = SEMINARS.find(({ key }) => !milestones[key])
-  // A Lifeline since then says they're around, even when it's been a while for the two of you.
-  const atLifeline = Boolean(lastMet?.lifelineId) && lastMet!.day > (lastOneOnOne?.day ?? "")
 
   return (
     <article className="panel overflow-hidden">
@@ -55,24 +61,25 @@ export function DiscipleCard({
               "No one-on-one yet"
             )}
           </span>
-          {atLifeline && (
-            <span className="block text-[15px] leading-snug text-muted-foreground">Came to Lifeline {onDay(lastMet!.day, data.today)}</span>
-          )}
           {seminar && <span className="block text-[15px] leading-snug text-muted-foreground">Next seminar: {seminar.label}</span>}
         </span>
         <Chevron className="mt-5" />
       </Link>
-      <div className="border-t-2 border-muted px-4 pb-4 pt-2">
+      <LastTimes person={person} data={data} me={me} className="border-y-2 border-muted px-4 py-2.5" />
+      <div className="px-4 pb-4 pt-2">
         {next && (
           <Link href={studyHref(next)} className="-mx-2 mb-2 block rounded-xl p-2 hover:bg-secondary">
             <LessonLine study={next} label={lastOneOnOne ? "Next for you two" : "To begin with"} end={<Chevron />} />
           </Link>
         )}
-        <div className="grid grid-cols-two gap-2.5">
-          <Button size="sm" variant={loud ? "default" : "outline"} onClick={onWeMet} aria-haspopup="dialog" aria-label={`We met: ${name}`}>
+        <div className="flex flex-wrap gap-1.5 min-[360px]:gap-2 [&>*]:flex-1">
+          <Button size="sm" variant="outline" className={small} onClick={onTalked} aria-label={`We talked: ${name}`}>
+            We talked
+          </Button>
+          <Button size="sm" variant="outline" className={small} onClick={onWeMet} aria-haspopup="dialog" aria-label={`We met: ${name}`}>
             We met
           </Button>
-          <Button size="sm" variant="outline" onClick={onMessage} aria-haspopup="dialog" aria-label={`Message ${name}`}>
+          <Button size="sm" variant={first ? "default" : "outline"} className={small} onClick={onMessage} aria-haspopup="dialog" aria-label={`Message ${name}`}>
             Message
           </Button>
         </div>

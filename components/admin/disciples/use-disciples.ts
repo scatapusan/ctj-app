@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useLayoutEffect } from "react"
 import { useConsole, useLeaderData } from "@/components/admin/console"
 import type { Change } from "@/components/admin/disciples/changes"
 import type { DisciplesResponse } from "@/lib/api-types"
@@ -33,7 +33,7 @@ export interface Disciples {
  */
 const showing = new Set<Pick<Disciples, "change" | "reload">>()
 
-function change(apply: Change) {
+export function change(apply: Change) {
   if (last) last = { ...last, data: apply(last.data) }
   showing.forEach((page) => page.change(apply))
 }
@@ -51,7 +51,8 @@ export function useDisciples(): Disciples {
   useEffect(() => {
     if (data) rememberDisciples(memberId, data)
   }, [data, memberId])
-  useEffect(() => {
+  // As soon as it's on the screen. A moment later, and an Undo in between would miss it.
+  useLayoutEffect(() => {
     const page = { change: (apply: Change) => setData((now) => now && apply(now)), reload: load }
     showing.add(page)
     return () => void showing.delete(page)

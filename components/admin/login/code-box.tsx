@@ -144,7 +144,7 @@ export function CodeBox({
           aria-describedby={`${id}-wrong ${id}-sent`}
           className={cn(
             fieldClass,
-            "h-[72px] pl-[calc(0.875rem+0.28em)] text-center text-[min(2.25rem,11vw)] font-black tabular-nums tracking-[0.28em]",
+            "h-[72px] pl-[calc(14px+0.28em)] text-center text-[min(2.25rem,11vw)] font-black tabular-nums tracking-[0.28em]",
             code.length < DIGITS && "border-dashed",
           )}
         />

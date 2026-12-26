@@ -4,17 +4,18 @@ import { useCallback, useState } from "react"
 import Link from "next/link"
 import { useLeaderData } from "@/components/admin/console"
 import { ContactSheet } from "@/components/admin/contact-sheet"
+import { useNoteTalk } from "@/components/admin/disciples/use-talked"
 import { howManyCame } from "@/components/admin/events/planning"
 import { useRecord } from "@/components/admin/follow-up/use-record"
 import { ComingUp, EventNow, NothingPlanned } from "@/components/admin/home/event-now"
 import { LifelinesToday } from "@/components/admin/home/lifelines-today"
-import { Birthdays, SayHello } from "@/components/admin/home/people-panels"
+import { Birthdays, ItsBeenAWhile, SayHello } from "@/components/admin/home/people-panels"
 import { callName, Chevron } from "@/components/admin/person-line"
 import { PrayersToRead } from "@/components/admin/prayers/waiting"
 import { TurnoutStrip } from "@/components/brand/year-strip"
 import { LoadError, StaleNote } from "@/components/ui/load-error"
 import { Loading, Skeleton } from "@/components/ui/skeleton"
-import type { CarePerson, HomeResponse, Met, PersonBrief } from "@/lib/api-types"
+import type { CarePerson, HomeResponse, Met, PersonBrief, WaitingDisciple } from "@/lib/api-types"
 import type { ContactReason } from "@/lib/event-texts"
 import { cn } from "@/lib/utils"
 
@@ -44,6 +45,20 @@ export function Home({ origin }: { origin: string }) {
   )
   const record = useRecord(show)
 
+  /** A talk with one of their disciples shows at once. The row stays until the next time, so an Undo has its place. */
+  const { note, sheet: talkedSheet } = useNoteTalk()
+  function noteTalk(person: WaitingDisciple, how?: "called" | "messaged") {
+    const put = (talked: WaitingDisciple["talked"]) =>
+      setData(
+        (old) =>
+          old && {
+            ...old,
+            disciples: { ...old.disciples, people: old.disciples.people.map((one) => (one.memberId === person.memberId ? { ...one, talked } : one)) },
+          },
+      )
+    void note(person, { show: ({ day, how }) => put({ day, how, by: "You" }), hide: () => put(person.talked) }, how)
+  }
+
   const showMeeting = useCallback(
     (id: string, met: Met | null) =>
       setData(
@@ -69,20 +84,23 @@ export function Home({ origin }: { origin: string }) {
     )
   }
 
-  const { today, focus, next, last, year, followUps, birthdays, lifelinesToday, prayers, checks } = data
+  const { today, focus, next, last, year, followUps, birthdays, disciples, lifelinesToday, prayers, checks } = data
   // Not something to tidy up one day, so it doesn't wait at the bottom with the rest.
   const security = checks.find((check) => check.id === "security")
   const toTidy = checks.filter((check) => check !== security)
-  const hasPeople = followUps.people.length > 0 || birthdays.people.length > 0
+  const hasPeople = followUps.people.length > 0 || birthdays.people.length > 0 || disciples.people.length > 0
   const focusIsOver = focus?.why === "unclosed" || (focus?.why === "today" && focus.event.doorClosedAt !== null)
 
   const lifelines = lifelinesToday.length > 0 && <LifelinesToday lifelines={lifelinesToday} today={today} origin={origin} onMeeting={showMeeting} />
   // Tonight's Lifeline comes before an event that's days away, and after one that needs somebody now.
   const eventFirst = focus !== null && focus.why !== "next"
 
-  function reached() {
-    const person = followUps.people.find((one) => one.memberId === messaging?.person.memberId)
-    if (person && messaging?.about !== "birthday") record(person, "messaged")
+  function reached(how: "called" | "messaged") {
+    const isThem = (one: PersonBrief) => one.memberId === messaging?.person.memberId
+    const theirs = disciples.people.find(isThem)
+    if (theirs && messaging?.about === "meet") return noteTalk(theirs, how)
+    const person = followUps.people.find(isThem)
+    if (person && messaging?.about !== "birthday" && how === "messaged") record(person, how)
   }
 
   return (
@@ -118,6 +136,9 @@ export function Home({ origin }: { origin: string }) {
                 today={today}
                 onMessage={(person) => setMessaging({ person, about: person.kind === "first-timer" ? "welcome" : "missed" })}
               />
+            )}
+            {disciples.people.length > 0 && (
+              <ItsBeenAWhile {...disciples} today={today} onMessage={(person) => setMessaging({ person, about: "meet" })} onTalked={(person) => noteTalk(person)} />
             )}
             {birthdays.people.length > 0 && (
               <Birthdays {...birthdays} today={today} onGreet={(person) => setMessaging({ person, about: "birthday" })} />
@@ -164,6 +185,7 @@ export function Home({ origin }: { origin: string }) {
         onClose={() => setMessaging(null)}
         onReached={reached}
       />
+      {talkedSheet}
     </>
   )
 }

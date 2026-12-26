@@ -56,6 +56,7 @@ const homeWith = (patch: Partial<HomeResponse> = {}): HomeResponse => ({
   year: [],
   followUps: { waiting: 1, people: [person("m1", "Bibi")] },
   birthdays: { until: "2027-01-25", untilEvent: null, people: [] },
+  disciples: { waiting: 0, people: [] },
   lifelinesToday: [],
   prayers: { waiting: 0, serious: false },
   checks: [],
@@ -67,9 +68,12 @@ let answer: HomeResponse
 let asked: number
 /** Lets go of the tap that's on its way to the server. */
 let release: () => void
+/** What was noted about talking with someone. */
+let talks: Record<string, unknown>[]
 
 beforeEach(() => {
   asked = 0
+  talks = []
   answer = homeWith()
   const saving = new Promise<void>((resolve) => (release = resolve))
   vi.stubGlobal("fetch", async (url: string, options: RequestInit = {}) => {
@@ -82,7 +86,8 @@ beforeEach(() => {
       return json({ who: "self", name: "Bibi", number: "0917 555 0100", missingGuardian: false, message: "Hi Bibi!" })
     }
     if (options.method === "POST") {
-      await saving
+      if (url === "/api/admin/talks") talks.push(JSON.parse(String(options.body)))
+      else await saving
       return json({ ok: true })
     }
     return json({ authenticated: true })
@@ -177,4 +182,40 @@ it("goes on to the first new name after Show all birthdays", async () => {
   show()
   await userEvent.click(await screen.findByRole("button", { name: "Show all 8" }))
   expect(screen.getByRole("button", { name: /Kid4/ })).toHaveFocus()
+})
+
+describe("this leader's own disciples", () => {
+  const angel = { ...brief("angel", "Angelica"), minor: false, talked: null }
+  const eli = { ...brief("eli", "Elijah"), minor: true, talked: { day: "2026-12-02", how: "messaged" as const, by: "Andrea" } }
+  const panel = () => screen.getByRole("region", { name: "Your disciples" })
+
+  it("are on Home once it's been a while, with who last talked with them", async () => {
+    answer = homeWith({ disciples: { waiting: 5, people: [angel, eli] } })
+    show()
+    await screen.findByRole("region", { name: "Your disciples" })
+    expect(panel()).toHaveTextContent(/Angelica Santos.*No talk on record.*Elijah Santos.*Dec 2, Andrea messaged/)
+    expect(within(panel()).getByRole("link", { name: "See all 5" })).toHaveAttribute("href", "/admin/disciples")
+  })
+
+  it("aren't there when everybody was talked with lately", async () => {
+    show()
+    await screen.findByRole("region", { name: "Follow-ups" })
+    expect(screen.queryByRole("region", { name: "Your disciples" })).toBeNull()
+  })
+
+  it("take one tap when they've talked already, or a message, which is noted by itself", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T04:00:00Z`) })
+    answer = homeWith({ disciples: { waiting: 2, people: [angel, eli] } })
+    const user = userEvent.setup()
+    show()
+    await user.click(await screen.findByRole("button", { name: "We talked: Angelica" }))
+    expect(panel()).toHaveTextContent(/Angelica Santos.*Today, with you/)
+    await waitFor(() => expect(talks).toMatchObject([{ personId: "angel", day: TODAY, how: "talked" }]))
+
+    await user.click(within(panel()).getByRole("button", { name: /^Message.*Elijah/ }))
+    await user.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Copy" }))
+    await waitFor(() => expect(talks[1]).toMatchObject({ personId: "eli", how: "messaged" }))
+    await user.keyboard("{Escape}")
+    expect(panel()).toHaveTextContent(/Elijah Santos.*Today, you messaged/)
+  })
 })

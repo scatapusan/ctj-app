@@ -258,7 +258,7 @@ export function FollowUp() {
         person={messaging && { memberId: messaging.memberId, name: callName(messaging) }}
         about={messaging?.kind === "first-timer" ? "welcome" : "missed"}
         onClose={() => setOpen(null)}
-        onReached={() => messaging && enabled && tap(messaging, "messaged")}
+        onReached={(how) => how === "messaged" && messaging && enabled && tap(messaging, "messaged")}
       />
       <MoreSheet
         person={inSheet("more")}

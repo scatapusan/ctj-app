@@ -600,7 +600,7 @@ describe("what a message can still do when its page has been left", () => {
   const home = (met: Met | null) =>
     ({
       today: "2026-12-26", focus: null, next: null, last: null, year: [], followUps: { waiting: 0, people: [] }, birthdays: { until: "2027-01-25", untilEvent: null, people: [] }, checks: [],
-      prayers: { waiting: 0, serious: false },
+      disciples: { waiting: 0, people: [] }, prayers: { waiting: 0, serious: false },
       lifelinesToday: [{ id: "concepcion", name: "Concepcion Lifeline", startTime: null, place: null, study: STUDIES[3], ownStudy: false, met }],
     }) as unknown as HomeResponse
 

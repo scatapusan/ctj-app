@@ -42,8 +42,8 @@ describe("my disciples", () => {
     await open()
     const josh = card(/Joshua Magno/)
     expect(josh).toHaveTextContent(/Met Dec 16, Mark 4:35-41/)
-    // The Lifeline is every week, and would hide that it's been a while for the two of them.
-    expect(josh).toHaveTextContent(/Came to Lifeline Dec 19/)
+    // The Lifeline is every week, and would hide that it's been a while for the two of them. It has a line of its own.
+    expect(josh).toHaveTextContent(/Bible study: Dec 19, Concepcion Lifeline/)
     expect(josh).toHaveTextContent(/Next for you two.*Coming home.*Luke 15:11-24/)
     expect(josh).toHaveTextContent("Next seminar: REACH")
     expect(within(josh).getByRole("link", { name: /Joshua/ })).toHaveAttribute("href", "/admin/members/joshua?from=disciples")

@@ -12,6 +12,7 @@ import { PickPersonSheet } from "@/components/admin/disciples/pick-person"
 import { useFocusAfter } from "@/components/admin/disciples/use-focus-after"
 import type { useLifelines } from "@/components/admin/disciples/use-lifelines"
 import type { useLinks } from "@/components/admin/disciples/use-links"
+import type { SayTalked } from "@/components/admin/disciples/use-talked"
 import type { useWeMet } from "@/components/admin/disciples/use-we-met"
 import { byName } from "@/components/admin/disciples/words"
 import { personHref } from "@/components/admin/people/person-href"
@@ -21,6 +22,7 @@ import { EventPrint } from "@/components/brand/event-print"
 import { Button } from "@/components/ui/button"
 import type { DiscipleLink, DisciplePerson, DisciplesResponse } from "@/lib/api-types"
 import { meetsOn } from "@/lib/discipling-rules"
+import { laceOf, longestWaitFirst } from "@/lib/keeping-up"
 
 /** This leader's own: the Lifelines they lead, the people they disciple, and who they hope to. */
 export function Mine({
@@ -30,6 +32,7 @@ export function Mine({
   changeLifeline,
   change,
   weMet,
+  sayTalked,
 }: {
   data: DisciplesResponse
   origin: string
@@ -37,6 +40,7 @@ export function Mine({
   changeLifeline: ReturnType<typeof useLifelines>
   change: (apply: Change) => void
   weMet: ReturnType<typeof useWeMet>["open"]
+  sayTalked: SayTalked
 }) {
   const { memberId } = useConsole()
   const [adding, setAdding] = useState<DiscipleLink["kind"] | null>(null)
@@ -46,8 +50,11 @@ export function Mine({
   const { today, people } = data
   const me = personIn(data, memberId)!
   const lifelines = lifelinesOf(data.lifelines, memberId, { leading: true }).sort(soonestFirst(today))
-  // By name, so everyone keeps their place when a meeting is recorded.
-  const disciples = walkingWith(data, memberId).sort(byName)
+  // Whoever has waited longest for a word comes first. Decided once, so everyone keeps their place when one is recorded.
+  const theirs = walkingWith(data, memberId).sort(byName)
+  const [order] = useState(() => [...theirs].sort(longestWaitFirst).map((person) => person.memberId))
+  const placeOf = ({ memberId: id }: DisciplePerson) => (order.includes(id) ? order.indexOf(id) : order.length)
+  const disciples = [...theirs].sort((a, b) => placeOf(a) - placeOf(b))
   const hoped = walkingWith(data, memberId, "prospect").sort(byName)
 
   // For someone just starting, the names people wrote come first. After that they wait below.
@@ -93,13 +100,19 @@ export function Mine({
         {disciples.length > 0 ? (
           <section aria-labelledby="my-disciples">
             <SectionTitle id="my-disciples" title="Your disciples" onAdd={() => setAdding("disciple")} addLabel="Add a disciple" />
+            <p className="-mt-1.5 mb-3 text-[15px] text-muted-foreground">
+              {disciples.length > 1 && "Whoever has waited longest is first. "}Each mark is a week, up to this one.
+            </p>
             <ul className="space-y-3">
-              {disciples.map((person) => (
+              {disciples.map((person, i) => (
                 <li key={person.memberId}>
                   <DiscipleCard
                     person={person}
                     data={data}
-                    loud={!lifelines.some((lifeline) => meetsOn(lifeline, today))}
+                    me={memberId}
+                    onTalked={() => void sayTalked(person)}
+                    // Nothing else on the screen is more pressing than somebody who has waited a while.
+                    first={i === 0 && laceOf(person.talked, today) !== "tight" && !lifelines.some((lifeline) => meetsOn(lifeline, today))}
                     onWeMet={() => weMet({ personId: person.memberId })}
                     onMessage={() => setMessaging(person)}
                   />
@@ -162,6 +175,7 @@ export function Mine({
         person={messaging && { memberId: messaging.memberId, name: callName(messaging) }}
         about="meet"
         onClose={() => setMessaging(null)}
+        onReached={(how) => messaging && void sayTalked(messaging, how)}
       />
     </div>
   )

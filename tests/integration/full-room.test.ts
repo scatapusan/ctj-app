@@ -15,6 +15,7 @@ import { POST as lookup } from "@/app/api/attend/lookup/route"
 import { POST as openProfile } from "@/app/api/attend/profile/route"
 import { POST as register } from "@/app/api/attend/register/route"
 import { PATCH as changeSignUp, POST as signUp } from "@/app/api/attend/retreat-register/route"
+import { POST as upload } from "@/app/api/photos/upload/route"
 
 /**
  * Everyone at an event shares the church Wi-Fi, and to the app that's one
@@ -95,6 +96,19 @@ describe("a script on that address", () => {
     await already("register-day", 500, "3 hours")
     nextServer()
     expect(await forCamp()).toEqual(refusedFor("3 hours"))
+  })
+
+  it("leaves no more than three hundred photos a day with us", async () => {
+    const send = async (ip = WIFI) => {
+      const body = new FormData()
+      body.append("file", new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], "me.jpg", { type: "image/jpeg" }))
+      return reply(await upload(new Request("http://localhost/", { method: "POST", headers: { "x-forwarded-for": ip }, body })))
+    }
+    expect((await send()).status).toBe(200)
+    await already("photo-day", 300, "6 hours")
+    nextServer()
+    expect(await send()).toEqual(refusedFor("6 hours"))
+    expect((await send("203.0.113.43")).status).toBe(200)
   })
 
   it("tries no more than three hundred PINs a day, whoever they're for", async () => {

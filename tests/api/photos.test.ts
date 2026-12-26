@@ -24,6 +24,8 @@ interface StorageCfg {
 
 function makeClient(cfg: StorageCfg = {}) {
   return {
+    // The database can't count yet. This server does.
+    rpc: async () => ({ data: null, error: { code: "PGRST202" } }),
     storage: {
       from: () => ({
         upload: async (path: string, file: unknown, opts: unknown) => {
@@ -237,7 +239,7 @@ describe("POST /api/photos/upload", () => {
   it("rate-limits by IP", async () => {
     use()
     const sameIp = "10.5.5.5"
-    for (let i = 0; i < 40; i++) await uploadPOST(uploadReq(jpg(), "profile", sameIp))
+    for (let i = 0; i < 100; i++) await uploadPOST(uploadReq(jpg(), "profile", sameIp))
     const res = await uploadPOST(uploadReq(jpg(), "profile", sameIp))
     expect(res.status).toBe(429)
     expect(res.headers.get("Retry-After")).toBeTruthy()

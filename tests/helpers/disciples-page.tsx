@@ -70,7 +70,7 @@ export const PEOPLE = [
   aPerson("Kyla", "Evangelista", { minor: true, group: "youth" }),
   aPerson("Ezekiel", "Tan", { nickname: "Zeke", minor: true, group: "youth" }),
   aPerson("Nathaniel", "Robles", { nickname: "Nate", lastMet: lazarus, covered: ["the-way"] }),
-  aPerson("Joshua", "Magno", { nickname: "Josh", lastMet: lazarus, lastOneOnOne: alone, covered: ["the-way", "who-is-this-man"] }),
+  aPerson("Joshua", "Magno", { nickname: "Josh", lastMet: lazarus, lastOneOnOne: alone, study: { day: "2026-12-19", at: "Concepcion Lifeline" }, covered: ["the-way", "who-is-this-man"] }),
   aPerson("Hannah", "Pascual"),
   aPerson("Paolo", "Marasigan", { nickname: "Pao", core: true, lastMet: lazarus, covered: ["the-way"] }),
 ]

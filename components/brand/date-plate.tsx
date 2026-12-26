@@ -26,7 +26,7 @@ export function DatePlate({ day, size = "md", className }: { day: string; size?:
         aria-hidden="true"
         className={cn(
           "block font-black tabular-nums tracking-[-0.03em]",
-          size === "md" ? "mt-0.5 text-[2.75rem]" : "my-px text-[min(1.5rem,30px)]",
+          size === "md" ? "mt-0.5 text-[2.75rem]" : "my-[5px] text-[min(1.5rem,30px)]",
         )}
       >
         {date.getUTCDate()}

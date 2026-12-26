@@ -74,6 +74,8 @@ const NAMES_ONLY = new Set([
   "POST admin/disciples/route.ts",
   "DELETE admin/disciples/route.ts",
   "PATCH admin/disciples/names/route.ts",
+  "POST admin/talks/route.ts",
+  "DELETE admin/talks/route.ts",
   "POST admin/lifelines/route.ts",
   "PATCH admin/lifelines/[id]/route.ts",
   // When it met and who was there, by id: more of what comes with admin/disciples (meetings.test.ts says exactly what).

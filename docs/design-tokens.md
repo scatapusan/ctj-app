@@ -65,7 +65,7 @@ The font has no peso sign, check mark, cross, star, arrow or non-breaking hyphen
 
 ## Corners
 
-`sm` 6 for tags, `md` 8, `lg` 12 for rows inside a panel, `xl` 14 for fields, `2xl` 20 for panels, `full` for anything round. Buttons are 32, which is round until a label needs a second line. A box inside another has the smaller radius.
+`sm` 6 for tags, `md` 8, `lg` 12 for rows inside a panel, `xl` 14 for fields, `2xl` 20 for panels, `full` for anything round. Buttons are 40, which is round until a label needs a third line. A box inside another has the smaller radius.
 
 ## The Marikina pieces
 
@@ -73,6 +73,8 @@ The font has no peso sign, check mark, cross, star, arrow or non-breaking hyphen
 - **Pass** (`pass.tsx`). What you get for showing up. Dashed and unstamped when you've only signed up; solid with PRESENT when you've arrived.
 - **A prayer that was answered** gets a print of its own. The others don't: on the wall, that's how you see the good news from across the room. White asks, cream gives thanks, ink is from the leaders, and it's the same in the console.
 - **Lace** (`lace.tsx`). The four seminars, and steps in a form. A skipped one stays open. Nothing is locked.
+- **The map of disciples** (`components/admin/disciples/map`) is made of the same lace. Whoever disciples stands in the middle, and the lace to each person says how long ago somebody last talked with them: thick, thin, or dotted when there's no talk on record in six weeks. The words under the name say the same. It's about the ones who should call, never about the one who hasn't been called, so there's no red, no count beside a name and no ranking.
+- **Twelve weeks** (`components/admin/disciples/last-times.tsx`). A stitch for a week in which they talked, read the Bible together or came. A week without is a small dot, and nothing says that something is missing.
 - **Year strip** (`year-strip.tsx`). For leaders, turnout at each event, with a dashed top for people who were in the room but not on the list. For a member, the events they came to, and nothing about the ones they didn't.
 
 ## Getting around
@@ -86,6 +88,8 @@ The icon is the CTJ disc on ink that goes right to the edge, so whatever shape a
 An installed app has no address bar and, on an iPhone, no Back button. So every page has its own way back, even the big screen. Files leave through the share sheet there (`lib/save-file.ts`).
 
 **Pictures of a phone** (`components/public/install/pictures.tsx`) show one end of it, because that says where to look. Everything is gray lines, except for the one thing to tap: that's yellow, with the shadow our own buttons have.
+
+**Dragging** is never the only way. On a phone, holding someone lifts them, a swipe still scrolls, and whoever can take them comes up where the thumb is. A tap or Enter opens a sheet that can do the same.
 
 **Without signal**, dashed lines again mean "not there": the bars on `/offline`, and the whole Bible before somebody keeps it.
 

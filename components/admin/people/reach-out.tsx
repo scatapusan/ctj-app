@@ -3,13 +3,15 @@
 import { useRef, useState } from "react"
 import { useConsole } from "@/components/admin/console"
 import { ContactSheet } from "@/components/admin/contact-sheet"
+import { withTalk } from "@/components/admin/disciples/changes"
+import { change } from "@/components/admin/disciples/use-disciples"
 import { EditSheet } from "@/components/admin/people/edit-sheet"
 import { fieldsIn, type MemberPatch } from "@/components/admin/people/fields"
 import { whatHappened } from "@/components/admin/people/follow-up-words"
 import { Button } from "@/components/ui/button"
 import { ApiFailure, messageOf } from "@/lib/api-client"
 import type { PersonDetail } from "@/lib/api-types"
-import { momentLabel } from "@/lib/manila"
+import { manilaDay, momentLabel } from "@/lib/manila"
 import { dialable, formatMobile } from "@/lib/mobile"
 import { copyText } from "@/lib/share"
 import { toast } from "@/lib/toast"
@@ -31,7 +33,7 @@ export function ReachOut({
   onChange: (patch: MemberPatch) => void
   setDetail: React.Dispatch<React.SetStateAction<PersonDetail | null>>
 }) {
-  const { call } = useConsole()
+  const { call, memberId: me } = useConsole()
   const { member, minor, age, kind, followUps, signUpGuardian } = detail
   const name = member.nickname || member.first_name
   const [messaging, setMessaging] = useState(false)
@@ -55,6 +57,7 @@ export function ReachOut({
         body: { memberId: id, action: "messaged" },
       })
       setDetail((now) => now && { ...now, followUps: [latest, ...now.followUps] })
+      change(withTalk(id, { day: manilaDay(), how: "messaged", by: me }))
     } catch (failure) {
       // 409: this server doesn't keep follow-ups yet, so there's nothing to tell anyone.
       if (failure instanceof ApiFailure && failure.status === 409) return
@@ -145,7 +148,7 @@ export function ReachOut({
         person={messaging ? { memberId: id, name } : null}
         about={about}
         onClose={() => setMessaging(false)}
-        onReached={noteMessage}
+        onReached={(how) => how === "messaged" && void noteMessage()}
       />
       <EditSheet
         id={id}

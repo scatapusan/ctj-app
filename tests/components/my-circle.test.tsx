@@ -43,8 +43,8 @@ const hannahs = (over: Partial<MyCircle> = {}): MyCircle => ({
   discipler: "Andrea V.",
   lifelines: [parang()],
   disciples: [
-    { memberId: FAITH, name: "Faith M.", minor: true, lastMet: null, onFile: null, next: SURE },
-    { memberId: KYLA, name: "Kyla E.", minor: true, ...lastOn("2026-12-12", "Luke 15:11-24", { people: [{ memberId: KYLA, name: "Kyla E." }] }), next: SURE },
+    { memberId: FAITH, name: "Faith M.", minor: true, talked: null, lastMet: null, onFile: null, next: SURE },
+    { memberId: KYLA, name: "Kyla E.", minor: true, talked: null, ...lastOn("2026-12-12", "Luke 15:11-24", { people: [{ memberId: KYLA, name: "Kyla E." }] }), next: SURE },
   ],
   thisWeek: VINE,
   ...over,
@@ -76,6 +76,12 @@ async function server(...[url, { method, body }]: Call) {
       return { member: saved }
     }
     return { today: openedOn, member: members[body.memberId as string], events: [], circle: body.memberId === HANNAH ? circle : null, circleFailed }
+  }
+  if (url === "/api/attend/talked") {
+    await trouble?.()
+    const talked = method === "POST" ? (body.day as string) : null
+    // Whom it was about, the server knows from the first time.
+    return { ok: true, circle: hannahs({ disciples: hannahs().disciples.map((one) => (one.memberId === KYLA ? { ...one, talked } : one)) }) }
   }
   if (url !== "/api/attend/met") throw new Error(`unexpected ${url}`)
   await trouble?.()
@@ -433,6 +439,45 @@ describe("we met", () => {
     await userEvent.type(await screen.findByLabelText("Your PIN"), "95173{Enter}")
     await sheetGone()
     expect(sent("POST").at(-1)).toMatchObject({ pin: "95173", people: [KYLA] })
+  })
+})
+
+describe("we talked", () => {
+  const talks = () => (api.mock.calls as Call[]).filter(([url]) => url === "/api/attend/talked").map(([, { method, body }]) => [method, body])
+  const weTalked = async () => {
+    await userEvent.click(screen.getByRole("button", { name: "We talked: Kyla E." }))
+    return within(await screen.findByRole("dialog", { name: "When did you talk with Kyla E.?" }))
+  }
+
+  it("keeps the day and nothing else, and can be undone", async () => {
+    await openMyPage()
+    const sheet = await weTalked()
+    expect(sheet.queryByRole("textbox")).toBeNull()
+    await userEvent.click(sheet.getByRole("button", { name: "Yesterday" }))
+    await sheetGone()
+    expect(await screen.findByText("Talked yesterday")).toBeInTheDocument()
+    expect(talks()).toEqual([["POST", { memberId: HANNAH, pin: realPin, id: expect.stringMatching(/^[0-9a-f-]{36}$/), personId: KYLA, day: "2026-12-25" }]])
+    expect(screen.getByRole("button", { name: "We talked: Kyla E." })).toHaveFocus()
+
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }))
+    await waitFor(() => expect(screen.queryByText("Talked yesterday")).toBeNull())
+    const [[, saved], [method, undone]] = talks() as [string, Record<string, unknown>][]
+    expect([method, undone.id]).toEqual(["DELETE", saved.id])
+  })
+
+  it("says so when it wasn't saved, and a second try is the same talk", async () => {
+    await openMyPage()
+    trouble = () => {
+      throw new ApiFailure("No signal. Try again in a moment.", 0)
+    }
+    await userEvent.click((await weTalked()).getByRole("button", { name: "Today" }))
+    expect(await screen.findByText("Not saved")).toBeInTheDocument()
+    expect(screen.queryByText("Talked today")).toBeNull()
+    trouble = null
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }))
+    expect(await screen.findByText("Talked today")).toBeInTheDocument()
+    const [first, second] = talks() as [string, Record<string, unknown>][]
+    expect(second[1].id).toBe(first[1].id)
   })
 })
 

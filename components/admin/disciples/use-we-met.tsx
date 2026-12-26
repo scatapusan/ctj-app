@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useConsole } from "@/components/admin/console"
 import {
@@ -97,7 +97,8 @@ export function useWeMet(
   const router = useRouter()
   const { call, memberId: me } = useConsole()
   const [about, setAbout] = useState<About | null>(null)
-  useEffect(() => {
+  // As soon as it's on the screen. A moment later, and an Undo in between would miss it.
+  useLayoutEffect(() => {
     const page = { open: setAbout, tell: onMeeting }
     showing.add(page)
     return () => void showing.delete(page)

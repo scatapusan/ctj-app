@@ -1,3 +1,4 @@
+import { howTheyTalked } from "@/components/admin/disciples/last-times"
 import { FIELDS, groupLabel, isAboutDiscipleship, valueOf } from "@/components/admin/people/fields"
 import { whatHappened } from "@/components/admin/people/follow-up-words"
 import type { PersonDetail, PersonDiscipling } from "@/lib/api-types"
@@ -38,7 +39,7 @@ function discipleshipRows({ discipler, disciples, hopesFor, lifelines, met }: Pe
  * for everyone, so it doesn't give anyone away.
  */
 export function recordAsCsv(detail: PersonDetail, today: string = manilaDay()): string {
-  const { member, minor, attendance, followUps, signUpGuardian, discipling } = detail
+  const { member, minor, attendance, followUps, talks, signUpGuardian, discipling } = detail
   const yesNo = (done: boolean) => (done ? "Recorded" : "No record yet")
   const came = attendance.filter((entry) => entry.state === "attended")
   const signedUp = attendance.filter((entry) => entry.state === "registered")
@@ -59,6 +60,7 @@ export function recordAsCsv(detail: PersonDetail, today: string = manilaDay()): 
     ...SEMINARS.map(({ key, label }): Row => ["Seminars", label, yesNo(member[key])]),
     ["Seminars", "Baptized in water", yesNo(member.baptized_in_water)],
     ...(discipling ? discipleshipRows(discipling) : []),
+    ...talks.map(({ day, how, by }): Row => ["Talked", howTheyTalked(how, by?.name ?? "a leader")!.replace(/^./, (letter) => letter.toUpperCase()), fullDay(day)]),
     ...came.map((entry): Row => ["Came to", entry.eventName, fullDay(entry.day)]),
     ...signedUp.map((entry): Row => ["Signed up, not marked as here", entry.eventName, fullDay(entry.day)]),
     ...followUps.map((entry): Row => ["Follow-ups", whatHappened(entry), momentLabel(entry.at)]),

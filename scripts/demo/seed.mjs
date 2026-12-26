@@ -358,10 +358,11 @@ async function seedDiscipleship(client, { members, today, tonight, newYear }) {
 
   for (const [discipler, disciples, kind] of [
     ["Paolo", ["Joshua", "Gabriel", "Ezekiel"], "disciple"],
-    ["Andrea", ["Hannah", "Sofia"], "disciple"],
+    ["Andrea", ["Hannah", "Sofia", "Louise", "Janine", "Angelica"], "disciple"],
     ["Miguel", ["Carl"], "disciple"],
-    // Not a core leader, so she sees hers on her own page.
+    // Not core leaders, so they see theirs on their own pages.
     ["Hannah", ["Kyla", "Faith"], "disciple"],
+    ["Joshua", ["Christian"], "disciple"],
     ["Paolo", ["Timothy"], "prospect"],
     ["Andrea", ["Bianca"], "prospect"],
   ]) {
@@ -432,6 +433,26 @@ async function seedDiscipleship(client, { members, today, tonight, newYear }) {
   for (let i = 0; i < 2; i++) await meet({ leader: "Paolo", on: day(4 - i * 2, 4), lesson: first[i], people: ["Gabriel"] })
   for (let i = 0; i < 3; i++) await meet({ leader: "Hannah", on: day(5 - i * 2, 6), lesson: first[i], people: ["Kyla", "Faith"] })
   await meet({ leader: "Andrea", on: day(1, 2), lesson: null, people: ["Hannah"] })
+
+  // Some they've talked with this week, some it's been a while with, and some not yet.
+  for (const [leader, person, daysAgo, how] of [
+    ["Paolo", "Joshua", 2, "talked"],
+    ["Paolo", "Joshua", 23, "called"],
+    ["Paolo", "Gabriel", 30, "messaged"],
+    ["Andrea", "Hannah", 4, "called"],
+    ["Andrea", "Hannah", 26, "talked"],
+    ["Andrea", "Sofia", 24, "messaged"],
+    ["Andrea", "Louise", 6, "talked"],
+    ["Andrea", "Louise", 33, "messaged"],
+    ["Andrea", "Janine", 51, "messaged"],
+    ["Miguel", "Carl", 10, "talked"],
+    ["Hannah", "Kyla", 1, "messaged"],
+    ["Joshua", "Christian", 3, "talked"],
+  ]) {
+    await client.query("insert into public.talks (member_id, leader_id, talked_on, how) values ($1, $2, $3, $4)", [
+      idOf(person), idOf(leader), ymd(addDays(today, -daysAgo)), how,
+    ])
+  }
 }
 
 /** Prayers without names in every state there is, once their migration has run. All made up, like everyone here. */

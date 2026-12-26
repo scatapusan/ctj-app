@@ -8,6 +8,8 @@ type ToastAction = {
 type ToastOptions = {
   description?: string
   action?: ToastAction
+  /** A second, quieter button beside it. */
+  other?: ToastAction
   duration?: number
 }
 
@@ -22,6 +24,7 @@ function build(opts?: ToastOptions): ExternalToast | undefined {
     action: opts.action
       ? { label: opts.action.label, onClick: opts.action.onClick }
       : undefined,
+    cancel: opts.other,
   }
 }
 

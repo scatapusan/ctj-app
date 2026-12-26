@@ -12,7 +12,7 @@ import {
 } from "./harness"
 
 const MIGRATION = "20261226090000_discipleship_and_bible_study.sql"
-const TABLES = ["studies", "disciples", "lifelines", "lifeline_people", "meetups", "meetup_people"]
+const TABLES = ["studies", "disciples", "lifelines", "lifeline_people", "meetups", "meetup_people", "talks"]
 const id = (n: number) => `00000000-0000-0000-0000-0000000000${n}`
 const [HANNAH, KYLA, FAITH, PAOLO] = [id(11), id(12), id(13), id(14)]
 
@@ -118,6 +118,8 @@ describe("discipleship and Bible study", () => {
       "lifelines.name",
       "lifelines.place",
       "meetups.passage",
+      // One of three words.
+      "talks.how",
     ])
   })
 

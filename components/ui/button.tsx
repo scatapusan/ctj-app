@@ -12,11 +12,11 @@ import { cn } from "@/lib/utils"
  * looks like something you can tap, and its label was unreadable.
  *
  * A label goes on to a second line only when there's no room left beside it, as
- * for someone with very big letters. No rounder than 32px: that's round for any
+ * for someone with very big letters. No rounder than 40px: that's round for any
  * button with one line, and the corners of a taller one would cut off its words.
  */
 const buttonVariants = cva(
-  "inline-flex max-w-full shrink-0 select-none items-center justify-center gap-2 text-balance rounded-[32px] border-2 py-1.5 text-center font-extrabold leading-tight transition-transform duration-press disabled:pointer-events-none disabled:border-dashed disabled:border-border disabled:bg-disabled disabled:text-muted-foreground disabled:shadow-none aria-busy:pointer-events-none [&_svg]:shrink-0",
+  "inline-flex max-w-full shrink-0 select-none items-center justify-center gap-2 text-balance rounded-[40px] border-2 py-1.5 text-center font-extrabold leading-tight transition-transform duration-press disabled:pointer-events-none disabled:border-dashed disabled:border-border disabled:bg-disabled disabled:text-muted-foreground disabled:shadow-none aria-busy:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {

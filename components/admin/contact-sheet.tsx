@@ -37,8 +37,8 @@ export function ContactSheet({
   person: { memberId: string; name: string } | null
   about: ContactReason
   onClose: () => void
-  /** They tapped Text or Copy: a chance to record "messaged". */
-  onReached?: () => void
+  /** They tapped Text, Copy or Call: a chance to record it. */
+  onReached?: (how: "messaged" | "called") => void
 }) {
   const { call } = useConsole()
   const [contact, setContact] = useState<ContactResponse | null>(null)
@@ -73,7 +73,7 @@ export function ContactSheet({
   async function copy() {
     if (await copyText(contact!.message)) {
       toast.success("Message copied")
-      onReached?.()
+      onReached?.("messaged")
     } else toast.error("Couldn't copy it", { description: "Press and hold the message to copy it yourself." })
   }
 
@@ -120,7 +120,7 @@ export function ContactSheet({
           <div className="grid grid-cols-two gap-2.5">
             {number && (
               <Button asChild className="col-span-2">
-                <a href={`sms:${number}?&body=${encodeURIComponent(contact.message)}`} onClick={() => onReached?.()}>
+                <a href={`sms:${number}?&body=${encodeURIComponent(contact.message)}`} onClick={() => onReached?.("messaged")}>
                   Open in Messages
                 </a>
               </Button>
@@ -130,7 +130,9 @@ export function ContactSheet({
             </Button>
             {number && (
               <Button variant="outline" asChild>
-                <a href={`tel:${number}`}>Call</a>
+                <a href={`tel:${number}`} onClick={() => onReached?.("called")}>
+                  Call
+                </a>
               </Button>
             )}
           </div>

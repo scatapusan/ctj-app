@@ -65,7 +65,8 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
         <h3>When someone walks with you</h3>
         <p>
           Leaders record who disciples whom, and who is in which Lifeline. When you meet, whoever leads can record the day, who was there and
-          what you read from the Bible. Leaders can also note who they hope to disciple.
+          what you read from the Bible. Leaders can also note the day they last talked with you, called you or wrote to you, so that nobody is
+          forgotten, and who they hope to disciple.
         </p>
         <p>
           <strong>What you talked about isn&apos;t recorded.</strong> There is nowhere in the app to write it, and that&apos;s on purpose.
@@ -119,8 +120,8 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
       <>
         <p>
           <strong>All our core leaders and admins</strong>, not only your own leader. Once signed in, they can see names, photos, who is
-          Youth or YA, birthdays that are coming up, seminars, who came to which event, who disciples whom, who is in which Lifeline, and when
-          they met and what they read. To open someone&apos;s profile, phone numbers, address or retreat answers, or to download a list of them,
+          Youth or YA, birthdays that are coming up, seminars, who came to which event, who disciples whom, who is in which Lifeline, when
+          they met and what they read, and when a leader last talked with someone. To open someone&apos;s profile, phone numbers, address or retreat answers, or to download a list of them,
           they need to have typed their PIN, or a code sent to their email, within the last 12 hours.
         </p>
         <p>
@@ -128,7 +129,7 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
         </p>
         <p>
           <strong>Whoever disciples you or leads your Lifeline</strong>, even if they aren&apos;t a core leader. With their own PIN, they see
-          your first name and the first letter of your last name, when you met, what you read, and a lesson to read next. They don&apos;t see
+          your first name and the first letter of your last name, when you talked or met, what you read, and a lesson to read next. They don&apos;t see
           your number, your birthday or anything else on your page.
         </p>
         <p>
@@ -189,7 +190,7 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
           <li>
             <strong>Google Sheets</strong> holds a copy for church records: your profile details, including your parents and your
             emergency contact, who disciples you, whom you disciple, who is in the Lifeline you lead and who leads yours, and the events you came
-            to. It doesn&apos;t include PINs, photos, what you answered for a retreat, when you met with anyone, or who a leader hopes to disciple.
+            to. It doesn&apos;t include PINs, photos, what you answered for a retreat, when you met or talked with anyone, or who a leader hopes to disciple.
           </li>
           <li>
             <strong>Gmail</strong>, also from Google, sends the code when a leader signs in with one. Nothing is in it but the code, and it only
@@ -297,7 +298,7 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
         </p>
         <p>
           To have everything deleted, email <Contact />. An admin will delete your profile, attendance, retreat answers and photos from the
-          app, who you walked with and when you met, and your rows in the Google Sheet. Google keeps earlier versions of that sheet, which only
+          app, who you walked with and when you met or talked, and your rows in the Google Sheet. Google keeps earlier versions of that sheet, which only
           the people who can edit it can open.
         </p>
         <p>

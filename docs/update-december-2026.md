@@ -24,7 +24,7 @@ In Supabase, open **SQL Editor**. Then, for each file, in this order:
 |---|---|---|---|
 | 1 | [`20261225090000_pin_and_access_security.sql`](../supabase/migrations/20261225090000_pin_and_access_security.sql) | Strangers can't add people anymore, and nobody can read a PIN | The hole stays open. Don't leave this one for later |
 | 2 | [`20261225090100_follow_ups_and_event_details.sql`](../supabase/migrations/20261225090100_follow_ups_and_event_details.sql) | Follow-ups, the count when you close the door, an event's time and place, and the log of who downloaded or deleted something | Follow-ups can't remember who reached out, the count isn't kept, and events have no time or place |
-| 3 | [`20261226090000_discipleship_and_bible_study.sql`](../supabase/migrations/20261226090000_discipleship_and_bible_study.sql) | Disciples, Lifelines, "We met", your own library of lessons, this week's lesson, what you're studying at an event, and prayers without names | **Disciples** and **Lessons** say that they're waiting for it, and **Pray** says that it's coming. The Bible and the reading plans work without it |
+| 3 | [`20261226090000_discipleship_and_bible_study.sql`](../supabase/migrations/20261226090000_discipleship_and_bible_study.sql) | Disciples and their map, Lifelines, "We talked" and "We met", your own library of lessons, this week's lesson, what you're studying at an event, and prayers without names | **Disciples** and **Lessons** say that they're waiting for it, and **Pray** says that it's coming. The Bible and the reading plans work without it |
 
 Supabase may ask if you're sure. That's expected: the first file replaces an old function, and the other two make new tables, which they close to strangers themselves. Say yes. All three can be run twice without harm, and if you happened to do them in another order, that's fine too.
 
@@ -182,7 +182,7 @@ After a rollback, Vercel doesn't put new versions live by itself. When the new a
 You shouldn't need this. The old app doesn't notice the update, and the new one is fine with nobody using it. But if the church decides not to keep who disciples whom, this deletes it for good: every Lifeline, every meeting, every lesson in your library, and every prayer.
 
 ```sql
-drop table if exists public.meetup_people, public.meetups, public.lifeline_people, public.lifelines, public.disciples;
+drop table if exists public.talks, public.meetup_people, public.meetups, public.lifeline_people, public.lifelines, public.disciples;
 alter table public.events drop column if exists study_id, drop column if exists passage;
 drop table if exists public.studies;
 drop table if exists public.prayer_updates, public.prayers;

@@ -218,6 +218,13 @@ export interface YearPoint {
   headcount: number | null
 }
 
+/** Somebody this leader disciples, on Home when it's been a while. */
+export interface WaitingDisciple extends PersonBrief {
+  minor: boolean
+  /** The last talk on record, with the name of whoever it was: "You" for this leader. */
+  talked: { day: string; how: Talked["how"]; by: string | null } | null
+}
+
 export interface HomeResponse {
   today: string
   /** Today's event, or the next one, or one whose door was never closed. */
@@ -227,6 +234,8 @@ export interface HomeResponse {
   year: YearPoint[]
   followUps: { waiting: number; people: CarePerson[] }
   birthdays: { until: string; untilEvent: string | null; people: BirthdayItem[] }
+  /** Their disciples with no talk on record in two weeks, whoever has waited longest first. The first few of them. */
+  disciples: { waiting: number; people: WaitingDisciple[] }
   /** Lifelines this leader leads that meet today. */
   lifelinesToday: LifelineToday[]
   prayers: PrayersWaiting
@@ -262,6 +271,8 @@ export interface PersonDetail {
   /** Still on the starter PIN: they'll choose one the first time they open their profile. */
   pinUnset: boolean
   followUps: { action: FollowUpAction; by: string; at: string }[]
+  /** The last times a leader noted that they talked with them, newest first. */
+  talks: TalkedWith[]
   /** Null until the discipleship update is applied. */
   discipling: PersonDiscipling | null
   /** A Google Sheet is connected to this server, so there is a copy of this in it. */
@@ -433,6 +444,26 @@ export interface Newcomer {
   contact_number: string | null
 }
 
+/** How a leader reached out: in person, in a call, or in a message. */
+export type HowTalked = "talked" | "called" | "messaged"
+
+export interface Talked {
+  day: string
+  /** 'met' comes from "We met", one on one. */
+  how: HowTalked | "met"
+  /** Who did. Null when they're no longer on file. */
+  by: string | null
+}
+
+/** A leader's note of a talk, on the page of whoever they talked with. */
+export interface TalkedWith {
+  id: string
+  day: string
+  how: HowTalked
+  /** Null when that leader is no longer on file. */
+  by: { memberId: string; name: string } | null
+}
+
 export interface DisciplePerson extends PersonBrief {
   /** Under 18, or no birthday on file. */
   minor: boolean
@@ -442,6 +473,12 @@ export interface DisciplePerson extends PersonBrief {
   lastMet: Met | null
   /** The last time someone met with just them. A Lifeline every week would hide that it's been a while. */
   lastOneOnOne: Met | null
+  /** The last time a leader talked with just them, or wrote to them. */
+  talked: Talked | null
+  /** The last time they were at a Bible study. `at` says where: "Concepcion Lifeline", "One on one", or an event's name. */
+  study: { day: string; at: string } | null
+  /** What there was in each of the last twelve weeks. See lib/keeping-up.ts. */
+  weeks: number[]
   /** Lessons they've been through, by id. */
   covered: string[]
   milestones: Record<MilestoneKey, boolean>
@@ -537,6 +574,8 @@ export interface MyDisciple {
   memberId: string
   name: string
   minor: boolean
+  /** The last day they noted that the two of them talked. */
+  talked: string | null
   /** One on one. What they did at a Lifeline is that Lifeline's. */
   lastMet: { day: string; what: string | null } | null
   onFile: MyMeeting | null

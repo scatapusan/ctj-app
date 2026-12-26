@@ -167,6 +167,20 @@ as $$
    where meetup.met_on >= day
 $$;
 
+-- "We talked": the day a leader last talked with someone, called or wrote to them. Only that. What they
+-- said is theirs, and there's nowhere to write it.
+create table if not exists public.talks (
+  id uuid primary key default gen_random_uuid(),
+  member_id uuid not null references public.members (id) on delete cascade,
+  leader_id uuid references public.members (id) on delete set null,
+  talked_on date not null,
+  how text not null constraint talks_how_check check (how in ('talked', 'called', 'messaged')),
+  created_at timestamptz not null default now(),
+  constraint talks_not_oneself check (member_id <> leader_id)
+);
+create index if not exists talks_day_idx on public.talks (talked_on desc);
+create index if not exists talks_member_idx on public.talks (member_id, talked_on desc);
+
 -- 5. What we're studying at an event ------------------------------------------------------------
 alter table public.events
   add column if not exists study_id uuid references public.studies (id) on delete set null,
@@ -323,7 +337,7 @@ do $$
 declare
   name text;
 begin
-  foreach name in array array['studies', 'disciples', 'lifelines', 'lifeline_people', 'meetups', 'meetup_people', 'prayers', 'prayer_updates'] loop
+  foreach name in array array['studies', 'disciples', 'lifelines', 'lifeline_people', 'meetups', 'meetup_people', 'talks', 'prayers', 'prayer_updates'] loop
     execute format('alter table public.%I enable row level security', name);
     execute format('revoke all on public.%I from public, anon, authenticated', name);
     execute format('grant all on public.%I to service_role', name);

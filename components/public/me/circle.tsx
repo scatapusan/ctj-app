@@ -34,6 +34,7 @@ export function Circle({
   today,
   leader,
   onMet,
+  onTalked,
   onChangeLast,
 }: {
   circle: MyCircle
@@ -42,6 +43,8 @@ export function Circle({
   leader: boolean
   /** With whom: the id of a Lifeline, or of someone they disciple. */
   onMet: (id: string) => void
+  /** With whom: the id of someone they disciple. */
+  onTalked: (id: string) => void
   /** The last time a Lifeline met wasn't recorded right. */
   onChangeLast: (id: string) => void
 }) {
@@ -66,7 +69,7 @@ export function Circle({
           </p>
         </section>
       )}
-      {disciples.length > 0 && <Disciples disciples={disciples} leader={leader} today={today} onMet={onMet} />}
+      {disciples.length > 0 && <Disciples disciples={disciples} leader={leader} today={today} onMet={onMet} onTalked={onTalked} />}
     </>
   )
 }
@@ -229,11 +232,13 @@ function Disciples({
   leader,
   today,
   onMet,
+  onTalked,
 }: {
   disciples: MyDisciple[]
   leader: boolean
   today: string
   onMet: (id: string) => void
+  onTalked: (id: string) => void
 }) {
   const minors = disciples.filter((one) => one.minor)
   return (
@@ -242,16 +247,24 @@ function Disciples({
         My disciples
       </h2>
       <ul className="divide-y-2 divide-disabled border-y-2 border-disabled">
-        {disciples.map(({ memberId, name, lastMet, next }) => (
+        {disciples.map(({ memberId, name, talked, lastMet, next }) => (
           <li key={memberId} className="px-4 pb-1.5 pt-3.5">
             <div className="flex items-center gap-3">
               <PersonAvatar name={name} seed={memberId} />
-              <h3 className="min-w-0 flex-1 break-words text-[17px] font-extrabold leading-tight">{name}</h3>
-              <Button id={`open-met-${memberId}`} variant="outline" size="sm" aria-haspopup="dialog" aria-label={`We met: ${name}`} onClick={() => onMet(memberId)}>
+              <div className="min-w-0 flex-1 break-words leading-snug">
+                <h3 className="text-[17px] font-extrabold leading-tight">{name}</h3>
+                {talked && talked > (lastMet?.day ?? "") && <p className="text-[15px] font-bold">Talked {whenWas(talked, today)}</p>}
+                <p className="text-[15px] text-muted-foreground">{lastMet ? `Met ${lastTime(lastMet, today)}` : "No one-on-one yet"}</p>
+              </div>
+            </div>
+            <div className="mb-1 mt-2.5 flex flex-wrap gap-2 pl-14 [&>*]:flex-1">
+              <Button id={`open-talked-${memberId}`} variant="outline" size="sm" className="px-3" aria-haspopup="dialog" aria-label={`We talked: ${name}`} onClick={() => onTalked(memberId)}>
+                We talked
+              </Button>
+              <Button id={`open-met-${memberId}`} variant="outline" size="sm" className="px-3" aria-haspopup="dialog" aria-label={`We met: ${name}`} onClick={() => onMet(memberId)}>
                 We met
               </Button>
             </div>
-            <p className="pl-14 text-[15px] text-muted-foreground">{lastMet ? `Met ${lastTime(lastMet, today)}` : "No one-on-one yet"}</p>
             {next && (
               <Link
                 href={`/study/${next.slug}`}

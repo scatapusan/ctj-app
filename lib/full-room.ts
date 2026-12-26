@@ -14,6 +14,7 @@ import { peekThrottle, refusal, throttle, waitLabel, type ThrottleResult } from 
  *   - First-timers aren't, and find that out three times: with their email, with
  *     their number and with a parent's, as the page tells them to.
  *   - One in three gets their PIN or their birthday wrong, once or twice.
+ *   - For a retreat, half of them add a photo of themselves as a child.
  *
  * Nobody there may be turned away because of the others. All that's left to stop
  * is a script. It never gets tired, so wherever it could find something out, or
