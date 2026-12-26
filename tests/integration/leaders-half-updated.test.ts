@@ -11,15 +11,17 @@ import { POST as login } from "@/app/api/admin/login/route"
 import { GET as home } from "@/app/api/admin/home/route"
 
 /**
- * The two database updates are pasted in by hand, one after the other. Whoever
- * forgets one has to hear about that one: with only the second, everything new
+ * The three database updates are pasted in by hand, one after the other. Whoever
+ * forgets one has to hear about that one: with all but the first, everything new
  * switches on while PINs can still be read.
  */
+const UPDATES = ["security", "migration", "discipleship"]
 describe.each([
-  { run: "only the follow-ups one", skip: ["20261225090000"], said: ["security"] },
-  { run: "only the security one", skip: ["20261225090100"], said: ["migration"] },
-  { run: "neither", skip: ["20261225"], said: ["security", "migration"] },
-  { run: "both", skip: [], said: [] },
+  { run: "all but the security one", skip: ["20261225090000"], said: ["security"] },
+  { run: "only the security one", skip: ["20261225090100", "20261226"], said: ["migration", "discipleship"] },
+  { run: "all but the newest", skip: ["20261226"], said: ["discipleship"] },
+  { run: "none", skip: ["20261225", "20261226"], said: UPDATES },
+  { run: "all of them", skip: [], said: [] },
 ])("Home, when $run has run", ({ skip, said }) => {
   startApp({ skip })
 
@@ -27,7 +29,7 @@ describe.each([
     clearCookies()
     await login(request("POST", { email: "admin@example.com", pin: "2468" }))
     const { checks } = (await reply(await home())).body as HomeResponse
-    const updates = checks.filter((check) => check.id === "security" || check.id === "migration")
+    const updates = checks.filter((check) => UPDATES.includes(check.id))
     expect(updates.map((check) => check.id)).toEqual(said)
     expect(checks.slice(0, said.length)).toEqual(updates)
     for (const { id, text } of updates) {

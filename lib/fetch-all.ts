@@ -13,7 +13,7 @@ const PAGE = 1000
 
 interface PageResult<T> {
   data: T[] | null
-  error: { message: string } | null
+  error: { message: string; code?: string } | null
 }
 
 export async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<PageResult<T>>): Promise<T[]> {
@@ -22,7 +22,8 @@ export async function fetchAll<T>(page: (from: number, to: number) => PromiseLik
     const { data, error } = await page(from, from + PAGE - 1)
     // Throw rather than return what we have: a partial list that looks complete
     // is the exact failure this exists to prevent.
-    if (error) throw new Error(error.message)
+    // With its code, so a caller can tell a table that isn't there yet from a failure.
+    if (error) throw Object.assign(new Error(error.message), { code: error.code })
     rows.push(...(data ?? []))
     if ((data ?? []).length < PAGE) return rows
   }

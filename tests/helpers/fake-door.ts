@@ -5,7 +5,7 @@ export const today = manilaDay()
 
 export const anEvent = (id: string, name: string, more: Partial<ConsoleEvent> = {}): ConsoleEvent => ({
   id, name, description: null, day: today, startTime: "15:00:00", location: null, mode: "checkin", visible: true,
-  phase: "today", attended: 0, registered: 0, headcount: null, doorClosedAt: null, doorClosedBy: null, complete: false,
+  phase: "today", attended: 0, registered: 0, headcount: null, doorClosedAt: null, doorClosedBy: null, complete: false, studyId: null, passage: null,
   ...more,
 })
 

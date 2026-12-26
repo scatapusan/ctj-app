@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 /** Shows the moment someone taps "My page", so a slow signal doesn't look like a dead button. */
 export default function MeLoading() {
   return (
-    <PublicShell action={null}>
+    <PublicShell tab="me" action={null}>
       <div role="status" className="space-y-5">
         <Skeleton className="h-9 w-3/5" />
         <Skeleton className="h-[52px] rounded-xl" />

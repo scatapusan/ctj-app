@@ -11,6 +11,7 @@ import {
   fieldsIn,
   groupLabel,
   GROUPS,
+  isAboutDiscipleship,
   valueOf,
   type DetailField,
   type DetailKey,
@@ -32,7 +33,8 @@ export function Details({ id, detail, onChange }: { id: string; detail: PersonDe
   const [editing, setEditing] = useState<FieldGroup | "empty" | null>(null)
 
   const filled = (field: DetailField) => valueOf(member, field.key) !== ""
-  const empty = fieldsFor(member, FIELDS).filter((field) => !filled(field) && canEdit(field, isAdmin))
+  const here = (field: DetailField) => detail.discipling === null || !isAboutDiscipleship(field)
+  const empty = fieldsFor(member, FIELDS).filter((field) => here(field) && !filled(field) && canEdit(field, isAdmin))
 
   return (
     <section aria-labelledby="details" className="panel p-4 sm:p-5">
@@ -41,7 +43,7 @@ export function Details({ id, detail, onChange }: { id: string; detail: PersonDe
       </h2>
       <div className="mt-2 divide-y-2 divide-muted">
         {GROUPS.map(({ key: group }) => {
-          const fields = fieldsIn(group)
+          const fields = fieldsIn(group).filter(here)
           const shown = fields.filter(filled)
           if (shown.length === 0) return null
           const label = groupLabel(group, minor)
@@ -82,7 +84,7 @@ export function Details({ id, detail, onChange }: { id: string; detail: PersonDe
         open={editing !== null}
         title={editing === "empty" || editing === null ? "Add details" : groupLabel(editing, minor)}
         description={editing === "empty" ? "Fill in what you know. The rest can wait." : undefined}
-        fields={editing === "empty" ? empty : editing ? fieldsFor(member, fieldsIn(editing)) : []}
+        fields={editing === "empty" ? empty : editing ? fieldsFor(member, fieldsIn(editing).filter(here)) : []}
         onClose={() => setEditing(null)}
         onChange={onChange}
       />

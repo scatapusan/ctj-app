@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server"
 import { afterResponse } from "@/lib/after-response"
+import type { MyCircle } from "@/lib/api-types"
 import { pushMemberToSheets } from "@/lib/attend-sheets"
 import { came } from "@/lib/insights"
+import { circleOf, loadEverything } from "@/lib/my-circle"
 import { pinGate } from "@/lib/pin-gate"
 import { removePhotos, signPhoto, toUploadedPhotoPath } from "@/lib/photos"
 import { MEMBER_COLUMNS } from "@/lib/supabase"
@@ -12,7 +14,7 @@ import { cleanMemberInput, isUuid } from "@/lib/validate"
 /**
  * A member's own profile, behind their own PIN.
  *
- * POST { memberId, pin }          -> { member, events }
+ * POST { memberId, pin }          -> { member, events, circle }
  * PUT  { memberId, pin, member }  -> { member }
  */
 
@@ -60,6 +62,19 @@ async function read(request: Request) {
   return { body, memberId, pin }
 }
 
+/**
+ * Their Lifeline and who they walk with. Null until that update has run. When it
+ * can't be read the rest of the page still opens, and says that this didn't.
+ */
+async function readCircle(supabase: Client, memberId: string): Promise<{ circle: MyCircle | null; circleFailed?: true }> {
+  try {
+    return { circle: circleOf(memberId, await loadEverything(supabase)) }
+  } catch (error) {
+    console.error("circle read error:", error)
+    return { circle: null, circleFailed: true }
+  }
+}
+
 export async function POST(request: Request) {
   const { memberId, pin } = await read(request)
   if (!memberId || !pin) return NextResponse.json({ error: "Type your PIN." }, { status: 400 })
@@ -68,10 +83,11 @@ export async function POST(request: Request) {
   const refused = await pinGate(supabase, request, memberId, pin)
   if (refused) return refused
 
-  const [{ data: member, error }, { data: rows, error: rowsError }, { data: events, error: eventsError }] = await Promise.all([
+  const [{ data: member, error }, { data: rows, error: rowsError }, { data: events, error: eventsError }, circle] = await Promise.all([
     supabase.from("members").select(MEMBER_COLUMNS).eq("id", memberId).maybeSingle<Member>(),
     supabase.from("attendance").select("event_id, status").eq("member_id", memberId),
     supabase.from("events").select("id, name, event_date"),
+    readCircle(supabase, memberId),
   ])
   if (error || rowsError || eventsError) {
     console.error("profile read error:", (error ?? rowsError ?? eventsError)!.message)
@@ -87,7 +103,7 @@ export async function POST(request: Request) {
       return { id: event.id as string, name: event.name as string, day: String(event.event_date).slice(0, 10) }
     })
     .sort((a, b) => a.day.localeCompare(b.day))
-  return NextResponse.json({ ok: true, member: await forDisplay(supabase, member), events: attended }, NO_STORE)
+  return NextResponse.json({ ok: true, member: await forDisplay(supabase, member), events: attended, ...circle }, NO_STORE)
 }
 
 export async function PUT(request: Request) {

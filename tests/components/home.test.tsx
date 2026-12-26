@@ -27,6 +27,8 @@ const event = (patch: Partial<ConsoleEvent>): ConsoleEvent => ({
   doorClosedAt: null,
   doorClosedBy: null,
   complete: false,
+  studyId: null,
+  passage: null,
   ...patch,
 })
 const brief = (memberId: string, firstName: string) => ({
@@ -54,6 +56,7 @@ const homeWith = (patch: Partial<HomeResponse> = {}): HomeResponse => ({
   year: [],
   followUps: { waiting: 1, people: [person("m1", "Bibi")] },
   birthdays: { until: "2027-01-25", untilEvent: null, people: [] },
+  lifelinesToday: [],
   checks: [],
   ...patch,
 })
@@ -93,7 +96,7 @@ afterEach(() => {
 const show = () =>
   render(
     <ConsoleProvider leader={{ memberId: "me", email: "core@example.com", role: "core" }}>
-      <Home />
+      <Home origin="https://ctj.example" />
     </ConsoleProvider>,
   )
 /** They were in Messages, and come back to the app. */

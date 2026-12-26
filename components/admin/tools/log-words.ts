@@ -18,6 +18,8 @@ export function whatHappened({ by, action, person, event }: Pick<LogEntry, "by" 
       return `${by} deleted a person`
     case "delete_event":
       return `${by} deleted an event`
+    case "delete_lesson":
+      return `${by} deleted a lesson`
     case "cancel_registration":
       return `${by} cancelled a sign-up: ${who}, ${what}`
     case "grant_admin":

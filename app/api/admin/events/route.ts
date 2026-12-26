@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { requireRole } from "@/lib/admin-auth"
 import type { AdminRole } from "@/lib/admin-session"
 import { countByEvent, toConsoleEvent } from "@/lib/console-events"
-import { cleanEventInput, writeEvent } from "@/lib/event-input"
+import { cleanEventInput, isLessonGone, LESSON_GONE, writeEvent } from "@/lib/event-input"
 import { fetchAll } from "@/lib/fetch-all"
 import { manilaDay } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
@@ -18,7 +18,7 @@ export async function GET() {
 
   const supabase = createRouteHandlerClient()
   try {
-    const [events, attendance, probe] = await Promise.all([
+    const [events, attendance, probe, studyProbe] = await Promise.all([
       loadEvents(supabase),
       fetchAll<{ id: string; event_id: string; status: string | null }>((from, to) =>
         supabase
@@ -29,6 +29,7 @@ export async function GET() {
           .returns<{ id: string; event_id: string; status: string | null }[]>(),
       ),
       supabase.from("events").select("start_time").limit(1),
+      supabase.from("events").select("study_id").limit(1),
     ])
     const counts = countByEvent(attendance)
     const today = manilaDay()
@@ -37,6 +38,8 @@ export async function GET() {
       events: events.map((event) => toConsoleEvent(event, counts.get(event.id), today)),
       /** Time and place need the follow-ups migration. */
       hasDetails: !isMissing(probe.error),
+      /** What we're studying needs the discipleship and Bible study migration. */
+      hasStudy: !isMissing(studyProbe.error),
     })
   } catch (error) {
     console.error("events list error:", error)
@@ -72,7 +75,7 @@ export async function POST(request: Request) {
   const { role } = guard.session
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
-  const { values, problem } = cleanEventInput(body, { creating: true })
+  const { values, problem } = await cleanEventInput(body, { creating: true })
   if (problem) return NextResponse.json({ error: problem }, { status: 400 })
   if (values.registration_mode === "retreat" && role !== "admin") {
     return NextResponse.json({ error: "Only an admin can open a retreat." }, { status: 403 })
@@ -82,6 +85,7 @@ export async function POST(request: Request) {
   const id = isUuid(body.id) ? body.id : undefined
   const made = await writeEvent((fields) => supabase.from("events").insert({ ...fields, id }).select("*").single(), values)
   const { data, error } = made.error?.code === "23505" ? await saveAgain(supabase, id, values, role) : made
+  if (isLessonGone(error)) return NextResponse.json({ error: LESSON_GONE }, { status: 409 })
   if (error) {
     console.error("event create error:", error.message)
     return NextResponse.json({ error: "Couldn't create the event. Please try again." }, { status: 500 })

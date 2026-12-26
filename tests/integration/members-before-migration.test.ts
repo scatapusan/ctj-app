@@ -18,7 +18,7 @@ import { PATCH as change, POST as signUp } from "@/app/api/attend/retreat-regist
  * its birthday yet, an event has no start time, and only the server's own memory
  * counts wrong answers.
  */
-const app = startApp({ skip: ["20261225"] })
+const app = startApp({ skip: ["20261225", "20261226"] })
 const today = manilaDay()
 
 const addRetreat = async (day: string) =>

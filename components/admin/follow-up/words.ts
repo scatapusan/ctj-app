@@ -25,6 +25,8 @@ const SAID: Record<FollowUpAction, (by: string) => string> = {
   wrong_number: (by) => `Wrong number, ${by === ME ? "you" : by} tried`,
   not_now: (by) => `${by} marked "Not now"`,
   moved: (by) => `${by} marked "Moved away"`,
+  disciples: (by) => (by === ME ? "You disciple them now" : `${by} disciples them now`),
+  lifeline: (by) => `${by} added them to a Lifeline`,
 }
 
 /** "Paolo messaged, Dec 23" */

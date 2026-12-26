@@ -1,0 +1,52 @@
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+import { expect, it } from "vitest"
+import { startApp } from "./app"
+
+/**
+ * docs/update-december-2026.md is followed once, by hand, on the real database.
+ * This follows it first: the files it names, in its order, what its check should
+ * say, and its way back.
+ */
+const app = startApp({ skip: ["20261225", "20261226"] })
+const guide = readFileSync(join(process.cwd(), "docs/update-december-2026.md"), "utf8")
+const MIGRATIONS = join(process.cwd(), "supabase/migrations")
+const files = [...guide.matchAll(/^\| \d \| .*?\]\(\.\.\/supabase\/migrations\/(.+?)\)/gm)].map(([, file]) => file)
+const [check, whoIsTwice, wayBack] = [...guide.matchAll(/```sql\n([\s\S]+?)```/g)].map(([, sql]) => sql)
+/** `strangers_can_add_people` | `false` */
+const wanted = Object.fromEntries([...guide.matchAll(/^\| `(\w+)` \| (.+?) \|$/gm)].map(([, name, value]) => [name, value.replaceAll("`", "")]))
+
+/** All of a file at once, the way Supabase's editor sends it. */
+const run = (file: string) => app.sql(readFileSync(join(MIGRATIONS, file), "utf8"))
+async function checked() {
+  const [row] = await app.sql<Record<string, unknown>>(check)
+  return Object.fromEntries(Object.entries(row).map(([name, value]) => [name, String(value)]))
+}
+
+it("names every update the old app hasn't had, in the order they were made", () => {
+  expect(files).toEqual(readdirSync(MIGRATIONS).filter((file) => file > "2026122").sort())
+})
+
+it("checks what it says it checks, and gets the answers it promises", async () => {
+  expect(await checked()).toMatchObject({ strangers_can_add_people: "true", follow_ups_ready: "false", disciples_and_lessons_ready: "false" })
+  // Twice, as somebody will.
+  for (const file of [...files, ...files]) await run(file)
+  const { members_without_a_pin: unset, ...rest } = await checked()
+  const { members_without_a_pin: about, ...promised } = wanted
+  expect(rest).toEqual(promised)
+  expect(Number(unset)).toBeGreaterThan(0)
+  expect(about).toMatch(/around \d+/)
+  expect(await app.sql(whoIsTwice)).toEqual([])
+})
+
+it("can take the third one out, and put it back", async () => {
+  await app.sql("insert into studies (slug, title, passage) values ('the-vine', 'The vine', 'John 15:1-11')")
+  await app.sql("update events set study_id = (select id from studies), passage = 'John 15:1-11'")
+  const before = await app.sql("select count(*) from events")
+  await app.sql(wayBack)
+  expect(await checked()).toMatchObject({ disciples_and_lessons_ready: "false", follow_ups_ready: "true" })
+  expect(await app.sql("select count(*) from events")).toEqual(before)
+  await run(files[2])
+  expect(await checked()).toMatchObject({ disciples_and_lessons_ready: "true", strangers_can_see_meetings: "false" })
+  expect(await app.sql("select * from studies")).toEqual([])
+})

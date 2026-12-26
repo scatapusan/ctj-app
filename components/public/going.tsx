@@ -8,13 +8,14 @@ import { JustComeNote } from "@/components/public/check-in/event-actions"
 import { Forget } from "@/components/public/check-in/forget"
 import { TimeToRead } from "@/components/public/check-in/time-to-read"
 import { FindMe } from "@/components/public/find-me"
+import { EventReading } from "@/components/public/study/event-reading"
 import { Button } from "@/components/ui/button"
 import { CheckRow } from "@/components/ui/checkbox"
 import { FormError } from "@/components/ui/field"
 import { Sheet } from "@/components/ui/sheet"
 import { api, ApiFailure, messageOf } from "@/lib/api-client"
 import type { KnownPerson } from "@/lib/api-types"
-import { whenShort } from "@/lib/event-texts"
+import { weAreIn, whenShort } from "@/lib/event-texts"
 import { daysBetween } from "@/lib/manila"
 import type { PublicEvent } from "@/lib/public-events"
 import { toast } from "@/lib/toast"
@@ -158,6 +159,8 @@ export function Going({
           ))}
         </ul>
       )}
+      {/* The poster says it too, for as long as it's there. */}
+      {going.length > 0 && event.study && <EventReading study={event.study} when={weAreIn(event.day, today)} />}
 
       <div className="grid gap-3">
         {undecided.length > 0 && (

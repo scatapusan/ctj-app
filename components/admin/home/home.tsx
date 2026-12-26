@@ -7,12 +7,13 @@ import { ContactSheet } from "@/components/admin/contact-sheet"
 import { howManyCame } from "@/components/admin/events/planning"
 import { useRecord } from "@/components/admin/follow-up/use-record"
 import { ComingUp, EventNow, NothingPlanned } from "@/components/admin/home/event-now"
+import { LifelinesToday } from "@/components/admin/home/lifelines-today"
 import { Birthdays, SayHello } from "@/components/admin/home/people-panels"
 import { callName, Chevron } from "@/components/admin/person-line"
 import { TurnoutStrip } from "@/components/brand/year-strip"
 import { LoadError, StaleNote } from "@/components/ui/load-error"
 import { Loading, Skeleton } from "@/components/ui/skeleton"
-import type { CarePerson, HomeResponse, PersonBrief } from "@/lib/api-types"
+import type { CarePerson, HomeResponse, Met, PersonBrief } from "@/lib/api-types"
 import type { ContactReason } from "@/lib/event-texts"
 import { cn } from "@/lib/utils"
 
@@ -21,7 +22,7 @@ const howItWent = ({ event, firstTimers }: NonNullable<HomeResponse["last"]>) =>
   `${event.name}: ${howManyCame(event)}${firstTimers > 0 ? `, ${firstTimers} for the first time` : ""}.`
 
 /** What needs doing now, most pressing first. A part with nothing in it isn't shown. */
-export function Home() {
+export function Home({ origin }: { origin: string }) {
   const { data, error, reload, setData } = useLeaderData<HomeResponse>("/api/admin/home", { refreshMs: 5 * 60_000 })
   const [messaging, setMessaging] = useState<{ person: PersonBrief; about: ContactReason } | null>(null)
 
@@ -41,6 +42,22 @@ export function Home() {
   )
   const record = useRecord(show)
 
+  const showMeeting = useCallback(
+    (id: string, met: Met | null) =>
+      setData(
+        (old) =>
+          old && {
+            ...old,
+            lifelinesToday: old.lifelinesToday.map((one) => {
+              if (met?.lifelineId === one.id && met.day === old.today) return { ...one, met }
+              // Taken back, or it was about another day after all.
+              return one.met?.id === id ? { ...one, met: null } : one
+            }),
+          },
+      ),
+    [setData],
+  )
+
   if (!data) {
     return (
       <>
@@ -50,12 +67,16 @@ export function Home() {
     )
   }
 
-  const { today, focus, next, last, year, followUps, birthdays, checks } = data
+  const { today, focus, next, last, year, followUps, birthdays, lifelinesToday, checks } = data
   // Not something to tidy up one day, so it doesn't wait at the bottom with the rest.
   const security = checks.find((check) => check.id === "security")
   const toTidy = checks.filter((check) => check !== security)
   const hasPeople = followUps.people.length > 0 || birthdays.people.length > 0
   const focusIsOver = focus?.why === "unclosed" || (focus?.why === "today" && focus.event.doorClosedAt !== null)
+
+  const lifelines = lifelinesToday.length > 0 && <LifelinesToday lifelines={lifelinesToday} today={today} origin={origin} onMeeting={showMeeting} />
+  // Tonight's Lifeline comes before an event that's days away, and after one that needs somebody now.
+  const eventFirst = focus !== null && focus.why !== "next"
 
   function reached() {
     const person = followUps.people.find((one) => one.memberId === messaging?.person.memberId)
@@ -76,9 +97,13 @@ export function Home() {
           "grid items-start gap-5",
           hasPeople ? "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_auto_1fr]" : "max-w-2xl",
         )}>
-        <div className="min-w-0 space-y-3">
-          {focus ? <EventNow focus={focus} today={today} /> : <NothingPlanned />}
-          {focusIsOver && next && <ComingUp event={next} today={today} />}
+        <div className="min-w-0 space-y-5">
+          {!eventFirst && lifelines}
+          <div className="space-y-3">
+            {focus ? <EventNow focus={focus} today={today} /> : <NothingPlanned />}
+            {focusIsOver && next && <ComingUp event={next} today={today} />}
+          </div>
+          {eventFirst && lifelines}
         </div>
 
         {hasPeople && (

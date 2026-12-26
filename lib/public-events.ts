@@ -1,6 +1,8 @@
 import { createRouteHandlerClient } from "@/lib/supabase-server"
+import { parseRefs, refHref } from "@/lib/bible/refs"
 import { addDays, manilaDay } from "@/lib/manila"
 import { checkInWindow, type CheckInWindow } from "@/lib/check-in-window"
+import { lessonPath } from "@/lib/studies/texts"
 import { isUuid } from "@/lib/validate"
 import type { RegistrationMode } from "@/lib/types"
 
@@ -20,11 +22,46 @@ export interface PublicEvent {
   location: string | null
   mode: RegistrationMode
   window: CheckInWindow
+  study: EventStudy | null
+}
+
+/** What we're studying that day: a lesson that's on the Study page, or only a passage. */
+export interface EventStudy {
+  /** The lesson's. Null for a passage by itself. */
+  slug: string | null
+  /** 'John 15:1-8' */
+  passage: string
+  /** The lesson, or else the chapter. Made here, so that phones don't need the list of Bible books. */
+  href: string
 }
 
 type EventRow = Record<string, unknown>
+type Lessons = Map<string, { slug: string; passage: string }>
 
-function toPublicEvent(row: EventRow, today: string): PublicEvent {
+/** The published lessons these events point at. */
+async function lessonsFor(rows: EventRow[]): Promise<Lessons> {
+  const ids = rows.flatMap((row) => (typeof row.study_id === "string" ? [row.study_id] : []))
+  if (ids.length === 0) return new Map()
+  const { data, error } = await createRouteHandlerClient()
+    .from("studies")
+    .select("id, slug, passage")
+    .in("id", ids)
+    .eq("is_published", true)
+    .returns<{ id: string; slug: string; passage: string }[]>()
+  // The event matters more than what we'll read at it.
+  if (error) console.error("event lessons error:", error.message)
+  return new Map((data ?? []).map(({ id, ...lesson }) => [id, lesson]))
+}
+
+function studyOf(row: EventRow, lessons: Lessons): EventStudy | null {
+  const lesson = lessons.get(String(row.study_id))
+  if (lesson) return { ...lesson, href: lessonPath(lesson.slug) }
+  // A draft's passage is no secret. Its lesson isn't ready to be opened.
+  const refs = typeof row.passage === "string" ? parseRefs(row.passage) : null
+  return refs && { slug: null, passage: String(row.passage), href: refHref(refs[0]) }
+}
+
+function toPublicEvent(row: EventRow, today: string, lessons: Lessons): PublicEvent {
   const day = String(row.event_date).slice(0, 10)
   return {
     id: String(row.id),
@@ -34,6 +71,7 @@ function toPublicEvent(row: EventRow, today: string): PublicEvent {
     location: typeof row.location === "string" ? row.location : null,
     mode: row.registration_mode === "retreat" ? "retreat" : "checkin",
     window: checkInWindow(day, today),
+    study: studyOf(row, lessons),
   }
 }
 
@@ -57,7 +95,9 @@ export async function getPublicEvents(today: string = manilaDay()): Promise<Publ
       console.error("public events error:", error.message)
       return null
     }
-    return (data as EventRow[]).map((row) => toPublicEvent(row, today))
+    const rows = data as EventRow[]
+    const lessons = await lessonsFor(rows)
+    return rows.map((row) => toPublicEvent(row, today, lessons))
   } catch (error) {
     console.error("public events failed:", error)
     return null
@@ -84,7 +124,7 @@ export async function getPublicEvent(id: string, today: string = manilaDay()): P
       console.error("public event error:", error.message)
       return undefined
     }
-    return data ? toPublicEvent(data as EventRow, today) : null
+    return data ? toPublicEvent(data as EventRow, today, await lessonsFor([data as EventRow])) : null
   } catch (error) {
     console.error("public event failed:", error)
     return undefined

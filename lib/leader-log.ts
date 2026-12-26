@@ -9,6 +9,7 @@ export type LoggedAction =
   | "sync_sheet"
   | "delete_member"
   | "delete_event"
+  | "delete_lesson"
   | "cancel_registration"
   | "grant_admin"
   | "remove_admin"

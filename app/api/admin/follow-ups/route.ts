@@ -7,7 +7,7 @@ import { loadRoster } from "@/lib/roster"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { isUuid } from "@/lib/validate"
 
-const ACTIONS: FollowUpAction[] = ["claimed", "messaged", "replied", "coming", "not_now", "moved", "wrong_number"]
+const ACTIONS: FollowUpAction[] = ["claimed", "messaged", "replied", "coming", "not_now", "moved", "wrong_number", "disciples", "lifeline"]
 
 /** Who to reach out to, and who already has. Names only; numbers are asked for one at a time. */
 export async function GET() {

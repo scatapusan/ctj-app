@@ -1,0 +1,119 @@
+import Link from "next/link"
+import { ChapterNumbers } from "@/components/public/bible/books"
+import type { Book } from "@/lib/bible/books"
+import { formatRef, refHref } from "@/lib/bible/refs"
+import type { Found, Results } from "@/lib/bible/search"
+import { cn } from "@/lib/utils"
+
+const number = (n: number) => n.toLocaleString("en-PH")
+const searchHref = (q: string, part?: Book["part"]) => `/bible?${new URLSearchParams({ q, ...(part && { in: part }) })}`
+
+/** What a search found. */
+export function SearchResults({ q, part, results: { verses, total, close } }: { q: string; part?: Book["part"]; results: Results }) {
+  const all = total.old + total.new
+  if (all === 0 && close.length === 0) return <NothingFound q={q} />
+  const parts = [
+    { name: "All", part: undefined, count: all },
+    { name: "New Testament", part: "new", count: total.new },
+    { name: "Old Testament", part: "old", count: total.old },
+  ] as const
+  const shown = part ? total[part] : all
+  return (
+    <div className="space-y-8">
+      {all > 0 && (
+        <section>
+          <h2 className="title-lg break-words">
+            {number(all)} {all === 1 ? "verse" : "verses"} with “{q}”
+          </h2>
+          {all > 50 && total.old > 0 && total.new > 0 && (
+            <nav aria-label="Where to look" className="scrollbar-none -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-1">
+              {parts.map(({ name, part: one, count }) => (
+                <Link
+                  key={name}
+                  href={searchHref(q, one)}
+                  prefetch={false}
+                  replace
+                  aria-current={one === part ? "page" : undefined}
+                  className={cn(
+                    "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 px-4 text-[15px] font-extrabold",
+                    one === part ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:border-foreground",
+                  )}
+                >
+                  {name}
+                  <span className={cn("tabular-nums", one === part ? "text-on-ink" : "text-muted-foreground")}>{number(count)}</span>
+                </Link>
+              ))}
+            </nav>
+          )}
+          {shown > verses.length && <p className="mt-2 text-[15px] text-muted-foreground">Here are the first {verses.length}. Add a word to find fewer.</p>}
+          <VerseList found={verses} />
+        </section>
+      )}
+      {close.length > 0 && (
+        <section>
+          <h2 className="title-lg">{all === 0 ? "No verse has all of those words" : "These come close"}</h2>
+          <p className="mt-1 text-[15px] text-muted-foreground">
+            {all === 0 && "These come close. "}Do you know it from another Bible? Then the words are a little different here.
+          </p>
+          <VerseList found={close} />
+        </section>
+      )}
+    </div>
+  )
+}
+
+function VerseList({ found }: { found: Found[] }) {
+  return (
+    <ul className="mt-2 divide-y-2 divide-dashed divide-border">
+      {found.map(({ ref, pieces }) => (
+        <li key={formatRef(ref)}>
+          <Link href={refHref(ref)} prefetch={false} className="block py-3.5 active:bg-secondary">
+            <span className="block font-extrabold text-accent">{formatRef(ref)}</span>
+            <span className="mt-0.5 block text-[17px] leading-relaxed">
+              {pieces.map(({ text, marked }, i) =>
+                marked ? (
+                  <mark key={i} className="rounded-sm bg-primary text-foreground">
+                    {text}
+                  </mark>
+                ) : (
+                  text
+                ),
+              )}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function NothingFound({ q }: { q: string }) {
+  return (
+    <section className="rounded-2xl border-2 border-dashed border-border px-5 py-7">
+      <h2 className="title-lg break-words">Nothing with “{q}”</h2>
+      <p className="mt-2 text-muted-foreground">
+        Check the spelling, or try one or two words you&apos;re sure of. You can also type a passage, like John 15.
+      </p>
+      <ul aria-label="Words to try" className="mt-4 flex flex-wrap gap-2">
+        {["hope", "forgive", "afraid", "friend"].map((word) => (
+          <li key={word}>
+            <Link href={searchHref(word)} prefetch={false} className="inline-flex min-h-11 items-center rounded-full border-2 border-foreground bg-card px-4 font-extrabold hover:bg-secondary active:bg-secondary">
+              {word}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** They typed a book's name, so here are its chapters. `beyond` is for a chapter it doesn't have. */
+export function BookFound({ book, beyond }: { book: Book; beyond?: boolean }) {
+  return (
+    <section>
+      <h2 className="title-lg">{beyond ? `${book.name} has ${book.chapters} ${book.chapters === 1 ? "chapter" : "chapters"}` : book.name}</h2>
+      <p className="mb-3 mt-1 text-[15px] text-muted-foreground">Choose one to read.</p>
+      <ChapterNumbers book={book} />
+    </section>
+  )
+}

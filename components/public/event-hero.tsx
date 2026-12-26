@@ -1,6 +1,8 @@
+import Link from "next/link"
 import { DatePlate } from "@/components/brand/date-plate"
 import { EventPrint } from "@/components/brand/event-print"
-import { howSoon } from "@/lib/event-texts"
+import { PassageName } from "@/components/public/study/passage-name"
+import { howSoon, weAreIn } from "@/lib/event-texts"
 import { startTimeLabel } from "@/lib/manila"
 import type { PublicEvent } from "@/lib/public-events"
 import { cn } from "@/lib/utils"
@@ -20,7 +22,7 @@ export function EventHero({
   children,
   className,
 }: {
-  event: Shown
+  event: Shown & Pick<PublicEvent, "study">
   today: string
   heading?: "h1" | "h2"
   /** Shown when there's no time or place yet. */
@@ -39,6 +41,13 @@ export function EventHero({
         <p className="text-[15px] font-bold text-accent">{howSoon(event.day, today)}</p>
         <Heading className="title-xl mt-1 break-words">{event.name}</Heading>
         {(details || note) && <p className="mt-2 text-[17px] font-semibold text-muted-foreground">{details || note}</p>}
+        {event.study && (
+          <Link href={event.study.href} prefetch={false} className="link -mb-2 mt-1 flex min-h-11 items-center text-[17px]">
+            <span>
+              {weAreIn(event.day, today)} <PassageName passage={event.study.passage} />
+            </span>
+          </Link>
+        )}
         {children}
       </div>
     </article>

@@ -1,5 +1,6 @@
-import { TOPICS, type TopicField, type TopicKey } from "@/components/public/me/topics"
+import { topicsFor, type TopicField, type TopicKey } from "@/components/public/me/topics"
 import { Button } from "@/components/ui/button"
+import type { MyCircle } from "@/lib/api-types"
 import { ageOn, longDay } from "@/lib/manila"
 import { formatMobile } from "@/lib/mobile"
 import { isGuestEmail } from "@/lib/new-person"
@@ -15,12 +16,22 @@ function shown(member: Member, field: TopicField): string {
 }
 
 /** Everything they've told us, a card per topic. What isn't there is offered in one line, not a column of dashes. */
-export function Details({ member, today, onEdit }: { member: Member; today: string; onEdit: (topic: TopicKey) => void }) {
+export function Details({
+  member,
+  circle,
+  today,
+  onEdit,
+}: {
+  member: Member
+  circle: MyCircle | null
+  today: string
+  onEdit: (topic: TopicKey) => void
+}) {
   const age = ageOn(member.birthdate, today)
   const needsGuardian = age !== null && age < 18 && !member.emergency_contact_number
   return (
     <div className="space-y-3">
-      {TOPICS.map((topic) => {
+      {topicsFor(circle).map((topic) => {
         const rows = topic.fields.map((field) => ({ ...field, value: shown(member, field) }))
         // The email can't be changed here, so it isn't one of the fields.
         // Someone who never gave one is filed under an address we made up.
@@ -64,6 +75,9 @@ export function Details({ member, today, onEdit }: { member: Member; today: stri
                   </div>
                 ))}
               </dl>
+            )}
+            {rows.some((row) => row.toConnect && row.value) && (
+              <p className="mt-3 text-sm">A leader will connect you. Then they&apos;ll show up at the top of this page.</p>
             )}
             {missing.length > 0 && !ask && (
               <p className={cn("text-sm text-muted-foreground", filled.length > 0 && "mt-3")}>

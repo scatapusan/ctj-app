@@ -60,6 +60,8 @@ const event = (id: string, name: string, day: string, mode: "retreat" | "checkin
   doorClosedAt: null,
   doorClosedBy: null,
   complete: false,
+  studyId: null,
+  passage: null,
 })
 const EVENTS = [
   event("night", "Worship Night", "2026-11-27", "checkin"),

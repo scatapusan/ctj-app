@@ -1,0 +1,75 @@
+"use client"
+
+import Link from "next/link"
+import { BookOpen, House, MessagesSquare, UserRound, type LucideIcon } from "lucide-react"
+import { useKeyboardUp } from "@/lib/use-keyboard-up"
+import { cn } from "@/lib/utils"
+
+export type PublicTab = "home" | "study" | "bible" | "me"
+
+const TABS: { key: PublicTab; href: string; label: string; icon: LucideIcon }[] = [
+  { key: "home", href: "/", label: "Home", icon: House },
+  { key: "study", href: "/study", label: "Study", icon: MessagesSquare },
+  { key: "bible", href: "/bible", label: "Bible", icon: BookOpen },
+  { key: "me", href: "/me", label: "My page", icon: UserRound },
+]
+
+/**
+ * The way around, on the pages people wander through. Never while checking in or
+ * signing up: there, the only thing to press is the next step.
+ *
+ * Nothing is fetched ahead. On the night, a hall full of phones opens the front
+ * page at once, and the signal is for checking in.
+ */
+export function PublicTabs({ current }: { current: PublicTab }) {
+  const typing = useKeyboardUp()
+  return (
+    <nav
+      aria-label="Main"
+      className={cn(
+        "scrolls-when-short safe-bottom fixed inset-x-0 bottom-0 z-40 border-t-2 border-foreground bg-background lg:hidden print:hidden",
+        typing && "hidden",
+      )}
+    >
+      <ul className="mx-auto grid max-w-md grid-cols-4">
+        {TABS.map(({ key, href, label, icon: Icon }) => (
+          <li key={key}>
+            <Link
+              href={href}
+              prefetch={false}
+              aria-current={key === current ? "page" : undefined}
+              className="flex min-h-[60px] flex-col items-center justify-center gap-1 text-xs font-extrabold"
+            >
+              <span className={cn("rounded-full px-3.5 py-0.5", key === current && "bg-primary")}>
+                <Icon className="size-[22px]" strokeWidth={2.4} aria-hidden="true" />
+              </span>
+              {label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+
+/** The same places, along the top on a laptop. */
+export function PublicLinks({ current }: { current: PublicTab }) {
+  return (
+    <nav aria-label="Main" className="hidden lg:block print:hidden">
+      <ul className="flex gap-1">
+        {TABS.map(({ key, href, label }) => (
+          <li key={key}>
+            <Link
+              href={href}
+              prefetch={false}
+              aria-current={key === current ? "page" : undefined}
+              className={cn("inline-flex min-h-11 items-center rounded-full px-4 font-extrabold", key === current ? "bg-primary" : "hover:bg-muted")}
+            >
+              {label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}

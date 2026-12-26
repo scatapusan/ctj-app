@@ -2,16 +2,60 @@ import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { ImageResponse } from "next/og"
 import { treadSvg } from "@/components/brand/tread"
+import { onAPlate } from "@/components/public/study/passage-plate"
 import { monthName, parseDay, startTimeLabel, weekday } from "@/lib/manila"
 import { getPublicEvent } from "@/lib/public-events"
+import { findLesson } from "@/lib/studies/public"
 
 /**
- * The picture a link shows in the group chat: the event's print, its name and
- * its date. Without one a shared link is a line of gray text.
+ * The picture a link shows in the group chat: ?event= has the event's print, its
+ * name and its date, and ?study= the lesson's print, its title and its passage.
+ * Without one a shared link is a line of gray text.
  *
  * Never a photo of anyone, and never who is going.
  */
 export const runtime = "nodejs"
+
+interface Card {
+  /** What the print is made from. */
+  seed: string
+  name: string
+  details: string
+  /** On the print: a line, a big number, a line. */
+  plate: (string | undefined)[] | null
+}
+
+const CHURCH: Card = { seed: "ctj-marikina", name: "Come and join us!", details: "Check in, see what's next, sign up", plate: null }
+const STUDY: Card = { seed: "the-word", name: "Study the Bible with us", details: "Lessons, reading plans and the whole Bible", plate: null }
+
+/** Null when there's no such event for the public, undefined when we couldn't look. */
+async function eventCard(id: string): Promise<Card | null | undefined> {
+  const event = await getPublicEvent(id)
+  if (!event) return event
+  const day = parseDay(event.day)
+  return {
+    seed: event.id,
+    name: event.name,
+    details:
+      [startTimeLabel(event.startTime), event.location].filter(Boolean).join(" · ") ||
+      (event.mode === "retreat" ? "Sign up now" : "See you there"),
+    plate: day && [weekday(event.day), `${day.getUTCDate()}`, monthName(event.day)],
+  }
+}
+
+/** The same for a lesson. A draft isn't there for the public either. */
+async function lessonCard(slug: string): Promise<Card | null | undefined> {
+  const found = await findLesson(slug)
+  if (!found) return found
+  const { title, passage, bigIdea } = found.lesson
+  const plate = onAPlate(passage)
+  return {
+    seed: slug,
+    name: title,
+    details: bigIdea && bigIdea.length <= 120 ? bigIdea : passage,
+    plate: plate && [plate.book, plate.chapter, plate.more ? "and more" : plate.verses],
+  }
+}
 
 const SIZE = { width: 1200, height: 630 }
 const INK = "#1F2B4D"
@@ -21,23 +65,16 @@ const font = (file: string) => readFile(join(process.cwd(), "app", "fonts", file
 const dataUri = (svg: string) => `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`
 
 export async function GET(request: Request) {
-  const id = new URL(request.url).searchParams.get("event")
-  const event = id ? await getPublicEvent(id) : null
+  const params = new URL(request.url).searchParams
+  const id = params.get("event")
+  // Without a lesson it's for the Study page itself.
+  const slug = params.get("study")
+  const found = slug ? await lessonCard(slug) : id ? await eventCard(id) : null
   const [black, bold] = await Promise.all([font("Gabarito-Black.ttf"), font("Gabarito-Bold.ttf")])
 
-  const name = event?.name ?? "Come and join us!"
-  const day = event && parseDay(event.day)
-  const print = treadSvg(event?.id ?? "ctj-marikina", {
-    width: 440,
-    height: 630,
-    tile: 42,
-    pivot: 0.74,
-    pivotAt: [0.62, 0.26],
-  })
-  const details = event
-    ? [startTimeLabel(event.startTime), event.location].filter(Boolean).join(" · ") ||
-      (event.mode === "retreat" ? "Sign up now" : "See you there")
-    : "Check in, see what's next, sign up"
+  const { seed, name, details, plate } = found ?? (slug === null ? CHURCH : STUDY)
+  const print = treadSvg(seed, { width: 440, height: 630, tile: 42, pivot: 0.74, pivotAt: [0.62, 0.26] })
+  const [above, big = "", below] = plate ?? []
 
   return new ImageResponse(
     (
@@ -66,7 +103,7 @@ export async function GET(request: Request) {
           <div
             style={{
               display: "flex",
-              fontSize: name.length > 42 ? 72 : name.length > 24 ? 88 : 104,
+              fontSize: name.length > 80 ? 54 : name.length > 42 ? 72 : name.length > 24 ? 88 : 104,
               fontWeight: 900,
               lineHeight: 1,
               letterSpacing: "-0.03em",
@@ -79,7 +116,7 @@ export async function GET(request: Request) {
         <div style={{ width: 440, display: "flex", position: "relative", borderLeft: `6px solid ${INK}` }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img alt="" src={dataUri(print)} width={440} height={630} style={{ position: "absolute", top: 0, left: 0 }} />
-          {day && (
+          {plate && (
             <div
               style={{
                 position: "absolute",
@@ -96,9 +133,9 @@ export async function GET(request: Request) {
                 lineHeight: 1.1,
               }}
             >
-              <span>{weekday(event.day)}</span>
-              <span style={{ fontSize: 132, fontWeight: 900, letterSpacing: "-0.04em", lineHeight: 0.98 }}>{day.getUTCDate()}</span>
-              <span>{monthName(event.day)}</span>
+              <span>{above}</span>
+              {big && <span style={{ fontSize: big.length > 3 ? 96 : 132, fontWeight: 900, letterSpacing: "-0.04em", lineHeight: 0.98 }}>{big}</span>}
+              {below && <span>{below}</span>}
             </div>
           )}
         </div>
@@ -110,8 +147,8 @@ export async function GET(request: Request) {
         { name: "Gabarito", data: black, weight: 900 },
         { name: "Gabarito", data: bold, weight: 700 },
       ],
-      // Nobody should keep the picture we make up when the event couldn't be looked up.
-      headers: { "Cache-Control": event === undefined ? "no-store" : "public, max-age=3600, stale-while-revalidate=86400" },
+      // Nobody should keep the picture we make up when we couldn't look it up.
+      headers: { "Cache-Control": found === undefined ? "no-store" : "public, max-age=3600, stale-while-revalidate=86400" },
     },
   )
 }

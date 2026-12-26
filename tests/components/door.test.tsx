@@ -36,7 +36,7 @@ const NOVEMBER = "22222222-2222-4222-8222-222222222222"
 
 const anEvent = (id: string, name: string, more: Partial<ConsoleEvent> = {}): ConsoleEvent => ({
   id, name, description: null, day: today, startTime: null, location: null, mode: "checkin", visible: true,
-  phase: "today", attended: 0, registered: 0, headcount: null, doorClosedAt: null, doorClosedBy: null, complete: false,
+  phase: "today", attended: 0, registered: 0, headcount: null, doorClosedAt: null, doorClosedBy: null, complete: false, studyId: null, passage: null,
   ...more,
 })
 const EVENTS = [anEvent(CHRISTMAS, "Christmas Fellowship"), anEvent(NOVEMBER, "November Fellowship", { day: "2026-11-22", phase: "past" })]

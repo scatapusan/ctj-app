@@ -37,6 +37,8 @@ export function toConsoleEvent(
     doorClosedAt: event.door_closed_at,
     doorClosedBy: event.door_closed_by,
     complete: isListComplete(event.headcount, attended),
+    studyId: event.study_id,
+    passage: event.passage,
   }
 }
 

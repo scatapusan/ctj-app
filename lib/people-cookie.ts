@@ -4,16 +4,17 @@ import { isUuid } from "@/lib/validate"
 
 /**
  * "Remember me on this phone": the people who use this phone, so next month
- * they check in with one tap instead of typing an email.
+ * they check in with one tap instead of typing an email, and My page only has
+ * to ask for their PIN.
  *
  * A cookie set by the server, not localStorage. Safari clears a site's
  * localStorage after seven days without a visit, and events are at least four
  * weeks apart, so every iPhone would have forgotten by the next one.
  *
  * It holds signed member ids and nothing else: no name, no email. All it can do
- * is check those people in to today's event. It never opens a profile, and it
- * is signed for this purpose alone, so it can't be passed off as a leader's
- * session.
+ * is check those people in to today's event and greet them by first name. It
+ * never opens a profile, and it is signed for this purpose alone, so it can't be
+ * passed off as a leader's session.
  */
 
 const COOKIE = "ctj_people"

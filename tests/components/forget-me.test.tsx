@@ -25,7 +25,7 @@ vi.mock("@/components/public/check-in/time-to-read", () => ({ TimeToRead: ({ chi
 
 const call = vi.mocked(api)
 const today = "2026-12-25"
-const event: PublicEvent = { id: "e1", name: "Christmas Fellowship", day: today, startTime: null, location: null, mode: "checkin", window: "open" }
+const event: PublicEvent = { id: "e1", name: "Christmas Fellowship", day: today, startTime: null, location: null, mode: "checkin", window: "open", study: null }
 const known = (firstName: string, more: Partial<KnownPerson> = {}): KnownPerson => ({
   id: firstName.toLowerCase(),
   firstName,

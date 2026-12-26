@@ -1,0 +1,212 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from "@testing-library/react"
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  redirect: (to: string) => {
+    throw new Error(`redirected to ${to}`)
+  },
+  notFound: () => {
+    throw new Error("not found")
+  },
+}))
+
+import BiblePage, { generateMetadata as bibleMetadata } from "@/app/bible/page"
+import ChapterPage, { generateMetadata as chapterMetadata } from "@/app/bible/[book]/[chapter]/page"
+import PlanPage, { generateStaticParams } from "@/app/study/plans/[slug]/page"
+import PlanDayPage from "@/app/study/plans/[slug]/[day]/page"
+import { PLANS } from "@/lib/studies/plans"
+
+/** The pages, called the way Next does. */
+const search = async (query: Record<string, string | string[]> = {}) => render(await BiblePage({ searchParams: Promise.resolve(query) }))
+const chapter = async (book: string, number: string) => render(await ChapterPage({ params: Promise.resolve({ book, chapter: number }) }))
+const day = async (slug: string, number: string) => render(await PlanDayPage({ params: Promise.resolve({ slug, day: number }) }))
+/** The verses under one of the headings, by their names. */
+const under = (heading: RegExp) =>
+  [...screen.getByRole("heading", { name: heading }).closest("section")!.querySelectorAll("li a > :first-child")].map((one) => one.textContent)
+
+beforeAll(() => {
+  // Two things jsdom doesn't have.
+  Element.prototype.scrollIntoView = () => {}
+  vi.stubGlobal("IntersectionObserver", class {
+    observe() {}
+    disconnect() {}
+  })
+})
+afterEach(cleanup)
+
+describe("finding something in the Bible", () => {
+  it("goes straight to a passage, however it's typed", async () => {
+    for (const [q, to] of [
+      ["John 3:16", "/bible/john/3?v=16"],
+      ["  jn 3 16 ", "/bible/john/3?v=16"],
+      ["Juan 3:16-18", "/bible/john/3?v=16-18"],
+      ["Psalm 139:1-6, 13-16", "/bible/psalms/139?v=1-6,13-16"],
+      ["1 Cor 13", "/bible/1-corinthians/13"],
+      ["Jude", "/bible/jude/1"],
+    ]) {
+      await expect(search({ q }), q).rejects.toThrow(`redirected to ${to}`)
+    }
+  })
+
+  it("shows the chapters of a book that was only named, and the verses with that word", async () => {
+    await search({ q: "mark" })
+    const chapters = screen.getByRole("list", { name: "Chapters of Mark" })
+    expect(within(chapters).getAllByRole("link")).toHaveLength(16)
+    expect(screen.getByRole("heading", { name: /verses with “mark”/ })).toBeInTheDocument()
+  })
+
+  it("says how many chapters there are to someone who asks for one there isn't", async () => {
+    await search({ q: "John 30:1" })
+    expect(screen.getByRole("heading", { name: "John has 21 chapters" })).toBeInTheDocument()
+    cleanup()
+    await search({ q: "jude 2:1" })
+    expect(screen.getByRole("heading", { name: "Jude has 1 chapter" })).toBeInTheDocument()
+  })
+
+  it("lists the verses, each one opening where it is, with the words marked", async () => {
+    await search({ q: "living water" })
+    expect(screen.getByRole("heading", { name: "14 verses with “living water”" })).toBeInTheDocument()
+    const verse = screen.getByRole("link", { name: /^John 4:10/ })
+    expect(verse).toHaveAttribute("href", "/bible/john/4?v=10")
+    expect(verse.querySelector("mark")).toHaveTextContent("living water")
+    // Nothing to narrow down.
+    expect(screen.queryByRole("navigation", { name: "Where to look" })).toBeNull()
+  })
+
+  it("shows the first fifty of many, and lets them look in half of the Bible", async () => {
+    await search({ q: "love" })
+    expect(under(/verses with “love”/)).toHaveLength(50)
+    expect(under(/verses with “love”/)[0]).toMatch(/^Genesis/)
+    const later = screen.getByRole("link", { name: /New Testament/ })
+    expect(later).toHaveAttribute("href", "/bible?q=love&in=new")
+    cleanup()
+    await search({ q: "love", in: "new" })
+    expect(under(/verses with “love”/)[0]).toMatch(/^Matthew/)
+    expect(screen.getByRole("link", { name: /New Testament/ })).toHaveAttribute("aria-current", "page")
+  })
+
+  it("offers the closest when a verse is remembered from another Bible", async () => {
+    await search({ q: "soar on wings like eagles" })
+    expect(screen.getByRole("heading", { name: "No verse has all of those words" })).toBeInTheDocument()
+    expect(under(/No verse has all/)[0]).toBe("Isaiah 40:31")
+  })
+
+  it("is kind when there's nothing, and says what to try", async () => {
+    await search({ q: "wifi password" })
+    expect(screen.getByRole("heading", { name: "Nothing with “wifi password”" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "hope" })).toHaveAttribute("href", "/bible?q=hope")
+  })
+
+  it("can't be broken by what's in the address", async () => {
+    for (const q of ["<script>alert(1)</script>", "%", "((((", "a".repeat(5000), ["love", "hope"]]) {
+      await search({ q })
+      expect(screen.getByRole("searchbox")).toBeInTheDocument()
+      expect(document.querySelector("main script")).toBeNull()
+      cleanup()
+    }
+    await search({ q: "love", in: "elsewhere" })
+    expect(within(screen.getByRole("navigation", { name: "Where to look" })).getByRole("link", { name: /^All/ })).toHaveAttribute("aria-current", "page")
+  })
+
+  it("has every book when nothing was asked, as links that work without our code", async () => {
+    await search()
+    for (const [name, href] of [
+      ["Matthew", "/bible/matthew/1"],
+      ["Song of Solomon", "/bible/song-of-solomon/1"],
+      ["3 John", "/bible/3-john/1"],
+    ]) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", href)
+    }
+    const names = within(screen.getByRole("main")).getAllByRole("listitem").map((item) => item.textContent)
+    expect(names.indexOf("Matthew")).toBeLessThan(names.indexOf("Genesis"))
+    expect(new Set(names).size).toBe(66)
+    const form = screen.getByRole("search")
+    expect(form).toHaveAttribute("action", "/bible")
+    expect(within(form).getByRole("searchbox")).toHaveAttribute("name", "q")
+    expect((await bibleMetadata({ searchParams: Promise.resolve({}) })).title).toBe("Bible")
+  })
+})
+
+describe("a chapter", () => {
+  it("has its words, the way on, and the same chapter in the Bibles people own", async () => {
+    await chapter("john", "3")
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^John 3/)
+    expect(screen.getByRole("main")).toHaveTextContent("For God so loved the world")
+    expect(screen.getByRole("link", { name: "Next: John 4" })).toHaveAttribute("href", "/bible/john/4")
+    expect(screen.getByRole("link", { name: "Previous: John 2" })).toHaveAttribute("href", "/bible/john/2")
+    expect(screen.getByRole("link", { name: /^NIV/ })).toHaveAttribute("href", "https://www.bible.com/bible/111/JHN.3.NIV")
+    expect(screen.getByRole("link", { name: /^Tagalog/ })).toHaveAttribute("href", "https://www.bible.com/bible/144/JHN.3.MBB05")
+    expect(screen.queryByText(/There's no verse/)).toBeNull()
+  })
+
+  it("goes on into the next book, and ends where the Bible does", async () => {
+    await chapter("malachi", "4")
+    expect(screen.getByRole("link", { name: "Next: Matthew 1" })).toBeInTheDocument()
+    cleanup()
+    await chapter("revelation", "22")
+    expect(screen.queryByRole("link", { name: /^Next/ })).toBeNull()
+    cleanup()
+    await chapter("genesis", "1")
+    expect(screen.queryByRole("link", { name: /^Previous/ })).toBeNull()
+  })
+
+  it("says why a number is skipped", async () => {
+    await chapter("matthew", "17")
+    expect(screen.getByText(/There's no verse 21 here\. The oldest copies of the Bible don't have it\./)).toBeInTheDocument()
+    cleanup()
+    await chapter("mark", "9")
+    expect(screen.getByText(/There are no verses 44 and 46 here\. The oldest copies of the Bible don't have them\./)).toBeInTheDocument()
+  })
+
+  it("isn't there when it isn't in the Bible", async () => {
+    for (const [book, number] of [["john", "22"], ["john", "0"], ["john", "03"], ["john", "x"], ["hezekiah", "1"], ["John", "3"], ["constructor", "1"]]) {
+      await expect(chapter(book, number), `${book} ${number}`).rejects.toThrow("not found")
+      expect(await chapterMetadata({ params: Promise.resolve({ book, chapter: number }) })).toEqual({})
+    }
+  })
+
+  it("has a preview for the group chat with its first words, cut between two of them", async () => {
+    const { title, description, openGraph } = await chapterMetadata({ params: Promise.resolve({ book: "john", chapter: "15" }) })
+    expect(title).toBe("John 15")
+    expect(description).toMatch(/^“I am the true vine.*\w…$/)
+    expect(description!.length).toBeLessThanOrEqual(161)
+    expect(openGraph).toMatchObject({ title, description })
+  })
+})
+
+describe("a reading plan's pages", () => {
+  it("are there for every plan and every day, and nothing else", async () => {
+    expect(generateStaticParams()).toHaveLength(PLANS.length)
+    for (const { slug, title, days } of PLANS) {
+      render(await PlanPage({ params: Promise.resolve({ slug }) }))
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(title)
+      expect(screen.getAllByRole("checkbox")).toHaveLength(days.length)
+      cleanup()
+      for (const number of ["0", String(days.length + 1), "01", "x"]) await expect(day(slug, number), `${slug} ${number}`).rejects.toThrow("not found")
+    }
+    await expect(day("nothing", "1")).rejects.toThrow("not found")
+  })
+
+  it("have the passage itself, the question under it, and the button after that", async () => {
+    await day("start-here", "3")
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Psalm 23")
+    const page = document.querySelector("main")!.textContent!
+    const order = ["The LORD is my shepherd", "Which line do you need the most right now?", "I've read this"].map((words) => page.indexOf(words))
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(order[0]).toBeGreaterThan(0)
+  })
+
+  it("show a reading with a gap in it, or over two chapters", async () => {
+    await day("psalms-for-hard-days", "7")
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Psalm 55:1-8; 55:16-22")
+    const numbers = [...document.querySelectorAll<HTMLElement>("[data-verse]")].map((one) => Number(one.dataset.verse))
+    expect(numbers).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 16, 17, 18, 19, 20, 21, 22])
+    expect(screen.getByText("Go on at verse 16")).toBeInTheDocument()
+    expect(screen.queryByText(/^Chapter/)).toBeNull()
+    cleanup()
+    await day("the-big-story", "1")
+    expect(screen.getByText("Chapter 2")).toBeInTheDocument()
+  })
+})

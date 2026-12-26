@@ -102,6 +102,7 @@ export function buildTimeline(
   {
     today = manilaDay(),
     joinedOn,
+    metLately,
   }: {
     today?: string
     /**
@@ -109,6 +110,8 @@ export function buildTimeline(
      * old app who checks in here for the first time is not a first-timer.
      */
     joinedOn?: Map<string, string>
+    /** Who has met with their discipler or Lifeline in the last few weeks. */
+    metLately?: Set<string>
   } = {},
 ): Timeline {
   const byEvent = new Map<string, Set<string>>()
@@ -172,7 +175,9 @@ export function buildTimeline(
   function care(memberId: string): CareKind {
     const kind = careKind(progress(memberId))
     // Someone from the old app isn't new just because their first tap here is.
-    return kind === "first-timer" && !wasNew(memberId) ? "steady" : kind
+    if (kind === "first-timer" && !wasNew(memberId)) return "steady"
+    // "We haven't seen you" would be news to someone who was at a Lifeline on Friday.
+    return (kind === "missing" || kind === "unsure") && metLately?.has(memberId) ? "steady" : kind
   }
 
   return {
@@ -192,7 +197,7 @@ export function buildTimeline(
  *   missing     — came, then missed two complete fellowships.
  *   unsure      — same, but the lists weren't complete, so they may have been there.
  *   away        — not seen for a long time. Not a to-do for this week.
- *   steady      — everyone else who has ever come.
+ *   steady      — everyone else who has ever come, and anyone who has met with a leader lately.
  *   never       — has a profile but no attendance on record.
  */
 export type CareKind = "first-timer" | "missing" | "unsure" | "away" | "steady" | "never"

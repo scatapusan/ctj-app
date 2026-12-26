@@ -3,8 +3,10 @@
 import { EventPrint } from "@/components/brand/event-print"
 import { Lace } from "@/components/brand/lace"
 import { WalkStrip } from "@/components/brand/year-strip"
+import { Circle, CircleFailed } from "@/components/public/me/circle"
 import { Details } from "@/components/public/me/details"
 import type { Profile } from "@/components/public/me/profile"
+import { ThisPhone } from "@/components/public/me/this-phone"
 import { seminarSteps, type TopicKey } from "@/components/public/me/topics"
 import { Step } from "@/components/public/step"
 import { PersonAvatar } from "@/components/ui/avatar"
@@ -17,15 +19,27 @@ import type { Member } from "@/lib/types"
 
 /** What a person sees behind their own PIN. */
 export function MyPage({
-  profile: { member, events },
+  profile: { member, events, circle, circleFailed },
   today,
+  onReloadCircle,
   onEdit,
+  onMet,
   onChangePin,
+  remembered,
+  onRemembered,
+  onForgotten,
 }: {
   profile: Profile
   today: string
+  onReloadCircle: () => Promise<void>
   onEdit: (topic: TopicKey) => void
+  /** With whom: the id of a Lifeline, or of someone they disciple. */
+  onMet: (id: string) => void
   onChangePin: () => void
+  /** Whether this phone knows them. */
+  remembered: boolean
+  onRemembered: () => void
+  onForgotten: () => void
 }) {
   const name = `${member.first_name} ${member.last_name}`
   return (
@@ -42,6 +56,8 @@ export function MyPage({
     >
       <div className="gap-10 lg:grid lg:grid-cols-2 lg:items-start">
         <div className="space-y-4">
+          {circle && <Circle circle={circle} today={today} leader={member.is_admin || member.is_youth_ya_core} onMet={onMet} />}
+          {circleFailed && <CircleFailed onRetry={onReloadCircle} />}
           <Seminars member={member} />
           <Year events={events} today={today} />
         </div>
@@ -49,13 +65,14 @@ export function MyPage({
           <h2 id="details" className="title-lg mb-3 lg:sr-only">
             My details
           </h2>
-          <Details member={member} today={today} onEdit={onEdit} />
+          <Details member={member} circle={circle} today={today} onEdit={onEdit} />
           <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border-2 border-foreground bg-card py-3 pl-4 pr-4">
             <h3 className="title-md">PIN</h3>
             <Button id="open-change-pin" variant="outline" size="sm" onClick={onChangePin}>
               Change PIN
             </Button>
           </div>
+          <ThisPhone memberId={member.id} remembered={remembered} onRemembered={onRemembered} onForgotten={onForgotten} />
         </section>
       </div>
     </Step>

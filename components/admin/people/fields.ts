@@ -67,6 +67,10 @@ export const FIELDS: DetailField[] = [
   { key: "children_names", label: "Children", group: "more", edit: "nobody" },
 ]
 
+/** Names typed before people could be connected for real. Now the page has its own part for that. */
+const ABOUT_DISCIPLESHIP: DetailKey[] = ["discipler_name", "lifeline_leader", "lifeline_co_leaders", "lifeline_members", "disciples", "prospect_disciples"]
+export const isAboutDiscipleship = ({ key }: DetailField) => ABOUT_DISCIPLESHIP.includes(key)
+
 export const fieldsIn = (group: FieldGroup) => FIELDS.filter((field) => field.group === group)
 
 export const canEdit = (field: DetailField, isAdmin: boolean) => field.edit === "core" || (field.edit === "admin" && isAdmin)

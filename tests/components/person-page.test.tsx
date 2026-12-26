@@ -37,7 +37,7 @@ function person(id: string, first: string, last: string, over: Partial<PersonDet
       created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
       ...member,
     },
-    group: "ya", age: 26, minor: false, signUpGuardian: null, steps: 1, kind: "steady", attendance: [], year: [], pinUnset: false, followUps: [], sheet: false,
+    group: "ya", age: 26, minor: false, signUpGuardian: null, steps: 1, kind: "steady", attendance: [], year: [], pinUnset: false, followUps: [], discipling: null, sheet: false,
     ...over,
   }
 }

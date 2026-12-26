@@ -36,6 +36,8 @@ const event = (patch: Partial<ConsoleEvent> = {}): ConsoleEvent => ({
   doorClosedAt: null,
   doorClosedBy: null,
   complete: false,
+  studyId: null,
+  passage: null,
   ...patch,
 })
 const past = (patch: Partial<ConsoleEvent> = {}) => event({ name: "Worship Night", day: "2026-11-27", phase: "past", attended: 19, ...patch })

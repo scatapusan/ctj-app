@@ -34,6 +34,7 @@ const event: CheckInProps["event"] = {
   location: null,
   mode: "checkin",
   window: "open",
+  study: null,
 }
 
 const bea: KnownPerson = { id: "bea", firstName: "Bea", lastInitial: "S.", state: "none", attendedAt: null, arrival: null }

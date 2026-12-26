@@ -51,9 +51,23 @@ const NAMES_ONLY = new Set([
   "GET admin/events/[id]/recap/route.ts",
   "GET admin/home/route.ts",
   "GET admin/members/route.ts",
+  "POST admin/members/route.ts",
   "GET admin/follow-ups/route.ts",
   "POST admin/follow-ups/route.ts",
   "POST admin/confirm-pin/route.ts",
+  "GET admin/disciples/route.ts",
+  "POST admin/disciples/route.ts",
+  "DELETE admin/disciples/route.ts",
+  "POST admin/lifelines/route.ts",
+  "PATCH admin/lifelines/[id]/route.ts",
+  "POST admin/meetups/route.ts",
+  "DELETE admin/meetups/[id]/route.ts",
+  "GET admin/studies/route.ts",
+  "POST admin/studies/route.ts",
+  "GET admin/studies/passage/route.ts",
+  "GET admin/studies/[id]/route.ts",
+  "PATCH admin/studies/[id]/route.ts",
+  "DELETE admin/studies/[id]/route.ts",
 ])
 
 type Handler = (request: Request, context: { params: Promise<{ id: string }> }) => Promise<Response>

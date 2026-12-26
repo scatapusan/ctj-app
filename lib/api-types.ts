@@ -64,6 +64,10 @@ export interface ConsoleEvent {
   doorClosedBy: string | null
   /** The names nearly match the headcount, so the list can be trusted. */
   complete: boolean
+  /** The lesson for that day, from our library. */
+  studyId: string | null
+  /** The Bible passage for that day. The lesson's own, when there is a lesson. */
+  passage: string | null
 }
 
 export interface DoorPerson {
@@ -159,7 +163,10 @@ export interface Recap {
   next: { name: string; day: string; startTime: string | null } | null
 }
 
-export type FollowUpAction = "claimed" | "messaged" | "replied" | "coming" | "not_now" | "moved" | "wrong_number"
+export type FollowUpAction =
+  | "claimed" | "messaged" | "replied" | "coming" | "not_now" | "moved" | "wrong_number"
+  /** The leader who tapped it disciples them now, or put them in a Lifeline. */
+  | "disciples" | "lifeline"
 
 export interface CarePerson extends PersonBrief {
   kind: CareKind
@@ -217,6 +224,8 @@ export interface HomeResponse {
   year: YearPoint[]
   followUps: { waiting: number; people: CarePerson[] }
   birthdays: { until: string; untilEvent: string | null; people: BirthdayItem[] }
+  /** Lifelines this leader leads that meet today. */
+  lifelinesToday: LifelineToday[]
   /** Things an admin should tidy. Empty for core leaders. */
   checks: { id: string; text: string; href?: string }[]
 }
@@ -249,6 +258,8 @@ export interface PersonDetail {
   /** Still on the starter PIN: they'll choose one the first time they open their profile. */
   pinUnset: boolean
   followUps: { action: FollowUpAction; by: string; at: string }[]
+  /** Null until the discipleship update is applied. */
+  discipling: PersonDiscipling | null
   /** A Google Sheet is connected to this server, so there is a copy of this in it. */
   sheet: boolean
 }
@@ -297,4 +308,214 @@ export interface RepairsResponse {
 export interface PhotosBroughtOver {
   done: number
   failed: { memberId: string; name: string }[]
+}
+
+// ---- Bible study -----------------------------------------------------------------
+
+/** What a lesson says. The title and the passage are always there. */
+export interface StudyText {
+  title: string
+  /** As people write it: 'John 15:1-8', or several: 'Proverbs 13:20; 17:17'. */
+  passage: string
+  series: string | null
+  /** The one thing to go home with. */
+  bigIdea: string | null
+  /** An easy question to start with. */
+  opener: string | null
+  questions: string[]
+  /** Something to do this week. */
+  liveIt: string | null
+  prayer: string | null
+  /** One reference: 'John 15:5'. */
+  memoryVerse: string | null
+  /** For whoever is leading. */
+  leaderNotes: string | null
+}
+
+/** A lesson in a list. */
+export interface StudyBrief {
+  id: string
+  slug: string
+  title: string
+  passage: string
+  series: string | null
+  bigIdea: string | null
+}
+
+/** A lesson in our own library, as leaders see it. */
+export interface Study extends StudyText {
+  id: string
+  /** In its address: /study/talking-with-god. It never changes, so shared links keep working. */
+  slug: string
+  /** Its place in its series, from 1. */
+  position: number | null
+  /** The ready-made lesson it began as, if it did. */
+  starter: string | null
+  /** Shown on the Study page. Off is a draft. */
+  published: boolean
+  updatedAt: string
+}
+
+/** In the leaders' list of lessons. */
+export interface StudyRow extends StudyBrief {
+  position: number | null
+  starter: string | null
+  published: boolean
+}
+
+export interface StudiesResponse {
+  /** False until the discipleship and Bible study update is applied. */
+  enabled: boolean
+  /** Our library: series together, each in its own order. */
+  studies: StudyRow[]
+  /** This week's lesson. */
+  thisWeekId: string | null
+}
+
+// ---- Discipleship ----------------------------------------------------------------
+
+export interface DiscipleLink {
+  disciplerId: string
+  discipleId: string
+  /** 'prospect' is someone they hope to disciple. */
+  kind: "disciple" | "prospect"
+}
+
+export type LifelineRole = "leader" | "co_leader" | "member"
+
+export interface Lifeline {
+  id: string
+  name: string
+  /** 0 is Sunday. Null when it moves around. */
+  day: number | null
+  startTime: string | null
+  place: string | null
+  /** What they're reading, when it isn't this week's lesson. */
+  studyId: string | null
+  /** False once it has closed. What it did is kept. */
+  active: boolean
+  people: { memberId: string; role: LifelineRole }[]
+}
+
+/** A time people met: a Lifeline, or a discipler with a disciple. That it happened, never what was said. */
+export interface Met {
+  id: string
+  day: string
+  /** Null for one on one. */
+  lifelineId: string | null
+  /** Null when they're no longer on file. */
+  ledBy: string | null
+  /** Who typed it in. They may change it, and so may whoever led it. */
+  recordedBy: string | null
+  studyId: string | null
+  passage: string | null
+  people: string[]
+}
+
+export interface DisciplePerson extends PersonBrief {
+  /** Under 18, or no birthday on file. */
+  minor: boolean
+  guest: boolean
+  lastSeen: { name: string; day: string } | null
+  /** The last time anyone met with them, one on one or at a Lifeline. */
+  lastMet: Met | null
+  /** The last time someone met with just them. A Lifeline every week would hide that it's been a while. */
+  lastOneOnOne: Met | null
+  /** Lessons they've been through, by id. */
+  covered: string[]
+  milestones: Record<MilestoneKey, boolean>
+  /** Names they typed on their profile, to be connected to real people. */
+  wrote: { discipler: string | null; disciples: string | null; prospects: string | null; lifelineLeader: string | null }
+}
+
+export interface DisciplesResponse {
+  /** False until the discipleship and Bible study update is applied. */
+  enabled: boolean
+  today: string
+  /** Whoever was put on file last comes first. */
+  people: DisciplePerson[]
+  links: DiscipleLink[]
+  /** With their latest meetings, newest first. */
+  lifelines: (Lifeline & { met: Met[] })[]
+  /** Published lessons, in the library's order. */
+  studies: StudyBrief[]
+  thisWeekId: string | null
+}
+
+/** A meeting with names beside the ids. */
+export interface MetInWords extends Met {
+  /** Which Lifeline. Null for one on one. */
+  lifeline: string | null
+  /** Who led it. */
+  leader: string | null
+  study: Pick<StudyBrief, "slug" | "title"> | null
+  /** 'John 15:1-8' */
+  what: string | null
+}
+
+/** On one person's page. */
+export interface PersonDiscipling {
+  discipler: { memberId: string; name: string } | null
+  /** Who hopes to disciple them. They aren't told. */
+  hopedBy: { memberId: string; name: string }[]
+  disciples: { memberId: string; name: string }[]
+  /** Who they hope to disciple. */
+  hopesFor: { memberId: string; name: string }[]
+  lifelines: { id: string; name: string; role: LifelineRole; active: boolean }[]
+  /** Newest first. */
+  met: MetInWords[]
+}
+
+export interface LifelineToday {
+  id: string
+  name: string
+  startTime: string | null
+  place: string | null
+  study: StudyBrief | null
+  /** Chosen for this Lifeline, and not the same as everyone else's this week. */
+  ownStudy: boolean
+  /** Today's meeting, once somebody has recorded it. */
+  met: Met | null
+}
+
+/** What someone sees of all this on their own page, behind their PIN. First names, and only of people they walk with. */
+export interface MyCircle {
+  /** 'Hannah P.' */
+  discipler: string | null
+  /** The one that meets soonest first. */
+  lifelines: MyLifeline[]
+  /** The people they disciple. */
+  disciples: MyDisciple[]
+  thisWeek: StudyBrief | null
+}
+
+/** 'Kyla E.' and an id for whoever leads the Lifeline. 'Kyla' and no id for everyone else in it. */
+export interface InMyLifeline {
+  memberId: string | null
+  name: string
+}
+
+export interface MyLifeline {
+  id: string
+  name: string
+  day: number | null
+  startTime: string | null
+  place: string | null
+  /** They lead or help lead it, so they can record a meeting. */
+  leads: boolean
+  /** Whoever else leads it or helps lead it. */
+  leaders: InMyLifeline[]
+  /** Everyone else. */
+  people: InMyLifeline[]
+  study: StudyBrief | null
+  lastMet: { day: string; what: string | null } | null
+}
+
+export interface MyDisciple {
+  memberId: string
+  name: string
+  minor: boolean
+  /** One on one. What they did at a Lifeline is that Lifeline's. */
+  lastMet: { day: string; what: string | null } | null
+  next: StudyBrief | null
 }

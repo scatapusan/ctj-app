@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { requireRole } from "@/lib/admin-auth"
 import type { BirthdayItem, ConsoleEvent, HomeResponse } from "@/lib/api-types"
 import { byStart, consoleEvents, todaysEvent } from "@/lib/console-events"
+import { loadDiscipling } from "@/lib/discipling"
+import { leads, meetsOn } from "@/lib/discipling-rules"
 import { isWaiting } from "@/lib/follow-ups"
 import { isBubbleFile, isImported, isUntouched } from "@/lib/imported"
 import { upcomingBirthdays } from "@/lib/insights"
@@ -11,6 +13,7 @@ import { isMissing } from "@/lib/migrated"
 import { birthdayWindow, briefs, careList, loadFollowUps } from "@/lib/people"
 import { UNSET_PIN } from "@/lib/pin"
 import { loadRoster } from "@/lib/roster"
+import { loadLibrary, toBrief } from "@/lib/studies/library"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 
 const STEPS = "The steps are in docs/update-december-2026.md, with the app's code."
@@ -21,7 +24,7 @@ const oneOrMany = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}
 /** What an admin should put right, the most serious first. */
 async function toTidyUp(
   supabase: SupabaseClient,
-  { events, today, remembers }: { events: ConsoleEvent[]; today: string; remembers: boolean },
+  { events, today, remembers, connects }: { events: ConsoleEvent[]; today: string; remembers: boolean; connects: boolean },
 ): Promise<HomeResponse["checks"]> {
   const [security, { count: unset }, { data: withBirthday }, { data: photos }] = await Promise.all([
     // Clears a counter nobody has. All that matters is whether the function is there.
@@ -47,6 +50,12 @@ async function toTidyUp(
     checks.push({
       id: "migration",
       text: `The follow-ups update hasn't run yet. Follow-ups, headcounts and event times switch on once it does. ${STEPS}`,
+    })
+  }
+  if (!connects) {
+    checks.push({
+      id: "discipleship",
+      text: `The discipleship and Bible study update hasn't run yet. Disciples, Lifelines and lessons switch on once it does. ${STEPS}`,
     })
   }
   // Asked for a month. If they didn't come there is nothing to mark, and later nobody remembers.
@@ -109,7 +118,12 @@ export async function GET() {
 
   const supabase = createRouteHandlerClient()
   try {
-    const [roster, followUps] = await Promise.all([loadRoster(supabase), loadFollowUps(supabase)])
+    const [roster, followUps, { lifelines, met }, library] = await Promise.all([
+      loadRoster(supabase),
+      loadFollowUps(supabase),
+      loadDiscipling(supabase),
+      loadLibrary(supabase),
+    ])
     const { today, timeline } = roster
     const events = consoleEvents(roster)
     const byDay = [...events.values()].sort(byStart)
@@ -139,9 +153,22 @@ export async function GET() {
       turning: turning === 18 || turning === 23 ? turning : null,
     }))
 
+    const lesson = (id: string | null) => library.studies.find((study) => study.id === (id ?? library.thisWeekId) && study.published)
+    const lifelinesToday = lifelines
+      .filter(
+        (one) => one.active && meetsOn(one, today) && one.people.some(({ memberId, role }) => memberId === guard.session.memberId && leads(role)),
+      )
+      .map(({ id, name, startTime, place, studyId }) => {
+        const study = lesson(studyId)
+        const tonight = met.find((one) => one.lifelineId === id && one.day === today) ?? null
+        return { id, name, startTime, place, study: study ? toBrief(study) : null, ownStudy: study !== undefined && study.id === studyId, met: tonight }
+      })
+
     const yearStart = addDays(today, -365)
     const checks =
-      guard.session.role === "admin" ? await toTidyUp(supabase, { events: byDay, today, remembers: followUps.enabled }) : []
+      guard.session.role === "admin"
+        ? await toTidyUp(supabase, { events: byDay, today, remembers: followUps.enabled, connects: library.enabled })
+        : []
 
     const response: HomeResponse = {
       today,
@@ -172,6 +199,7 @@ export async function GET() {
         })),
       followUps: { waiting: waiting.length, people: waiting.slice(0, 3) },
       birthdays: { ...window, people: birthdays },
+      lifelinesToday,
       checks,
     }
     return NextResponse.json(response)

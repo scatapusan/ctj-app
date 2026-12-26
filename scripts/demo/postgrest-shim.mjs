@@ -127,6 +127,10 @@ function logicTree(columns, joiner, body, params) {
   return `(${parts.join(` ${joiner} `)})`
 }
 
+/** A list goes to a list column as one, and to a JSON column as text. */
+const toParam = (value, type) =>
+  value !== null && typeof value === "object" && !(Array.isArray(value) && type.endsWith("[]")) ? JSON.stringify(value) : value
+
 const RESERVED = new Set(["select", "order", "limit", "offset", "on_conflict", "columns", "or", "and"])
 
 function whereClause(columns, query, params) {
@@ -331,8 +335,7 @@ export async function startShim({ pool, port = 0, quiet = true }) {
           const tuples = records.map((record) => {
             const cells = names.map((name) => {
               if (record[name] === undefined) return "default"
-              const value = record[name]
-              params.push(value !== null && typeof value === "object" ? JSON.stringify(value) : value)
+              params.push(toParam(record[name], columns.get(name)))
               return `$${params.length}::${columns.get(name)}`
             })
             return `(${cells.join(", ")})`
@@ -363,7 +366,7 @@ export async function startShim({ pool, port = 0, quiet = true }) {
                 message: `Could not find the '${name}' column of '${table}' in the schema cache`,
               })
             }
-            params.push(value !== null && typeof value === "object" ? JSON.stringify(value) : value)
+            params.push(toParam(value, columns.get(name)))
             return `${ident(name)} = $${params.length}::${columns.get(name)}`
           })
           const where = whereClause(columns, query, params)
@@ -447,8 +450,9 @@ export async function startShim({ pool, port = 0, quiet = true }) {
         const params = []
         const call = Object.entries(args)
           .map(([arg, value]) => {
-            params.push(value !== null && typeof value === "object" ? JSON.stringify(value) : value)
-            return `${ident(arg)} => $${params.length}::${fn.types[fn.names.indexOf(arg)]}`
+            const type = fn.types[fn.names.indexOf(arg)]
+            params.push(toParam(value, type))
+            return `${ident(arg)} => $${params.length}::${type}`
           })
           .join(", ")
         const { rows } = await client.query(

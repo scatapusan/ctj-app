@@ -1,3 +1,4 @@
+import type { MyCircle } from "@/lib/api-types"
 import { SEMINARS } from "@/lib/insights"
 import type { Member } from "@/lib/types"
 
@@ -35,6 +36,10 @@ export interface TopicField {
   maxLength?: number
   /** Long enough to need the whole width of the card. */
   wide?: boolean
+  /** What it's for, under the box. */
+  hint?: string
+  /** A name that a leader still has to connect to a real person. */
+  toConnect?: boolean
 }
 
 export type TopicKey = "me" | "contact" | "emergency" | "family" | "discipleship"
@@ -92,17 +97,42 @@ export const TOPICS: Topic[] = [
   {
     key: "discipleship",
     title: "Discipleship",
-    whenEmpty: "Your discipler, lifeline and ministry.",
+    whenEmpty: "Your discipler, your Lifeline and your ministry.",
     fields: [
       { key: "discipler_name", label: "Discipler", maxLength: 120 },
       { key: "lifeline_leader", label: "Lifeline leader", maxLength: 120 },
       { key: "ministry_involvements", label: "Ministry", wide: true, placeholder: "Worship Team, Tech, Ushering", maxLength: 500 },
       { key: "disciples", label: "Disciples", kind: "long", wide: true, placeholder: "One name on each line", maxLength: 1000 },
-      { key: "prospect_disciples", label: "Prospect disciples", kind: "long", wide: true, maxLength: 1000 },
+      { key: "prospect_disciples", label: "Hoping to disciple", kind: "long", wide: true, hint: "Only you and the leaders see this.", maxLength: 1000 },
       { key: "lifeline_co_leaders", label: "Lifeline co-leaders", wide: true, maxLength: 300 },
       { key: "lifeline_members", label: "Lifeline members", kind: "long", wide: true, maxLength: 1000 },
     ],
   },
 ]
+
+/**
+ * Names a leader turns into real connections, and when that's been done. Then
+ * they're in the circle, higher up the page, and the box goes.
+ */
+const TO_CONNECT: Partial<Record<FieldKey, { hint: string; done: (circle: MyCircle) => boolean }>> = {
+  discipler_name: { hint: "Write their name. A leader will connect you.", done: (circle) => circle.discipler !== null },
+  lifeline_leader: { hint: "Write their name. A leader will connect you.", done: (circle) => circle.lifelines.length > 0 },
+  disciples: { hint: "Write their names. A leader will connect you.", done: (circle) => circle.disciples.length > 0 },
+  lifeline_co_leaders: { hint: "If you lead a Lifeline: who helps you?", done: (circle) => circle.lifelines.length > 0 },
+  lifeline_members: { hint: "If you lead a Lifeline: who is in it?", done: (circle) => circle.lifelines.length > 0 },
+}
+
+/** The topics as one person sees them. Before the update has run nobody can be connected, so nothing is said about it. */
+export function topicsFor(circle: MyCircle | null): Topic[] {
+  if (!circle) return TOPICS
+  return TOPICS.map((topic) => ({
+    ...topic,
+    whenEmpty:
+      topic.key === "discipleship" ? "Who disciples you, and who leads your Lifeline? Write their names. A leader will connect you." : topic.whenEmpty,
+    fields: topic.fields
+      .filter(({ key }) => !TO_CONNECT[key]?.done(circle))
+      .map((field) => (TO_CONNECT[field.key] ? { ...field, hint: TO_CONNECT[field.key]!.hint, toConnect: true } : field)),
+  }))
+}
 
 export const seminarSteps = (member: Member) => SEMINARS.map(({ key, label }) => ({ label, done: member[key] === true }))

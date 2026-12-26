@@ -1,6 +1,6 @@
 # How the app looks, and why
 
-The theme is **Barkada**: warm paper, navy ink, sunshine yellow, 2px outlines, offset shadows. One idea runs through it: **it's made in Marikina.** Every event has a printed shoe-sole tread, every arrival gets a pass like the label on a shoebox, and every sequence is a shoelace. The words do the inviting.
+The theme is **Barkada**: warm paper, navy ink, sunshine yellow, 2px outlines, offset shadows. One idea runs through it: **it's made in Marikina.** Every event and every lesson has a printed shoe-sole tread, every arrival gets a pass like the label on a shoebox, and every sequence is a shoelace. The words do the inviting.
 
 Someone who has never thought about shoes should still just see a pattern, a ticket and a progress line. If something needs the idea explained, leave it out. No footprints, no sneakers, no step counts.
 
@@ -16,7 +16,7 @@ The values live in `app/globals.css` and `tailwind.config.ts`. This page is abou
 6. **Nothing under 12px**, and nothing to tap under 44px.
 7. **One moving thing per tap**, finished within 600ms. Lists change in place and never slide under a finger.
 8. **Still is the default.** Every animation sits inside a `prefers-reduced-motion: no-preference` query, so someone who asked for less motion gets none.
-9. **Faith isn't a score.** No points, streaks, levels or leaderboards. Nothing marks what a person hasn't done: "No record yet", never a cross.
+9. **Faith isn't a score.** No points, streaks, percentages, levels or leaderboards, for members or for leaders. Nothing marks what a person hasn't done: "No record yet", never a cross. A reading plan has days to tick and no dates, so nobody can be behind.
 10. **Names of minors don't go on public pages**, posters or link previews. The big screen shows first names and an initial, and can hide them.
 
 ## Colors
@@ -59,17 +59,27 @@ Gabarito, in one 34 KB file that comes with the app. Use `tabular-nums` for coun
 
 The font has no peso sign, check mark, cross, star, arrow or non-breaking hyphen. Draw them as small SVGs, or use a word: a missing letter falls back to another font and looks like a mistake.
 
+**For reading**, the Bible is set at 19px, or as big as someone likes it, with lines 1.7 apart, small gray verse numbers and real paragraphs (`components/public/bible/passage.tsx`). Poetry gets a line for each verse. Lessons use the same text, so a passage looks the same wherever it's opened. **For leading** a lesson, each question fills the screen: it's read out at arm's length, by someone who is also looking at people.
+
 ## Corners
 
 `sm` 6 for tags, `md` 8, `lg` 12 for rows inside a panel, `xl` 14 for fields, `2xl` 20 for panels, `full` for buttons. A box inside another has the smaller radius.
 
 ## The Marikina pieces
 
-- **Print** (`components/brand/event-print.tsx`). A tread pattern worked out from the event's id, so the same event looks the same on the home page, the pass, the poster and the link preview. Under 1 KB, nothing to upload. Text never sits straight on it, only on a solid plate.
+- **Print** (`components/brand/event-print.tsx`). A tread pattern worked out from the event's id, so the same event looks the same on the home page, the pass, the poster and the link preview. A lesson has its own from its address (`the-vine`), and a Lifeline from its id. Under 1 KB, nothing to upload. Text never sits straight on it, only on a solid plate.
 - **Pass** (`pass.tsx`). What you get for showing up. Dashed and unstamped when you've only signed up; solid with PRESENT when you've arrived.
 - **Lace** (`lace.tsx`). The four seminars, and steps in a form. A skipped one stays open. Nothing is locked.
 - **Year strip** (`year-strip.tsx`). For leaders, turnout at each event, with a dashed top for people who were in the room but not on the list. For a member, the events they came to, and nothing about the ones they didn't.
 
+## Getting around
+
+**Home, Study, Bible, My page** are along the bottom on a phone and along the top on a laptop, on the pages people wander through. They're gone while someone checks in, signs up or leads a lesson: there, the only thing to press is the next step. The console has its own five.
+
 ## Words
 
 Everything is in plain English, short and warm, the way an ate or kuya would say it. Tagalog in an app tends to come out stiff, so there are two exceptions only: "Tara!" on the poster, and "po" in the messages for parents. Buttons say what they do. An error says what to do next. A failed load never looks like an empty list.
+
+Some words are the church's own, so spell them its way: a **discipler** and their **disciples**, a **Lifeline** with a capital L, **We met**. Someone "walks with" someone. People a leader is still praying about are "Hoping to disciple", and only leaders ever see that. A lesson's parts are always **Start, Read, Talk about it, Live it, Pray** and the **memory verse**, in that order.
+
+The Bible in the app is the Berean Bible (BSB), which is in the public domain. NIV and Tagalog belong to their publishers, so they're links to YouVersion and never copies. `content/bible/README.md` says more.

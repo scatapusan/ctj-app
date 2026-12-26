@@ -30,7 +30,7 @@ import { POST as lookup } from "@/app/api/attend/lookup/route"
  * Supabase. This is the app when nobody has, and it has to get a fellowship
  * through the door.
  */
-const app = startApp({ skip: ["20261225"] })
+const app = startApp({ skip: ["20261225", "20261226"] })
 const id = async (email: string) =>
   (await app.sql<{ id: string }>("select id from members where email = $1", [email]))[0].id
 

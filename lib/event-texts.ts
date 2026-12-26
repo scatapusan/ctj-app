@@ -43,6 +43,13 @@ export function whenNext({ day, startTime }: { day: string; startTime: string | 
 /** 'Today', 'Tomorrow', 'In 5 days', 'Yesterday'. Longer ago than that, the date says more. */
 export const howSoon = (day: string, today: string) => (daysBetween(today, day) < -1 ? shortDay(day, today) : howFar(day, today))
 
+/** Goes before the passage: 'We'll be in John 15:1-11', and on the day 'Today we're in John 15:1-11'. */
+export function weAreIn(day: string, today: string): string {
+  if (day > today) return "We'll be in"
+  // A night that runs past midnight isn't "today" anymore.
+  return day === today ? "Today we're in" : "We're in"
+}
+
 /** For the group chat. */
 export function inviteForGroup(event: EventForText, link: string, today = manilaDay()): string {
   const details = list(whenShort(event.day), timeShort(event.startTime), event.location)
@@ -116,8 +123,8 @@ export function recapForLeaders(numbers: RecapNumbers): string {
   return lines.join("\n")
 }
 
-/** Why a leader is reaching out to someone. */
-export type ContactReason = "welcome" | "missed" | "birthday"
+/** Why a leader is reaching out to someone. 'meet' is a discipler asking for some time this week. */
+export type ContactReason = "welcome" | "missed" | "birthday" | "meet"
 
 interface Hello {
   /** Who it's about. */
@@ -134,6 +141,9 @@ interface Hello {
 export function helloToParent(about: ContactReason, { name, me, next, retreat }: Hello): string {
   const hello = `Good day po! This is ${me} from the youth ministry of CTJCC Marikina.`
   if (about === "birthday") return `${hello} Happy birthday to ${name} from all of us at CTJ! God bless po!`
+  if (about === "meet") {
+    return `${hello} I'd like to meet with ${name} this week to read the Bible and pray together, somewhere with other people around. Is that okay with you po? ${ANY_QUESTIONS}`
+  }
   const why =
     about === "welcome"
       ? `${name} joined us at ${retreat ?? "our Youth and Young Adults fellowship"}, and we just wanted to introduce ourselves.`
@@ -146,6 +156,7 @@ export function helloToThem(about: ContactReason, { name, me, next, retreat }: H
   if (about === "birthday") {
     return `Happy birthday, ${name}! This is ${me} from CTJ. We're glad you're with us, and we're praying for you today.`
   }
+  if (about === "meet") return `Hi ${name}! This is ${me}. How's your week going? Do you have time to meet, so we can read the Bible and pray together?`
   if (about === "welcome") {
     const coming = retreat ? `coming to ${retreat}` : "coming"
     const hello = `Hi ${name}! This is ${me} from CTJ Youth & YA. Thank you for ${coming}, we're so glad you were with us! What did you think?`

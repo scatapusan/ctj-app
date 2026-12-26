@@ -2,8 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useConsole, useLeaderData } from "@/components/admin/console"
 import { ContactSheet } from "@/components/admin/contact-sheet"
+import { disciplerOf, lifelinesOf, personIn } from "@/components/admin/disciples/changes"
+import { LifelineFor } from "@/components/admin/disciples/choose"
+import { useDisciples } from "@/components/admin/disciples/use-disciples"
+import { useLifelines } from "@/components/admin/disciples/use-lifelines"
+import { useLinks } from "@/components/admin/disciples/use-links"
 import { MoreSheet } from "@/components/admin/follow-up/more-sheet"
 import { PeopleList } from "@/components/admin/follow-up/people-list"
 import { PersonCard } from "@/components/admin/follow-up/person-card"
@@ -26,13 +32,19 @@ import { toast } from "@/lib/toast"
 
 /** Who to say hello to: new faces, and people we haven't seen in a while. */
 export function FollowUp() {
-  const { call } = useConsole()
+  const router = useRouter()
+  const { call, memberId: me } = useConsole()
   // Kept fresh, or two leaders working through it both message the same person.
   const { data, error, reload, setData } = useLeaderData<FollowUpsResponse>("/api/admin/follow-ups", { refreshMs: 60_000 })
-  const [open, setOpen] = useState<{ sheet: "message" | "more" | "was-there"; person: CarePerson } | null>(null)
+  const [open, setOpen] = useState<{ sheet: "message" | "more" | "was-there" | "lifeline"; person: CarePerson } | null>(null)
   /** Whose card was tapped last, to say what happened to someone who can't see it. */
   const [tapped, setTapped] = useState<string | null>(null)
   const unsureRef = useRef<HTMLDivElement>(null)
+  // Who walks with them already, and a way to give them someone. The list doesn't wait for it.
+  const disciples = useDisciples()
+  const links = useLinks(disciples)
+  const changeLifeline = useLifelines(disciples)
+  const everyone = disciples.data?.enabled ? disciples.data : null
   const today = manilaDay()
 
   const show = useCallback(
@@ -49,6 +61,26 @@ export function FollowUp() {
   function tap(person: CarePerson, action: FollowUpAction) {
     setTapped(person.memberId)
     record(person, action)
+  }
+
+  /** 'Hannah disciples them, and they're in Parang Lifeline.' */
+  function company({ memberId }: CarePerson): string | undefined {
+    if (!everyone) return
+    const discipler = disciplerOf(everyone, memberId)
+    const [lifeline] = lifelinesOf(everyone.lifelines, memberId)
+    const parts = [
+      discipler && (discipler.memberId === me ? "You disciple them" : `${discipler.firstName} ${discipler.lastName} disciples them`),
+      lifeline && `${discipler ? "they're" : "They're"} in ${lifeline.name}`,
+    ].filter(Boolean)
+    return parts.length > 0 ? `${parts.join(", and ")}.` : undefined
+  }
+
+  /** Taken back, they have nobody again, and this leader is still on it. */
+  const takenBack = (person: CarePerson) => () => tap({ ...person, latest: null }, "claimed")
+
+  async function disciple(person: CarePerson) {
+    setOpen(null)
+    if (await links.give(personIn(everyone!, me)!, personIn(everyone!, person.memberId)!, { onUndone: takenBack(person) })) tap(person, "disciples")
   }
 
   // The card they answered on has gone, so the keyboard would be left nowhere.
@@ -103,6 +135,7 @@ export function FollowUp() {
         key={person.memberId}
         person={person}
         today={today}
+        company={company(person)}
         remembers={data!.enabled}
         onMessage={() => setOpen({ sheet: "message", person })}
         onRecord={(action) => tap(person, action)}
@@ -135,6 +168,8 @@ export function FollowUp() {
   const chosen = open && (find(open.person.memberId) ?? open.person)
   const inSheet = (sheet: NonNullable<typeof open>["sheet"]) => (open?.sheet === sheet ? chosen : null)
   const messaging = inSheet("message")
+  const putting = inSheet("lifeline")
+  const known = chosen && everyone && personIn(everyone, chosen.memberId)
 
   return (
     // "Not now", tapped twice, must not also say "I'll do it" on the card under the sheet.
@@ -231,9 +266,26 @@ export function FollowUp() {
         today={today}
         remembers={enabled}
         onMessage={chosen?.kind === "unsure" ? () => setOpen({ sheet: "message", person: chosen }) : undefined}
+        onDisciple={known && !disciplerOf(everyone, known.memberId) ? () => void disciple(chosen) : undefined}
+        onLifeline={known && lifelinesOf(everyone.lifelines, known.memberId).length === 0 ? () => setOpen({ sheet: "lifeline", person: chosen }) : undefined}
         onRecord={(action) => chosen && tap(chosen, action)}
         onClose={() => setOpen(null)}
       />
+      {putting && known && (
+        <LifelineFor
+          data={everyone}
+          person={known}
+          onClose={() => setOpen(null)}
+          onStart={() => router.push("/admin/disciples?view=lifelines")}
+          onPick={async (lifeline) => {
+            setOpen(null)
+            const joining = { join: [{ memberId: known.memberId, role: "member" as const }] }
+            const said = `${callName(known)} is in ${lifeline.name} now`
+            if (await changeLifeline(lifeline, joining, said, takenBack(putting))) tap(putting, "lifeline")
+          }}
+        />
+      )}
+      {links.confirmDialog}
       <WasThereSheet
         person={inSheet("was-there")}
         events={recentEvents}

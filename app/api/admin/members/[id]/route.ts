@@ -3,6 +3,8 @@ import { requireFreshPin } from "@/lib/admin-auth"
 import { afterResponse } from "@/lib/after-response"
 import type { PersonDetail } from "@/lib/api-types"
 import { pushMemberToSheets, removeFromSheets } from "@/lib/attend-sheets"
+import { loadDiscipling } from "@/lib/discipling"
+import { disciplingOf } from "@/lib/discipling-rules"
 import { isSheetsConfigured } from "@/lib/google-sheets"
 import { ageGroup, came, onRecord, treatAsMinor, type MilestoneKey } from "@/lib/insights"
 import { logAction } from "@/lib/leader-log"
@@ -13,7 +15,8 @@ import { loadFollowUps } from "@/lib/people"
 import { removePhotos, signPhoto } from "@/lib/photos"
 import { UNSET_PIN } from "@/lib/pin"
 import { randomPin } from "@/lib/pin-server"
-import { loadRoster } from "@/lib/roster"
+import { fullName, loadRoster } from "@/lib/roster"
+import { loadLibrary } from "@/lib/studies/library"
 import { MEMBER_COLUMNS } from "@/lib/supabase"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import type { Member } from "@/lib/types"
@@ -73,7 +76,7 @@ export async function GET(_request: Request, { params }: Params) {
 
   const supabase = createRouteHandlerClient()
   try {
-    const [{ data: row, error }, roster, { data: attendance, error: attendanceError }, followUps, invited] =
+    const [{ data: row, error }, roster, { data: attendance, error: attendanceError }, followUps, invited, discipling, library] =
       await Promise.all([
         supabase.from("members").select(`${MEMBER_COLUMNS},pin`).eq("id", id).maybeSingle<Member & { pin: string }>(),
         loadRoster(supabase),
@@ -84,6 +87,8 @@ export async function GET(_request: Request, { params }: Params) {
           .order("checked_in_at", { ascending: false }),
         loadFollowUps(supabase),
         supabase.from("members").select("invited_by").eq("id", id).maybeSingle(),
+        loadDiscipling(supabase),
+        loadLibrary(supabase),
       ])
     if (error) throw new Error(error.message)
     if (attendanceError) throw new Error(attendanceError.message)
@@ -135,6 +140,12 @@ export async function GET(_request: Request, { params }: Params) {
         .filter((entry) => entry.member_id === id)
         .slice(0, 10)
         .map((entry) => ({ action: entry.action, by: entry.leader_name, at: entry.created_at })),
+      discipling: discipling.enabled
+        ? disciplingOf(id, { ...discipling, studies: library.studies }, (other) => {
+            const person = roster.personById.get(other)
+            return person ? fullName(person) : null
+          })
+        : null,
       sheet: isSheetsConfigured(),
     }
     return NextResponse.json(detail, NO_STORE)

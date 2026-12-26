@@ -4,12 +4,15 @@ import { useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
+  BookOpenText,
   CalendarDays,
+  CircleHelp,
   ClipboardList,
   DoorOpen,
   Dices,
   HandHeart,
   House,
+  HeartHandshake,
   KeyRound,
   LogOut,
   MonitorPlay,
@@ -22,7 +25,7 @@ import {
 import { ChangePinSheet } from "@/components/admin/change-pin-sheet"
 import { useConsole } from "@/components/admin/console"
 import { useSendLeftovers, WaitingLine } from "@/components/admin/door/waiting-line"
-import { useKeyboardUp } from "@/components/admin/use-keyboard-up"
+import { useKeyboardUp } from "@/lib/use-keyboard-up"
 import { useSteadyTaps } from "@/components/admin/use-steady-taps"
 import { Mark } from "@/components/brand/mark"
 import { Sheet } from "@/components/ui/sheet"
@@ -39,18 +42,21 @@ interface Destination {
   icon: LucideIcon
 }
 
-/** The four a leader needs on the day, always under the thumb. */
+/** Always under the thumb: two for the day itself, and two for every other day. */
 const MAIN: Destination[] = [
   { href: "/admin", label: "Home", icon: House },
   { href: "/admin/checkin", label: "Door", icon: DoorOpen },
   { href: "/admin/members", label: "People", icon: UsersRound },
-  { href: "/admin/events", label: "Events", icon: CalendarDays },
+  { href: "/admin/disciples", label: "Disciples", icon: HeartHandshake },
 ]
 const MORE: Destination[] = [
+  { href: "/admin/events", label: "Events", icon: CalendarDays },
+  { href: "/admin/studies", label: "Lessons", icon: BookOpenText },
   { href: "/admin/follow-up", label: "Follow-ups", icon: HandHeart },
   { href: "/admin/attendance", label: "Records", icon: ClipboardList },
   { href: "/admin/games", label: "Groups and draws", icon: Dices },
   { href: "/admin/live", label: "Big screen", icon: MonitorPlay },
+  { href: "/admin/guide", label: "Leaders' guide", icon: CircleHelp },
 ]
 const ADMIN_ONLY: Destination = { href: "/admin/tools", label: "Admin tools", icon: Wrench }
 

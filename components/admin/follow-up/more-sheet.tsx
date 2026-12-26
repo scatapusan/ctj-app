@@ -14,6 +14,7 @@ const ACTIONS: { action: FollowUpAction; label: string; hint?: string }[] = [
   { action: "moved", label: "Moved away", hint: "Off the list until they come again" },
 ]
 
+const big = "flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border-2 border-foreground bg-secondary px-4 py-2.5 text-left text-lg font-extrabold hover:bg-primary"
 const row = "flex min-h-14 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left font-extrabold hover:bg-muted"
 
 /** Everything else a leader might have to say about one person. All of it is a tap. */
@@ -22,6 +23,8 @@ export function MoreSheet({
   today,
   remembers,
   onMessage,
+  onDisciple,
+  onLifeline,
   onRecord,
   onClose,
 }: {
@@ -32,6 +35,9 @@ export function MoreSheet({
   remembers: boolean
   /** Only when the card itself doesn't offer it. */
   onMessage?: () => void
+  /** Someone to walk with, when they have nobody yet. It's what a hello is for. */
+  onDisciple?: () => void
+  onLifeline?: () => void
   onRecord: (action: FollowUpAction) => void
   onClose: () => void
 }) {
@@ -45,6 +51,21 @@ export function MoreSheet({
       description={latest ? whoHasIt(latest, today) : undefined}
       size="sm"
     >
+      {(onDisciple || onLifeline) && (
+        <div className="mb-3 space-y-2.5">
+          {onDisciple && (
+            <button type="button" className={big} onClick={onDisciple}>
+              I&apos;ll disciple them
+            </button>
+          )}
+          {onLifeline && (
+            <button type="button" className={big} onClick={onLifeline} aria-haspopup="dialog">
+              Add to a Lifeline
+              <Chevron />
+            </button>
+          )}
+        </div>
+      )}
       <ul className="-mx-3">
         {onMessage && (
           <li>

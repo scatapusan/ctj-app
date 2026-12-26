@@ -9,6 +9,8 @@ const DID: Record<FollowUpAction, (by: string) => string> = {
   not_now: (by) => `${by} noted that they'd rather not be messaged for now`,
   moved: (by) => `${by} noted that they moved`,
   wrong_number: (by) => `${by} found the number is wrong`,
+  disciples: (by) => `${by} became their discipler`,
+  lifeline: (by) => `${by} added them to a Lifeline`,
 }
 
 export const whatHappened = ({ action, by }: { action: FollowUpAction; by: string }) => DID[action](by)

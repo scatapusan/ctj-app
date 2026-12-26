@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { useConfirm } from "@/components/admin/confirm-dialog"
 import { PinDeclined, useConsole, useLeaderData } from "@/components/admin/console"
 import { EventForm } from "@/components/admin/events/event-form"
+import { EventStudy } from "@/components/admin/events/event-study"
 import { countPhrases, whyLocked } from "@/components/admin/events/planning"
 import { SeminarSheet } from "@/components/admin/events/seminar-sheet"
 import { ShareKit, shareInvite } from "@/components/admin/events/share-kit"
@@ -59,7 +60,7 @@ export function EventPage({ id, origin }: { id: string; origin: string }) {
     )
   }
 
-  const { today, hasDetails } = data
+  const { today, hasDetails, hasStudy } = data
   const past = event.phase === "past"
   const offShow = checkInWindow(event.day, today) === "over"
   const locked = whyLocked(event, isAdmin, today)
@@ -169,6 +170,7 @@ export function EventPage({ id, origin }: { id: string; origin: string }) {
               }}
             />
           )}
+          <EventStudy event={event} today={today} onChoose={hasStudy && !past && !locked ? () => form.open("study") : undefined} />
           {past ? (
             // Its messages say when it was, so a corrected date needs new ones.
             <HowItWent key={event.day} event={event} today={today} canCount={hasDetails} />
@@ -200,11 +202,12 @@ export function EventPage({ id, origin }: { id: string; origin: string }) {
         </div>
       </div>
 
-      {form.value === "1" && !locked && (
+      {form.value && !locked && (
         <EventForm
           key={event.id}
           list={data}
           event={event}
+          forStudy={form.value === "study"}
           onClose={form.close}
           onUnsure={reload}
           onSaved={() => {

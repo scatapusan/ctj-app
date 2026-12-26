@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { fetchAll } from "@/lib/fetch-all"
 import { buildTimeline, type InsightAttendance, type InsightEvent, type Timeline } from "@/lib/insights"
-import { manilaDay } from "@/lib/manila"
+import { addDays, manilaDay } from "@/lib/manila"
+import { isMissing } from "@/lib/migrated"
 import { MEMBER_SUMMARY_COLUMNS } from "@/lib/supabase"
 
 /** What a list of people needs. No address, no phone number, no email. */
@@ -27,6 +28,8 @@ export interface EventRow extends InsightEvent {
   headcount: number | null
   door_closed_at: string | null
   door_closed_by: string | null
+  study_id: string | null
+  passage: string | null
   created_at: string
 }
 
@@ -63,6 +66,8 @@ export function toEventRow(row: Record<string, unknown>): EventRow {
     headcount: typeof row.headcount === "number" ? row.headcount : null,
     door_closed_at: (row.door_closed_at as string | null) ?? null,
     door_closed_by: (row.door_closed_by as string | null) ?? null,
+    study_id: (row.study_id as string | null) ?? null,
+    passage: (row.passage as string | null) ?? null,
     created_at: String(row.created_at),
   }
 }
@@ -81,15 +86,39 @@ export async function loadEvents(supabase: SupabaseClient): Promise<EventRow[]> 
     )
 }
 
+/** About as long as from one fellowship to the next. */
+const LATELY_DAYS = 35
+
+/** Who has met with their discipler or Lifeline lately. Nobody, until that update has run. */
+async function loadMetLately(supabase: SupabaseClient, today: string): Promise<Set<string>> {
+  const since = addDays(today, -LATELY_DAYS)
+  const meetups = await fetchAll<{ id: string }>((from, to) =>
+    supabase.from("meetups").select("id").gte("met_on", since).order("id").range(from, to),
+  ).catch((error) => {
+    if (isMissing(error)) return []
+    throw error
+  })
+  // A few at a time: the ids go in the address, and an address can only be so long.
+  const lately = new Set<string>()
+  for (let i = 0; i < meetups.length; i += 100) {
+    const ids = meetups.slice(i, i + 100).map((one) => one.id)
+    const people = await fetchAll<{ member_id: string }>((from, to) =>
+      supabase.from("meetup_people").select("member_id").in("meetup_id", ids).order("meetup_id").order("member_id").range(from, to),
+    )
+    for (const one of people) lately.add(one.member_id)
+  }
+  return lately
+}
+
 /**
- * Everyone, every event and who came: the whole ministry in three queries. At
+ * Everyone, every event and who came: the whole ministry in a few queries. At
  * this size (hundreds of people, a few thousand check-ins a year) reading it
  * all is quicker than asking a dozen narrow questions, and every screen then
  * agrees on the numbers. Throws if any part fails: half a roster looks exactly
  * like people who stopped coming.
  */
 export async function loadRoster(supabase: SupabaseClient, today: string = manilaDay()): Promise<Roster> {
-  const [people, events, attendance] = await Promise.all([
+  const [people, events, attendance, metLately] = await Promise.all([
     fetchAll<PersonRow>((from, to) =>
       supabase.from("members").select(MEMBER_SUMMARY_COLUMNS).order("id").range(from, to).returns<PersonRow[]>(),
     ),
@@ -102,6 +131,7 @@ export async function loadRoster(supabase: SupabaseClient, today: string = manil
         .range(from, to)
         .returns<AttendanceRow[]>(),
     ),
+    loadMetLately(supabase, today),
   ])
   const joinedOn = new Map(people.map((person) => [person.id, manilaDay(person.created_at)]))
   return {
@@ -111,6 +141,6 @@ export async function loadRoster(supabase: SupabaseClient, today: string = manil
     events,
     eventById: new Map(events.map((event) => [event.id, event])),
     attendance,
-    timeline: buildTimeline(events, attendance, { today, joinedOn }),
+    timeline: buildTimeline(events, attendance, { today, joinedOn, metLately }),
   }
 }

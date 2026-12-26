@@ -48,6 +48,12 @@ export interface TreadOptions {
   tile?: number
   /** Pin the pivot to a corner, for layouts that put a plate over the other side. */
   pivotAt?: readonly [number, number]
+  /**
+   * Draw every piece, instead of filling with a pattern. For pictures made on the
+   * server: what draws them there fills a pattern slowly, and blurs it, which
+   * makes the file three times as big.
+   */
+  pieceByPiece?: boolean
 }
 
 export function treadColors(seed: string): { background: string; tread: string } {
@@ -55,7 +61,22 @@ export function treadColors(seed: string): { background: string; tread: string }
   return { background, tread }
 }
 
-export function treadSvg(seed: string, { width: w, height: h, pivot = 0.68, tile, pivotAt }: TreadOptions): string {
+/** The tile at every place where some of it shows. */
+function tiles(id: string, angle: number, [w, h]: [number, number], [tw, th]: [number, number]): string {
+  const turn = (angle * Math.PI) / 180
+  // Where the corners are on the turned grid.
+  const xs = [0, w * Math.cos(turn), h * Math.sin(turn), w * Math.cos(turn) + h * Math.sin(turn)]
+  const ys = [0, -w * Math.sin(turn), h * Math.cos(turn), h * Math.cos(turn) - w * Math.sin(turn)]
+  let all = ""
+  for (let i = Math.floor(Math.min(...xs) / tw); i * tw < Math.max(...xs); i++) {
+    for (let j = Math.floor(Math.min(...ys) / th); j * th < Math.max(...ys); j++) {
+      all += `<use href="#${id}" x="${(i * tw).toFixed(1)}" y="${(j * th).toFixed(1)}"/>`
+    }
+  }
+  return `<g transform="rotate(${angle})">${all}</g>`
+}
+
+export function treadSvg(seed: string, { width: w, height: h, pivot = 0.68, tile, pivotAt, pieceByPiece }: TreadOptions): string {
   const n = hash(seed)
   const { background: bg, tread: fg } = treadColors(seed)
   const field = FIELDS[(n >>> 8) % FIELDS.length]
@@ -98,10 +119,16 @@ export function treadSvg(seed: string, { width: w, height: h, pivot = 0.68, tile
     .map((k) => `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${((r * k) / 5).toFixed(1)}" fill="${k % 2 ? fg : bg}"/>`)
     .join("")
 
+  const [once, filled] = pieceByPiece
+    ? [`<g id="${id}">${shapes}</g>`, tiles(id, angle, [w, h], [tw, th])]
+    : [
+        `<pattern id="${id}" width="${tw}" height="${th}" patternUnits="userSpaceOnUse" patternTransform="rotate(${angle})">${shapes}</pattern>`,
+        `<rect width="${w}" height="${h}" fill="url(#${id})"/>`,
+      ]
+
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">` +
-    `<defs><pattern id="${id}" width="${tw}" height="${th}" patternUnits="userSpaceOnUse" patternTransform="rotate(${angle})">${shapes}</pattern></defs>` +
-    `<rect width="${w}" height="${h}" fill="${bg}"/><rect width="${w}" height="${h}" fill="url(#${id})"/>` +
+    `<defs>${once}</defs><rect width="${w}" height="${h}" fill="${bg}"/>${filled}` +
     `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r * 1.14).toFixed(1)}" fill="${bg}"/>${rings}</svg>`
   )
 }

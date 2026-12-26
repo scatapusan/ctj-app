@@ -16,6 +16,7 @@ const EVENT = {
   location: "Tanay",
   mode: "retreat",
   window: "upcoming",
+  study: null,
 } as const
 
 const person = (firstName: string, state: "none" | "registered") => ({

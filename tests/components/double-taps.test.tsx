@@ -24,7 +24,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 const call = vi.mocked(api)
 const sent = (url: string) => call.mock.calls.filter(([to]) => to === url)
 
-const event: PublicEvent = { id: "e1", name: "Christmas Fellowship", day: "2026-12-25", startTime: null, location: null, mode: "checkin", window: "open" }
+const event: PublicEvent = { id: "e1", name: "Christmas Fellowship", day: "2026-12-25", startTime: null, location: null, mode: "checkin", window: "open", study: null }
 const sofia: KnownPerson = { id: "sofia", firstName: "Sofia", lastInitial: "M.", state: "none", attendedAt: null, arrival: null }
 const pass: PassInfo = { memberId: "sofia", firstName: "Sofia", lastInitial: "M.", attendedAt: "2026-12-25T07:12:00Z", already: false, arrival: 7, group: "youth", firstTime: false }
 

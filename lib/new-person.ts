@@ -5,6 +5,7 @@ import { isTheirBirthday } from "@/lib/imported"
 import { came } from "@/lib/insights"
 import { isMissing } from "@/lib/migrated"
 import { numberKeys, shareNumber } from "@/lib/mobile"
+import { fullName } from "@/lib/roster"
 import { fold } from "@/lib/search"
 
 /**
@@ -186,6 +187,31 @@ export async function describeLookalikes(supabase: SupabaseClient, ids: string[]
     if (!current || day > current.day) seen.set(row.member_id as string, { name: event.name as string, day })
   }
   return seen
+}
+
+/** Who on file someone a leader is typing in could be, the likeliest first. `values` is what's been typed, under the database's names. */
+export async function maybeSame(supabase: SupabaseClient, values: Record<string, unknown>): Promise<MaybeSame[]> {
+  try {
+    const alike = await findLookalikes(supabase, {
+      firstName: values.first_name as string,
+      lastName: values.last_name as string,
+      nickname: values.nickname as string | null,
+      birthdate: values.birthdate as string | null,
+      contactNumber: values.contact_number as string | null,
+      guardianNumber: values.emergency_contact_number as string | null,
+    })
+    const lastSeen = await describeLookalikes(supabase, alike.map((person) => person.id))
+    return alike.slice(0, 4).map((person) => ({
+      memberId: person.id,
+      name: fullName(person),
+      nickname: person.nickname,
+      lastSeen: lastSeen.get(person.id) ?? null,
+    }))
+  } catch (error) {
+    // Not worth stopping the queue for: a duplicate can be tidied up later.
+    console.error("lookalike check failed:", error)
+    return []
+  }
 }
 
 /**

@@ -1,9 +1,10 @@
 "use client"
 
 import { useEffect, useId, useState } from "react"
-import { AskPin } from "@/components/public/me/ask-pin"
+import { PinAgain, wantsPin } from "@/components/public/me/pin-again"
 import type { Profile } from "@/components/public/me/profile"
 import type { FieldKey, Topic, TopicField } from "@/components/public/me/topics"
+import { useIsHere } from "@/components/public/retreat/use-is-here"
 import { BirthdayField } from "@/components/ui/birthday-field"
 import { Button } from "@/components/ui/button"
 import { Field, FormError } from "@/components/ui/field"
@@ -12,9 +13,10 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { PhotoField } from "@/components/ui/photo-field"
 import { Sheet } from "@/components/ui/sheet"
 import { Textarea } from "@/components/ui/textarea"
-import { api, ApiFailure, messageOf } from "@/lib/api-client"
+import { api, messageOf } from "@/lib/api-client"
 import { numberProblem } from "@/lib/mobile"
 import { isGuestEmail } from "@/lib/new-person"
+import { toast } from "@/lib/toast"
 import type { Member } from "@/lib/types"
 import { uploadPhoto } from "@/lib/upload-photo"
 
@@ -40,6 +42,7 @@ interface EditTopicProps {
 /** One topic of someone's details. Sends only what they changed, and stays open until it's saved. */
 export function EditTopic({ topic, member, pin, typedBefore, onTyping, onClose, onSaved, onPin }: EditTopicProps) {
   const formId = useId()
+  const here = useIsHere()
   const [typed, setTyped] = useState(typedBefore ?? {})
   const [photo, setPhoto] = useState<File | null>(null)
   const [removePhoto, setRemovePhoto] = useState(false)
@@ -121,7 +124,9 @@ export function EditTopic({ topic, member, pin, typedBefore, onTyping, onClose, 
       })
       onSaved(saved.member)
     } catch (failure) {
-      if (failure instanceof ApiFailure && (failure.status === 401 || failure.status === 409)) setPinChanged(true)
+      // They went back while it was saving, so there's no sheet left to say it in.
+      if (!here.current) toast.error("Your changes weren't saved", { description: messageOf(failure) })
+      else if (wantsPin(failure)) setPinChanged(true)
       else setError(`Not saved. ${messageOf(failure)}`)
     } finally {
       setBusy(false)
@@ -130,25 +135,15 @@ export function EditTopic({ topic, member, pin, typedBefore, onTyping, onClose, 
 
   if (pinChanged) {
     return (
-      <Sheet
-        open
+      <PinAgain
+        memberId={member.id}
         onClose={onClose}
-        dismissible={false}
-        title="Your PIN again, please"
-        description="Your PIN was changed. Type the new one, and we'll save what you typed."
-      >
-        <AskPin
-          memberId={member.id}
-          onOpen={(newPin, profile) => {
-            onPin(newPin, profile)
-            setPinChanged(false)
-            void save(newPin)
-          }}
-        />
-        <Button variant="ghost" className="mt-2 w-full" onClick={onClose}>
-          Don&apos;t save
-        </Button>
-      </Sheet>
+        onOpen={(newPin, profile) => {
+          onPin(newPin, profile)
+          setPinChanged(false)
+          void save(newPin)
+        }}
+      />
     )
   }
 
@@ -251,7 +246,7 @@ function TextField({
   }
   const text = { maxLength: field.maxLength, placeholder: field.placeholder, autoComplete: field.autoComplete ?? "off" }
   return (
-    <Field label={field.label} optional={!field.required} error={error}>
+    <Field label={field.label} optional={!field.required} error={error} hint={field.hint}>
       {field.kind === "gender" ? (
         <NativeSelect {...common}>
           <option value="">Pick one</option>

@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils"
 export function PersonCard({
   person,
   today,
+  company,
   remembers,
   onMessage,
   onRecord,
@@ -24,6 +25,8 @@ export function PersonCard({
 }: {
   person: CarePerson
   today: string
+  /** Who walks with them already: 'Hannah disciples them'. The one to ask first. */
+  company?: string
   /** The database can save taps. */
   remembers: boolean
   onMessage: () => void
@@ -58,6 +61,8 @@ export function PersonCard({
       )}
     >
       <PersonLine person={person} detail={whyThem(person, today)} />
+      {/* The line under it says so already. */}
+      {company && latest?.action !== "disciples" && <p className="mt-2 text-[15px]">{company}</p>}
       {latest && (
         <p className="mt-2.5 text-[15px] font-bold">
           {whoHasIt(latest, today)}

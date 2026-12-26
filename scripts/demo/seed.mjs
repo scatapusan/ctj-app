@@ -1,3 +1,9 @@
+import { readFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
+
+const LESSONS = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "content", "lessons.json")
+
 /**
  * Fictional data for the local demo. Every name here is made up and every email
  * is on example.com — nothing is copied from the real ministry database.
@@ -145,7 +151,7 @@ export async function seed(client, shim) {
     active: true,
     description: "Bring a friend and a P100 exchange gift.",
   })
-  await addEvent("New Year Fellowship", addDays(today, 31), { active: true })
+  const newYear = await addEvent("New Year Fellowship", addDays(today, 31), { active: true })
 
   // ---- Members --------------------------------------------------------------
   const lifelineLeaders = ["Andrea Villanueva", "Paolo Marasigan", "Bea Santiago"]
@@ -309,5 +315,119 @@ export async function seed(client, shim) {
     }
   }
 
+  await seedDiscipleship(client, { members, today, tonight, newYear })
+
   return { members: members.length + GUESTS.length, events: events.length, todayEventId: tonight.id }
+}
+
+/** Lessons in the library, disciplers, three Lifelines and eight weeks of meeting, once their migration has run. */
+async function seedDiscipleship(client, { members, today, tonight, newYear }) {
+  const { rows: migrated } = await client.query("select to_regclass('public.studies') is not null as ready")
+  if (!migrated[0].ready) return
+  const random = mulberry32(20261226)
+  const idOf = (first) => members.find((member) => member.first_name === first).id
+  const day = (weeksAgo, weekday) => {
+    // The latest such weekday that has already been.
+    const back = (today.getUTCDay() - weekday + 7) % 7 || 7
+    return ymd(addDays(today, -back - weeksAgo * 7))
+  }
+
+  const lessons = JSON.parse(readFileSync(LESSONS, "utf8"))
+  const studyId = new Map()
+  const added = lessons.filter(({ series, position }) => series === "First steps" || series === "I am" || (series === "Real life" && position <= 5))
+  for (const lesson of added) {
+    const { rows } = await client.query(
+      `insert into public.studies
+         (slug, title, passage, series, position, big_idea, opener, questions, live_it, prayer, memory_verse, leader_notes, starter, is_published, created_by)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $1, $13, $14) returning id`,
+      [
+        lesson.slug, lesson.title, lesson.passage, lesson.series, lesson.position, lesson.bigIdea, lesson.opener, lesson.questions,
+        lesson.liveIt, lesson.prayer, lesson.memoryVerse, lesson.leaderNotes,
+        // One that a leader is still reading through.
+        lesson.slug !== "at-home",
+        idOf("Andrea"),
+      ],
+    )
+    studyId.set(lesson.slug, rows[0].id)
+  }
+  await client.query("update public.studies set featured_at = now() where slug = 'the-vine'")
+  await client.query("update public.events set study_id = $2, passage = 'John 15:1-11' where id = $1", [tonight.id, studyId.get("the-vine")])
+  await client.query("update public.events set passage = 'Psalm 100' where id = $1", [newYear.id])
+
+  for (const [discipler, disciples, kind] of [
+    ["Paolo", ["Joshua", "Gabriel", "Ezekiel"], "disciple"],
+    ["Andrea", ["Hannah", "Sofia"], "disciple"],
+    ["Miguel", ["Carl"], "disciple"],
+    // Not a core leader, so she sees hers on her own page.
+    ["Hannah", ["Kyla", "Faith"], "disciple"],
+    ["Paolo", ["Timothy"], "prospect"],
+    ["Andrea", ["Bianca"], "prospect"],
+  ]) {
+    for (const disciple of disciples) {
+      await client.query("insert into public.disciples (discipler_id, disciple_id, kind, created_by) values ($1, $2, $3, $1)", [
+        idOf(discipler), idOf(disciple), kind,
+      ])
+    }
+  }
+  // Names people wrote and nobody has connected yet.
+  await client.query("update public.members set disciples = $2 where id = $1", [idOf("Miguel"), "Carl D.\nRaf Buenaventura\nKuya Nonoy"])
+  await client.query("update public.members set prospect_disciples = $2 where id = $1", [idOf("Bea"), "Aly, Den Aguinaldo"])
+
+  // The first is always tonight, whatever day the demo runs, and the others never are.
+  const weekday = (later) => (today.getUTCDay() + later) % 7
+  const groups = [
+    {
+      name: "Concepcion Lifeline",
+      weekday: weekday(0),
+      time: "19:00",
+      place: "Paolo's house, Concepcion Uno",
+      leader: "Paolo",
+      coLeader: "Joshua",
+      people: ["Gabriel", "Nathaniel", "Ezekiel", "Marco", "Elijah"],
+    },
+    {
+      name: "Parang Lifeline",
+      weekday: weekday(2),
+      time: "18:00",
+      place: "Parang covered court",
+      leader: "Bea",
+      coLeader: "Hannah",
+      people: ["Princess", "Kyla", "Faith", "Denise", "Alyssa"],
+    },
+    { name: "YA Lifeline", weekday: weekday(5), time: "17:30", place: "Online, on Messenger", leader: "Andrea", coLeader: "Miguel", people: ["Tricia", "Rafael", "Vince", "Janine"] },
+  ]
+  const meet = async ({ lifeline = null, leader, on, lesson, people }) => {
+    const { rows } = await client.query(
+      `insert into public.meetups (lifeline_id, led_by, met_on, study_id, passage, created_by) values ($1, $2, $3, $4, $5, $2) returning id`,
+      [lifeline, idOf(leader), on, lesson ? studyId.get(lesson.slug) : null, lesson?.passage ?? null],
+    )
+    for (const person of people) {
+      await client.query("insert into public.meetup_people (meetup_id, member_id) values ($1, $2)", [rows[0].id, idOf(person)])
+    }
+  }
+  const series = (name) => added.filter((lesson) => lesson.series === name)
+  for (const [g, group] of groups.entries()) {
+    const { rows } = await client.query(
+      "insert into public.lifelines (name, day, start_time, place) values ($1, $2, $3, $4) returning id",
+      [group.name, group.weekday, group.time, group.place],
+    )
+    const lifeline = rows[0].id
+    const everyone = [group.leader, group.coLeader, ...group.people]
+    for (const [i, person] of everyone.entries()) {
+      await client.query("insert into public.lifeline_people (lifeline_id, member_id, role) values ($1, $2, $3)", [
+        lifeline, idOf(person), i === 0 ? "leader" : i === 1 ? "co_leader" : "member",
+      ])
+    }
+    const reading = [...series("Real life").filter((lesson) => lesson.slug !== "at-home"), ...series("I am")]
+    for (let week = 7; week >= 0; week--) {
+      // One rained out, as they are.
+      if (week === 3 + g) continue
+      await meet({ lifeline, leader: group.leader, on: day(week, group.weekday), lesson: reading[7 - week], people: everyone.filter((_, i) => i === 0 || random() < 0.75) })
+    }
+  }
+  const first = series("First steps")
+  for (let i = 0; i < 4; i++) await meet({ leader: "Paolo", on: day(7 - i * 2, 3), lesson: first[i], people: ["Joshua"] })
+  for (let i = 0; i < 2; i++) await meet({ leader: "Paolo", on: day(4 - i * 2, 4), lesson: first[i], people: ["Gabriel"] })
+  for (let i = 0; i < 3; i++) await meet({ leader: "Hannah", on: day(5 - i * 2, 6), lesson: first[i], people: ["Kyla", "Faith"] })
+  await meet({ leader: "Andrea", on: day(1, 2), lesson: null, people: ["Hannah"] })
 }

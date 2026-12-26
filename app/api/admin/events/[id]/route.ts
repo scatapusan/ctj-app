@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { requireFreshPin, requireRole } from "@/lib/admin-auth"
-import { cleanEventInput, writeEvent } from "@/lib/event-input"
+import { cleanEventInput, isLessonGone, LESSON_GONE, writeEvent } from "@/lib/event-input"
 import { logAction } from "@/lib/leader-log"
 import { addDays, manilaDay } from "@/lib/manila"
 import { removePhotos } from "@/lib/photos"
@@ -21,7 +21,7 @@ export async function PATCH(request: Request, { params }: Params) {
   if (!isUuid(id)) return NextResponse.json({ error: "That event no longer exists." }, { status: 404 })
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
-  const { values, problem } = cleanEventInput(body, { creating: false })
+  const { values, problem } = await cleanEventInput(body, { creating: false })
   if (problem) return NextResponse.json({ error: problem }, { status: 400 })
   if (Object.keys(values).length === 0) return NextResponse.json({ error: "Nothing to change." }, { status: 400 })
 
@@ -50,8 +50,9 @@ export async function PATCH(request: Request, { params }: Params) {
     values,
   )
   if (error?.code === "NOT_MIGRATED") {
-    return NextResponse.json({ error: "Time and place need the database update first. Ask an admin." }, { status: 409 })
+    return NextResponse.json({ error: "That needs the database update first. Ask an admin." }, { status: 409 })
   }
+  if (isLessonGone(error)) return NextResponse.json({ error: LESSON_GONE }, { status: 409 })
   if (error) {
     console.error("event update error:", error.message)
     return NextResponse.json({ error: "Couldn't save that. Please try again." }, { status: 500 })

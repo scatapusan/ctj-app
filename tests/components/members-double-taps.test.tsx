@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 
 const { api } = vi.hoisted(() => ({ api: vi.fn() }))
 vi.mock("@/lib/api-client", async (original) => ({ ...(await original<object>()), api }))
+vi.mock("@/lib/people-cookie", () => ({ rememberedIds: async () => [] }))
 vi.mock("@/lib/public-events", () => ({
   getPublicEvents: async () => [
     { id: "retreat-1", name: "Summer Camp", day: "2099-04-10", startTime: null, location: null, mode: "retreat", window: "upcoming" },
@@ -37,7 +38,7 @@ afterEach(cleanup)
 
 describe("tapping twice to be sure", () => {
   it("doesn't press what has just come up on My page", async () => {
-    render(MePage())
+    render(await MePage())
     lookUpHannah("Find me")
     await screen.findByLabelText("Your PIN")
     tap(button("Open"), 405)

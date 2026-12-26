@@ -15,7 +15,7 @@ import { ApiFailure } from "@/lib/api-client"
 import type { KnownPerson } from "@/lib/api-types"
 import { toast } from "@/lib/toast"
 
-const EVENT = { id: "e1", name: "New Year Fellowship", day: "2027-01-24", startTime: "15:00:00", location: null, mode: "checkin", window: "upcoming" } as const
+const EVENT = { id: "e1", name: "New Year Fellowship", day: "2027-01-24", startTime: "15:00:00", location: null, mode: "checkin", window: "upcoming", study: null } as const
 const bea: KnownPerson = { id: "bea", firstName: "Bea", lastInitial: "S.", state: "none", attendedAt: null, arrival: null }
 
 const show = (remembered: KnownPerson[], leaderPhone = false) =>

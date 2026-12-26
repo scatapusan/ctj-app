@@ -19,6 +19,8 @@ export interface EventsResponse {
   events: ConsoleEvent[]
   /** Time and place can be saved (the follow-ups migration has run). */
   hasDetails: boolean
+  /** What we're studying can be saved (the discipleship and Bible study migration has run). */
+  hasStudy: boolean
 }
 
 /** Today's event, else the last one that happened, else the next one coming. */

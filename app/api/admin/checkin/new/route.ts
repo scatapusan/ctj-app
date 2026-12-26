@@ -2,12 +2,10 @@ import { NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { requireRole } from "@/lib/admin-auth"
 import { afterResponse } from "@/lib/after-response"
-import type { MaybeSame } from "@/lib/api-types"
 import { arrive } from "@/lib/arrive"
 import { pushAttendanceToSheets, pushMemberToSheets } from "@/lib/attend-sheets"
 import { arrivalStamp, manilaDay } from "@/lib/manila"
-import { describeLookalikes, findLookalikes, guestEmail, saveInvitedBy } from "@/lib/new-person"
-import { fullName } from "@/lib/roster"
+import { guestEmail, maybeSame, saveInvitedBy } from "@/lib/new-person"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import type { Member } from "@/lib/types"
 import { cleanMemberInput, isUuid } from "@/lib/validate"
@@ -132,29 +130,4 @@ async function findByEmail(supabase: SupabaseClient, email: string): Promise<str
   const { data, error } = await supabase.from("members").select("id").eq("email", email).maybeSingle()
   if (error) throw new Error(error.message)
   return data?.id
-}
-
-/** Who on file this could be, the likeliest first. */
-async function maybeSame(supabase: SupabaseClient, values: Values): Promise<MaybeSame[]> {
-  try {
-    const alike = await findLookalikes(supabase, {
-      firstName: values.first_name as string,
-      lastName: values.last_name as string,
-      nickname: values.nickname as string | null,
-      birthdate: values.birthdate as string | null,
-      contactNumber: values.contact_number as string | null,
-      guardianNumber: values.emergency_contact_number as string | null,
-    })
-    const lastSeen = await describeLookalikes(supabase, alike.map((person) => person.id))
-    return alike.slice(0, 4).map((person) => ({
-      memberId: person.id,
-      name: fullName(person),
-      nickname: person.nickname,
-      lastSeen: lastSeen.get(person.id) ?? null,
-    }))
-  } catch (error) {
-    // Not worth stopping the queue for: a duplicate can be tidied up later.
-    console.error("lookalike check failed:", error)
-    return []
-  }
 }

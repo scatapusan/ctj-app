@@ -37,6 +37,8 @@ const event = (patch: Partial<ConsoleEvent> = {}): ConsoleEvent => ({
   doorClosedAt: null,
   doorClosedBy: null,
   complete: false,
+  studyId: null,
+  passage: null,
   ...patch,
 })
 
@@ -210,6 +212,68 @@ describe("same as last time", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't create the event")
     expect(screen.getByLabelText("Name")).toHaveValue("Gala")
     expect(router.replace).not.toHaveBeenCalled()
+  })
+})
+
+describe("a form that Back took away", () => {
+  const name = () => screen.findByLabelText("Name")
+  /** An iPhone's swipe closes it without asking. */
+  const swipeBack = () => cleanup()
+
+  beforeEach(() => {
+    query = "new=1"
+    window.sessionStorage.clear()
+  })
+
+  it("still has what was typed, until they start over", async () => {
+    serve([event()])
+    show(<EventsList />)
+    await userEvent.clear(await name())
+    await userEvent.type(await name(), "Game night")
+    swipeBack()
+
+    show(<EventsList />)
+    expect(await name()).toHaveValue("Game night")
+    await userEvent.click(screen.getByRole("button", { name: "Start over" }))
+    expect(await name()).toHaveValue("December Fellowship 2026")
+    swipeBack()
+
+    show(<EventsList />)
+    expect(await name()).toHaveValue("December Fellowship 2026")
+    expect(screen.queryByRole("button", { name: "Start over" })).not.toBeInTheDocument()
+  })
+
+  it("starts fresh when they left it on purpose", async () => {
+    serve([])
+    show(<EventsList />)
+    await userEvent.type(await name(), "Game night")
+    await userEvent.click(screen.getByRole("button", { name: "Close" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Leave" }))
+    cleanup()
+    show(<EventsList />)
+    expect(await name()).toHaveValue("")
+  })
+
+  it("makes one event when the reply got lost before the swipe", async () => {
+    serve([], { "POST /api/admin/events": { status: 500, json: { error: "Couldn't create the event. Please try again." } } })
+    show(<EventsList />)
+    await userEvent.type(await name(), "Game night")
+    await userEvent.click(screen.getByRole("button", { name: "Create event" }))
+    await screen.findByRole("alert")
+    const id = writes()[0].body!.id as string
+    swipeBack()
+
+    show(<EventsList />)
+    await userEvent.click(await screen.findByRole("button", { name: "Create event" }))
+    await waitFor(() => expect(writes()).toHaveLength(2))
+    expect(writes()[1].body!.id).toBe(id)
+    swipeBack()
+
+    // It had been saved after all: there's nothing left to carry on with.
+    serve([event({ id, name: "Game night" })])
+    show(<EventsList />)
+    await name()
+    expect(screen.queryByRole("button", { name: "Start over" })).not.toBeInTheDocument()
   })
 })
 

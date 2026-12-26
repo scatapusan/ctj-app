@@ -28,9 +28,13 @@ const nextConfig = {
   poweredByHeader: false,
   // Nothing here uses next/image. Off, so its endpoint isn't there to attack.
   images: { unoptimized: true },
-  // The share picture reads its fonts from disk. Without this they'd be left
-  // out of what gets deployed.
-  outputFileTracingIncludes: { "/og": ["./app/fonts/*.ttf"] },
+  // What's read from disk while the app runs: the fonts for the pictures people
+  // share, and the leaders' guide. Without this they'd be left out of what gets deployed.
+  outputFileTracingIncludes: {
+    "/og": ["./app/fonts/*.ttf"],
+    "/verse": ["./app/fonts/*.ttf"],
+    "/admin/guide": ["./docs/leaders-guide.md"],
+  },
   async headers() {
     return [
       {

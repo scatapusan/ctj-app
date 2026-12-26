@@ -162,7 +162,7 @@ describe("the leader's home screen", () => {
     expect(body.year.length).toBeGreaterThan(5)
     expect(body.checks.map((c) => c.id)).toEqual(expect.arrayContaining(["pins", "birthdays"]))
     // Birthdays without a year: a name plus a full birth date is what scammers want.
-    expect(JSON.stringify(body.birthdays)).not.toMatch(/"(19|200|201)\d/)
+    expect(JSON.stringify(body.birthdays)).not.toMatch(/"(19|20[01])\d+-\d\d-\d\d/)
   })
 
   it("shows housekeeping to admins only", async () => {

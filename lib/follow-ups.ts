@@ -8,7 +8,7 @@ interface Followed {
   latest: { action: FollowUpAction } | null
 }
 
-const REACHED = new Set<FollowUpAction>(["messaged", "replied", "coming"])
+const REACHED = new Set<FollowUpAction>(["messaged", "replied", "coming", "disciples", "lifeline"])
 const SETTLED = new Set<FollowUpAction>(["not_now", "moved"])
 
 /** Someone has got through to them. */

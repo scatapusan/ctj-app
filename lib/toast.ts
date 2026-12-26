@@ -38,4 +38,8 @@ export const toast = {
   info(message: string, opts?: ToastOptions) {
     sonnerToast(message, build(opts))
   },
+  /** Take down whatever is up. */
+  dismiss() {
+    sonnerToast.dismiss()
+  },
 }

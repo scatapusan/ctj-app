@@ -7,6 +7,7 @@ import { Answer } from "@/components/public/check-in/answer"
 import { Forget, ForgetHere } from "@/components/public/check-in/forget"
 import { TimeToRead } from "@/components/public/check-in/time-to-read"
 import { Step } from "@/components/public/step"
+import { EventReading } from "@/components/public/study/event-reading"
 import { Button } from "@/components/ui/button"
 import { api, messageOf } from "@/lib/api-client"
 import type { FindBy, PassInfo } from "@/lib/api-types"
@@ -35,6 +36,10 @@ function intro(passes: PassInfo[], known: { findBy: FindBy } | undefined): strin
   if (pass.firstTime) return "Your first time here. Welcome to CTJ!"
   return null
 }
+
+/** What we're reading takes its room from the pass, so on a small phone the buttons stay where they were. */
+const SHORTER_PASS =
+  "[@media(max-height:800px)]:[&_article>div:first-child]:h-9 [@media(max-height:800px)]:[&_article>div:nth-child(2)]:py-2.5 [@media(max-height:800px)]:[&_dl>div]:py-2 [@media(max-height:800px)]:[&_article>div:last-child]:min-h-[4.75rem]"
 
 /** You're in: the pass, and what someone might want next, in that order. */
 export function Arrived({
@@ -82,6 +87,7 @@ export function Arrived({
             className={cn(
               // Kept short enough that the buttons below show on a small phone.
               "[@media(max-height:800px)]:[&_article>div:first-child]:h-16",
+              event.study && SHORTER_PASS,
               // One stamp lands per check-in; the rest are already stamped.
               (i > 0 || pass.already) && "[&_.stamp-in]:animate-none [&_.thud]:animate-none",
             )}
@@ -102,7 +108,8 @@ export function Arrived({
       </ul>
 
       <TimeToRead>
-        <div className="mt-5 grid gap-2.5">
+        {event.study && <EventReading study={event.study} when="Today we're in" className="mt-4" />}
+        <div className={cn("grid gap-2.5", event.study ? "mt-3" : "mt-5")}>
           {ownPhone && remembered.length === 0 && <RememberMe memberIds={passes.map((pass) => pass.memberId)} />}
           {onNotMe && (
             <Button size="lg" variant="outline" onClick={onNotMe}>

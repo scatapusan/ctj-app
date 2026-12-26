@@ -167,9 +167,20 @@ const ASK_AGAIN_MS = 1_000
  * written before their tap, and showing it would take the tap back off the
  * screen. It asks again a moment later.
  */
-export function useLeaderData<T>(url: string | null, { refreshMs }: { refreshMs?: number } = {}): Loaded<T> {
+export function useLeaderData<T>(
+  url: string | null,
+  {
+    refreshMs,
+    start = null,
+  }: {
+    refreshMs?: number
+    /** What this address gave last time, to show at once while a fresh one is on its way. */
+    start?: T | null
+  } = {},
+): Loaded<T> {
   const { call, saves } = useConsole()
-  const [data, setData] = useState<T | null>(null)
+  const [first] = useState({ url, data: start })
+  const [data, setData] = useState<T | null>(first.data)
   const shown = useRef(false)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
   const [loading, setLoading] = useState(url !== null)
@@ -201,16 +212,17 @@ export function useLeaderData<T>(url: string | null, { refreshMs }: { refreshMs?
   )
 
   useEffect(() => {
+    const known = url === first.url ? first.data : null
     current.current = url
-    shown.current = false
-    setData(null)
+    shown.current = known !== null
+    setData(known)
     setFailure(null)
     setLoading(url !== null)
     void load(false)
     return () => {
       current.current = null
     }
-  }, [url, load])
+  }, [url, load, first])
 
   useEffect(() => {
     if (!refreshMs || !url) return

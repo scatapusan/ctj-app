@@ -1,9 +1,10 @@
 "use client"
 
-import { useId, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import { useConfirm } from "@/components/admin/confirm-dialog"
 import { useConsole } from "@/components/admin/console"
 import { dayWithWeekday, lastFellowship, nameForDay, suggestDay } from "@/components/admin/events/planning"
+import { notSaidYet, StudyFields, type Studying } from "@/components/admin/events/study-fields"
 import { Button } from "@/components/ui/button"
 import { ChoiceGroup } from "@/components/ui/choice"
 import { Field, FormError } from "@/components/ui/field"
@@ -17,7 +18,7 @@ import type { ConsoleEvent } from "@/lib/api-types"
 import { isDay, relativeDay, startTimeLabel } from "@/lib/manila"
 import { newId } from "@/lib/new-id"
 
-interface Draft {
+interface Draft extends Studying {
   name: string
   day: string
   time: string
@@ -27,20 +28,31 @@ interface Draft {
   visible: boolean
 }
 
-/** What the server calls each of them. */
-const SENT_AS: Record<keyof Draft, string> = {
-  name: "name",
-  day: "event_date",
-  time: "start_time",
-  place: "location",
-  note: "description",
-  mode: "registration_mode",
-  visible: "is_active",
-}
-const FIELDS = Object.keys(SENT_AS) as (keyof Draft)[]
-const toSend = (draft: Draft, fields: (keyof Draft)[]) => Object.fromEntries(fields.map((field) => [SENT_AS[field], draft[field]]))
+/** Under the names the server uses. */
+const toSend = (draft: Draft): Record<string, unknown> => ({
+  name: draft.name,
+  event_date: draft.day,
+  start_time: draft.time,
+  location: draft.place,
+  description: draft.note,
+  registration_mode: draft.mode,
+  is_active: draft.visible,
+  study_id: draft.lessonId || null,
+  passage: draft.passage.trim() || null,
+})
 
-const blank = (today: string): Draft => ({ name: "", day: today, time: "", place: "", note: "", mode: "checkin", visible: true })
+const blank = (today: string): Draft => ({
+  name: "",
+  day: today,
+  time: "",
+  place: "",
+  note: "",
+  mode: "checkin",
+  visible: true,
+  what: "nothing",
+  lessonId: "",
+  passage: "",
+})
 
 const fromEvent = (event: ConsoleEvent): Draft => ({
   name: event.name,
@@ -50,21 +62,60 @@ const fromEvent = (event: ConsoleEvent): Draft => ({
   note: event.description ?? "",
   mode: event.mode,
   visible: event.visible,
+  what: event.studyId ? "lesson" : event.passage ? "passage" : "nothing",
+  lessonId: event.studyId ?? "",
+  passage: event.passage ?? "",
 })
+
+/**
+ * What was typed, kept in this tab until it's saved or left on purpose. On an
+ * iPhone, a swipe back takes the form away without asking anyone.
+ */
+interface Kept {
+  id: string
+  start: Draft
+  draft: Draft
+  copying: boolean
+}
+const keptAs = (which: string) => `ctj-event-form-${which}`
+
+function readKept(which: string): Kept | null {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(keptAs(which)) ?? "null") as Kept | null
+  } catch {
+    return null
+  }
+}
+
+function keep(which: string, kept: Kept | null) {
+  try {
+    if (kept) window.sessionStorage.setItem(keptAs(which), JSON.stringify(kept))
+    else window.sessionStorage.removeItem(keptAs(which))
+  } catch {
+    // Private mode, or storage is full. The form still works.
+  }
+}
+
+const differences = (now: Draft, before: Draft) => {
+  const saved = toSend(before)
+  return Object.fromEntries(Object.entries(toSend(now)).filter(([name, value]) => value !== saved[name]))
+}
 
 interface EventFormProps {
   list: EventsResponse
   /** The event being changed. Leave out to make a new one. */
   event?: ConsoleEvent
+  /** They came to say what we're studying. */
+  forStudy?: boolean
   onClose: () => void
   onSaved: (id: string) => void
   /** The reply never came, so it may or may not have been saved. */
   onUnsure: () => void
 }
 
-/** Make or change an event. Render it only while it's open: it starts fresh each time. */
-export function EventForm({ list, event, onClose, onSaved, onUnsure }: EventFormProps) {
-  const { today, events, hasDetails } = list
+/** Make or change an event. Render it only while it's open. */
+export function EventForm({ list, event, forStudy = false, onClose, onSaved, onUnsure }: EventFormProps) {
+  const { today, events, hasDetails, hasStudy } = list
   const { call, isAdmin } = useConsole()
   const { confirm, confirmDialog } = useConfirm()
   const formId = useId()
@@ -76,25 +127,39 @@ export function EventForm({ list, event, onClose, onSaved, onUnsure }: EventForm
     return { ...blank(today), name: nameForDay(last.name, day), day, time: last.startTime?.slice(0, 5) ?? "", place: last.location ?? "" }
   }
 
+  const which = event?.id ?? "new"
+  const [found] = useState(() => {
+    const kept = readKept(which)
+    // It may have been saved after all, with only the reply lost.
+    const saved = kept && (event ? Object.keys(differences(kept.draft, fromEvent(event))).length === 0 : events.some(({ id }) => id === kept.id))
+    return saved ? null : kept
+  })
+  const [carriedOn, setCarriedOn] = useState(found !== null)
   // Made with the form, so a second try after a lost reply can't make a second event.
-  const [freshId] = useState(newId)
-  const id = event?.id ?? freshId
-  const [start, setStart] = useState<Draft>(event ? fromEvent(event) : sameAgain)
-  const [draft, setDraft] = useState(start)
-  const [copying, setCopying] = useState(last !== null)
+  const [id] = useState(() => event?.id ?? found?.id ?? newId())
+  const [start, setStart] = useState<Draft>(() => found?.start ?? (event ? fromEvent(event) : sameAgain()))
+  const [draft, setDraft] = useState(() => found?.draft ?? start)
+  const [copying, setCopying] = useState(found ? found.copying : last !== null)
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const change = (patch: Partial<Draft>) => setDraft((now) => ({ ...now, ...patch }))
-  const changed = FIELDS.filter((field) => draft[field] !== start[field])
+  const changes = differences(draft, start)
+  const changed = Object.keys(changes).length > 0
+
+  useEffect(() => keep(which, changed ? { id, start, draft, copying } : null), [which, changed, id, start, draft, copying])
 
   function startFrom(copy: boolean) {
-    const next = copy ? sameAgain() : blank(today)
+    startOver(copy ? sameAgain() : blank(today))
     setCopying(copy)
+  }
+
+  function startOver(next: Draft) {
     setStart(next)
     setDraft(next)
     setTried(false)
+    setCarriedOn(false)
   }
 
   const dayOk = isDay(draft.day)
@@ -104,7 +169,7 @@ export function EventForm({ list, event, onClose, onSaved, onUnsure }: EventForm
 
   async function close() {
     if (busy) return
-    if (changed.length > 0) {
+    if (changed) {
       const leave = await confirm({
         title: event ? "Leave without saving?" : "Leave without creating it?",
         body: "What you typed here will be gone.",
@@ -113,7 +178,13 @@ export function EventForm({ list, event, onClose, onSaved, onUnsure }: EventForm
       })
       if (!leave) return
     }
+    keep(which, null)
     onClose()
+  }
+
+  function done(savedAs: string) {
+    keep(which, null)
+    onSaved(savedAs)
   }
 
   async function save(submitted: React.FormEvent) {
@@ -121,21 +192,19 @@ export function EventForm({ list, event, onClose, onSaved, onUnsure }: EventForm
     if (busy) return
     setTried(true)
     setError(null)
-    if (!draft.name.trim() || !dayOk) {
-      document.getElementById(draft.name.trim() ? `${formId}-day` : `${formId}-name`)?.focus()
-      return
-    }
-    if (event && changed.length === 0) return onClose()
+    const missing = !draft.name.trim() ? "name" : !dayOk ? "day" : notSaidYet(draft) ? "study" : null
+    if (missing) return document.getElementById(`${formId}-${missing}`)?.focus()
+    if (event && !changed) return onClose()
     setBusy(true)
     try {
       // Only what this leader changed. Someone may have moved or cancelled the
       // event since the form opened, and the rest of it would undo that.
       if (event) {
-        await call(`/api/admin/events/${id}`, { method: "PATCH", body: toSend(draft, changed) })
-        onSaved(id)
+        await call(`/api/admin/events/${id}`, { method: "PATCH", body: changes })
+        done(id)
       } else {
-        const made = await call<{ event: ConsoleEvent }>("/api/admin/events", { method: "POST", body: { id, ...toSend(draft, FIELDS) } })
-        onSaved(made.event.id)
+        const made = await call<{ event: ConsoleEvent }>("/api/admin/events", { method: "POST", body: { id, ...toSend(draft) } })
+        done(made.event.id)
       }
     } catch (failure) {
       setError(messageOf(failure))
@@ -157,16 +226,24 @@ export function EventForm({ list, event, onClose, onSaved, onUnsure }: EventForm
               {event ? "Save changes" : "Create event"}
             </Button>
             <p className="text-center text-sm text-muted-foreground">
-              {!draft.visible
-                ? "Only leaders will see this event."
-                : hasDetails
-                  ? "Everyone can see the name, date, time and place."
-                  : "Everyone can see the name and date."}
+              {draft.visible ? "Everyone can see this, except the note for leaders." : "Only leaders will see this event."}
             </p>
           </div>
         }
       >
         <form id={formId} onSubmit={save} noValidate className="space-y-5 pt-1">
+          {carriedOn && (
+            <p className="flex items-center justify-between gap-3 rounded-lg bg-secondary px-3.5 py-1.5 text-[15px]">
+              <span>Here&apos;s what you were typing.</span>
+              <button
+                type="button"
+                onClick={() => startOver(event ? fromEvent(event) : copying ? sameAgain() : blank(today))}
+                className="link min-h-11 shrink-0"
+              >
+                Start over
+              </button>
+            </p>
+          )}
           {last && (
             <ChoiceGroup
               legend="Start from"
@@ -254,6 +331,8 @@ export function EventForm({ list, event, onClose, onSaved, onUnsure }: EventForm
               </Field>
             </>
           )}
+
+          {hasStudy && <StudyFields id={`${formId}-study`} value={draft} tried={tried} startHere={forStudy} onChange={change} />}
 
           {isAdmin && (
             <ChoiceGroup

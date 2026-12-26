@@ -36,7 +36,7 @@ interface MemberRow {
   birthdate: string | null
 }
 
-const lastInitial = (member: Pick<MemberRow, "last_name">) => {
+export const lastInitial = (member: Pick<MemberRow, "last_name">) => {
   const letter = member.last_name.trim()[0]
   return letter ? `${letter.toUpperCase()}.` : ""
 }

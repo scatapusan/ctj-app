@@ -1,0 +1,156 @@
+import { BOOKS, type Book } from "@/lib/bible/books"
+import type { Ref } from "@/lib/bible/refs"
+import { readChapter } from "@/lib/bible/text"
+
+/**
+ * Finding a verse by its words. Server only: it keeps the whole Bible in memory,
+ * and going through all of it takes about a hundredth of a second.
+ */
+
+export interface Found {
+  ref: Ref
+  /** The verse, cut up so that the words they typed can be marked. */
+  pieces: { text: string; marked: boolean }[]
+}
+
+export interface Results {
+  /** Verses with all of the words: the first fifty. A whole phrase comes first, and then it's the Bible's own order. */
+  verses: Found[]
+  /** How many there are altogether, in each half of the Bible. */
+  total: { old: number; new: number }
+  /** When there are hardly any, the ones that come closest. */
+  close: Found[]
+}
+
+interface Line {
+  book: Book
+  chapter: number
+  n: number
+  text: string
+  /** ' for god so loved the world ' */
+  words: string
+  /** ' for god so lov the world ', to find what's nearly the same. */
+  stems: string
+}
+
+interface Bible {
+  lines: Line[]
+  /** Where each stem is, as places in `lines`. */
+  places: Map<string, number[]>
+}
+
+const MOST = 50
+/** With fewer than this, and none that says it word for word, they may remember it from another Bible. */
+const HARDLY_ANY = 4
+const MOST_CLOSE = 6
+/** How much of it a verse needs. Less than this, and 'love my wifi' finds something for everyone. */
+const ENOUGH = 0.3
+
+/** Many people know a verse the way the King James has it. */
+const TODAY: Record<string, string> = {
+  thy: "your", thine: "your", thou: "you", thee: "you", ye: "you", unto: "to", hath: "has", doth: "does", shalt: "shall",
+  honour: "honor", neighbour: "neighbor", saviour: "savior", cant: "cannot", wont: "will not",
+}
+
+/** Capitals and quote marks don't matter, nor the comma in 5,000. "God’s" is 'gods', which is also how people type it. */
+const plain = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/['’‘]/g, "")
+    .replace(/(\d),(?=\d)/g, "$1")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\b(do|does|did|is|are|was|were|has|have|had|should|could|would)nt\b/g, "$1 not")
+    .replace(/[a-z]+/g, (word) => TODAY[word] ?? word)
+
+/** 'loves', 'loved', 'loving' and 'loveth' are all 'lov'. */
+const stem = (word: string) => word.replace(/^(.{3,}?)(ies|ied|ing|eth|est|ed|es|[sey])$/, "$1")
+
+let bible: Promise<Bible> | null = null
+
+async function readAll(): Promise<Bible> {
+  const books = await Promise.all(
+    BOOKS.map(async (book) => {
+      const chapters = await Promise.all(Array.from({ length: book.chapters }, (_, i) => readChapter(book, i + 1)))
+      return chapters.flatMap((chapter) =>
+        chapter!.verses.map(({ n, text }) => {
+          const words = plain(text)
+          return { book, chapter: chapter!.number, n, text, words: ` ${words} `, stems: ` ${words.split(" ").map(stem).join(" ")} ` }
+        }),
+      )
+    }),
+  )
+  const lines = books.flat()
+  const places = new Map<string, number[]>()
+  lines.forEach(({ stems }, i) => {
+    for (const one of new Set(stems.trim().split(" "))) {
+      const at = places.get(one)
+      if (at) at.push(i)
+      else places.set(one, [i])
+    }
+  })
+  return { lines, places }
+}
+
+/** 'love' also finds loved and loves. But 'sin' would find since and sing, so a short word has to be the whole word. */
+const needle = (word: string) => (word.length > 3 ? ` ${word}` : ` ${word} `)
+
+function toFound({ book, chapter, n, text }: Line, isTyped: (word: string) => boolean): Found {
+  const words = text.split(/([A-Za-z0-9’]+(?:,\d+)*)/).filter(Boolean)
+  const marks = words.map((word) => plain(word).split(" ").some(isTyped))
+  const pieces: Found["pieces"] = []
+  words.forEach((word, i) => {
+    // The space between two of their words is part of what they typed.
+    const marked = marks[i] || (word === " " && marks[i - 1] && marks[i + 1])
+    const last = pieces.at(-1)
+    if (last?.marked === marked) last.text += word
+    else pieces.push({ text: word, marked })
+  })
+  return { ref: { book: book.code, chapter, verse: n, toChapter: chapter, toVerse: n }, pieces }
+}
+
+/**
+ * The verses that have the most of it: its words, and its words side by side.
+ * 'greater is' says far more about which verse they mean than 'is' does, so
+ * whatever is rare in the Bible counts for more.
+ */
+function closest({ lines, places }: Bible, query: string, found: Line[]): Found[] {
+  const stems = plain(query).split(" ").map(stem)
+  const scores = new Map<number, number>()
+  let most = 0
+  const count = (having: number[]) => {
+    const weight = Math.log(lines.length / (having.length || 1))
+    for (const i of having) scores.set(i, (scores.get(i) ?? 0) + weight)
+    most += weight
+  }
+  const at = (one: string) => places.get(one) ?? []
+  for (const one of new Set(stems)) count(at(one))
+  for (const pair of new Set(stems.slice(1).map((one, i) => `${stems[i]} ${one}`))) {
+    const [first, second] = pair.split(" ").map(at)
+    count((first.length < second.length ? first : second).filter((i) => lines[i].stems.includes(` ${pair} `)))
+  }
+  return [...scores]
+    .filter(([i, score]) => score > most * ENOUGH && !found.includes(lines[i]))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, MOST_CLOSE)
+    .map(([i]) => toFound(lines[i], (word) => stems.includes(stem(word))))
+}
+
+/** `part` is for looking in half of the Bible only. */
+export async function searchBible(query: string, part?: Book["part"]): Promise<Results> {
+  const words = [...new Set(plain(query).split(" "))].filter(Boolean)
+  if (words.length === 0) return { verses: [], total: { old: 0, new: 0 }, close: [] }
+  bible ??= readAll()
+  const { lines, places } = await bible
+  const found = lines.filter((line) => words.every((word) => line.words.includes(needle(word))))
+  const wanted = part ? found.filter((line) => line.book.part === part) : found
+  const phrase = needle(plain(query))
+  const wordForWord = wanted.filter((line) => line.words.includes(phrase))
+  const rest = wanted.filter((line) => !line.words.includes(phrase))
+  const isTyped = (word: string) => words.some((one) => ` ${word} `.startsWith(needle(one)))
+  return {
+    verses: [...wordForWord, ...rest].slice(0, MOST).map((line) => toFound(line, isTyped)),
+    total: { old: found.filter((line) => line.book.part === "old").length, new: found.filter((line) => line.book.part === "new").length },
+    close: wordForWord.length === 0 && found.length < HARDLY_ANY ? closest({ lines, places }, query, found) : [],
+  }
+}

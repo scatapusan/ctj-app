@@ -1,13 +1,15 @@
 import { isDay } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
+import { readTyped } from "@/lib/studies/study-input"
+import { isUuid } from "@/lib/validate"
 
 type EventValues = Record<string, unknown>
 
 /** Check and tidy what a leader typed about an event. */
-export function cleanEventInput(
+export async function cleanEventInput(
   body: Record<string, unknown>,
   { creating }: { creating: boolean },
-): { values: EventValues; problem: string | null } {
+): Promise<{ values: EventValues; problem: string | null }> {
   const values: EventValues = {}
   const fail = (problem: string) => ({ values, problem })
 
@@ -36,6 +38,17 @@ export function cleanEventInput(
     if (place.length > 160) return fail("That place is too long. Keep it under 160 letters.")
     values.location = place || null
   }
+  if (body.study_id !== undefined) {
+    if (body.study_id !== null && !isUuid(body.study_id)) return fail("Pick the lesson again.")
+    values.study_id = body.study_id
+  }
+  if (body.passage !== undefined) {
+    const typed = typeof body.passage === "string" ? body.passage.trim() : ""
+    // It goes on the front page, so 'jn 15:1-8' is saved as 'John 15:1-8'.
+    const { passage, problem } = typed ? await readTyped(typed) : { passage: null, problem: null }
+    if (problem !== null) return fail(problem)
+    values.passage = passage
+  }
   if (typeof body.is_active === "boolean") values.is_active = body.is_active
   if (body.registration_mode === "checkin" || body.registration_mode === "retreat") {
     values.registration_mode = body.registration_mode
@@ -48,21 +61,33 @@ interface WriteResult {
   error: { code?: string; message: string } | null
 }
 
+/** The lesson was deleted between picking it and saving. */
+export const isLessonGone = (error: { code?: string } | null) => error?.code === "23503"
+export const LESSON_GONE = "That lesson was deleted. Pick another one."
+
+/** What a newer migration adds, the newest first. */
+const ADDED_LATER = [
+  ["study_id", "passage"],
+  ["start_time", "location"],
+]
+
 /**
- * Save an event, leaving out the time and place if the database doesn't have
- * those columns yet, so creating an event never depends on a migration.
+ * Save an event, leaving out what the database doesn't have columns for yet, so
+ * creating one never depends on a migration.
  */
 export async function writeEvent(
   write: (values: EventValues) => PromiseLike<WriteResult>,
   values: EventValues,
 ): Promise<WriteResult> {
-  const first = await write(values)
-  if (!isMissing(first.error)) return first
-  const { start_time, location, ...known } = values
-  void start_time
-  void location
-  if (Object.keys(known).length === 0) {
-    return { data: null, error: { code: "NOT_MIGRATED", message: "time and place are not available yet" } }
+  let result = await write(values)
+  let known = values
+  for (const added of ADDED_LATER) {
+    if (!isMissing(result.error)) return result
+    const left = Object.fromEntries(Object.entries(known).filter(([name]) => !added.includes(name)))
+    if (Object.keys(left).length === Object.keys(known).length) continue
+    if (Object.keys(left).length === 0) return { data: null, error: { code: "NOT_MIGRATED", message: "those columns are not there yet" } }
+    known = left
+    result = await write(known)
   }
-  return write(known)
+  return result
 }

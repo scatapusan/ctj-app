@@ -22,25 +22,26 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
       <>
         <p>
           Come To Jesus Community Church of Marikina (CTJCC Marikina), for its Youth and Young Adults ministry. Church volunteers use it to
-          know who came to our events and to look after the people who did.
+          know who came to our events, to look after the people who did, and to help them follow Jesus together.
         </p>
         <p>
           We ask for your consent when you fill in our form for the first time, and when you sign up for a retreat. If you were on our list
-          before this app, or a leader added you at the door, you may not have been asked yet. You can say no at any time. Email <Contact />.
+          before this app, or a leader added you at the door or at a Lifeline, you may not have been asked yet. You can say no at any time. Email{" "}
+          <Contact />.
         </p>
       </>
     ),
   },
   {
     id: "what",
-    title: "What we ask for",
+    title: "What we keep about you",
     body: (
       <>
         <h3>When you check in for the first time</h3>
         <p>
           Your first and last name, nickname, birthday, cellphone number, email and who invited you. If you&apos;re under 18, also a parent or
-          guardian&apos;s name and number, to call in an emergency. The form marks what you can leave out. If a leader adds you at the door,
-          your name is enough. After that we record each event you come to, and the time you came in.
+          guardian&apos;s name and number, to call in an emergency. The form marks what you can leave out. If a leader adds you at the
+          door or at a Lifeline, your name is enough. After that we record each event you come to, and the time you came in.
         </p>
         <p>
           If you tap &ldquo;I&apos;m coming&rdquo; for an event, leaders see that you plan to come. If you tap that you can&apos;t make it after
@@ -58,8 +59,21 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
         <h3>On your own page</h3>
         <p>
           Only your name is required there. You can add a photo, gender, occupation, address, Facebook, your parents&apos; names, an emergency
-          contact, and your discipler, lifeline group and ministry. You&apos;ll also see the seminars and baptism that leaders have recorded for
-          you.
+          contact and your ministry. You can also write who disciples you and who leads your Lifeline, so a leader can connect you. You&apos;ll
+          also see the seminars and baptism that leaders have recorded for you.
+        </p>
+        <h3>When someone walks with you</h3>
+        <p>
+          Leaders record who disciples whom, and who is in which Lifeline. When you meet, whoever leads can record the day, who was there and
+          what you read from the Bible. Leaders can also note who they hope to disciple.
+        </p>
+        <p>
+          <strong>What you talked about isn&apos;t recorded.</strong> There is nowhere in the app to write it, and that&apos;s on purpose.
+        </p>
+        <h3>When you read on your own</h3>
+        <p>
+          Nothing. You don&apos;t have to say who you are to open the Bible, a lesson or a reading plan. The days you tick and the place where
+          you stopped stay on your phone. We don&apos;t get them, and no leader can see them.
         </p>
       </>
     ),
@@ -74,7 +88,8 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
           To say hello. Leaders see who was new, whose birthday is coming up and who we haven&apos;t seen for a while, and note who has
           reached out to them.
         </li>
-        <li>To plan retreats, seminars and lifeline groups.</li>
+        <li>To make sure that whoever wants a discipler or a Lifeline finds one, and to know what you could read together next.</li>
+        <li>To plan retreats and seminars.</li>
         <li>
           Your birthday also decides two things: whether you&apos;re in Youth (12 to 22) or Young Adults (23 and up), and whether you&apos;re a
           minor. If we don&apos;t have your birthday, we treat you as a minor when contacting you.
@@ -89,11 +104,21 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
       <>
         <p>
           <strong>All our core leaders and admins</strong>, not only your own leader. Once signed in, they can see names, photos, who is
-          Youth or YA, birthdays that are coming up, seminars, and who came to which event. To open someone&apos;s profile, phone numbers,
-          address or retreat answers, or to download a list of them, they need to have typed their PIN within the last 12 hours.
+          Youth or YA, birthdays that are coming up, seminars, who came to which event, who disciples whom, who is in which Lifeline, and when
+          they met and what they read. To open someone&apos;s profile, phone numbers, address or retreat answers, or to download a list of them,
+          they need to have typed their PIN within the last 12 hours.
         </p>
         <p>
           <strong>Admins</strong> can also give or remove leader access, reset PINs and delete records.
+        </p>
+        <p>
+          <strong>Whoever disciples you or leads your Lifeline</strong>, even if they aren&apos;t a core leader. With their own PIN, they see
+          your first name and the first letter of your last name, when you met, what you read, and a lesson to read next. They don&apos;t see
+          your number, your birthday or anything else on your page.
+        </p>
+        <p>
+          <strong>The others in your Lifeline</strong>, with their own PIN. They see your first name. If you lead it, or if two of you have the
+          same first name, they also see the first letter of your last name.
         </p>
         <p>
           <strong>You</strong>, with your own PIN.
@@ -123,6 +148,10 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
           on your profile.
         </p>
         <p>
+          If someone disciples you, your parent or guardian should know who it is, and the two of you should meet where other people are around.
+          The app reminds your discipler of both. Parents, you can always ask us who disciples your child.
+        </p>
+        <p>
           Parents and guardians can ask to see what we have about their child, correct it, or have it deleted. Email <Contact />.
         </p>
       </>
@@ -138,14 +167,18 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
             <strong>Supabase</strong> holds our database and photos.
           </li>
           <li>
-            <strong>Google Sheets</strong> holds a copy for church records: your profile details, including your parents and
-            emergency contact, and the events you came to. It doesn&apos;t include PINs, photos, or what you answered for a retreat.
+            <strong>Google Sheets</strong> holds a copy for church records: your profile details, including your parents, your
+            emergency contact and what you wrote about your discipler and Lifeline, and the events you came to. It doesn&apos;t include PINs,
+            photos, what you answered for a retreat, or when you met with anyone.
           </li>
           <li>
             <strong>Vercel</strong> runs the app, so what you send passes through it.
           </li>
         </ul>
-        <p>These companies have their own privacy policies.</p>
+        <p>
+          These companies have their own privacy policies. So does <strong>YouVersion</strong>: tap NIV or Tagalog beside a Bible passage, and
+          it opens on their website.
+        </p>
         <p>
           Leaders can also download an event&apos;s list, and a retreat&apos;s childhood photos, to prepare for it. Once a file is downloaded, the app
           can&apos;t control or delete that copy.
@@ -180,16 +213,20 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
         <ul>
           <li>
             <strong>For leaders:</strong> one cookie keeps them signed in. When there&apos;s no signal at the door, the check-ins they tap wait on
-            their phone until it&apos;s back.
+            their phone until it&apos;s back. A lesson they&apos;re still writing is kept there too.
           </li>
           <li>
-            <strong>For everyone else:</strong> one cookie remembers you on this phone, so you can check in with one tap next time. It&apos;s only
-            there if you said yes. It can&apos;t open your profile. To undo it, tap &ldquo;Forget me on this phone&rdquo; on the
-            check-in page, or clear your browser&apos;s cookies.
+            <strong>For everyone else:</strong> one cookie remembers you on this phone. Next time you check in with one tap, and My page only
+            asks for your PIN. It&apos;s only there if you said yes, and it can&apos;t open your page without your PIN. To undo it, tap
+            &ldquo;Forget me on this phone&rdquo; on the check-in page or on My page, or clear your browser&apos;s cookies.
           </li>
           <li>
             <strong>Half-finished forms:</strong> what you typed stays in that browser tab, so you don&apos;t lose it on a weak signal. It goes
             when you send the form or close the tab.
+          </li>
+          <li>
+            <strong>When you read:</strong> the days you ticked in a reading plan, the last chapter you opened and how big you like the letters.
+            They stay in this browser until you clear its data, and nobody else sees them.
           </li>
         </ul>
         <p>Nothing here is for ads, and we don&apos;t use tracking or analytics.</p>
@@ -206,7 +243,7 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
         <li>When someone stops being a leader, their access ends right away.</li>
         <li>
           The app logs when a leader downloads an event&apos;s list or photos, copies everything to the Google Sheet, changes who has access,
-          resets a PIN, changes an email, or deletes a person, an event, a sign-up or a retreat&apos;s photos. Admins can read that log.
+          resets a PIN, changes an email, or deletes a person, an event, a sign-up, a lesson or a retreat&apos;s photos. Admins can read that log.
         </li>
       </ul>
     ),
@@ -219,7 +256,8 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
         <p>We keep your details until you ask us to delete them, or until the ministry no longer needs them. Nothing is deleted on a timer.</p>
         <p>
           To have everything deleted, email <Contact />. An admin will delete your profile, attendance, retreat answers and photos from the
-          app, and your rows in the Google Sheet. Google keeps earlier versions of that sheet, which only the people who can edit it can open.
+          app, who you walked with and when you met, and your rows in the Google Sheet. Google keeps earlier versions of that sheet, which only
+          the people who can edit it can open.
         </p>
         <p>
           A list that a leader has downloaded is a separate copy, and the app can&apos;t reach it. Tell us, and we&apos;ll ask the leaders to
@@ -272,7 +310,7 @@ export default function PrivacyPage() {
   return (
     <PublicShell wide>
       <h1 className="title-xl pt-3">Privacy policy</h1>
-      <p className="mt-2 text-[15px] text-muted-foreground">Last updated: December 25, 2026</p>
+      <p className="mt-2 text-[15px] text-muted-foreground">Last updated: December 26, 2026</p>
 
       <div className="mt-6 lg:grid lg:grid-cols-[15rem_minmax(0,40rem)] lg:gap-16">
         <nav aria-label="On this page" className="hidden lg:block">
@@ -291,8 +329,9 @@ export default function PrivacyPage() {
           <section className="panel bg-secondary px-5 pb-5 pt-4">
             <h2 className="title-lg">The short version</h2>
             <ul className="mt-3 list-disc space-y-2 pl-5 text-[17px] leading-snug [text-wrap:pretty] marker:text-foreground">
-              <li>We keep your name, birthday, how to reach you, and which events you came to.</li>
+              <li>We keep your name, birthday, how to reach you, which events you came to, and who walks with you.</li>
               <li>All our core leaders and admins can see it. The public can&apos;t.</li>
+              <li>What you read in the Bible on your own stays on your phone. What you talk about with your discipler isn&apos;t kept at all.</li>
               <li>If you&apos;re under 18, the app points leaders to your parent or guardian, not to you.</li>
               <li>We don&apos;t sell it, and there are no ads or tracking.</li>
               <li>

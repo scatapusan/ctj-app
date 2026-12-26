@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { PinDeclined, useConsole, useLeaderData } from "@/components/admin/console"
 import { AdminActions } from "@/components/admin/people/admin-actions"
 import { Details } from "@/components/admin/people/details"
+import { Discipleship } from "@/components/admin/people/discipleship"
 import { saveRecord } from "@/components/admin/people/export-record"
 import type { MemberPatch } from "@/components/admin/people/fields"
 import { forgetPerson, readView, recallPeople } from "@/components/admin/people/list-memory"
@@ -89,6 +90,7 @@ export function PersonPage({ id }: { id: string }) {
           <div className="min-w-0 space-y-4 lg:space-y-5">
             {detail.member.is_guest && <MakeMember id={id} name={callName(fromDetail(detail))} onChange={change} />}
             {id !== leaderId && <ReachOut id={id} detail={detail} onChange={change} setDetail={setData} />}
+            {detail.discipling && <Discipleship id={id} detail={detail} discipling={detail.discipling} setDetail={setData} />}
             <Milestones id={id} name={callName(fromDetail(detail))} member={detail.member} onChange={change} />
             <TheirYear detail={detail} />
           </div>
@@ -100,6 +102,7 @@ export function PersonPage({ id }: { id: string }) {
               </Button>
               <p className="mt-2 text-sm text-muted-foreground">
                 A spreadsheet of what&apos;s on this page, for when they or a parent ask for a copy.
+                {detail.discipling && detail.discipling.hopedBy.length > 0 && " Who hopes to disciple them isn't in it."}
               </p>
             </div>
             {isAdmin ? (

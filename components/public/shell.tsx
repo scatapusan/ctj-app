@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { Mark } from "@/components/brand/mark"
 import { StillLoading } from "@/components/public/still-loading"
+import { PublicLinks, PublicTabs, type PublicTab } from "@/components/public/tabs"
 import { cn } from "@/lib/utils"
 
 /**
@@ -10,6 +11,7 @@ import { cn } from "@/lib/utils"
 export function PublicShell({
   back,
   action,
+  tab,
   wide,
   className,
   children,
@@ -18,13 +20,15 @@ export function PublicShell({
   back?: React.ReactNode
   /** Right side of the header. Leave out for the Leaders link; null for nothing. */
   action?: React.ReactNode | null
+  /** Which of the main places this is. Gives it the tab bar. Leave out inside a flow. */
+  tab?: PublicTab
   /** Let the page spread out on a laptop. Off for forms, which read best as a column. */
   wide?: boolean
   className?: string
   children: React.ReactNode
 }) {
   return (
-    <div className={cn("mx-auto flex min-h-dvh w-full max-w-md flex-col px-4", wide && "lg:max-w-5xl lg:px-8")}>
+    <div className={cn("mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 print:block print:max-w-none", wide && "lg:max-w-5xl lg:px-8")}>
       <header className="flex h-16 shrink-0 items-center justify-between gap-3">
         {back ?? (
           <Link href="/" className="flex min-h-11 items-center gap-2.5 rounded-lg">
@@ -35,8 +39,9 @@ export function PublicShell({
             </span>
           </Link>
         )}
+        {tab && <PublicLinks current={tab} />}
         {action === undefined ? (
-          <Link href="/admin/login" className="inline-flex min-h-11 items-center px-1 text-sm font-bold">
+          <Link href="/admin/login" prefetch={false} className="inline-flex min-h-11 items-center px-1 text-sm font-bold">
             Leaders
           </Link>
         ) : (
@@ -45,12 +50,18 @@ export function PublicShell({
       </header>
       <main className={cn("flex-1 pb-8 pt-1", className)}>{children}</main>
       <StillLoading />
-      <footer className="shrink-0 pb-6 pt-4 text-center text-xs font-semibold text-muted-foreground">
+      <footer
+        className={cn(
+          "shrink-0 pt-4 text-center text-xs font-semibold text-muted-foreground print:hidden",
+          tab ? "room-for-tabs pb-24 lg:pb-6" : "pb-6",
+        )}
+      >
         <p>Come To Jesus Community Church of Marikina</p>
-        <Link href="/privacy" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">
+        <Link href="/privacy" prefetch={false} className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">
           Privacy policy
         </Link>
       </footer>
+      {tab && <PublicTabs current={tab} />}
     </div>
   )
 }

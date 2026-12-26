@@ -1,13 +1,18 @@
 import Link from "next/link"
+import { Suspense, use } from "react"
+import { EventPrint } from "@/components/brand/event-print"
 import { EventActions } from "@/components/public/check-in/event-actions"
-import { EventRow } from "@/components/public/check-in/event-row"
+import { Chevron, EventRow } from "@/components/public/check-in/event-row"
 import { FreshDay } from "@/components/public/check-in/fresh-day"
-import { MyPageLink, NoEvent } from "@/components/public/check-in/no-event"
+import { NoEvent } from "@/components/public/check-in/no-event"
 import { EventHero } from "@/components/public/event-hero"
 import { PublicShell } from "@/components/public/shell"
+import { DailyVerse, verseFor } from "@/components/public/study/daily-verse"
 import { Button } from "@/components/ui/button"
+import type { StudyBrief } from "@/lib/api-types"
 import { manilaDay } from "@/lib/manila"
 import { getPublicEvents, howManyGoing, type PublicEvent } from "@/lib/public-events"
+import { getThisWeek } from "@/lib/studies/public"
 import { cn } from "@/lib/utils"
 
 // Made fresh every time. Keeping a ready-made copy would be quicker, but this
@@ -28,7 +33,9 @@ function mainEvent(events: PublicEvent[], today: string): PublicEvent | undefine
 
 export default async function Home() {
   const today = manilaDay()
-  const events = await getPublicEvents(today)
+  // Asked for at once, but nobody waits for it: "I'm here" is on its way before the answer is.
+  const lesson = getThisWeek()
+  const [events, verse] = await Promise.all([getPublicEvents(today), verseFor(today)])
   const main = events && mainEvent(events, today)
   const nothingOn = events !== null && !main
   const howMany = main?.window === "upcoming" ? await howManyGoing(main.id) : null
@@ -39,7 +46,7 @@ export default async function Home() {
   ].filter((list) => list.events.length > 0)
 
   return (
-    <PublicShell wide>
+    <PublicShell tab="home" wide>
       <FreshDay day={today} />
       <div
         className={cn(
@@ -55,35 +62,67 @@ export default async function Home() {
           <NoEvent loaded={nothingOn} />
         )}
 
-        <div className="space-y-8">
-          {main?.mode === "retreat" && main.day === today ? (
-            <div>
-              <h2 className="title-lg">Are you here?</h2>
-              <p className="mt-1">Find a leader at the door. They&apos;ll check you in.</p>
-            </div>
-          ) : main?.window === "upcoming" ? (
-            <EventActions event={main} />
-          ) : (
-            !nothingOn && <ArriveButtons event={main ?? null} today={today} />
-          )}
+        {!nothingOn && (
+          <div className="space-y-8">
+            {main?.mode === "retreat" && main.day === today ? (
+              <div>
+                <h2 className="title-lg">Are you here?</h2>
+                <p className="mt-1">Find a leader at the door. They&apos;ll check you in.</p>
+              </div>
+            ) : main?.window === "upcoming" ? (
+              <EventActions event={main} />
+            ) : (
+              <ArriveButtons event={main ?? null} today={today} />
+            )}
 
-          {lists.map(({ title, events }) => (
-            <section key={title}>
-              <h2 className="title-lg">{title}</h2>
-              <ul className="mt-3 space-y-2.5">
-                {events.map((event) => (
-                  <li key={event.id}>
-                    <EventRow event={event} today={today} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+            {lists.map(({ title, events }) => (
+              <section key={title}>
+                <h2 className="title-lg">{title}</h2>
+                <ul className="mt-3 space-y-2.5">
+                  {events.map((event) => (
+                    <li key={event.id}>
+                      <EventRow event={event} today={today} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
+      </div>
 
-          <MyPageLink />
-        </div>
+      <div className="mt-10 grid gap-8 lg:grid-cols-2 lg:items-start lg:gap-12">
+        <Suspense fallback={null}>
+          <ThisWeek chosen={lesson} />
+        </Suspense>
+        <DailyVerse verse={verse} />
       </div>
     </PublicShell>
+  )
+}
+
+/** The lesson the leaders chose for this week, once they've chosen one. */
+function ThisWeek({ chosen }: { chosen: Promise<StudyBrief | null> }) {
+  const lesson = use(chosen)
+  if (!lesson) return null
+  return (
+    <section>
+      <h2 className="title-lg">This week&apos;s lesson</h2>
+      <Link
+        href={`/study/${lesson.slug}`}
+        prefetch={false}
+        className="mt-3 flex items-stretch overflow-hidden rounded-2xl border-2 border-foreground bg-card hover:bg-secondary active:bg-secondary"
+      >
+        <EventPrint seed={lesson.slug} width={96} height={112} tile={16} className="w-24 shrink-0 border-r-2 border-foreground" />
+        <span className="flex min-w-0 flex-1 items-center gap-3 px-4 py-4">
+          <span className="min-w-0 flex-1">
+            <span className="title-md block break-words leading-tight">{lesson.title}</span>
+            <span className="mt-1 block text-[15px] font-semibold text-muted-foreground">{lesson.passage}</span>
+          </span>
+          <Chevron />
+        </span>
+      </Link>
+    </section>
   )
 }
 
