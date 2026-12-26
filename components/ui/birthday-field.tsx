@@ -74,7 +74,8 @@ export function BirthdayField({ label = "Birthday", optional, hint, error, value
     onChange(lastSent.current, !whole && Boolean(next.day || next.month || next.year))
   }
 
-  const shown = error ?? (left ? problem : null)
+  // A date that doesn't exist says more than the form can, which only knows that there isn't one yet.
+  const shown = (left || error ? problem : null) ?? error
   const describedBy = [shown ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean).join(" ") || undefined
   const common = { disabled, "aria-describedby": describedBy, "aria-invalid": shown ? true : undefined }
   const digits = (text: string, max: number) => text.replace(/\D/g, "").slice(0, max)

@@ -4,10 +4,11 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event"
 import type { PersonDetail } from "@/lib/api-types"
 
-const said = vi.hoisted(() => [] as { kind: string; message: string; action?: { label: string; onClick: () => void } }[])
+type Said = { description?: string; action?: { label: string; onClick: () => void } }
+const said = vi.hoisted(() => [] as ({ kind: string; message: string } & Said)[])
 vi.mock("@/lib/toast", () => {
-  const note = (kind: string) => (message: string, options?: { action?: { label: string; onClick: () => void } }) =>
-    void said.push({ kind, message, action: options?.action })
+  const note = (kind: string) => (message: string, options?: Said) =>
+    void said.push({ kind, message, description: options?.description, action: options?.action })
   return { toast: { success: note("success"), error: note("error"), info: note("info"), warning: note("warning") } }
 })
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }))
@@ -36,7 +37,7 @@ function person(id: string, first: string, last: string, over: Partial<PersonDet
       created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
       ...member,
     },
-    group: "ya", age: 26, minor: false, signUpGuardian: null, steps: 1, kind: "steady", attendance: [], year: [], pinUnset: false, followUps: [],
+    group: "ya", age: 26, minor: false, signUpGuardian: null, steps: 1, kind: "steady", attendance: [], year: [], pinUnset: false, followUps: [], sheet: false,
     ...over,
   }
 }
@@ -99,6 +100,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -154,6 +156,23 @@ describe("exporting a record", () => {
     const lines = recordAsCsv(ALICE, "2026-12-25").split("\r\n")
     expect(lines).toContain('"Came to","ALICE FELLOWSHIP","Jun 1, 2026"')
     expect(lines).toContain('"Signed up, not marked as here","ALICE RETREAT","Sep 1, 2026"')
+  })
+
+  it("doesn't say they accepted the privacy notice when nobody has asked them", () => {
+    const asked = person("x", "Totoy", "Bagong", {}, { privacy_consent_at: "2026-11-27T07:00:00Z" })
+    expect(recordAsCsv(asked)).toContain('"Privacy notice accepted","Nov 27, 2026"')
+    const typedInByALeader = person("x", "Totoy", "Bagong", {}, { is_guest: true, privacy_consent_at: null, created_at: "2026-12-25T07:00:00Z" })
+    expect(recordAsCsv(typedInByALeader)).toContain('"Privacy notice accepted","Not asked yet"')
+  })
+
+  it("tells a parent in words what leaders did, not in the names of buttons", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-25T04:00:00Z") })
+    const at = "2026-12-24T03:18:00Z"
+    const actions = ["claimed", "messaged", "replied", "coming", "not_now", "moved", "wrong_number"] as const
+    const file = recordAsCsv({ ...KYLA, followUps: actions.map((action) => ({ action, by: "Paolo", at })) })
+    expect(file).toContain('"Paolo said they\'ll reach out","Dec 24, 11:18 AM"')
+    expect(file).toContain('"Paolo noted that they\'d rather not be messaged for now"')
+    expect(file).not.toMatch(/claimed|not.now"|wrong.number"/)
   })
 
   it("never has a PIN in it, even if one were sent", () => {
@@ -232,10 +251,68 @@ describe("admin actions", () => {
     expect(await screen.findByRole("alertdialog")).toHaveTextContent("They stay signed in as a core leader.")
   })
 
-  it("aren't there for a core leader", async () => {
+  it("aren't there for a core leader, who is told who to go to instead", async () => {
     await open("bob", CORE)
     expect(screen.queryByRole("heading", { name: "Admin only" })).toBeNull()
     expect(screen.queryByRole("button", { name: /access|Reset PIN|Delete/ })).toBeNull()
+    expect(screen.getByText(/Forgot their PIN, or changed their email\?/).parentElement).toHaveTextContent("An admin can fix that.")
+  })
+})
+
+describe("correcting a number", () => {
+  const save = () => tap("Save changes")
+
+  it("points out a digit too few or too many, before it's needed on a bad day", async () => {
+    await open("kyla", CORE)
+    await tap("Edit parent or guardian")
+    const box = screen.getByLabelText("Cellphone number")
+    await userEvent.clear(box)
+    await userEvent.type(box, "0917 11 234 567")
+    await save()
+    expect(screen.getByText(/That has 12 digits/)).toBeInTheDocument()
+    expect(box).toHaveFocus()
+    expect(changes).toEqual([])
+  })
+
+  it("doesn't let an old bad one stop something else from being fixed", async () => {
+    people.kyla = { ...KYLA, member: { ...KYLA.member, emergency_contact_number: "0918 444 555" } }
+    await open("kyla", CORE)
+    await tap("Edit parent or guardian")
+    await userEvent.type(screen.getByLabelText("Name"), " Lorna")
+    await save()
+    await waitFor(() => expect(changes).toHaveLength(1))
+    expect(changes[0].body).toEqual({ action: "updateDetails", fields: { emergency_contact_name: "Mrs. Evangelista Lorna" } })
+  })
+})
+
+describe("deleting someone who is in the Google Sheet too", () => {
+  async function deleteBob(sheet: "removed" | "left") {
+    people.bob = { ...BOB, sheet: true }
+    answer = () => ({ status: 200, body: { ok: true, sheet } })
+    await open("bob")
+    await tap("Delete Bob Reyes")
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("their rows in the Google Sheet, and anything typed beside them")
+    await tap("Delete Bob for good")
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/admin/members"))
+    return said[0]
+  }
+
+  it("says that they're gone from there as well", async () => {
+    expect(await deleteBob("removed")).toMatchObject({ kind: "success", message: "Bob Reyes is deleted", description: "From the Google Sheet too." })
+  })
+
+  it("says plainly when the sheet couldn't be reached, and what to do", async () => {
+    const message = await deleteBob("left")
+    expect(message).toMatchObject({ kind: "warning", message: "Bob Reyes is deleted, but we couldn't reach the Google Sheet" })
+    expect(message.description).toContain("tap Copy everything to the Sheet")
+    message.action!.onClick()
+    expect(router.push).toHaveBeenCalledWith("/admin/tools")
+  })
+
+  it("doesn't mention a sheet when none is connected", async () => {
+    await open("bob")
+    await tap("Delete Bob Reyes")
+    expect(screen.getByRole("alertdialog")).not.toHaveTextContent("Google")
   })
 })
 

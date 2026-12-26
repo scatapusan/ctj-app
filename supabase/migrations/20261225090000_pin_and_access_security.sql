@@ -9,17 +9,21 @@
 --    the table or a backup.
 -- 3. Retires the shared starter PIN. '1234' now only means "no PIN chosen yet":
 --    verify_pin never accepts it, so it opens nothing.
--- 4. Adds a shared counter for failed PIN attempts. The app's own counter lives
+-- 4. Puts emails in lower case, which is how the app looks for them.
+-- 5. Adds a shared counter for failed PIN attempts. The app's own counter lives
 --    in one server's memory, and Vercel runs many servers.
 --
--- SAFE WITH EITHER APP VERSION. verify_pin keeps its name and arguments, and
--- hashing happens in a trigger, so code that writes a plain PIN keeps working.
--- The new app also runs correctly before this is applied.
+-- APPLY BEFORE THE NEW APP GOES LIVE (docs/update-december-2026.md): until this
+-- has run, strangers can add people. The old app keeps working on the updated
+-- database: verify_pin keeps its name and arguments, and hashing happens in a
+-- trigger, so code that writes a plain PIN is fine. The new app also copes if
+-- this comes later.
 --
--- EXPECT: every leader signs in once more afterwards (sessions are tied to the
--- stored PIN). Their PINs do not change.
+-- EXPECT: '1234' stops opening profiles at once, in the old app too. Nobody's
+-- PIN changes. Leaders already signed in to the new app sign in once more,
+-- because a sign-in is tied to the stored PIN.
 --
--- APPLY: Supabase SQL editor. Safe to re-run.
+-- Supabase SQL editor. Safe to re-run.
 
 -- 1. No anonymous function calls ----------------------------------------------
 -- Re-running the very first migration by hand brings back an old two-argument
@@ -94,7 +98,22 @@ update public.members
  where pin <> '1234'
    and pin !~ '^\$2[abxy]\$';
 
--- 4. Shared attempt counter ----------------------------------------------------
+-- 4. Emails in lower case --------------------------------------------------------
+-- The import kept them as people had typed them, and the app looks for them in
+-- lower case. Someone saved as Juan@... is told they aren't on the list, and
+-- becomes a second person. Two records that would end up with one email are left
+-- as they are: that is one person twice, and somebody has to choose.
+update public.members m
+   set email = lower(btrim(m.email))
+ where m.email <> lower(btrim(m.email))
+   and not exists (
+     select 1
+       from public.members other
+      where other.id <> m.id
+        and lower(btrim(other.email)) = lower(btrim(m.email))
+   );
+
+-- 5. Shared attempt counter ----------------------------------------------------
 -- `key` is a keyed hash made by the app, so no email or IP address is stored.
 create table if not exists public.auth_throttle (
   key text primary key,
@@ -150,7 +169,7 @@ revoke all on function public.throttle_clear(text) from public, anon, authentica
 grant execute on function public.throttle_hit(text, integer, integer, integer) to service_role;
 grant execute on function public.throttle_clear(text) to service_role;
 
--- 5. Check it worked -----------------------------------------------------------
+-- 6. Check it worked -----------------------------------------------------------
 --   select p.proname, has_function_privilege('anon', p.oid, 'execute') as anyone_can_call
 --     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 --    where n.nspname = 'public'
@@ -159,3 +178,6 @@ grant execute on function public.throttle_clear(text) to service_role;
 --
 --   select count(*) from public.members where pin <> '1234' and pin !~ '^\$2';
 --     -> must be 0
+--
+--   select first_name, last_name, email from public.members where email <> lower(btrim(email));
+--     -> must be nobody. Anyone listed has a second record under the same email.

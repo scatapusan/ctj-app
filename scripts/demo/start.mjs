@@ -5,7 +5,7 @@
  *   npm run demo -- --port 4000       a different port
  *   npm run demo -- --prod            serve the production build (run `npm run build` first)
  *   npm run demo -- --backend         only the fake Supabase, on port 54321
- *   npm run demo -- --skip 20261224   leave out migrations whose file name matches
+ *   npm run demo -- --skip 20261225   leave out migrations whose file name matches
  *
  * It never talks to the real Supabase project or to Google Sheets: every
  * setting that would point there is overridden below, even if .env.local has it.

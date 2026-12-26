@@ -1,7 +1,8 @@
 import type { Config } from "tailwindcss"
-import animate from "tailwindcss-animate"
 
 const token = (name: string) => `hsl(var(--${name}))`
+/** Phones that stopped at Chrome 107 don't know dvh, and use the first of the two. Tailwind takes a list; its types don't say so. */
+const height = (percent: number) => [`${percent}vh`, `${percent}dvh`] as unknown as string
 
 const config: Config = {
   content: ["./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}"],
@@ -70,12 +71,14 @@ const config: Config = {
         "on-ink": token("on-ink"),
         "ink-line": token("ink-line"),
       },
+      height: { dvh: height(100) },
+      minHeight: { dvh: height(100) },
+      maxHeight: { sheet: height(92), "sheet-desk": height(86), photo: height(70) },
       transitionDuration: {
         press: "var(--t-press)",
         ui: "var(--t-ui)",
       },
     },
   },
-  plugins: [animate],
 }
 export default config

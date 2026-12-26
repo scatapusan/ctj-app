@@ -1,19 +1,20 @@
 "use client"
 
-import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { LaceProgress } from "@/components/brand/lace"
 import { Arrived } from "@/components/public/check-in/arrived"
-import { FirstTimer, dropDraft, keepDraftOnlyFor, type Typed } from "@/components/public/check-in/first-timer"
+import { FirstTimer, dropDraft, keepDraftOnlyFor } from "@/components/public/check-in/first-timer"
 import { Remembered } from "@/components/public/check-in/remembered"
 import { SendError } from "@/components/public/check-in/send-error"
+import { TimeToRead } from "@/components/public/check-in/time-to-read"
 import { EventStrip } from "@/components/public/event-hero"
-import { FindMe } from "@/components/public/find-me"
+import { FindMe, type Typed } from "@/components/public/find-me"
 import { BackButton, PublicShell } from "@/components/public/shell"
 import { Step } from "@/components/public/step"
 import { Button } from "@/components/ui/button"
+import { SteadyTaps } from "@/components/ui/steady-taps"
 import { api } from "@/lib/api-client"
-import type { KnownPerson, PassInfo } from "@/lib/api-types"
+import type { FindBy, KnownPerson, PassInfo } from "@/lib/api-types"
 import type { PublicEvent } from "@/lib/public-events"
 import { toast } from "@/lib/toast"
 import { useSteps } from "@/lib/use-steps"
@@ -23,7 +24,8 @@ type Stage =
   | { at: "find"; query?: string; companion?: boolean }
   | { at: "confirm"; person: KnownPerson }
   | { at: "new"; typed: Typed }
-  | { at: "pass"; passes: PassInfo[]; known: boolean }
+  /** `known` when they filled in the card for new people, and we had them on file. */
+  | { at: "pass"; passes: PassInfo[]; known?: { findBy: FindBy } }
 
 /** Sends one check-in. True once they're in; throws when the step should show why it failed. */
 export type SendCheckIn = (url: string, body: object, who: string) => Promise<boolean>
@@ -39,7 +41,7 @@ const passOf = (person: KnownPerson): PassInfo => ({
   already: true,
   arrival: person.arrival,
   group: null,
-  steps: 0,
+  firstTime: false,
 })
 
 export interface CheckInProps {
@@ -59,11 +61,10 @@ export interface CheckInProps {
 }
 
 export function CheckIn({ event, today, remembered, passes, next, leaderPhone, isNew, askInviter }: CheckInProps) {
-  const router = useRouter()
   const [first] = useState<Stage>(() => {
     if (isNew) return { at: "new", typed: NOTHING_TYPED }
     if (remembered.length === 0) return { at: "find" }
-    if (remembered.every((person) => person.state === "attended")) return { at: "pass", passes, known: false }
+    if (remembered.every((person) => person.state === "attended")) return { at: "pass", passes }
     return { at: "remembered" }
   })
   const steps = useSteps<Stage>(first)
@@ -73,8 +74,8 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
   const [moved, setMoved] = useState(false)
   /** The step whose check-in is on its way. */
   const [sending, setSending] = useState<Stage | null>(null)
-  /** They've gone on to check in a companion, so whose phone this is isn't clear any more. */
-  const [shared, setShared] = useState(false)
+  /** Whether this may well be their own phone, so it's worth asking if it should remember them. */
+  const [ownPhone, setOwnPhone] = useState(!leaderPhone)
   /** Bumped to throw a first-timer's card away and start with an empty one. */
   const [cardNumber, setCardNumber] = useState(0)
 
@@ -100,7 +101,7 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
     inFlight.current = from
     setSending(from)
     try {
-      const reply = await api<{ passes: PassInfo[]; known?: boolean }>(url, {
+      const reply = await api<{ passes: PassInfo[]; known?: boolean; findBy?: FindBy }>(url, {
         method: "POST",
         body: { eventId: event.id, ...body },
       })
@@ -110,7 +111,7 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
         toast.success(`Checked in: ${who}`)
         return true
       }
-      finish({ at: "pass", passes: reply.passes, known: reply.known === true })
+      finish({ at: "pass", passes: reply.passes, known: reply.known ? { findBy: reply.findBy ?? null } : undefined })
       if (reply.passes.some((pass) => !pass.already)) navigator.vibrate?.(30)
       return true
     } catch (failure) {
@@ -135,91 +136,93 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
 
   function found(person: KnownPerson) {
     if (person.state !== "attended") return go({ at: "confirm", person })
-    finish({ at: "pass", passes: [passOf(person)], known: false })
+    finish({ at: "pass", passes: [passOf(person)] })
   }
 
   function nextPerson() {
     dropDraft(event.id)
-    setShared(true)
+    setOwnPhone(false)
     go({ at: "find", companion: true })
   }
 
   function forgotten() {
     toast.success("Done. This phone has forgotten you.")
     finish({ at: "find" })
-    // So that coming Back to this page doesn't greet them by name again.
-    router.refresh()
   }
 
   const busy = sending === step
   const isRemembered = (id: string) => remembered.some((person) => person.id === id)
 
   return (
-    <PublicShell back={step === root ? undefined : <BackButton onClick={steps.back} disabled={busy} />} action={null}>
-      {step.at === "pass" ? (
-        <Arrived
-          event={event}
-          next={next}
-          passes={step.passes}
-          known={step.known}
-          announce={moved}
-          askToRemember={!leaderPhone && !shared && !step.passes.some((pass) => isRemembered(pass.memberId))}
-          onNextPerson={nextPerson}
-        />
-      ) : (
-        <div className="space-y-5">
-          <div className="space-y-3.5">
-            <EventStrip event={event} today={today} />
-            {step.at === "find" && <LaceProgress step={1} of={3} label="who you are" />}
-            {step.at === "confirm" && <LaceProgress step={2} of={3} label="is this you?" />}
-            {step.at === "new" && (
-              <LaceProgress step={step === root ? 1 : 2} of={step === root ? 2 : 3} label="about you" />
-            )}
-            {step.at === "remembered" && <LaceProgress step={1} of={2} label="are you here?" />}
-          </div>
+    <SteadyTaps>
+      <PublicShell back={step === root ? undefined : <BackButton onClick={steps.back} disabled={busy} />} action={null}>
+        {step.at === "pass" ? (
+          <Arrived
+            event={event}
+            next={next}
+            passes={step.passes}
+            known={step.known}
+            announce={moved}
+            remembered={step.passes.map((pass) => pass.memberId).filter(isRemembered)}
+            ownPhone={ownPhone}
+            onForgotten={() => setOwnPhone(false)}
+            onNextPerson={nextPerson}
+          />
+        ) : (
+          <div className="space-y-5">
+            <div className="space-y-3.5">
+              <EventStrip event={event} today={today} />
+              {step.at === "find" && <LaceProgress step={1} of={3} label="who you are" />}
+              {step.at === "confirm" && <LaceProgress step={2} of={3} label="is this you?" />}
+              {step.at === "new" && (
+                <LaceProgress step={step === root ? 1 : 2} of={step === root ? 2 : 3} label="about you" />
+              )}
+              {step.at === "remembered" && <LaceProgress step={1} of={2} label="are you here?" />}
+            </div>
 
-          {step.at === "remembered" && (
-            <Remembered
-              people={remembered}
-              announce={moved}
-              busy={busy}
-              onSend={send}
-              onSeePass={(id) => go({ at: "pass", passes: passes.filter((pass) => pass.memberId === id), known: false })}
-              onSomeoneElse={() => go({ at: "find" })}
-              onForgotten={forgotten}
-            />
-          )}
-
-          {step.at === "find" && (
-            <Step title={step.companion ? "Who's with you?" : "Who's checking in?"} announce={moved}>
-              <FindMe
-                eventId={event.id}
-                initialQuery={step.query}
-                onFound={found}
-                onNew={startCard}
-                newHint="First time here? You don't need an account. It takes about a minute."
+            {step.at === "remembered" && (
+              <Remembered
+                people={remembered}
+                announce={moved}
+                busy={busy}
+                onSend={send}
+                onSeePass={(id) => go({ at: "pass", passes: passes.filter((pass) => pass.memberId === id) })}
+                onSomeoneElse={() => go({ at: "find" })}
+                onForgotten={forgotten}
               />
-            </Step>
-          )}
+            )}
 
-          {step.at === "confirm" && <Confirm person={step.person} busy={busy} onSend={send} onNotMe={steps.back} />}
+            {step.at === "find" && (
+              <Step title={step.companion ? "Who's with you?" : "Who's checking in?"} announce={moved}>
+                <FindMe
+                  eventId={event.id}
+                  initialQuery={step.query}
+                  onFound={found}
+                  onNew={startCard}
+                  newHint="First time here? You don't need an account. It takes about a minute."
+                />
+              </Step>
+            )}
 
-          {step.at === "new" && (
-            <FirstTimer
-              key={cardNumber}
-              eventId={event.id}
-              typed={step.typed}
-              askInviter={askInviter}
-              announce={moved}
-              busy={busy}
-              onSend={send}
-              onStartOver={startOver}
-              onBeenHere={(query) => go({ at: "find", query })}
-            />
-          )}
-        </div>
-      )}
-    </PublicShell>
+            {step.at === "confirm" && <Confirm person={step.person} busy={busy} onSend={send} onNotMe={steps.back} />}
+
+            {step.at === "new" && (
+              <FirstTimer
+                key={cardNumber}
+                eventId={event.id}
+                typed={step.typed}
+                askInviter={askInviter}
+                announce={moved}
+                busy={busy}
+                onSend={send}
+                onStartOver={startOver}
+                onBeenHere={(query) => go({ at: "find", query })}
+              />
+            )}
+          </div>
+        )}
+      </PublicShell>
+    </SteadyTaps>
   )
 }
 
@@ -250,12 +253,14 @@ function Confirm({
       </p>
       <div className="mt-5 grid gap-3">
         <SendError failure={failure} />
-        <Button size="xl" busy={busy} busyLabel="One moment" onClick={submit}>
-          Yes, I&apos;m here
-        </Button>
-        <Button size="lg" variant="outline" disabled={busy} onClick={onNotMe}>
-          That&apos;s not me
-        </Button>
+        <TimeToRead>
+          <Button size="xl" busy={busy} busyLabel="One moment" onClick={submit}>
+            Yes, I&apos;m here
+          </Button>
+          <Button size="lg" variant="outline" disabled={busy} onClick={onNotMe}>
+            That&apos;s not me
+          </Button>
+        </TimeToRead>
       </div>
     </Step>
   )

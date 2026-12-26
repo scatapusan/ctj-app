@@ -2,399 +2,393 @@ import { NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { requireRole } from "@/lib/admin-auth"
 import { afterResponse } from "@/lib/after-response"
-import { pushAttendanceToSheets, pushMemberToSheets, pushRegistrationToSheets } from "@/lib/attend-sheets"
+import { arrive, type Arrival } from "@/lib/arrive"
+import { pushAttendanceToSheets, pushMemberToSheets } from "@/lib/attend-sheets"
+import { fileCard, findMember, type Filed } from "@/lib/file-card"
 import { isTheirBirthday } from "@/lib/imported"
-import { ageOn, longDay, manilaDay } from "@/lib/manila"
+import { ageOn, arrivalStamp, longDay, manilaDay } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
+import { numberProblem } from "@/lib/mobile"
+import { isGuestEmail } from "@/lib/new-person"
 import { removePhotos, toUploadedPhotoPath } from "@/lib/photos"
+import { tooManyGuesses } from "@/lib/pin-gate"
 import { getPublicEvent, type PublicEvent } from "@/lib/public-events"
 import { getClientIp, rateLimit } from "@/lib/rate-limit"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
-import { peekThrottle, throttle, tooMany } from "@/lib/throttle"
-import type { Member } from "@/lib/types"
-import { cleanMemberInput, isEmail } from "@/lib/validate"
+import { clearThrottle, throttle, tooMany } from "@/lib/throttle"
+import type { Member, RetreatCategory } from "@/lib/types"
+import { cleanMemberInput, isEmail, isUuid } from "@/lib/validate"
 
-// Retreat registration. Default is PRE-registration (status='registered' —
-// NOT a check-in); `walkIn: true` is the day-of path and inserts directly as
-// 'attended'. Walk-ins are opened from the leader console, so that one needs a
-// leader's sign-in: anyone could otherwise mark themselves present from home.
-//
-// Two shapes, both rate-limited:
-//   * New person:      { eventId, email, member: {...}, retreat: {...}, privacyConsent, guardianConsent?, walkIn? }
-//   * Existing member: { eventId, memberId, retreat: {...}, privacyConsent, guardianConsent?, walkIn? }
-//     (attendance row only — no member-profile writes without a PIN, except the
-//     date they first agreed to the privacy policy)
-//
-// `retreat` carries the event-scoped answers; validation rules:
-//   * birthdate is REQUIRED for new people (category depends on it)
-//   * category must be 'youth' or 'ya' (the age bracket — 'core' is NOT a
-//     category; it's the separate is_core flag below)
-//   * is_core: self-declared registration label, stored on the ATTENDANCE row
-//     only. It is prefilled client-side from the roster but the registrant's
-//     choice wins (the roster is stale); admins correct mistakes in the
-//     console. It NEVER writes members.is_youth_ya_core or any privilege.
-//   * category 'ya' (and not core) -> baby_photo_url REQUIRED. Core registrants
-//     MAY send one (they join the game) but are never blocked for lacking it.
-//   * age under 18   -> guardian name + contact REQUIRED, and guardianConsent:
-//     a thirteen-year-old's own tick isn't enough under the Data Privacy Act
-//   * ages are counted on the day of the RETREAT, not the day of signing up:
-//     that is the day it matters whether someone is a minor
+/**
+ * Signing up for a retreat.
+ *
+ * POST   someone on file  { eventId, memberId, retreat, privacyConsent, guardianConsent?, walkIn? }
+ *        someone new      { eventId, clientId, email?, member, ...the same }
+ *        -> { memberId, firstName, known, attendedAt }
+ * PATCH  { eventId, memberId, retreat }  change the answers of someone who's signed up -> { ok }
+ *
+ * `retreat` is what they answered for this one event: birthdate, category,
+ * is_core, baby_photo_url, guardian_name, guardian_contact. None of it changes
+ * who they are on file. `is_core` is what they chose to come as, never access.
+ *
+ * Signing up isn't coming: a leader marks people when they arrive. `walkIn` does
+ * both at once, from a leader's phone. Signing up a second time changes the
+ * first, for whoever knows the birthday.
+ */
 
-// Fields a PUBLIC registrant may set (subset of the main registration form —
-// the retreat form is deliberately short). Privilege flags are excluded here
-// AND in the RPC.
-const ALLOWED_MEMBER_FIELDS = [
-  "first_name", "last_name", "nickname", "birthdate", "address", "contact_number",
-] as const
+/** What someone new may tell us about themselves. The form is short on purpose. */
+const FIELDS = ["first_name", "last_name", "nickname", "birthdate", "address", "contact_number"] as const
 
 /** From one address. "Sign up now!" from the stage sends a whole hall here on one Wi-Fi. */
 const PER_MINUTE = 60
 
-/** The retreat, if it can still be signed up for. Otherwise a reply saying why not. */
-async function openRetreat(eventId: string, walkIn: boolean): Promise<PublicEvent | NextResponse> {
-  const refuse = (error: string, status = 409) => NextResponse.json({ error }, { status })
-  const event = await getPublicEvent(eventId)
-  if (!event) return refuse("We couldn't find that retreat. Ask a leader for the right link.", 404)
-  if (event.mode !== "retreat") return refuse("This one isn't a retreat. Check in at the door instead.")
-  // A leader can still add someone afterwards; the public can't sign up for the past.
-  if (!walkIn && event.day < manilaDay()) return refuse(`Sign-ups are over. ${event.name} was on ${longDay(event.day)}.`)
-  return event
-}
+const TRY_AGAIN = "That didn't go through. Your answers are still here, so please try again."
+const START_AGAIN = "Something's missing. Please start again."
 
-/**
- * Keep the birthday given on the form with the registration. For someone
- * already on file it used to be asked for and then thrown away, so if their
- * profile had none, nobody could tell on the day whether they were a minor.
- * Quietly does nothing until the column exists.
- */
-async function saveBirthdate(supabase: SupabaseClient, memberId: string, eventId: string, birthdate: string) {
-  const { error } = await supabase
-    .from("attendance")
-    .update({ birthdate })
-    .eq("member_id", memberId)
-    .eq("event_id", eventId)
-  if (error && !isMissing(error)) console.error("retreat birthdate error:", error.message)
-}
+type Body = Record<string, unknown>
+/** What's in `retreat`, unchecked but for the birthday being text. */
+type Input = Body & { birthdate: string }
 
-interface RetreatMeta {
-  category: string
-  /** Self-declared Core label — attendance-row data, never a member privilege. */
+interface Answers {
+  /** By age. Core leaders have one too, so nobody is lost from the count of Youth and YA. */
+  category: RetreatCategory
   is_core: boolean
   baby_photo_url: string | null
   guardian_name: string | null
   guardian_contact: string | null
 }
 
-/**
- * Validate the retreat block against the birthdate. Returns meta or an error string.
- *
- * `existingPhoto` is the photo path already on the row, read from the database
- * rather than sent by the caller. It is kept separate from `input` on purpose:
- * a client-supplied photo value has to survive toUploadedPhotoPath(), whereas
- * a value already stored is trusted as-is so an update never silently discards
- * a photo the registrant was never shown.
- */
-function validateRetreat(
-  input: Record<string, unknown>,
-  birthdate: string,
-  eventDay: string,
-  existingPhoto: string | null = null,
-): RetreatMeta | string {
-  const age = ageOn(birthdate, eventDay)
-  if (age === null) return "Please enter a valid birthday."
-  if (age < 12) return "The retreat is for ages 12 and up — please ask a leader to help you register."
-  if (age > 100) return "Please enter a valid birthday."
+type SignUp = Answers & { id: string; birthdate?: string | null }
 
-  // The age bracket. 'core' is deliberately NOT accepted here — Core rides on
-  // the is_core flag so the bracket dimension is never lost.
-  const category = typeof input.category === "string" ? input.category : ""
-  if (category !== "youth" && category !== "ya") return "Please choose your category."
+/** `field` is the box on the form that it's about. */
+const refuse = (error: string, status = 400, field?: "birthdate" | "email") => NextResponse.json({ error, field }, { status })
 
-  const isCore = input.is_core === true
+const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "")
 
-  // Anything that is not a path our own upload route minted is dropped, not
-  // stored: this value is later rendered as an <img src> on admin screens and
-  // fetched server-side when the baby-photo archive is built.
-  const babyPhotoUrl = toUploadedPhotoPath(input.baby_photo_url) ?? existingPhoto
-  // The baby photo is required for YA. Core registrants get the same picker
-  // (optional) — whatever they upload is stored either way, just not enforced.
-  if (category === "ya" && !isCore && !babyPhotoUrl) {
-    return "YA/Singles registration needs a baby or childhood photo."
-  }
-
-  const guardianName = typeof input.guardian_name === "string" ? input.guardian_name.trim() : ""
-  const guardianContact = typeof input.guardian_contact === "string" ? input.guardian_contact.trim() : ""
-  if (age < 18 && (!guardianName || !guardianContact)) {
-    return "For participants under 18 we need a parent/guardian name and contact number."
-  }
-
-  return {
-    category,
-    is_core: isCore,
-    baby_photo_url: babyPhotoUrl,
-    guardian_name: guardianName || null,
-    guardian_contact: guardianContact || null,
-  }
-}
-
-// Fix an EXISTING registration (the "update my details" path on /retreat).
-// Same trust level as registering — knowing the email is what gets you here,
-// exactly as it does for creating the row — and strictly attendance-scoped:
-//   * status / attended_at are NEVER touched, so this cannot un-attend anyone
-//     or mark anyone attended early.
-//   * the member record is never written (no privilege can be granted).
-// Omitted fields are KEPT, not cleared: the form deliberately never receives
-// the existing guardian details or photo path (lookup withholds them), so a
-// blind overwrite would destroy data the registrant was never shown.
-export async function PATCH(request: Request) {
-  const ip = getClientIp(request)
-  const rl = rateLimit(`retreat:${ip}`, PER_MINUTE, 60_000)
-  if (!rl.ok) {
-    return NextResponse.json(
-      { error: "Too many attempts. Please wait a moment." },
-      { status: 429, headers: { "Retry-After": String(rl.retryAfter) } },
-    )
-  }
-
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
-  const eventId = typeof body.eventId === "string" ? body.eventId : ""
-  const memberId = typeof body.memberId === "string" ? body.memberId : ""
-  const retreatInput = (body.retreat ?? {}) as Record<string, unknown>
-
-  if (!eventId || !memberId) {
-    return NextResponse.json({ error: "Missing event or member." }, { status: 400 })
-  }
-
-  const birthdate = typeof retreatInput.birthdate === "string" ? retreatInput.birthdate : ""
-  if (!birthdate) return NextResponse.json({ error: "Birthday is required." }, { status: 400 })
-
-  const event = await openRetreat(eventId, false)
-  if (event instanceof NextResponse) return event
-
-  const supabase = createRouteHandlerClient()
-
-  const [{ data: existing, error: readError }, { data: member }] = await Promise.all([
-    supabase
-      .from("attendance")
-      // "*" so the birthday they signed up with comes along once its column exists.
-      .select("*")
-      .eq("member_id", memberId)
-      .eq("event_id", eventId)
-      .maybeSingle(),
-    supabase.from("members").select("birthdate, created_at, privacy_consent_at").eq("id", memberId).maybeSingle(),
-  ])
-
-  if (readError) {
-    console.error("retreat registration read error:", readError.message)
-    return NextResponse.json({ error: "Couldn't save your changes. Please try again." }, { status: 500 })
-  }
-  if (!existing) {
-    return NextResponse.json({ error: "We couldn't find your registration." }, { status: 404 })
-  }
-  // The form asks for a birthday anyway, so use it: knowing someone's email
-  // shouldn't be enough to change who we call if they get hurt.
-  // A year has 365 birthdays, so wrong ones are counted per person.
-  const wrong = { scope: "retreat-birthday", id: memberId, limit: 6, windowSeconds: 60 * 60 }
-  const allowed = await peekThrottle(supabase, wrong)
-  if (!allowed.ok) return tooMany(allowed)
-  const matches = member?.birthdate
-    ? isTheirBirthday(birthdate, member as { birthdate: string; created_at: string; privacy_consent_at: string | null })
-    : !existing.birthdate || String(existing.birthdate).slice(0, 10) === birthdate
-  if (!matches) {
-    await throttle(supabase, wrong)
-    return NextResponse.json(
-      { error: "That birthday doesn't match what we have. Check it, or ask a leader to change this for you." },
-      { status: 403 },
-    )
-  }
-
-  // Merge before validating, so "already on file" satisfies the YA photo and
-  // under-18 guardian rules without making them re-enter anything.
-  const merged = {
-    ...retreatInput,
-    guardian_name: retreatInput.guardian_name || existing.guardian_name,
-    guardian_contact: retreatInput.guardian_contact || existing.guardian_contact,
-  }
-
-  // The photo on file is passed separately rather than merged in, so the
-  // caller's value is always the one that has to prove it is a real upload.
-  const meta = validateRetreat(
-    merged,
-    birthdate,
-    event.day,
-    (existing.baby_photo_url as string | null) ?? null,
-  )
-  if (typeof meta === "string") return NextResponse.json({ error: meta }, { status: 400 })
-
-  const { error } = await supabase
-    .from("attendance")
-    .update({
-      category: meta.category,
-      is_core: meta.is_core,
-      baby_photo_url: meta.baby_photo_url,
-      guardian_name: meta.guardian_name,
-      guardian_contact: meta.guardian_contact,
-    })
-    .eq("id", existing.id)
-
-  if (error) {
-    console.error("retreat registration update error:", error)
-    return NextResponse.json({ error: "Couldn't save your changes. Please try again." }, { status: 500 })
-  }
-  await saveBirthdate(supabase, memberId, eventId, birthdate)
-  // A photo they've swapped out shouldn't stay behind with nothing pointing at it.
-  const oldPhoto = existing.baby_photo_url as string | null
-  if (oldPhoto && oldPhoto !== meta.baby_photo_url) await removePhotos(supabase, [oldPhoto])
-
-  return NextResponse.json({ ok: true })
+/** The answers as they were sent. Someone new may give their birthday with their name. */
+function answersIn(body: Body): Input {
+  const sent = { birthdate: (body.member as Body | undefined)?.birthdate, ...(body.retreat as Body | undefined) }
+  return { ...sent, birthdate: text(sent.birthdate, 10) }
 }
 
 export async function POST(request: Request) {
   const ip = getClientIp(request)
-  const rl = rateLimit(`retreat:${ip}`, PER_MINUTE, 60_000)
-  if (!rl.ok) {
-    return NextResponse.json(
-      { error: "Too many attempts. Please wait a moment." },
-      { status: 429, headers: { "Retry-After": String(rl.retryAfter) } },
-    )
-  }
+  const limited = rateLimit(`retreat:${ip}`, PER_MINUTE, 60_000)
+  if (!limited.ok) return tooMany(limited)
 
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
-  const eventId = typeof body.eventId === "string" ? body.eventId : ""
-  const memberId = typeof body.memberId === "string" ? body.memberId : ""
-  const retreatInput = (body.retreat ?? {}) as Record<string, unknown>
+  const body = (await request.json().catch(() => ({}))) as Body
   const walkIn = body.walkIn === true
-  const status = walkIn ? "attended" : "registered"
-
-  if (!eventId) return NextResponse.json({ error: "Missing event." }, { status: 400 })
+  if (!body.eventId) return refuse(START_AGAIN)
   if (walkIn) {
+    // Anyone could otherwise mark themselves present from home.
     const guard = await requireRole("admin", "core")
     if (!guard.ok) {
-      return NextResponse.json({ error: "Walk-ins are added by a leader. Ask one to open this for you." }, { status: 403 })
+      return guard.response.status === 403 ? refuse("You've been signed out. Sign in again from the door list.", 403) : guard.response
     }
   }
-  const event = await openRetreat(eventId, walkIn)
+  const event = await openRetreat(body.eventId, walkIn)
   if (event instanceof NextResponse) return event
-
-  const supabase = createRouteHandlerClient()
 
   // Everyone is asked, not only new people: members brought over from the old
   // app never agreed to anything here, and this form takes a childhood photo
   // and a parent's number.
-  if (body.privacyConsent !== true) {
-    return NextResponse.json({ error: "Privacy consent is required." }, { status: 400 })
-  }
-  const newcomer = (body.member ?? {}) as Record<string, unknown>
-  const typedBirthday = memberId ? retreatInput.birthdate : newcomer.birthdate
-  const ageThen = ageOn(typeof typedBirthday === "string" ? typedBirthday : null, event.day)
-  // Under 12 is refused further on, with better advice than "tick this".
-  if (ageThen !== null && ageThen >= 12 && ageThen < 18 && body.guardianConsent !== true) {
-    return NextResponse.json({ error: "Please confirm that your parent or guardian knows you're coming." }, { status: 400 })
+  if (body.privacyConsent !== true) return refuse("Please agree to the privacy policy first.")
+  const input = answersIn(body)
+  const age = ageOn(input.birthdate, event.day)
+  // A thirteen-year-old's own yes isn't enough under the Data Privacy Act. Under
+  // 12 is refused further on, with better advice than "check this box".
+  if (age !== null && age >= 12 && age < 18 && body.guardianConsent !== true) {
+    return refuse("Please confirm that your parent or guardian knows you're coming.")
   }
 
-  // ---- Existing member: attendance row only -------------------------------
-  if (memberId) {
-    const birthdate = typeof retreatInput.birthdate === "string" ? retreatInput.birthdate : ""
-    if (!birthdate) return NextResponse.json({ error: "Birthday is required." }, { status: 400 })
-    const meta = validateRetreat(retreatInput, birthdate, event.day)
-    if (typeof meta === "string") return NextResponse.json({ error: meta }, { status: 400 })
+  const supabase = createRouteHandlerClient()
+  try {
+    let filed: Filed | NextResponse
+    if (body.memberId) {
+      const member = await findMember(supabase, "id", String(body.memberId))
+      if (!member) return refuse("We couldn't find you. Please start again.", 404)
+      filed = { member, how: "known" }
+    } else {
+      filed = await fileNewcomer(supabase, event, body, input, walkIn)
+    }
+    if (filed instanceof NextResponse) return filed
 
-    const { data: member } = await supabase
-      .from("members")
-      .select("id, first_name, last_name, email")
-      .eq("id", memberId)
-      .maybeSingle()
-    if (!member) return NextResponse.json({ error: "Member not found." }, { status: 404 })
+    const { member, how } = filed
+    if (how !== "new") {
+      const refused = await putOnList(supabase, ip, event, member, input, walkIn)
+      if (refused) return refused
+      if (!member.privacy_consent_at) await saveConsent(supabase, member.id)
+    }
+    const arrival = walkIn ? await markHere(supabase, event, member.id) : null
 
-    const { error } = await supabase.from("attendance").insert({
-      member_id: memberId,
-      event_id: eventId,
-      status,
-      attended_at: walkIn ? new Date().toISOString() : null,
-      // What they chose on the form (roster only prefills client-side — it is
-      // stale and under-reports). Attendance-row label ONLY: nothing here ever
-      // writes members.is_youth_ya_core / is_admin.
-      is_core: meta.is_core,
-      category: meta.category,
-      baby_photo_url: meta.baby_photo_url,
-      guardian_name: meta.guardian_name,
-      guardian_contact: meta.guardian_contact,
+    afterResponse(async () => {
+      if (how !== "known") await pushMemberToSheets(member)
+      if (arrival && !arrival.already) await pushAttendanceToSheets(supabase, member, event.id, arrival.at)
     })
-
-    if (error) {
-      if (error.code === "23505") {
-        return NextResponse.json({ error: "You're already registered for this event.", code: "ALREADY_REGISTERED" }, { status: 409 })
-      }
-      console.error("retreat register (existing) error:", error)
-      return NextResponse.json({ error: "Failed to register. Please try again." }, { status: 500 })
-    }
-
-    await saveBirthdate(supabase, memberId, eventId, birthdate)
-    await supabase
-      .from("members")
-      .update({ privacy_consent_at: new Date().toISOString() })
-      .eq("id", memberId)
-      .is("privacy_consent_at", null)
-    // Walk-ins actually attended — push the attendance line (never throws).
-    if (walkIn) afterResponse(() => pushAttendanceToSheets(supabase, member, eventId))
-
-    return NextResponse.json({ ok: true, memberId, firstName: member.first_name })
+    return NextResponse.json({
+      ok: true,
+      memberId: member.id,
+      firstName: member.first_name,
+      /** They filled in the form for new people, and we had them already. */
+      known: !body.memberId && how === "known",
+      attendedAt: arrival?.at ?? null,
+    })
+  } catch (error) {
+    console.error("retreat sign-up error:", error)
+    return refuse(TRY_AGAIN, 500)
   }
+}
 
-  // ---- New person: member + attendance via the atomic RPC -----------------
-  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : ""
-  if (!isEmail(email)) return NextResponse.json({ error: "A valid email is required." }, { status: 400 })
-  const { values, problem } = cleanMemberInput(newcomer, ALLOWED_MEMBER_FIELDS)
-  if (problem) return NextResponse.json({ error: problem }, { status: 400 })
-  if (!values.first_name || !values.last_name) {
-    return NextResponse.json({ error: "First and last name are required." }, { status: 400 })
+export async function PATCH(request: Request) {
+  const ip = getClientIp(request)
+  const limited = rateLimit(`retreat:${ip}`, PER_MINUTE, 60_000)
+  if (!limited.ok) return tooMany(limited)
+
+  const body = (await request.json().catch(() => ({}))) as Body
+  if (!body.eventId || !body.memberId) return refuse(START_AGAIN)
+  const event = await openRetreat(body.eventId, false)
+  if (event instanceof NextResponse) return event
+
+  const supabase = createRouteHandlerClient()
+  try {
+    const memberId = String(body.memberId)
+    const [member, signUp] = await Promise.all([findMember(supabase, "id", memberId), findSignUp(supabase, event.id, memberId)])
+    if (!member || !signUp) return refuse("You're not signed up for this retreat anymore. Sign up again, or ask a leader.", 404)
+    const refused = await changeSignUp(supabase, ip, event, member, signUp, answersIn(body), false)
+    return refused ?? NextResponse.json({ ok: true })
+  } catch (error) {
+    console.error("retreat change error:", error)
+    return refuse(TRY_AGAIN, 500)
   }
-  const birthdate = typeof newcomer.birthdate === "string" ? newcomer.birthdate : ""
-  if (!birthdate) return NextResponse.json({ error: "Birthday is required." }, { status: 400 })
-  const meta = validateRetreat({ ...retreatInput, birthdate }, birthdate, event.day)
-  if (typeof meta === "string") return NextResponse.json({ error: meta }, { status: 400 })
+}
 
-  const member: Record<string, unknown> = { ...values, email }
-
-  const { data, error } = await supabase.rpc("register_and_checkin", {
-    p_member: member,
-    p_event_id: eventId,
-    p_status: status,
-    p_retreat: meta,
-  })
-
-  if (error) {
-    if (error.code === "23505") {
-      return NextResponse.json(
-        { error: "This email is already registered. Go back and enter it to pre-register." },
-        { status: 409 },
-      )
-    }
-    console.error("retreat pre-register (new) error:", error)
-    return NextResponse.json({ error: "Failed to register. Please try again." }, { status: 500 })
+/** The retreat, if it can still be signed up for. Otherwise a reply saying why not. */
+async function openRetreat(eventId: unknown, walkIn: boolean): Promise<PublicEvent | NextResponse> {
+  const event = await getPublicEvent(String(eventId))
+  if (event === undefined) {
+    return refuse("We couldn't load the retreat just now. Please tap again. If it still doesn't work, ask a leader for a new link.", 503)
   }
-
-  const created = (Array.isArray(data) ? data[0] : data) as Member
-
-  if (meta.is_core) {
-    // Backstop for the RPC-migration window: the pre-migration
-    // register_and_checkin ignores p_retreat.is_core, so set the flag on the
-    // attendance row it just created. Once the widened RPC is live this is a
-    // no-op write (the row is already true). Attendance only — never members.
-    const { error: coreError } = await supabase
-      .from("attendance")
-      .update({ is_core: true })
-      .eq("member_id", created.id)
-      .eq("event_id", eventId)
-    if (coreError) console.error("retreat core label backstop error:", coreError)
+  if (!event) return refuse("We couldn't find that retreat. Ask a leader for the right link.", 404)
+  if (event.mode !== "retreat") return refuse("This one isn't a retreat. Check in at the door instead.", 409)
+  // A leader can still add someone afterwards; the public can't sign up for the past.
+  if (!walkIn && event.day < manilaDay()) {
+    return refuse(`${event.name} was on ${longDay(event.day)}. If you were there, tell your leader and they'll add you.`, 409)
   }
+  return event
+}
 
-  await saveBirthdate(supabase, created.id, eventId, birthdate)
-  // Walk-ins attended for real: member + attendance lines. A pre-registration
-  // copies the member only, so the sheet's attendance tab stays true.
-  afterResponse(() =>
-    walkIn ? pushRegistrationToSheets(supabase, created, eventId) : pushMemberToSheets(created),
+/**
+ * The answers, or what's wrong with them. Ages count on the day of the retreat,
+ * because that's when it matters who is a minor.
+ *
+ * What's on their sign-up already counts as answered. The form says that we have
+ * a photo or a guardian, never which, so it can't send them back to us.
+ */
+function readAnswers(input: Input, event: PublicEvent, walkIn: boolean, onFile: SignUp | null): Answers | NextResponse {
+  if (!input.birthdate) return refuse("Add your birthday.", 400, "birthdate")
+  const age = ageOn(input.birthdate, event.day)
+  if (age === null || age > 100) return refuse("Check your birthday.", 400, "birthdate")
+  if (age < 12) return refuse("The retreat is for ages 12 and up. Please talk to a leader first. They can help you.", 400, "birthdate")
+
+  const { category } = input
+  if (category !== "youth" && category !== "ya") return refuse("Pick your group: Youth, YA / Singles or Core.")
+  const isCore = input.is_core === true
+
+  // Only a photo this app uploaded. It ends up on leaders' screens, and our own
+  // server opens it for the download, so it can't be an address someone chose.
+  const photo = toUploadedPhotoPath(input.baby_photo_url) ?? onFile?.baby_photo_url ?? null
+  if (category === "ya" && !isCore && !photo && !walkIn) return refuse("YA / Singles need to add a baby or childhood photo.")
+
+  const typedNumber = text(input.guardian_contact, 40)
+  const problem = numberProblem(typedNumber)
+  if (problem) return refuse(`Your parent or guardian's number: ${problem}`)
+  const guardianName = text(input.guardian_name, 120) || onFile?.guardian_name || null
+  const guardianNumber = typedNumber || onFile?.guardian_contact || null
+  if (age < 18 && (!guardianName || !guardianNumber)) {
+    return refuse("You'll be under 18 at the retreat, so add your parent or guardian's name and number.")
+  }
+  return { category, is_core: isCore, baby_photo_url: photo, guardian_name: guardianName, guardian_contact: guardianNumber }
+}
+
+/** Someone the form couldn't find. They may be on file all the same. */
+async function fileNewcomer(
+  supabase: SupabaseClient,
+  event: PublicEvent,
+  body: Body,
+  input: Input,
+  walkIn: boolean,
+): Promise<Filed | NextResponse> {
+  if (!isUuid(body.clientId)) return refuse(START_AGAIN)
+  const email = text(body.email, 300).toLowerCase()
+  if (email && !isEmail(email)) return refuse("Check your email address.", 400, "email")
+  const { values, problem } = cleanMemberInput({ ...(body.member as Body), birthdate: input.birthdate }, FIELDS)
+  if (problem) return refuse(problem)
+  if (!values.first_name || !values.last_name) return refuse("First and last name, please.")
+  const answers = readAnswers(input, event, walkIn, null)
+  if (answers instanceof NextResponse) return answers
+
+  // With no number and no email of their own, their parent's number is all we
+  // can find them by next time, so then it goes on their record as well.
+  const foundByParent = !email && !values.contact_number
+  const filed = await fileCard(
+    supabase,
+    {
+      clientId: body.clientId,
+      email,
+      values: {
+        ...values,
+        emergency_contact_name: foundByParent ? answers.guardian_name : null,
+        emergency_contact_number: foundByParent ? answers.guardian_contact : null,
+      },
+      guardianNumber: answers.guardian_contact,
+    },
+    { p_event_id: event.id, p_status: "registered", p_retreat: answers },
   )
+  if (!filed) {
+    return refuse(
+      "Someone on our list already uses this email. If that's you, go back and type it there. If not, leave this empty or use another one.",
+      409,
+      "email",
+    )
+  }
+  if (filed.how === "new") await saveBirthdate(supabase, event.id, filed.member.id, input.birthdate)
+  return filed
+}
 
-  return NextResponse.json({ ok: true, memberId: created.id, firstName: created.first_name })
+async function findSignUp(supabase: SupabaseClient, eventId: string, memberId: string): Promise<SignUp | null> {
+  const { data, error } = await supabase
+    .from("attendance")
+    // "*" so the birthday they signed up with comes along once its column exists.
+    .select("*")
+    .eq("member_id", memberId)
+    .eq("event_id", eventId)
+    .maybeSingle<SignUp>()
+  if (error) throw new Error(error.message)
+  return data
+}
+
+/** Sign up someone on file, or change their answers if they were signed up already. Returns a refusal, or null. */
+async function putOnList(
+  supabase: SupabaseClient,
+  ip: string,
+  event: PublicEvent,
+  member: Member,
+  input: Input,
+  walkIn: boolean,
+): Promise<NextResponse | null> {
+  const signUp = await findSignUp(supabase, event.id, member.id)
+  if (signUp) return changeSignUp(supabase, ip, event, member, signUp, input, walkIn)
+
+  const answers = readAnswers(input, event, walkIn, null)
+  if (answers instanceof NextResponse) return answers
+  const { error } = await supabase
+    .from("attendance")
+    .insert({ member_id: member.id, event_id: event.id, status: "registered", ...answers })
+  if (error?.code === "23505") {
+    // Signed up from another phone in this same moment, so now there's something to change.
+    const theirs = await findSignUp(supabase, event.id, member.id)
+    if (theirs) return changeSignUp(supabase, ip, event, member, theirs, input, walkIn)
+  }
+  if (error) throw new Error(error.message)
+
+  await saveBirthdate(supabase, event.id, member.id, input.birthdate)
+  return null
+}
+
+/** Change what's on a sign-up. Never whether they came. Returns a refusal, or null. */
+async function changeSignUp(
+  supabase: SupabaseClient,
+  ip: string,
+  event: PublicEvent,
+  member: Member,
+  signUp: SignUp,
+  input: Input,
+  walkIn: boolean,
+): Promise<NextResponse | null> {
+  const answers = readAnswers(input, event, walkIn, signUp)
+  if (answers instanceof NextResponse) return answers
+  // A leader with them at the door is who they'd be told to ask.
+  const refused = walkIn ? null : await checkBirthday(supabase, ip, member, signUp, input.birthdate)
+  if (refused) return refused
+
+  const { error } = await supabase.from("attendance").update(answers).eq("id", signUp.id)
+  if (error) throw new Error(error.message)
+  await saveBirthdate(supabase, event.id, member.id, input.birthdate)
+
+  // A photo they've swapped out shouldn't stay behind with nothing pointing at it.
+  const oldPhoto = signUp.baby_photo_url
+  if (oldPhoto && oldPhoto !== answers.baby_photo_url) await removePhotos(supabase, [oldPhoto])
+
+  // Nor should the number they've just corrected. Leaders look on the record
+  // first, and for someone found by their parent's number it's there too.
+  const oldNumber = signUp.guardian_contact
+  const foundByParent = isGuestEmail(member.email) && !member.contact_number
+  if (foundByParent && oldNumber !== answers.guardian_contact && member.emergency_contact_number === oldNumber) {
+    const { error: recordError } = await supabase
+      .from("members")
+      .update({ emergency_contact_name: null, emergency_contact_number: null })
+      .eq("id", member.id)
+    if (recordError) throw new Error(recordError.message)
+  }
+  return null
+}
+
+/**
+ * Knowing someone's email isn't enough to change who we call if they get hurt.
+ * It takes their birthday too: the one on file, or the one they signed up with.
+ * A year has only 365 of them, so guesses are limited.
+ */
+async function checkBirthday(
+  supabase: SupabaseClient,
+  ip: string,
+  member: Member,
+  signUp: SignUp,
+  typed: string,
+): Promise<NextResponse | null> {
+  const person = { scope: "retreat-birthday", id: member.id, limit: 6, windowSeconds: 60 * 60 }
+  const address = { scope: "retreat-birthday-ip", id: ip, limit: 30, windowSeconds: 15 * 60 }
+  const refused = await tooManyGuesses(supabase, { person, address })
+  if (refused) return refused
+
+  const signedUpWith = signUp.birthdate?.slice(0, 10)
+  const right =
+    typed === signedUpWith ||
+    (member.birthdate ? isTheirBirthday(typed, { ...member, birthdate: member.birthdate }) : !signedUpWith)
+  if (right) {
+    await clearThrottle(supabase, person)
+    return null
+  }
+  await throttle(supabase, address)
+  return refuse("That birthday doesn't match what we have. Check it, or ask a leader to change this for you.", 403, "birthdate")
+}
+
+/**
+ * Keep the birthday they gave with the sign-up. Their record may have none, and
+ * leaders have to know on the day who is a minor. Quietly does nothing until
+ * the column exists.
+ */
+async function saveBirthdate(supabase: SupabaseClient, eventId: string, memberId: string, birthdate: string) {
+  const { error } = await supabase.from("attendance").update({ birthdate }).eq("member_id", memberId).eq("event_id", eventId)
+  if (error && !isMissing(error)) console.error("retreat birthdate error:", error.message)
+}
+
+/** Members brought over from the old app have never agreed to anything until now. */
+async function saveConsent(supabase: SupabaseClient, memberId: string) {
+  const { error } = await supabase.from("members").update({ privacy_consent_at: new Date().toISOString() }).eq("id", memberId)
+  if (error) console.error("retreat consent error:", error.message)
+}
+
+/**
+ * A walk-in is here already. Added to a retreat that's over, they came on that
+ * day and not today, and nobody signs up after they've arrived.
+ */
+async function markHere(supabase: SupabaseClient, event: PublicEvent, memberId: string): Promise<Arrival> {
+  const arrival = await arrive(supabase, { eventId: event.id, memberId, at: arrivalStamp(event.day, event.startTime) })
+  const { error } = await supabase
+    .from("attendance")
+    .update({ checked_in_at: arrival.at })
+    .eq("id", arrival.attendanceId)
+    .gt("checked_in_at", arrival.at)
+  if (error) throw new Error(error.message)
+  return arrival
 }

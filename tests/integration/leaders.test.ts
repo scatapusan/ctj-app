@@ -55,7 +55,7 @@ describe("who to follow up", () => {
     expect(list.firstTimers.length).toBeGreaterThan(2)
     const everyone = [...list.firstTimers, ...list.missing, ...list.unsure]
     expect(everyone.some((p) => p.core)).toBe(false)
-    expect(JSON.stringify(list)).not.toMatch(/09\d{9}/)
+    expect(JSON.stringify(list)).not.toMatch(/\b09\d{9}\b/)
   })
 
   it("won't say who has been missing until someone has counted the room twice", async () => {
@@ -91,9 +91,14 @@ describe("who to follow up", () => {
   it("shows who took it, and drops people who asked for space", async () => {
     await asCore()
     const memberId = await id("mikaela.rosales@example.com")
+    const latest = async () => (await care()).missing.find((p) => p.memberId === memberId)?.latest
     expect((await logFollowUp(request("POST", { memberId, action: "messaged" }))).status).toBe(200)
-    expect((await care()).missing.find((p) => p.memberId === memberId)?.latest).toMatchObject({ action: "messaged", by: "Paolo" })
+    expect(await latest()).toMatchObject({ action: "messaged", by: "You" })
     await logFollowUp(request("POST", { memberId, action: "not_now" }))
+    // Still there for the rest of the day, so the others know and a wrong tap can be put right.
+    await asAdmin()
+    expect(await latest()).toMatchObject({ action: "not_now", by: "Paolo" })
+    await app.sql("update follow_ups set created_at = created_at - interval '1 day' where member_id = $1", [memberId])
     expect(names((await care()).missing)).not.toContain("Mikaela")
   })
 
@@ -155,7 +160,7 @@ describe("the leader's home screen", () => {
     expect(body.birthdays.untilEvent).toBe("New Year Fellowship")
     expect(body.birthdays.people.length).toBeGreaterThan(2)
     expect(body.year.length).toBeGreaterThan(5)
-    expect(body.checks.map((c) => c.id)).toEqual(expect.arrayContaining(["unmarked", "pins"]))
+    expect(body.checks.map((c) => c.id)).toEqual(expect.arrayContaining(["pins", "birthdays"]))
     // Birthdays without a year: a name plus a full birth date is what scammers want.
     expect(JSON.stringify(body.birthdays)).not.toMatch(/"(19|200|201)\d/)
   })
@@ -338,7 +343,7 @@ describe("tidying up after the old app", () => {
       return new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]))
     })
     try {
-      expect((await reply(await repair(request("POST", { action: "photos" })))).body).toMatchObject({ done: 1, failed: 0 })
+      expect((await reply(await repair(request("POST", { action: "photos" })))).body).toEqual({ done: 1, failed: [] })
     } finally {
       vi.unstubAllGlobals()
     }

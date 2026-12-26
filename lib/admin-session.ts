@@ -6,11 +6,11 @@ export const SESSION_COOKIE = "ctj_admin"
 /**
  * How long a leader stays signed in after their last visit.
  *
- * This was 14 days, and the shortest gap between two events in 2026 was 28. So
- * every leader was signed out before every event, and typed a PIN at the door
- * with people waiting. A long session is safe because of two other things: the
- * role is checked against the database on every request (lib/leader-check.ts),
- * and anything personal also needs a recent PIN (PIN_FRESH_SECONDS).
+ * Events are a month or more apart. With anything shorter than that, every
+ * leader would be typing a PIN at the door with people waiting. It is safe
+ * because of two other things: the role is checked against the database on
+ * every request (lib/leader-check.ts), and anything personal also needs a
+ * recent PIN (PIN_FRESH_SECONDS).
  */
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 100
 
@@ -32,8 +32,7 @@ export interface AdminSession {
   /**
    * Fingerprint of the PIN this session was opened with. When the PIN changes
    * or is reset, the fingerprint no longer matches and the session ends, on
-   * every device. Missing on cookies issued before this existed: those have to
-   * sign in again.
+   * every device. The old app's cookies have none, so those sign in again.
    */
   pinMark?: string
 }
@@ -147,7 +146,7 @@ export async function writeSession(session: Omit<AdminSession, "iat">): Promise<
 }
 
 /** Cookie attributes used when issuing a session cookie. */
-export function sessionCookieOptions() {
+function sessionCookieOptions() {
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

@@ -25,7 +25,7 @@ export function forgetPerson(memberId: string) {
  * Where a leader was in the list. What they typed is someone's name, often a
  * minor's, so it stays in this tab and never goes in the address.
  */
-export interface ListView {
+interface ListView {
   search: string
   scroll: number
   /** The filters, as they were in the address: '?show=core', or ''. */

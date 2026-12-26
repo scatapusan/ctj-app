@@ -19,15 +19,17 @@ export async function requireRole(...allowed: AdminRole[]): Promise<RoleGuard> {
   if (!cookie) return forbidden()
 
   const check = await confirmLeader(cookie)
-  if (check.status === "unavailable") {
-    return {
-      ok: false,
-      response: NextResponse.json({ error: "Couldn't check your access. Please try again." }, { status: 503 }),
-    }
-  }
+  if (check.status === "unavailable") return { ok: false, response: unavailable() }
   if (check.status === "ended" || !allowed.includes(check.session.role)) return forbidden()
   return { ok: true, session: check.session }
 }
+
+/**
+ * The database didn't answer. Every leader route says this, for loading and for
+ * saving, so it must not sound as if this leader did something wrong.
+ */
+export const unavailable = () =>
+  NextResponse.json({ error: "The app isn't working right now. Please try again in a minute." }, { status: 503 })
 
 /** The error code the console watches for to ask for a PIN and then try again. */
 export const PIN_NEEDED = "PIN_NEEDED"

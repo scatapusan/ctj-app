@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server"
 import { afterResponse } from "@/lib/after-response"
-import type { DoorMark, DoorPerson, DoorResponse } from "@/lib/api-types"
+import type { DoorPerson, DoorRefresh, DoorResponse } from "@/lib/api-types"
 import { requireRole } from "@/lib/admin-auth"
+import { arrive, ArrivalFailed } from "@/lib/arrive"
 import { pushAttendanceToSheets } from "@/lib/attend-sheets"
 import { countByEvent, toConsoleEvent } from "@/lib/console-events"
-import { ageGroup, came } from "@/lib/insights"
+import { ageGroup, came, onRecord } from "@/lib/insights"
 import { addDays, arrivalStamp, manilaDay, nextBirthday, tappedAt } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
 import { signPhotos } from "@/lib/photos"
-import { loadRoster } from "@/lib/roster"
+import { loadRoster, toEventRow } from "@/lib/roster"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { isUuid } from "@/lib/validate"
 
@@ -16,12 +17,13 @@ import { isUuid } from "@/lib/validate"
  * The door.
  *
  * GET    ?eventId=                     everyone a leader might need to tap in
- *        ?eventId=&light=1             only who is in, for refreshing. No names
- *                                      and no photo links: new links would make
- *                                      every phone download every photo again
+ *        ?eventId=&light=1             only who is in and whether the door is
+ *                                      closed, for refreshing. No names and no
+ *                                      photo links: new links would make every
+ *                                      phone download every photo again
  * POST   { eventId, memberId, tappedAt? }  they're here. Works for anyone on
- *                                      file. `tappedAt` is for a tap that waited
- *                                      on the phone for signal
+ *                                      file. `tappedAt` is when the leader
+ *                                      tapped: it may have waited for signal
  *        { attendanceId }              same, for a row that already exists
  * DELETE ?attendanceId=[&attendedAt=]  undo
  *
@@ -47,24 +49,32 @@ export async function GET(request: Request) {
 
   const supabase = createRouteHandlerClient()
   if (params.get("light") === "1") {
-    const { data, error } = await supabase
-      .from("attendance")
-      .select("id, member_id, status, checked_in_at, attended_at")
-      .eq("event_id", eventId)
-    if (error) {
-      console.error("door refresh error:", error.message)
+    const [found, rows] = await Promise.all([
+      supabase.from("events").select("*").eq("id", eventId).maybeSingle(),
+      supabase.from("attendance").select("id, member_id, status, checked_in_at, attended_at").eq("event_id", eventId),
+    ])
+    if (found.error || rows.error) {
+      console.error("door refresh error:", found.error?.message ?? rows.error?.message)
       return NextResponse.json({ error: "Couldn't refresh the list." }, { status: 500 })
     }
-    const marks: DoorMark[] = (data ?? []).map((row) => {
-      const attended = came(row as { status?: string | null })
-      return {
-        memberId: row.member_id as string,
-        attendanceId: row.id as string,
-        state: attended ? "attended" : "registered",
-        attendedAt: attended ? ((row.attended_at ?? row.checked_in_at) as string) : null,
-      }
-    })
-    return NextResponse.json({ marks })
+    if (!found.data) return NextResponse.json({ error: "That event no longer exists." }, { status: 404 })
+    const event = toEventRow(found.data)
+    const today = manilaDay()
+    const response: DoorRefresh = {
+      marks: rows.data
+        .filter((row) => onRecord(row, event, today))
+        .map((row) => ({
+          memberId: row.member_id,
+          attendanceId: row.id,
+          state: came(row) ? "attended" : "registered",
+          attendedAt: came(row) ? (row.attended_at ?? row.checked_in_at) : null,
+        })),
+      headcount: event.headcount,
+      doorClosedAt: event.door_closed_at,
+      doorClosedBy: event.door_closed_by,
+      now: new Date().toISOString(),
+    }
+    return NextResponse.json(response)
   }
 
   try {
@@ -77,7 +87,7 @@ export async function GET(request: Request) {
       .select("id, member_id, status, checked_in_at, attended_at, category, is_core, guardian_name")
       .eq("event_id", eventId)
     if (error) throw new Error(error.message)
-    const rowOf = new Map((rows ?? []).map((row) => [row.member_id as string, row]))
+    const rowOf = new Map(rows.filter((row) => onRecord(row, event, roster.today)).map((row) => [row.member_id as string, row]))
 
     const retreat = event.registration_mode === "retreat"
     // A retreat needs answers (guardian, category) that only its form collects,
@@ -127,6 +137,7 @@ export async function GET(request: Request) {
       event: toConsoleEvent(event, countByEvent(roster.attendance).get(eventId), roster.today),
       people: list,
       canSaveHeadcount: !isMissing(probe),
+      now: new Date().toISOString(),
     }
     return NextResponse.json(response)
   } catch (error) {
@@ -143,106 +154,54 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   const supabase = createRouteHandlerClient()
+  let { eventId, memberId } = body
+  if (isUuid(body.attendanceId)) {
+    const { data: row, error } = await supabase.from("attendance").select("event_id, member_id").eq("id", body.attendanceId).maybeSingle()
+    if (error) return notSaved(error)
+    if (!row) return NextResponse.json({ error: "That sign-up is no longer there." }, { status: 404 })
+    eventId = row.event_id
+    memberId = row.member_id
+  }
+  if (!isUuid(eventId) || !isUuid(memberId)) return NextResponse.json({ error: "Missing person or event." }, { status: 400 })
 
-  // Find the row, if there is one.
-  let query = supabase.from("attendance").select("id, member_id, event_id, status, checked_in_at, attended_at")
-  if (isUuid(body.attendanceId)) query = query.eq("id", body.attendanceId)
-  else if (isUuid(body.eventId) && isUuid(body.memberId)) {
-    query = query.eq("event_id", body.eventId).eq("member_id", body.memberId)
-  } else {
-    return NextResponse.json({ error: "Missing person or event." }, { status: 400 })
-  }
-  const { data: existing, error: readError } = await query.maybeSingle()
-  if (readError) {
-    console.error("mark read error:", readError.message)
-    return NextResponse.json({ error: "Couldn't save that. Please try again." }, { status: 500 })
-  }
-
-  if (existing && came(existing as { status?: string | null })) {
-    // Another leader got there first. Say when, so nobody "undoes" a mark
-    // that was right.
-    return NextResponse.json({
-      ok: true,
-      already: true,
-      attendanceId: existing.id,
-      attendedAt: existing.attended_at ?? existing.checked_in_at,
-    })
-  }
-
-  const { data: event, error: eventError } = await supabase
-    .from("events")
-    .select("*")
-    .eq("id", existing?.event_id ?? body.eventId)
-    .maybeSingle()
-  if (eventError) {
-    console.error("mark event read error:", eventError.message)
-    return NextResponse.json({ error: "Couldn't save that. Please try again." }, { status: 500 })
-  }
+  const { data: event, error: eventError } = await supabase.from("events").select("*").eq("id", eventId).maybeSingle()
+  if (eventError) return notSaved(eventError)
   if (!event) return NextResponse.json({ error: "That event no longer exists." }, { status: 404 })
   // Adding someone to last month's list says they were there last month, not today.
-  const attendedAt = arrivalStamp(String(event.event_date), event.start_time as string | null | undefined, tappedAt(body.tappedAt))
-  let saved: { id: string; member_id: string; event_id: string } | null = null
+  const at = arrivalStamp(event.event_date, event.start_time, tappedAt(body.tappedAt, event.event_date))
 
-  if (existing) {
-    const { data, error } = await supabase
-      .from("attendance")
-      .update({ status: "attended", attended_at: attendedAt })
-      .eq("id", existing.id)
-      .eq("status", "registered")
-      .select("id, member_id, event_id")
-      .maybeSingle()
-    if (error) {
-      console.error("mark update error:", error.message)
-      return NextResponse.json({ error: "Couldn't save that. Please try again." }, { status: 500 })
+  try {
+    // `already`: another leader got there first, or they checked in themselves. The
+    // reply says when, so nobody "undoes" a mark that was right.
+    const { attendanceId, at: attendedAt, already } = await arrive(supabase, {
+      eventId,
+      memberId,
+      at,
+      signedUpOnly: event.registration_mode === "retreat",
+    })
+    if (!already) {
+      afterResponse(async () => {
+        const { data: member } = await supabase.from("members").select("first_name, last_name, email").eq("id", memberId).maybeSingle()
+        if (member) await pushAttendanceToSheets(supabase, member, eventId, attendedAt)
+      })
     }
-    saved = data
-  } else {
-    if (!isUuid(body.memberId)) return NextResponse.json({ error: "That sign-up is no longer there." }, { status: 404 })
-    if (event.registration_mode === "retreat") {
+    return NextResponse.json({ ok: true, already, attendanceId, attendedAt })
+  } catch (error) {
+    const code = error instanceof ArrivalFailed ? error.code : undefined
+    if (code === "NOT_SIGNED_UP") {
       return NextResponse.json(
         { error: "They haven't signed up for the retreat yet. Use Walk-in, so we have their guardian's number." },
         { status: 409 },
       )
     }
-    const { data, error } = await supabase
-      .from("attendance")
-      .insert({ event_id: body.eventId, member_id: body.memberId, checked_in_at: attendedAt, attended_at: attendedAt })
-      .select("id, member_id, event_id")
-      .single()
-    if (error?.code === "23503") return NextResponse.json({ error: "That person is no longer on file." }, { status: 404 })
-    // 23505: they checked themselves in during the last second. That's fine.
-    if (error && error.code !== "23505") {
-      console.error("mark insert error:", error.message)
-      return NextResponse.json({ error: "Couldn't save that. Please try again." }, { status: 500 })
-    }
-    saved = data
+    if (code === "23503") return NextResponse.json({ error: "That person is no longer on file." }, { status: 404 })
+    return notSaved(error)
   }
+}
 
-  if (!saved) {
-    // Someone else marked them between our read and our write.
-    const memberId = (existing?.member_id ?? body.memberId) as string
-    const eventId = (existing?.event_id ?? body.eventId) as string
-    const { data: row } = await supabase
-      .from("attendance")
-      .select("id, checked_in_at, attended_at")
-      .eq("event_id", eventId)
-      .eq("member_id", memberId)
-      .maybeSingle()
-    if (!row) return NextResponse.json({ error: "Couldn't save that. Please try again." }, { status: 409 })
-    return NextResponse.json({ ok: true, already: true, attendanceId: row.id, attendedAt: row.attended_at ?? row.checked_in_at })
-  }
-
-  const { member_id, event_id } = saved
-  afterResponse(async () => {
-    const { data: member } = await supabase
-      .from("members")
-      .select("first_name, last_name, email")
-      .eq("id", member_id)
-      .maybeSingle()
-    if (member) await pushAttendanceToSheets(supabase, member, event_id, attendedAt)
-  })
-
-  return NextResponse.json({ ok: true, already: false, attendanceId: saved.id, attendedAt })
+function notSaved(error: unknown): NextResponse {
+  console.error("mark error:", error instanceof Error ? error.message : error)
+  return NextResponse.json({ error: "Couldn't save that. Please try again." }, { status: 500 })
 }
 
 export async function DELETE(request: Request) {
@@ -266,19 +225,31 @@ export async function DELETE(request: Request) {
     console.error("undo read error:", error.message)
     return NextResponse.json({ error: "Couldn't undo that. Please try again." }, { status: 500 })
   }
-  // Already gone, or already undone: that's what was asked for.
+  // Already gone: that's what was asked for.
   if (!row) return NextResponse.json({ ok: true, state: "none" })
-  if (!came(row as { status?: string | null })) return NextResponse.json({ ok: true, state: "registered" })
-  if (attendedAt && new Date(attendedAt).getTime() !== new Date(row.attended_at ?? row.checked_in_at).getTime()) {
+  if (came(row) && attendedAt && new Date(attendedAt).getTime() !== new Date(row.attended_at ?? row.checked_in_at).getTime()) {
     return NextResponse.json({ error: "Another leader marked them after you did, so their mark was kept." }, { status: 409 })
   }
 
-  const { data: event } = await supabase.from("events").select("registration_mode").eq("id", row.event_id).maybeSingle()
+  // Not a guess to make when the database is busy: on a retreat, taking the row for
+  // an ordinary one would delete a sign-up with a parent's number in it.
+  const { data: event, error: eventError } = await supabase
+    .from("events")
+    .select("registration_mode, event_date")
+    .eq("id", row.event_id)
+    .maybeSingle()
+  if (eventError || !event) {
+    console.error("undo event read error:", eventError?.message)
+    return NextResponse.json({ error: "Couldn't undo that. Please try again." }, { status: 500 })
+  }
+  // Once a fellowship is over, the list doesn't say who only meant to come.
+  const signedUp = onRecord({ status: "registered" }, event, manilaDay()) ? "registered" : "none"
+  if (!came(row)) return NextResponse.json({ ok: true, state: signedUp })
 
   // Were they on the list before they arrived? A row made by the mark itself has
   // the same time twice; one made by a sign-up or "I'm coming" is older.
   const signedUpFirst =
-    event?.registration_mode === "retreat" ||
+    event.registration_mode === "retreat" ||
     Math.abs(new Date(row.attended_at ?? row.checked_in_at).getTime() - new Date(row.checked_in_at).getTime()) > 5000
 
   // If not, there is nothing to go back to: the row itself is the mistake.
@@ -303,5 +274,5 @@ export async function DELETE(request: Request) {
     console.error("undo update error:", updateError.message)
     return NextResponse.json({ error: "Couldn't undo that. Please try again." }, { status: 500 })
   }
-  return NextResponse.json({ ok: true, state: "registered" })
+  return NextResponse.json({ ok: true, state: signedUp })
 }

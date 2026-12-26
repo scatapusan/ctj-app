@@ -1,13 +1,12 @@
 import type { CarePerson, FollowUpAction } from "@/lib/api-types"
+import { ME } from "@/lib/follow-ups"
 import { daysBetween, manilaDay, shortDay } from "@/lib/manila"
-
-/** Who saved it, on the phone it was saved from. The server only sends first names. */
-export const ME = "You"
 
 /** What makes this person worth a message. */
 export function whyThem({ kind, last, invitedBy }: CarePerson, today: string): string {
   if (!last) return ""
-  const when = shortDay(last.day, today)
+  // Held together, so "Dec" and "25" don't end up on two lines.
+  const when = shortDay(last.day, today).replace(/ /g, "\u00a0")
   if (kind !== "first-timer") return `Last here ${when}`
   return `First time at ${last.name}, ${when}${invitedBy ? `. Invited by ${invitedBy}` : ""}`
 }
@@ -34,12 +33,3 @@ export function whoHasIt({ action, by, at }: NonNullable<CarePerson["latest"]>, 
   const ago = daysBetween(day, today)
   return `${SAID[action](by)}, ${ago === 0 ? "today" : ago === 1 ? "yesterday" : shortDay(day, today)}`
 }
-
-const REACHED = new Set<FollowUpAction>(["messaged", "replied", "coming"])
-const SETTLED = new Set<FollowUpAction>(["not_now", "moved"])
-
-/** Someone has got through to them since they came onto the list. */
-export const isReached = ({ latest }: CarePerson) => latest !== null && REACHED.has(latest.action)
-/** Off the list until they come again. */
-export const isSettled = ({ latest }: CarePerson) => latest !== null && SETTLED.has(latest.action)
-export const isWaiting = (person: CarePerson) => !isReached(person) && !isSettled(person)

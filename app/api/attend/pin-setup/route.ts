@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server"
 import { isTheirBirthday } from "@/lib/imported"
-import { mobileKey } from "@/lib/mobile"
+import { mobileKey, mobileKeys } from "@/lib/mobile"
 import { newPinProblem, UNSET_PIN } from "@/lib/pin"
+import { tooManyGuesses } from "@/lib/pin-gate"
+import { getClientIp, rateLimit } from "@/lib/rate-limit"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { clearThrottle, throttle, tooMany } from "@/lib/throttle"
 import { isUuid } from "@/lib/validate"
@@ -11,28 +13,59 @@ import { isUuid } from "@/lib/validate"
  *
  * About four in five members never picked one, and nobody told them they had
  * "1234". That used to open their whole profile to anyone with their email.
- * Now it opens nothing, and this is how they get their own: confirm what is
- * already on file, then choose.
+ * Now it opens nothing, and this is how they get their own: confirm two things
+ * we have on file, then choose.
  *
- * Birthday and the last four digits of their mobile, whichever we have, and all
- * of it has to match. A few tries an hour, counted per person. When nothing is
- * on file, or it's a leader's account, a leader has to do it in person.
+ * Their birthday, and the last four digits of their number, or of their
+ * parent's when they have none. One is never enough: a number is also what
+ * people look each other up with, and friends know each other's birthdays.
+ * Without both on file, and for a leader's account, an admin does it in person.
  *
- * POST { memberId }                                   -> { needed, asks, askLeader }
- * POST { memberId, birthdate?, mobileLast4?, newPin } -> { ok }
+ * POST { memberId, mobile? }                        -> { needed, asks, askLeader }
+ *      `mobile` is what they've just found themselves with. When it's the very
+ *      number we'd ask about, `asks` leaves it out
+ * POST { memberId, birthdate, mobileLast4, newPin } -> { ok }
  */
 const NO_MATCH = "That doesn't match what we have. Check it, or ask a leader to help."
 
+interface MemberRow {
+  id: string
+  pin: string
+  birthdate: string | null
+  contact_number: string | null
+  emergency_contact_number: string | null
+  is_admin: boolean
+  is_youth_ya_core: boolean
+  created_at: string
+  privacy_consent_at: string | null
+}
+
+/** What they have to know. Null when we don't have two things to ask. */
+function proofOf(member: MemberRow) {
+  // A leader's PIN opens the console.
+  if (!member.birthdate || member.is_admin || member.is_youth_ya_core) return null
+  const birthday = { birthdate: member.birthdate, created_at: member.created_at, privacy_consent_at: member.privacy_consent_at }
+  const own = mobileKeys(member.contact_number)
+  if (own.length > 0) return { birthday, ask: "mobile", numbers: own }
+  const guardian = mobileKeys(member.emergency_contact_number)
+  return guardian.length > 0 ? { birthday, ask: "guardianMobile", numbers: guardian } : null
+}
+
 export async function POST(request: Request) {
+  const ip = getClientIp(request)
+  // Plenty for a full hall on one Wi-Fi, and too few to find out a number by trying them all.
+  const busy = rateLimit(`pin-setup:${ip}`, 150, 60_000)
+  if (!busy.ok) return tooMany(busy)
+
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   if (!isUuid(body.memberId)) return NextResponse.json({ error: "Please start again." }, { status: 400 })
 
   const supabase = createRouteHandlerClient()
   const { data: member, error } = await supabase
     .from("members")
-    .select("id, pin, birthdate, contact_number, is_admin, is_youth_ya_core, created_at, privacy_consent_at")
+    .select("id, pin, birthdate, contact_number, emergency_contact_number, is_admin, is_youth_ya_core, created_at, privacy_consent_at")
     .eq("id", body.memberId)
-    .maybeSingle()
+    .maybeSingle<MemberRow>()
   if (error) {
     console.error("pin setup read error:", error.message)
     return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 })
@@ -40,32 +73,29 @@ export async function POST(request: Request) {
   if (!member) return NextResponse.json({ error: "Please start again." }, { status: 404 })
 
   const needed = member.pin === UNSET_PIN
-  const mobile = mobileKey(member.contact_number as string | null)
-  const leader = Boolean(member.is_admin || member.is_youth_ya_core)
-  const asks = leader ? [] : [member.birthdate ? "birthdate" : null, mobile ? "mobile" : null].filter(Boolean)
+  const proof = needed ? proofOf(member) : null
 
   if (body.newPin === undefined) {
-    return NextResponse.json({ needed, asks: needed ? asks : [], askLeader: needed && asks.length === 0 })
+    const typed = mobileKey(typeof body.mobile === "string" ? body.mobile : null)
+    const justTyped = proof !== null && typed !== null && proof.numbers.includes(typed)
+    const asks = !proof ? [] : justTyped ? ["birthdate"] : ["birthdate", proof.ask]
+    return NextResponse.json({ needed, asks, askLeader: needed && !proof })
   }
 
   if (!needed) return NextResponse.json({ error: "You already have a PIN." }, { status: 409 })
-  if (asks.length === 0) return NextResponse.json({ error: "Please ask a leader to set your PIN." }, { status: 403 })
+  if (!proof) return NextResponse.json({ error: "Tell a leader, and an admin will set your first PIN." }, { status: 403 })
   const problem = newPinProblem(body.newPin)
   if (problem) return NextResponse.json({ error: problem, field: "newPin" }, { status: 400 })
 
-  const rule = { scope: "pin-setup", id: member.id as string, limit: 5, windowSeconds: 60 * 60 }
-  const allowed = await throttle(supabase, rule)
-  if (!allowed.ok) return tooMany(allowed)
+  const person = { scope: "pin-setup", id: member.id, limit: 5, windowSeconds: 60 * 60 }
+  const address = { scope: "pin-setup-ip", id: ip, limit: 30, windowSeconds: 15 * 60 }
+  const refused = await tooManyGuesses(supabase, { person, address })
+  if (refused) return refused
 
-  const birthdayOk =
-    !member.birthdate ||
-    isTheirBirthday(body.birthdate, {
-      birthdate: member.birthdate as string,
-      created_at: member.created_at as string,
-      privacy_consent_at: member.privacy_consent_at as string | null,
-    })
-  const mobileOk = !mobile || body.mobileLast4 === mobile.slice(-4)
-  if (!birthdayOk || !mobileOk) return NextResponse.json({ error: NO_MATCH }, { status: 403 })
+  if (!isTheirBirthday(body.birthdate, proof.birthday) || !proof.numbers.some((number) => number.slice(-4) === body.mobileLast4)) {
+    await throttle(supabase, address)
+    return NextResponse.json({ error: NO_MATCH }, { status: 403 })
+  }
 
   // Only if it's still unset: two people can't both claim it.
   const { data: saved, error: saveError } = await supabase
@@ -74,7 +104,8 @@ export async function POST(request: Request) {
       pin: body.newPin,
       // They've just told us their birthday. If ours came from the old app a day
       // early, this puts it right, and either way it is now confirmed.
-      ...(member.birthdate ? { birthdate: body.birthdate, updated_at: new Date().toISOString() } : {}),
+      birthdate: body.birthdate,
+      updated_at: new Date().toISOString(),
     })
     .eq("id", member.id)
     .eq("pin", UNSET_PIN)
@@ -85,6 +116,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 })
   }
   if (!saved) return NextResponse.json({ error: "You already have a PIN." }, { status: 409 })
-  await clearThrottle(supabase, rule)
+  await clearThrottle(supabase, person)
   return NextResponse.json({ ok: true })
 }

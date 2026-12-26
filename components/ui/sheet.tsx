@@ -3,6 +3,7 @@
 import * as React from "react"
 import * as Dialog from "@radix-ui/react-dialog"
 
+import { useCoversThePage } from "@/lib/open-sheets"
 import { useBackToClose } from "@/lib/use-back-to-close"
 import { cn } from "@/lib/utils"
 
@@ -24,13 +25,19 @@ interface SheetProps {
   children?: React.ReactNode
 }
 
+/** How tall a dialog may get, and where it sits on a desk. Shared with confirm-dialog. */
+export const DIALOG_BOX = "max-h-sheet sm:inset-y-0 sm:my-auto sm:h-fit sm:max-h-sheet-desk"
+
+/** A message on top of everything can be tapped without closing what's under it. */
+export const onAMessage = (event: { target: EventTarget | null }) =>
+  event.target instanceof Element && event.target.closest("[data-sonner-toaster]") !== null
+
 /**
- * The one dialog. A sheet from the bottom on phones, centred on a desk.
+ * The one dialog. A sheet from the bottom on phones, centered on a desk.
  *
- * It renders at the end of the page rather than inside whatever opened it: the
- * old dialogs sat inside a spaced layout, inherited its margin, and left a
- * bright strip across the top. Focus is kept inside, Escape and Android's Back
- * close it, and focus goes back to the button that opened it.
+ * It renders at the end of the page rather than inside whatever opened it, so
+ * it takes nothing from the layout there. Focus is kept inside, Escape and
+ * Android's Back close it, and focus goes back to the button that opened it.
  */
 export function Sheet({
   open,
@@ -46,28 +53,36 @@ export function Sheet({
 }: SheetProps) {
   // Radix only knows how to go back to its own trigger button, and there isn't one.
   const opener = React.useRef<Element | null>(null)
+  const openedAt = React.useRef(0)
   useBackToClose(open, { canClose: dismissible, onClose })
-  // While a question is open on top (see confirm-dialog), it answers alone.
-  const staysOpen = () => !dismissible || document.querySelector("[role=alertdialog]") !== null
+  useCoversThePage(open)
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="scrim-in fixed inset-0 z-50 bg-foreground/60" />
         <Dialog.Content
           className={cn(
-            "sheet-in fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-2xl border-2 border-b-0 border-foreground bg-background outline-none",
-            "sm:inset-x-4 sm:bottom-auto sm:top-1/2 sm:mx-auto sm:max-h-[86dvh] sm:rounded-2xl sm:border-b-2 sm:[translate:0_-50%]",
+            "sheet-in fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-2xl border-2 border-b-0 border-foreground bg-background outline-none",
+            "sm:inset-x-4 sm:mx-auto sm:rounded-2xl sm:border-b-2",
+            DIALOG_BOX,
             size === "sm" && "sm:max-w-sm",
             size === "md" && "sm:max-w-lg",
             size === "lg" && "sm:max-w-2xl",
           )}
-          onInteractOutside={(event) => staysOpen() && event.preventDefault()}
-          onEscapeKeyDown={(event) => staysOpen() && event.preventDefault()}
+          onInteractOutside={(event) => {
+            // The second tap of a double tap lands beside the sheet that the first one opened.
+            const tooSoon = performance.now() - openedAt.current < 700
+            if (!dismissible || tooSoon || onAMessage(event)) event.preventDefault()
+          }}
+          onEscapeKeyDown={(event) => !dismissible && event.preventDefault()}
           onOpenAutoFocus={() => {
             opener.current = document.activeElement
+            openedAt.current = performance.now()
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
+            // Another one opened in its place, and has the cursor by now.
+            if (document.querySelector("[role=dialog][data-state=open], [role=alertdialog][data-state=open]")) return
             const next = focusAfter?.()
             if (next) next.focus()
             else if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus({ preventScroll: true })

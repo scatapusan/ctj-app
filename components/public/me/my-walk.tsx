@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { FindMe, type FoundPerson } from "@/components/public/find-me"
 import { AskPin } from "@/components/public/me/ask-pin"
 import { ChangePin } from "@/components/public/me/change-pin"
-import { EditTopic } from "@/components/public/me/edit-topic"
+import { EditTopic, type Typing } from "@/components/public/me/edit-topic"
 import { MyPage } from "@/components/public/me/my-page"
 import type { Profile } from "@/components/public/me/profile"
 import { TOPICS, type TopicKey } from "@/components/public/me/topics"
@@ -17,17 +17,23 @@ import { useSteps } from "@/lib/use-steps"
 
 type MeStep =
   | { at: "who" }
-  | { at: "pin"; person: FoundPerson; lockedItself?: boolean }
+  /** `mobile` is what they've just found themselves with, so the PIN step needn't ask for it again. */
+  | { at: "pin"; person: FoundPerson; mobile?: string; lockedItself?: boolean }
   /** A sheet is a step too, so the phone's Back button closes it instead of leaving. */
-  | { at: "page"; person: FoundPerson; sheet?: TopicKey | "change-pin" }
+  | { at: "page"; person: FoundPerson; sheet?: TopicKey | "change-pin"; typed?: Typing }
 
 /**
  * A member's own page. The PIN and everything it opened are kept in this
  * component's memory and nowhere else, so locking is simply forgetting.
+ *
+ * What they were typing is the exception. People go to Messenger to ask their
+ * mother for a number, and shouldn't come back to an empty box. It's put back
+ * after their PIN, and gone as soon as somebody else is looked up.
  */
 export function MyWalk({ today }: { today: string }) {
   const { step, go, back, finish } = useSteps<MeStep>({ at: "who" })
   const [opened, setOpened] = useState<{ pin: string; profile: Profile } | null>(null)
+  const unsaved = useRef<{ memberId: string; topic: TopicKey; typed: Typing } | null>(null)
 
   // Back to the button that opened the sheet. Phones don't focus a button when
   // it's tapped, so the sheet itself can't tell where it was opened from.
@@ -35,8 +41,10 @@ export function MyWalk({ today }: { today: string }) {
   const lastSheet = useRef(sheet)
   useEffect(() => {
     if (!sheet && lastSheet.current) document.getElementById(`open-${lastSheet.current}`)?.focus({ preventScroll: true })
+    // Closed or saved, not locked.
+    if (!sheet && step.at === "page") unsaved.current = null
     lastSheet.current = sheet
-  }, [sheet])
+  }, [sheet, step.at])
 
   /** Unless they closed it themselves while it was saving: going back again would leave the page. */
   function closeSheet(saved: typeof sheet) {
@@ -74,6 +82,10 @@ export function MyWalk({ today }: { today: string }) {
             topic={topic}
             member={profile.member}
             pin={pin}
+            typedBefore={step.typed}
+            onTyping={(typed) => {
+              unsaved.current = { memberId: person.id, topic: topic.key, typed }
+            }}
             onClose={back}
             onPin={(newPin, fresh) => setOpened({ pin: newPin, profile: fresh })}
             onSaved={(member) => {
@@ -109,9 +121,11 @@ export function MyWalk({ today }: { today: string }) {
         >
           <AskPin
             memberId={person.id}
+            mobile={step.at === "pin" ? step.mobile : undefined}
             onOpen={(pin, profile) => {
               setOpened({ pin, profile })
-              finish({ at: "page", person })
+              const kept = unsaved.current
+              finish({ at: "page", person }, kept ? { at: "page", person, sheet: kept.topic, typed: kept.typed } : undefined)
             }}
           />
         </Step>
@@ -122,7 +136,12 @@ export function MyWalk({ today }: { today: string }) {
   return (
     <PublicShell action={null}>
       <Step key="who" title="Let's find you" intro="Then you can see the events you've been to and update your details." announce={false}>
-        <FindMe onFound={(person) => go({ at: "pin", person })} />
+        <FindMe
+          onFound={(person, _answers, typed) => {
+            if (unsaved.current?.memberId !== person.id) unsaved.current = null
+            go({ at: "pin", person, mobile: typed.mobile })
+          }}
+        />
         <p className="mt-6 text-[15px] text-muted-foreground">
           Not on the list yet? Check in at the next event first, then come back here.
         </p>

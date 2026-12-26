@@ -7,11 +7,12 @@
  * real migrations applied. Requests run under the same roles as production
  * (`anon` or `service_role`), so RLS and column grants are exercised for real.
  *
- * Two production behaviours are copied on purpose, because they hide bugs when
+ * Three production behaviors are copied on purpose, because they hide bugs when
  * they are missing:
  *   - reads are capped at 1000 rows, exactly like Supabase's default;
  *   - unknown tables and functions return PGRST205 / PGRST202, which is how the
- *     app detects that a migration has not been applied yet.
+ *     app detects that a migration has not been applied yet;
+ *   - a link to a photo is a new one each time it's asked for, and it expires.
  */
 import http from "node:http"
 import crypto from "node:crypto"
@@ -225,7 +226,15 @@ export async function startShim({ pool, port = 0, quiet = true }) {
   /** bucket/path -> { data, contentType } */
   const objects = new Map()
   const secret = crypto.randomBytes(16).toString("hex")
-  const signPath = (path) => crypto.createHmac("sha256", secret).update(path).digest("hex").slice(0, 32)
+  const signature = (text) => crypto.createHmac("sha256", secret).update(text).digest("hex").slice(0, 32)
+  const signedLink = (key, seconds) => {
+    const [made, until] = [Date.now(), Date.now() + seconds * 1000]
+    return `/object/sign/${key}?token=${made}.${until}.${signature(`${key} ${made} ${until}`)}`
+  }
+  const isGoodToken = (key, token) => {
+    const [made, until, signed] = (token ?? "").split(".")
+    return signed === signature(`${key} ${made} ${until}`) && Date.now() < Number(until)
+  }
 
   const tableCache = new Map()
   async function columnsOf(client, table) {
@@ -257,7 +266,7 @@ export async function startShim({ pool, port = 0, quiet = true }) {
     try {
       const columnsFor = (table) => columnsOf(client, table)
       await client.query("begin")
-      // Column discovery needs the owner's view of the catalogue; do it first.
+      // Column discovery needs the owner's view of the catalog; do it first.
       const prepared = await work.prepare(columnsFor, client)
       await client.query(`set local role ${role}`)
       const result = await work.run(client, prepared)
@@ -466,10 +475,10 @@ export async function startShim({ pool, port = 0, quiet = true }) {
     if (path.startsWith("object/sign/") && req.method === "GET") {
       const key = decodeURIComponent(path.slice("object/sign/".length))
       const object = objects.get(key)
-      if (!object || query.get("token") !== signPath(key)) {
-        return sendJson(res, 400, { statusCode: "400", error: "InvalidSignature", message: "invalid signature" })
+      if (!object || !isGoodToken(key, query.get("token"))) {
+        return sendJson(res, 400, { statusCode: "400", error: "InvalidJWT", message: "the link has expired, or was never good" })
       }
-      res.writeHead(200, { "content-type": object.contentType, "cache-control": "no-store" })
+      res.writeHead(200, { "content-type": object.contentType, "cache-control": "max-age=3600" })
       return res.end(object.data)
     }
 
@@ -487,7 +496,7 @@ export async function startShim({ pool, port = 0, quiet = true }) {
           200,
           input.paths.map((item) =>
             objects.has(`${key}/${item}`)
-              ? { path: item, error: null, signedURL: `/object/sign/${key}/${item}?token=${signPath(`${key}/${item}`)}` }
+              ? { path: item, error: null, signedURL: signedLink(`${key}/${item}`, input.expiresIn) }
               : { path: item, error: "Either the object does not exist or you do not have access to it", signedURL: null },
           ),
         )
@@ -495,7 +504,7 @@ export async function startShim({ pool, port = 0, quiet = true }) {
       if (!objects.has(key)) {
         return sendJson(res, 400, { statusCode: "404", error: "not_found", message: "Object not found" })
       }
-      return sendJson(res, 200, { signedURL: `/object/sign/${key}?token=${signPath(key)}` })
+      return sendJson(res, 200, { signedURL: signedLink(key, input.expiresIn) })
     }
 
     if (path.startsWith("object/list/") && req.method === "POST") {

@@ -25,9 +25,10 @@ import { POST as register } from "@/app/api/attend/register/route"
 import { POST as lookup } from "@/app/api/attend/lookup/route"
 
 /**
- * The code is deployed the moment it's merged. The database updates wait for
- * someone to paste them into Supabase. This is the app in between, and it has
- * to get a fellowship through the door.
+ * The database updates are meant to be run before the new app goes live
+ * (docs/update-december-2026.md), but they wait for someone to paste them into
+ * Supabase. This is the app when nobody has, and it has to get a fellowship
+ * through the door.
  */
 const app = startApp({ skip: ["20261225"] })
 const id = async (email: string) =>

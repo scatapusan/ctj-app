@@ -26,12 +26,15 @@ export async function POST(request: Request) {
   }
 
   const event = await getPublicEvent(body.eventId)
+  if (event === undefined) {
+    return NextResponse.json({ error: "We couldn't load the event just now. Please tap again." }, { status: 503 })
+  }
   if (!event) return NextResponse.json({ error: "We couldn't find that event." }, { status: 404 })
   if (event.mode === "retreat") {
     return NextResponse.json({ error: "Retreats have their own sign-up." }, { status: 409 })
   }
   if (event.window !== "upcoming") {
-    return NextResponse.json({ error: "It's already here. Just check in when you arrive.", code: "NOT_UPCOMING" }, { status: 409 })
+    return NextResponse.json({ error: "This event is today, or already over. If you're there, just check in.", code: "NOT_UPCOMING" }, { status: 409 })
   }
 
   const supabase = createRouteHandlerClient()

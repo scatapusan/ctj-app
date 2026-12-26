@@ -17,7 +17,7 @@ export function uploadPhoto(file: File, kind: "profile" | "baby"): Promise<strin
   if (already) return already
   const sending = (async () => {
     const form = new FormData()
-    form.append("file", await shrinkPhoto(file), "photo.jpg")
+    form.append("file", await shrinkPhoto(file, kind), "photo.jpg")
     form.append("kind", kind)
     const { path } = await api<{ path: string }>("/api/photos/upload", { method: "POST", body: form, timeoutMs: 60_000 })
     return path

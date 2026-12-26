@@ -58,10 +58,23 @@
   html {
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
+    /* A phone on its side has its notch at one end. Not on the body: an open sheet resets that. */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
   }
 
   body {
     @apply bg-background font-medium text-foreground antialiased;
+  }
+
+  /*
+   * The door's header and the tab bar stay where they are while the names move
+   * under them, so a name that gets focus has to stop short of both. And pulling
+   * down mustn't reload the page there: without signal it wouldn't come back.
+   */
+  .at-the-door {
+    scroll-padding: var(--door-header) 0 9.5rem;
+    overscroll-behavior-y: contain;
   }
 
   /* One focus rule for the whole app. Ink on light, sunshine on ink. */
@@ -127,6 +140,30 @@
 }
 
 /*
+ * A phone on its side, or a laptop zoomed in to read. Nothing gets to stay put
+ * there: the header and the tab bar used to take the whole window between them.
+ * An upright phone counts as short too when an older browser squeezes the page
+ * to fit the keyboard, and that one keeps its header.
+ */
+@media (max-height: 480px) and (min-width: 500px), (max-height: 480px) and (pointer: fine) {
+  .scrolls-when-short {
+    position: static;
+  }
+  /* Only there to keep the end of the page clear of the tab bar. */
+  .room-for-tabs {
+    padding-bottom: 1rem;
+  }
+  /* Undo stays in reach, but stops with the list, so it can't lie on the tab bar either. */
+  .above-the-tabs {
+    position: sticky;
+    bottom: 0.5rem;
+  }
+  .at-the-door {
+    scroll-padding: 0 0 6rem;
+  }
+}
+
+/*
  * Motion. Still is the default: every keyframe lives inside this query, so
  * someone who asked for less motion simply never gets any, and nobody has to
  * remember to add a class to a list.
@@ -155,6 +192,10 @@
   }
   .lace-draw {
     animation: lace-draw 420ms var(--ease-out) both;
+  }
+  /* For something that's usually gone again before anyone could read it. */
+  .appear-late {
+    animation: fade-in var(--t-ui) linear 1s both;
   }
 }
 

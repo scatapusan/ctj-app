@@ -16,12 +16,17 @@ interface Dates {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+/** Everyone was brought over in March and April 2026. This app opened in June. */
+export const APP_OPENED = "2026-06-01"
+
 /**
  * Anyone who signed up in this app agreed to the privacy policy in the same
  * moment their record was made. People who were imported either never have, or
- * did much later, at a retreat.
+ * did much later, at a retreat. Someone a leader typed in at the door hasn't
+ * agreed yet either, so the date matters too.
  */
 export function isImported({ created_at, privacy_consent_at }: Dates): boolean {
+  if (created_at >= APP_OPENED) return false
   if (!privacy_consent_at) return true
   return new Date(privacy_consent_at).getTime() - new Date(created_at).getTime() > DAY_MS
 }
@@ -42,4 +47,15 @@ export function isTheirBirthday(typed: unknown, member: Dates & { birthdate: str
   if (!isDay(typed)) return false
   const ours = member.birthdate.slice(0, 10)
   return typed === ours || (isImported(member) && typed === addDays(ours, 1))
+}
+
+/** Only the places Bubble keeps files. Our server mustn't fetch whatever address a row holds. */
+export function isBubbleFile(address: string): boolean {
+  try {
+    const url = new URL(address)
+    if (url.protocol !== "https:") return false
+    return url.hostname.endsWith(".bubble.io") || (url.hostname.endsWith(".amazonaws.com") && url.pathname.includes("appforest"))
+  } catch {
+    return false
+  }
 }

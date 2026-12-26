@@ -3,10 +3,13 @@
 import Link from "next/link"
 import { useState } from "react"
 import { Pass } from "@/components/brand/pass"
+import { Answer } from "@/components/public/check-in/answer"
+import { Forget, ForgetHere } from "@/components/public/check-in/forget"
+import { TimeToRead } from "@/components/public/check-in/time-to-read"
 import { Step } from "@/components/public/step"
 import { Button } from "@/components/ui/button"
 import { api, messageOf } from "@/lib/api-client"
-import type { PassInfo } from "@/lib/api-types"
+import type { FindBy, PassInfo } from "@/lib/api-types"
 import { timeShort, whenShort } from "@/lib/event-texts"
 import { clockTime } from "@/lib/manila"
 import type { PublicEvent } from "@/lib/public-events"
@@ -15,12 +18,21 @@ import { cn } from "@/lib/utils"
 
 const GROUPS = { youth: "Youth", ya: "YA", kids: null }
 
-function intro(passes: PassInfo[], known: boolean): string | null {
+const NEXT_TIME = {
+  number: "so next time just type your number.",
+  email: "so next time just type your email.",
+  guardian: "so next time just type your parent or guardian's number.",
+}
+
+function intro(passes: PassInfo[], known: { findBy: FindBy } | undefined): string | null {
   if (passes.length > 1) return null
   const [pass] = passes
   if (pass.already) return pass.attendedAt ? `You checked in at ${clockTime(pass.attendedAt)}.` : "You're already checked in."
-  if (known) return "You're on our list already. Next time, just type your number."
-  if (pass.steps === 1) return "Your first time here. Welcome to CTJ!"
+  if (known?.findBy) {
+    return `You're on our list already, ${NEXT_TIME[known.findBy]} We kept the details we had. You can change them on My page.`
+  }
+  if (known) return "You're on our list already. Tell a leader the number you use now, or your parent's, so next time you can just type it."
+  if (pass.firstTime) return "Your first time here. Welcome to CTJ!"
   return null
 }
 
@@ -31,16 +43,22 @@ export function Arrived({
   passes,
   known,
   announce,
-  askToRemember,
+  remembered,
+  ownPhone,
+  onForgotten,
   onNextPerson,
 }: {
   event: PublicEvent
   next: PublicEvent | null
   passes: PassInfo[]
   /** They filled in the card, but we found them on file. */
-  known: boolean
+  known?: { findBy: FindBy }
   announce: boolean
-  askToRemember: boolean
+  /** Those among them this phone remembers. */
+  remembered: string[]
+  /** This may well be their own phone, so ask if it should remember them. */
+  ownPhone: boolean
+  onForgotten: () => void
   onNextPerson: () => void
 }) {
   const line = intro(passes, known)
@@ -48,7 +66,7 @@ export function Arrived({
     <Step
       title={
         <span className="block text-[1.625rem]">
-          {passes.length > 1 ? "You're all in!" : `You're in, ${passes[0].firstName}!`}
+          {passes.length > 1 ? "You're all checked in!" : `You're in, ${passes[0].firstName}!`}
         </span>
       }
       intro={line && <span className="block text-[15px] font-semibold">{line}</span>}
@@ -80,24 +98,30 @@ export function Arrived({
         ))}
       </ul>
 
-      <div className="mt-5 grid gap-2.5">
-        {askToRemember && <RememberMe memberIds={passes.map((pass) => pass.memberId)} />}
-        <Button size="lg" variant="outline" onClick={onNextPerson}>
-          Check in someone else
-        </Button>
-        <Button variant="ghost" asChild>
-          <Link href="/me">My page</Link>
-        </Button>
-      </div>
+      <TimeToRead>
+        <div className="mt-5 grid gap-2.5">
+          {ownPhone && remembered.length === 0 && <RememberMe memberIds={passes.map((pass) => pass.memberId)} />}
+          <Button size="lg" variant="outline" onClick={onNextPerson}>
+            Check in someone else
+          </Button>
+          <Button variant="ghost" asChild>
+            <Link href="/me">My page</Link>
+          </Button>
+        </div>
 
-      {next && (
-        <p className="mt-4 border-t-2 border-dashed border-border pt-4 text-[15px]">
-          Next: <strong className="break-words font-extrabold">{next.name}</strong>
-          <span className="block text-muted-foreground">
-            {[whenShort(next.day), timeShort(next.startTime)].filter(Boolean).join(", ")}. See you there!
-          </span>
-        </p>
-      )}
+        {next && (
+          <p className="mt-4 border-t-2 border-dashed border-border pt-4 text-[15px]">
+            Next: <strong className="break-words font-extrabold">{next.name}</strong>
+            <span className="block text-muted-foreground">
+              {[whenShort(next.day), timeShort(next.startTime)].filter(Boolean).join(", ")}. See you there!
+            </span>
+          </p>
+        )}
+
+        <div className="mt-3">
+          <ForgetHere ids={remembered} onForgotten={onForgotten} />
+        </div>
+      </TimeToRead>
     </Step>
   )
 }
@@ -121,12 +145,15 @@ function RememberMe({ memberIds }: { memberIds: string[] }) {
   }
 
   return (
-    <div className="flex min-h-[7.25rem] flex-col justify-center rounded-xl bg-secondary px-3.5 py-2.5" aria-live="polite">
-      {answer ? (
-        <p className="font-bold">
-          {answer === "yes" ? "Done. Next time it's just one tap." : "Okay, this phone won't remember you."}
-        </p>
-      ) : (
+    <div className="flex min-h-[7.25rem] flex-col justify-center rounded-xl bg-secondary px-3.5 py-2.5">
+      {answer === "yes" && (
+        <>
+          <Answer>Done. Next time it&apos;s just one tap.</Answer>
+          <Forget ids={memberIds} onForgotten={() => setAnswer("no")} />
+        </>
+      )}
+      {answer === "no" && <Answer>Okay, this phone won&apos;t remember you.</Answer>}
+      {answer === null && (
         <>
           <p className="text-[15px] font-bold leading-snug">Should this phone remember you? Next time it&apos;s just one tap.</p>
           <div className="mt-2 flex gap-2.5">

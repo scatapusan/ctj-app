@@ -21,6 +21,10 @@ export interface TurnoutPoint {
  * outline above it is people who were counted in the room but not on the list.
  *
  * Six events a year don't need a chart with axes. The number is on every bar.
+ *
+ * Every bar opens its event, so none is narrower than a thumb can choose: a month
+ * with two takes room from the empty ones, and half a year that is too full for
+ * a small phone goes on to the next line.
  */
 export function TurnoutStrip({ points, today, className }: { points: TurnoutPoint[]; today?: string; className?: string }) {
   const months = byMonth(points, today)
@@ -31,58 +35,64 @@ export function TurnoutStrip({ points, today, className }: { points: TurnoutPoin
 
   return (
     <div className={className}>
-      <ol className="grid grid-cols-6 gap-x-2 gap-y-5 sm:grid-cols-12 sm:gap-x-2.5">
-        {months.map(({ month, points: events }) => (
-          <li key={month} className="flex min-w-0 flex-col justify-end">
-            <div className="flex items-end justify-center gap-1" style={{ minHeight: TALL + 24 }}>
-              {events.map((event) => {
-                const missing = Math.max(0, (event.headcount ?? 0) - event.attended)
-                const label = `${event.name}, ${shortDay(event.day, today)}: ${event.attended} on the list${
-                  missing ? `, ${event.headcount} in the room` : ""
-                }`
-                return (
-                  <Link
-                    key={event.eventId}
-                    href={`/admin/events/${event.eventId}`}
-                    aria-label={label}
-                    title={label}
-                    className="group flex min-w-0 max-w-11 flex-1 flex-col items-center rounded-lg"
-                  >
-                    <span className="mb-1 text-[15px] font-black tabular-nums leading-none">{event.attended}</span>
-                    {missing > 0 && (
-                      <span
-                        aria-hidden="true"
-                        className="w-full rounded-t-lg border-2 border-b-0 border-dashed border-foreground"
-                        style={{ height: height(event.headcount!) - height(event.attended) }}
-                      />
-                    )}
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "block w-full overflow-hidden border-2 border-foreground group-hover:border-accent",
-                        missing > 0 ? "rounded-b-lg" : "rounded-lg",
-                      )}
-                      style={{ height: height(event.attended) }}
-                    >
-                      <EventPrint seed={event.eventId} width={44} height={TALL} tile={11} pivot={0.5} className="h-full" />
-                    </span>
-                  </Link>
-                )
-              })}
-              {events.length === 0 && <span aria-hidden="true" className="h-1.5 w-full max-w-11 rounded-full bg-disabled" />}
-            </div>
-            <span
-              className={cn(
-                "mt-1.5 text-center text-xs font-extrabold",
-                events.length === 0 && "text-muted-foreground",
-              )}
-            >
-              {monthName(`${month}-01`, "short")}
-              {events.length === 0 && <span className="sr-only">: no event</span>}
-            </span>
-          </li>
+      {/* The two halves are side by side where both fit, and one above the other where they don't. */}
+      <div className="flex flex-wrap gap-x-2 gap-y-5">
+        {[months.slice(0, 6), months.slice(6)].map((half) => (
+          <ol key={half[0].month} className="flex min-w-0 flex-auto flex-wrap gap-x-2 gap-y-5">
+            {half.map(({ month, points: events }) => (
+              <li key={month} className="flex flex-auto flex-col justify-end">
+                <div className="flex items-end justify-center gap-1" style={{ minHeight: TALL + 24 }}>
+                  {events.map((event) => {
+                    const missing = Math.max(0, (event.headcount ?? 0) - event.attended)
+                    const label = `${event.name}, ${shortDay(event.day, today)}: ${event.attended} on the list${
+                      missing ? `, ${event.headcount} in the room` : ""
+                    }`
+                    return (
+                      <Link
+                        key={event.eventId}
+                        href={`/admin/events/${event.eventId}`}
+                        aria-label={label}
+                        title={label}
+                        className="group flex min-w-6 max-w-11 flex-1 flex-col items-center rounded-lg"
+                      >
+                        <span className="mb-1 text-[15px] font-black tabular-nums leading-none">{event.attended}</span>
+                        {missing > 0 && (
+                          <span
+                            aria-hidden="true"
+                            className="w-full rounded-t-lg border-2 border-b-0 border-dashed border-foreground"
+                            style={{ height: height(event.headcount!) - height(event.attended) }}
+                          />
+                        )}
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "relative block w-full overflow-hidden border-2 border-foreground group-hover:border-accent",
+                            missing > 0 ? "rounded-b-lg" : "rounded-lg",
+                          )}
+                          style={{ height: height(event.attended) }}
+                        >
+                          {/* Absolute, so the picture has no say in how wide the bar is. */}
+                          <EventPrint seed={event.eventId} width={44} height={TALL} tile={11} pivot={0.5} className="absolute inset-0" />
+                        </span>
+                      </Link>
+                    )
+                  })}
+                  {events.length === 0 && <span aria-hidden="true" className="h-1.5 w-full max-w-11 rounded-full bg-disabled" />}
+                </div>
+                <span
+                  className={cn(
+                    "mt-1.5 text-center text-xs font-extrabold",
+                    events.length === 0 && "text-muted-foreground",
+                  )}
+                >
+                  {monthName(`${month}-01`, "short")}
+                  {events.length === 0 && <span className="sr-only">: no event</span>}
+                </span>
+              </li>
+            ))}
+          </ol>
         ))}
-      </ol>
+      </div>
       {anyGap && (
         <p className="mt-4 text-sm text-muted-foreground">Dashed: people counted in the room who weren&apos;t on the list.</p>
       )}

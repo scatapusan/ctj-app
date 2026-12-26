@@ -1,13 +1,14 @@
 "use client"
 
 import Link from "next/link"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { useLeaderData } from "@/components/admin/console"
 import { EventCard, PrintStrip } from "@/components/admin/events/event-card"
 import { EventForm } from "@/components/admin/events/event-form"
 import type { EventsResponse } from "@/components/admin/event-switcher"
 import { Chevron } from "@/components/admin/person-line"
 import { PageHeader } from "@/components/admin/shell"
+import { useOpened } from "@/components/admin/use-opened"
 import { Button } from "@/components/ui/button"
 import { Disclosure } from "@/components/ui/disclosure"
 import { Empty } from "@/components/ui/empty"
@@ -17,8 +18,8 @@ import { toast } from "@/lib/toast"
 
 export function EventsList() {
   const router = useRouter()
-  const making = useSearchParams().get("new") === "1"
-  const { data, error, reload } = useLeaderData<EventsResponse>("/api/admin/events")
+  const form = useOpened("new")
+  const { data, error, reload } = useLeaderData<EventsResponse>("/api/admin/events", { refreshMs: 60_000 })
 
   // Newest first from the server; what's coming reads soonest first.
   const ahead = (data?.events ?? []).filter((event) => event.phase !== "past").reverse()
@@ -26,10 +27,7 @@ export function EventsList() {
   const years = [...new Set(past.map((event) => event.day.slice(0, 4)))]
   const todays = ahead.filter((event) => event.phase === "today")
   const doors = todays.length > 0 ? todays : ahead.filter((event) => event.visible).slice(0, 1)
-
-  // In the address, so the phone's Back button closes the form and not the page.
-  const openForm = () => window.history.pushState(null, "", "?new=1")
-  const closeForm = () => window.history.replaceState(null, "", window.location.pathname)
+  const openForm = () => form.open("1")
 
   return (
     <>
@@ -94,10 +92,10 @@ export function EventsList() {
         </div>
       )}
 
-      {making && data && (
+      {form.value === "1" && data && (
         <EventForm
           list={data}
-          onClose={closeForm}
+          onClose={form.close}
           onUnsure={reload}
           onSaved={(id) => {
             toast.success("Event created")

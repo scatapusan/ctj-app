@@ -11,11 +11,14 @@ type ToastOptions = {
   duration?: number
 }
 
+/** Long enough to notice that something needs undoing, and to reach the button. */
+const WITH_A_BUTTON_MS = 10_000
+
 function build(opts?: ToastOptions): ExternalToast | undefined {
   if (!opts) return undefined
   return {
     description: opts.description,
-    duration: opts.duration,
+    duration: opts.duration ?? (opts.action ? WITH_A_BUTTON_MS : undefined),
     action: opts.action
       ? { label: opts.action.label, onClick: opts.action.onClick }
       : undefined,

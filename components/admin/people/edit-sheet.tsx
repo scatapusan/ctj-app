@@ -14,7 +14,7 @@ import { messageOf } from "@/lib/api-client"
 import type { PersonDetail } from "@/lib/api-types"
 import { treatAsMinor } from "@/lib/insights"
 import { ageOn, isDay, longDay } from "@/lib/manila"
-import { dialable } from "@/lib/mobile"
+import { numberProblem } from "@/lib/mobile"
 import { toast } from "@/lib/toast"
 import { isEmail } from "@/lib/validate"
 
@@ -80,7 +80,9 @@ function EditForm({ id, detail, fields, onClose, onChange }: EditProps) {
       if (field.kind === "birthday" && unfinishedBirthday) found[field.key] = "Finish the birthday, or clear all three boxes."
       if (value === valueOf(member, field.key)) continue
       if (field.required && !value) found[field.key] = `${field.label} can't be empty.`
-      if (field.kind === "phone" && value && !dialable(value)) found[field.key] = "That doesn't look like a phone number."
+      // Only a changed one. One that was saved badly long ago mustn't stop anything else from being fixed.
+      const wrongNumber = field.kind === "phone" && numberProblem(value, { cellphoneOnly: field.key === "contact_number" })
+      if (wrongNumber) found[field.key] = wrongNumber
       if (field.kind === "email" && value && !isEmail(value)) found[field.key] = "Check the email address."
       Object.assign(changes, { [field.key]: value || null })
     }

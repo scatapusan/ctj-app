@@ -9,6 +9,7 @@ import { Disclosure } from "@/components/ui/disclosure"
 import { Sheet } from "@/components/ui/sheet"
 import { Tag } from "@/components/ui/tag"
 import type { ConsoleEvent } from "@/lib/api-types"
+import { todaysEvent } from "@/lib/console-events"
 import { relativeDay } from "@/lib/manila"
 import { cn } from "@/lib/utils"
 
@@ -23,13 +24,16 @@ export interface EventsResponse {
 /** Today's event, else the last one that happened, else the next one coming. */
 export function likelyEvent(events: ConsoleEvent[]): ConsoleEvent | null {
   return (
-    events.find((event) => event.phase === "today" && event.visible) ??
+    todaysEvent(events) ??
     events.find((event) => event.phase === "today") ??
     events.find((event) => event.phase === "past") ??
     [...events].reverse().find((event) => event.phase === "upcoming") ??
     null
   )
 }
+
+/** Often enough to notice that a new day has begun, or that somebody has just added today's event. */
+const REFRESH_MS = 5 * 60_000
 
 export interface ChosenEvent extends Loaded<EventsResponse> {
   events: ConsoleEvent[]
@@ -47,8 +51,9 @@ export function useChosenEvent({
   guess = likelyEvent,
 }: { only?: (event: ConsoleEvent) => boolean; guess?: (events: ConsoleEvent[]) => ConsoleEvent | null } = {}): ChosenEvent {
   const params = useSearchParams()
-  const loaded = useLeaderData<EventsResponse>("/api/admin/events")
+  const loaded = useLeaderData<EventsResponse>("/api/admin/events", { refreshMs: REFRESH_MS })
   const wanted = params.get("event")
+  const [guessed, setGuessed] = useState<string | null>(null)
 
   const events = useMemo(
     () => (loaded.data?.events ?? []).filter((event) => !only || only(event)),
@@ -56,7 +61,10 @@ export function useChosenEvent({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [loaded.data],
   )
-  const event = events.find((one) => one.id === wanted) ?? guess(events)
+  // A guess is made once. Somebody closing this event's door would change it, and
+  // a leader mustn't be moved to another event in the middle of a queue.
+  const event = events.find((one) => one.id === wanted) ?? events.find((one) => one.id === guessed) ?? guess(events)
+  if (event && event.id !== wanted && event.id !== guessed) setGuessed(event.id)
 
   const choose = useCallback((id: string) => {
     // Straight to the address bar: no trip to the server just to switch a list.

@@ -2,14 +2,13 @@ import { describe, it, expect } from "vitest"
 import {
   buildRetreatCsv,
   csvCell,
-  ageOnDate,
   formatExportTimestamp,
   exportFilename,
   RETREAT_EXPORT_HEADERS,
   type RetreatExportRow,
 } from "@/lib/retreat-export"
 
-const EVENT_DATE = new Date("2026-08-30T00:00:00Z")
+const RETREAT = { day: "2026-08-30", mode: "retreat" } as const
 
 function row(overrides: Partial<RetreatExportRow> = {}): RetreatExportRow {
   return {
@@ -27,7 +26,7 @@ function row(overrides: Partial<RetreatExportRow> = {}): RetreatExportRow {
     guardianContact: "09181234567",
     babyPhotoFile: "baby-1786166356633-ej1nor96lw.jpeg",
     babyPhotoLink: "https://signed.test/baby.jpeg?token=abc",
-    registeredAt: "2026-08-15T02:30:00Z",
+    madeAt: "2026-08-15T02:30:00Z",
     attendedAt: null,
     ...overrides,
   }
@@ -80,31 +79,6 @@ describe("csvCell", () => {
   })
 })
 
-describe("ageOnDate", () => {
-  it("counts whole years at the reference date", () => {
-    expect(ageOnDate("2000-01-01", EVENT_DATE)).toBe(26)
-  })
-
-  it("does not credit a birthday that falls after the event", () => {
-    // Turns 16 on Sep 5, six days after the Aug 30 retreat.
-    expect(ageOnDate("2010-09-05", EVENT_DATE)).toBe(15)
-  })
-
-  it("counts a birthday landing exactly on the event date", () => {
-    expect(ageOnDate("2008-08-30", EVENT_DATE)).toBe(18)
-  })
-
-  it("returns null for a missing or unparseable birthday", () => {
-    expect(ageOnDate(null, EVENT_DATE)).toBeNull()
-    expect(ageOnDate("", EVENT_DATE)).toBeNull()
-    expect(ageOnDate("not-a-date", EVENT_DATE)).toBeNull()
-  })
-
-  it("tolerates a full timestamp in the birthdate column", () => {
-    expect(ageOnDate("2010-09-05T00:00:00+08:00", EVENT_DATE)).toBe(15)
-  })
-})
-
 describe("formatExportTimestamp", () => {
   it("renders UTC timestamps in Manila time", () => {
     // 02:30 UTC is 10:30 the same morning in Manila (UTC+8).
@@ -124,16 +98,16 @@ describe("formatExportTimestamp", () => {
 
 describe("buildRetreatCsv", () => {
   it("emits every requested column in the header", () => {
-    const header = buildRetreatCsv([], EVENT_DATE).split("\r\n")[0]
+    const header = buildRetreatCsv([], RETREAT).split("\r\n")[0]
     expect(cells(header)).toEqual([...RETREAT_EXPORT_HEADERS])
     // The fields this export exists to add.
     for (const col of [
       "Birthday",
       "Age",
       "Address",
-      "Contact Number",
-      "Guardian Name",
-      "Guardian Contact",
+      "Cellphone Number",
+      "Parent or Guardian",
+      "Parent or Guardian's Number",
       "Baby Photo File",
       "Baby Photo Link",
     ]) {
@@ -142,14 +116,15 @@ describe("buildRetreatCsv", () => {
   })
 
   it("writes one fully-populated row", () => {
-    const [, line] = buildRetreatCsv([row()], EVENT_DATE).split("\r\n")
+    const [, line] = buildRetreatCsv([row()], RETREAT).split("\r\n")
     expect(cells(line)).toEqual([
       "Juan Dela Cruz",
       "JD",
       "juan@ctj.test",
       "Youth",
-      "Pre-registered",
+      "Signed up",
       "2010-09-05",
+      // Turns 16 on Sep 5, six days after the retreat.
       "15",
       "12 Shoe Ave, Marikina",
       // Spaced, so a spreadsheet keeps the first 0 and the number still dials.
@@ -164,18 +139,33 @@ describe("buildRetreatCsv", () => {
   })
 
   it("labels a Core registrant Core while keeping their age bracket out of the label", () => {
-    const line = buildRetreatCsv([row({ category: "ya", isCore: true })], EVENT_DATE).split("\r\n")[1]
+    const line = buildRetreatCsv([row({ category: "ya", isCore: true })], RETREAT).split("\r\n")[1]
     expect(cells(line)[3]).toBe("Core")
   })
 
-  it("uses the attendance-screen wording for status", () => {
-    const csv = buildRetreatCsv(
-      [row({ status: "registered" }), row({ status: "attended", attendedAt: "2026-08-30T01:05:00Z" })],
-      EVENT_DATE,
-    ).split("\r\n")
-    expect(cells(csv[1])[4]).toBe("Pre-registered")
-    expect(cells(csv[2])[4]).toBe("Attended")
-    expect(cells(csv[2])[14]).toBe("2026-08-30 09:05:00")
+  /** Status, and when they signed up and arrived. */
+  const howTheyCame = (one: Partial<RetreatExportRow>, event: Parameters<typeof buildRetreatCsv>[1]) => {
+    const [, line] = buildRetreatCsv([row(one)], event).split("\r\n")
+    return [4, 13, 14].map((column) => cells(line)[column])
+  }
+
+  it("uses the words of the Records screen", () => {
+    const arrived = { status: "attended", attendedAt: "2026-08-30T01:05:00Z" } as const
+    expect(howTheyCame({}, RETREAT)).toEqual(["Signed up", "2026-08-15 10:30:00", ""])
+    expect(howTheyCame(arrived, RETREAT)).toEqual(["Came", "2026-08-15 10:30:00", "2026-08-30 09:05:00"])
+  })
+
+  it("never says that somebody who walked in had signed up", () => {
+    const fellowship = { day: "2026-08-15", mode: "checkin" } as const
+    // Older rows have no arrival time of their own: there, the row was made at the door.
+    expect(howTheyCame({ status: "attended", attendedAt: null }, fellowship)).toEqual(["Came", "", "2026-08-15 10:30:00"])
+    expect(howTheyCame({ status: "registered" }, fellowship)).toEqual(["Coming", "2026-08-15 10:30:00", ""])
+  })
+
+  it("keeps a second number and a note, so whoever reads it can try both", () => {
+    const line = buildRetreatCsv([row({ guardianContact: "0917 333 4444 / 0928 555 6666", contactNumber: "09171112222 (nanay)" })], RETREAT).split("\r\n")[1]
+    expect(cells(line)[8]).toBe("09171112222 (nanay)")
+    expect(cells(line)[10]).toBe("0917 333 4444 / 0928 555 6666")
   })
 
   it("leaves blanks rather than 'null' for anything not supplied", () => {
@@ -192,7 +182,7 @@ describe("buildRetreatCsv", () => {
           babyPhotoLink: null,
         }),
       ],
-      EVENT_DATE,
+      RETREAT,
     ).split("\r\n")[1]
     const c = cells(line)
     expect(c[1]).toBe("") // Nickname
@@ -206,23 +196,23 @@ describe("buildRetreatCsv", () => {
   })
 
   it("keeps a filename in the export even when its signed link could not be minted", () => {
-    const line = buildRetreatCsv([row({ babyPhotoLink: null })], EVENT_DATE).split("\r\n")[1]
+    const line = buildRetreatCsv([row({ babyPhotoLink: null })], RETREAT).split("\r\n")[1]
     expect(cells(line)[11]).toBe("baby-1786166356633-ej1nor96lw.jpeg")
     expect(cells(line)[12]).toBe("")
   })
 
   it("keeps an address containing a comma in one cell", () => {
-    const line = buildRetreatCsv([row({ address: "12 Shoe Ave, Marikina" })], EVENT_DATE).split("\r\n")[1]
+    const line = buildRetreatCsv([row({ address: "12 Shoe Ave, Marikina" })], RETREAT).split("\r\n")[1]
     expect(cells(line)).toHaveLength(RETREAT_EXPORT_HEADERS.length)
   })
 
   it("uses CRLF line endings and emits one line per registrant", () => {
-    const csv = buildRetreatCsv([row(), row(), row()], EVENT_DATE)
+    const csv = buildRetreatCsv([row(), row(), row()], RETREAT)
     expect(csv.split("\r\n")).toHaveLength(4)
   })
 
   it("returns a header-only file for an event with no registrations", () => {
-    expect(buildRetreatCsv([], EVENT_DATE).split("\r\n")).toHaveLength(1)
+    expect(buildRetreatCsv([], RETREAT).split("\r\n")).toHaveLength(1)
   })
 })
 

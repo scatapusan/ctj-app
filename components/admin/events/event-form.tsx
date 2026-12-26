@@ -15,6 +15,7 @@ import type { EventsResponse } from "@/components/admin/event-switcher"
 import { ApiFailure, messageOf } from "@/lib/api-client"
 import type { ConsoleEvent } from "@/lib/api-types"
 import { isDay, relativeDay, startTimeLabel } from "@/lib/manila"
+import { newId } from "@/lib/new-id"
 
 interface Draft {
   name: string
@@ -25,6 +26,19 @@ interface Draft {
   mode: ConsoleEvent["mode"]
   visible: boolean
 }
+
+/** What the server calls each of them. */
+const SENT_AS: Record<keyof Draft, string> = {
+  name: "name",
+  day: "event_date",
+  time: "start_time",
+  place: "location",
+  note: "description",
+  mode: "registration_mode",
+  visible: "is_active",
+}
+const FIELDS = Object.keys(SENT_AS) as (keyof Draft)[]
+const toSend = (draft: Draft, fields: (keyof Draft)[]) => Object.fromEntries(fields.map((field) => [SENT_AS[field], draft[field]]))
 
 const blank = (today: string): Draft => ({ name: "", day: today, time: "", place: "", note: "", mode: "checkin", visible: true })
 
@@ -62,15 +76,18 @@ export function EventForm({ list, event, onClose, onSaved, onUnsure }: EventForm
     return { ...blank(today), name: nameForDay(last.name, day), day, time: last.startTime?.slice(0, 5) ?? "", place: last.location ?? "" }
   }
 
+  // Made with the form, so a second try after a lost reply can't make a second event.
+  const [freshId] = useState(newId)
+  const id = event?.id ?? freshId
   const [start, setStart] = useState<Draft>(event ? fromEvent(event) : sameAgain)
   const [draft, setDraft] = useState(start)
   const [copying, setCopying] = useState(last !== null)
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [leaving, setLeaving] = useState(false)
 
   const change = (patch: Partial<Draft>) => setDraft((now) => ({ ...now, ...patch }))
+  const changed = FIELDS.filter((field) => draft[field] !== start[field])
 
   function startFrom(copy: boolean) {
     const next = copy ? sameAgain() : blank(today)
@@ -81,23 +98,19 @@ export function EventForm({ list, event, onClose, onSaved, onUnsure }: EventForm
   }
 
   const dayOk = isDay(draft.day)
-  const moved = event !== undefined && dayOk && draft.day !== event.day
-  const sameDay = dayOk ? events.filter((other) => other.day === draft.day && other.id !== event?.id) : []
+  const moved = event !== undefined && dayOk && draft.day !== start.day
+  const sameDay = dayOk ? events.filter((other) => other.day === draft.day && other.id !== id) : []
   const betterName = dayOk && (!event || moved) ? nameForDay(draft.name, draft.day) : draft.name
 
   async function close() {
     if (busy) return
-    const touched = (Object.keys(draft) as (keyof Draft)[]).some((key) => draft[key] !== start[key])
-    if (touched) {
-      // The sheet steps aside for the question: it would pull focus back to itself.
-      setLeaving(true)
+    if (changed.length > 0) {
       const leave = await confirm({
         title: event ? "Leave without saving?" : "Leave without creating it?",
         body: "What you typed here will be gone.",
         confirmLabel: "Leave",
         cancelLabel: "Keep editing",
       })
-      setLeaving(false)
       if (!leave) return
     }
     onClose()
@@ -112,21 +125,16 @@ export function EventForm({ list, event, onClose, onSaved, onUnsure }: EventForm
       document.getElementById(draft.name.trim() ? `${formId}-day` : `${formId}-name`)?.focus()
       return
     }
+    if (event && changed.length === 0) return onClose()
     setBusy(true)
-    const body = {
-      name: draft.name,
-      event_date: draft.day,
-      description: draft.note,
-      is_active: draft.visible,
-      ...(hasDetails && { start_time: draft.time, location: draft.place }),
-      ...(isAdmin && { registration_mode: draft.mode }),
-    }
     try {
+      // Only what this leader changed. Someone may have moved or cancelled the
+      // event since the form opened, and the rest of it would undo that.
       if (event) {
-        await call(`/api/admin/events/${event.id}`, { method: "PATCH", body })
-        onSaved(event.id)
+        await call(`/api/admin/events/${id}`, { method: "PATCH", body: toSend(draft, changed) })
+        onSaved(id)
       } else {
-        const made = await call<{ event: ConsoleEvent }>("/api/admin/events", { method: "POST", body })
+        const made = await call<{ event: ConsoleEvent }>("/api/admin/events", { method: "POST", body: { id, ...toSend(draft, FIELDS) } })
         onSaved(made.event.id)
       }
     } catch (failure) {
@@ -139,7 +147,7 @@ export function EventForm({ list, event, onClose, onSaved, onUnsure }: EventForm
   return (
     <>
       <Sheet
-        open={!leaving}
+        open
         onClose={close}
         title={event ? "Edit event" : "New event"}
         footer={

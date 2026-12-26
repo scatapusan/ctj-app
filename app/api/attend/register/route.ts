@@ -1,12 +1,19 @@
 import { NextResponse } from "next/server"
+import type { SupabaseClient } from "@supabase/supabase-js"
 import { afterResponse } from "@/lib/after-response"
+import type { FindBy } from "@/lib/api-types"
+import { arrive } from "@/lib/arrive"
 import { pushAttendanceToSheets, pushRegistrationToSheets } from "@/lib/attend-sheets"
 import { openForCheckIn, passFor } from "@/lib/check-in"
+import { fileCard, type Card } from "@/lib/file-card"
 import { treatAsMinor } from "@/lib/insights"
-import { findLookalikes, guestEmail, saveInvitedBy } from "@/lib/new-person"
+import { isMissing } from "@/lib/migrated"
+import { numberKeys, shareNumber } from "@/lib/mobile"
+import { saveInvitedBy } from "@/lib/new-person"
 import { rememberPeople } from "@/lib/people-cookie"
 import { newPinProblem } from "@/lib/pin"
 import { toUploadedPhotoPath } from "@/lib/photos"
+import type { PublicEvent } from "@/lib/public-events"
 import { getClientIp } from "@/lib/rate-limit"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { throttle, tooMany } from "@/lib/throttle"
@@ -16,8 +23,8 @@ import { cleanMemberInput, isEmail, isUuid } from "@/lib/validate"
 /**
  * "I'm new here." One short card for everyone new, and they're checked in.
  *
- * This replaced a 35-field form that asked a fourteen-year-old at the door for
- * the "Names of Disciples". Everything else waits for their profile.
+ * A fourteen-year-old at the door is only asked what can't wait. Everything else
+ * is for their own page, later.
  *
  * With an email they become a member. Without one they are a guest, filed under
  * an id made when the form opened, so tapping twice on bad signal lands on the
@@ -55,7 +62,7 @@ export async function POST(request: Request) {
   if (body.privacyConsent !== true) {
     return NextResponse.json({ error: "Please agree to the privacy policy first." }, { status: 400 })
   }
-  // A thirteen-year-old's own tick isn't enough under the Data Privacy Act.
+  // A thirteen-year-old's own yes isn't enough under the Data Privacy Act.
   if (treatAsMinor(values.birthdate as string | null) && body.guardianConsent !== true) {
     return NextResponse.json({ error: "Please confirm that your parent or guardian knows you're joining." }, { status: 400 })
   }
@@ -69,110 +76,107 @@ export async function POST(request: Request) {
   const allowed = await throttle(supabase, { scope: "register", id: getClientIp(request), limit: 100, windowSeconds: 600 })
   if (!allowed.ok) return tooMany(allowed)
 
-  const { event, problem: closed } = await openForCheckIn(body.eventId)
-  if (closed !== null) return NextResponse.json({ error: closed, code: "NOT_OPEN" }, { status: 409 })
+  const event = await openForCheckIn(body.eventId)
+  if (event instanceof NextResponse) return event
 
-  // Have they been here before, as a guest or under another email? Match only
-  // when the number AND the first name agree. Their record is left as it is:
-  // a number is enough to check in with, not to change someone's email.
-  if (values.contact_number) {
-    try {
-      const alike = await findLookalikes(supabase, {
-        firstName: values.first_name as string,
-        lastName: values.last_name as string,
-        contactNumber: values.contact_number as string,
-      })
-      const same = alike.find(
-        (other) =>
-          other.sameMobile && other.first_name.trim().toLowerCase() === (values.first_name as string).toLowerCase(),
-      )
-      if (same) return await checkInExisting(same.id, true)
-    } catch (error) {
-      // A possible duplicate is easier to fix later than a queue is now.
-      console.error("returning guest check failed:", error)
+  try {
+    const card = {
+      clientId: body.clientId,
+      email,
+      values,
+      guardianNumber: values.emergency_contact_number as string | null,
+      extras: {
+        photo_url: toUploadedPhotoPath(body.photo),
+        ...(typeof body.pin === "string" && body.pin ? { pin: body.pin } : {}),
+      },
     }
-  }
-
-  const { data, error } = await supabase.rpc("register_and_checkin", {
-    p_member: {
-      ...values,
-      email: email || guestEmail(body.clientId),
-      is_guest: !email,
-      photo_url: toUploadedPhotoPath(body.photo),
-      ...(typeof body.pin === "string" && body.pin ? { pin: body.pin } : {}),
-    },
-    p_event_id: event.id,
-  })
-
-  if (error?.code === "23505") {
-    // Either this same form again (the first reply got lost), or an email that
-    // is already on file.
-    const { data: existing } = await supabase
-      .from("members")
-      .select("id, first_name")
-      .eq("email", email || guestEmail(body.clientId))
-      .maybeSingle()
-    const sameForm = !email || existing?.first_name?.toLowerCase() === (values.first_name as string).toLowerCase()
-    if (existing && sameForm) return await checkInExisting(existing.id as string)
-    return NextResponse.json(
-      { error: "Someone's already using that email. Go back and check in with it, or use another.", field: "email" },
-      { status: 409 },
-    )
-  }
-  if (error) {
-    console.error("register error:", error.message)
+    return await signIn(supabase, event, card, body)
+  } catch (error) {
+    console.error("register error:", error)
     return NextResponse.json({ error: "That didn't go through. Your answers are still here, so please try again." }, { status: 500 })
   }
+}
 
-  const created = (Array.isArray(data) ? data[0] : data) as Member
-  await saveInvitedBy(supabase, created.id, typeof body.invitedBy === "string" ? body.invitedBy.trim() : null)
-  afterResponse(() => pushRegistrationToSheets(supabase, created, event.id))
-  if (body.remember === true) await rememberPeople([created.id])
+/** Find them or add them, and mark them as here. Throws when the database doesn't answer. */
+async function signIn(supabase: SupabaseClient, event: PublicEvent, card: Card, body: Record<string, unknown>): Promise<NextResponse> {
+  const filed = await fileCard(supabase, card, { p_event_id: event.id })
+  if (!filed) return emailTaken()
+  const { member, how } = filed
+  if (how === "again") return checkedIn(member, { firstTime: true })
+  if (how === "known") {
+    const reply = await checkedIn(member, { known: true, findBy: findsThem(member, card) })
+    await keepWithTonight(supabase, event.id, member, card.values)
+    return reply
+  }
+  await saveInvitedBy(supabase, member.id, typeof body.invitedBy === "string" ? body.invitedBy.trim() : null)
+  afterResponse(() => pushRegistrationToSheets(supabase, member, event.id))
+  return checkedIn(member, { firstTime: true, onSheet: true })
 
-  const { data: row } = await supabase
-    .from("attendance")
-    .select("attended_at, checked_in_at")
-    .eq("member_id", created.id)
-    .eq("event_id", event.id)
-    .maybeSingle()
-  const attendedAt = (row?.attended_at ?? row?.checked_in_at ?? new Date().toISOString()) as string
-  return NextResponse.json({
-    ok: true,
-    event,
-    passes: [await passFor(supabase, created, event, attendedAt, false)],
-  })
+  /** `known`: we found them ourselves, so the page can say "you're on our list already". */
+  async function checkedIn(
+    member: Member,
+    {
+      known = false,
+      findBy = null,
+      firstTime = false,
+      onSheet = false,
+    }: { known?: boolean; findBy?: FindBy; firstTime?: boolean; onSheet?: boolean },
+  ): Promise<NextResponse> {
+    const { at, already } = await arrive(supabase, { eventId: event.id, memberId: member.id, at: new Date().toISOString() })
+    if (!onSheet && !already) afterResponse(() => pushAttendanceToSheets(supabase, member, event.id))
+    if (body.remember === true) await rememberPeople([member.id])
+    // Someone this card has only just added isn't "in already", whichever try it was.
+    const pass = await passFor(supabase, member, event, { at, already: already && !firstTime, firstTime })
+    return NextResponse.json({ ok: true, event, known, findBy, passes: [pass] })
+  }
+}
 
-  /** `known`: we found them ourselves, so the page can say "you're already on our list". */
-  async function checkInExisting(memberId: string, known = false) {
-    const { data: member } = await supabase
-      .from("members")
-      .select("id, first_name, last_name, email, birthdate")
-      .eq("id", memberId)
-      .maybeSingle()
-    if (!member) return NextResponse.json({ error: "That didn't go through. Please try again." }, { status: 500 })
-    const now = new Date().toISOString()
-    const { error: insertError } = await supabase
-      .from("attendance")
-      .insert({ member_id: memberId, event_id: event!.id, checked_in_at: now, attended_at: now })
-    const already = insertError?.code === "23505"
-    if (insertError && !already) {
-      console.error("returning guest insert error:", insertError.message)
-      return NextResponse.json({ error: "That didn't go through. Please try again." }, { status: 500 })
-    }
-    if (!already) afterResponse(() => pushAttendanceToSheets(supabase, member as Member, event!.id))
-    const { data: attendance } = await supabase
-      .from("attendance")
-      .select("attended_at, checked_in_at")
-      .eq("member_id", memberId)
-      .eq("event_id", event!.id)
-      .maybeSingle()
-    if (body.remember === true) await rememberPeople([memberId])
-    const at = (attendance?.attended_at ?? attendance?.checked_in_at ?? now) as string
-    return NextResponse.json({
-      ok: true,
-      event,
-      known,
-      passes: [await passFor(supabase, member as Member, event!, at, already)],
-    })
+/**
+ * "Next time just type your number" is only true of a number that's on their
+ * record. We found them by their name and birthday, and a new number isn't kept.
+ */
+function findsThem(member: Member, { email, values, guardianNumber }: Card): FindBy {
+  const onFile = [...numberKeys(member.contact_number), ...numberKeys(member.emergency_contact_number)]
+  if (shareNumber(numberKeys(values.contact_number as string | null), onFile)) return "number"
+  if (email && email === member.email) return "email"
+  return shareNumber(numberKeys(guardianNumber), onFile) ? "guardian" : null
+}
+
+const emailTaken = () =>
+  NextResponse.json(
+    { error: "Someone's already using that email. Go back and check in with it, or use another.", field: "email" },
+    { status: 409 },
+  )
+
+/**
+ * Their guardian and birthday, when the record has none. Kept with tonight's
+ * attendance, not on the record: a birthday is what opens someone's page, so a
+ * stranger mustn't be able to fill one in. Agreeing to the privacy policy is
+ * theirs to give, and goes on the record.
+ */
+async function keepWithTonight(supabase: SupabaseClient, eventId: string, member: Member, values: Record<string, unknown>) {
+  const row = () => supabase.from("attendance")
+  const guardian = !member.emergency_contact_number && values.emergency_contact_number
+  const results = await Promise.all([
+    guardian
+      ? row()
+          .update({ guardian_name: values.emergency_contact_name, guardian_contact: values.emergency_contact_number })
+          .eq("event_id", eventId)
+          .eq("member_id", member.id)
+          .is("guardian_contact", null)
+      : null,
+    !member.birthdate && values.birthdate
+      ? row().update({ birthdate: values.birthdate }).eq("event_id", eventId).eq("member_id", member.id)
+      : null,
+    member.privacy_consent_at
+      ? null
+      : supabase
+          .from("members")
+          .update({ privacy_consent_at: new Date().toISOString() })
+          .eq("id", member.id)
+          .is("privacy_consent_at", null),
+  ])
+  for (const result of results) {
+    if (result?.error && !isMissing(result.error)) console.error("known person's answers error:", result.error.message)
   }
 }

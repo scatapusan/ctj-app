@@ -3,12 +3,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 // Mock the service-role client and the Google Sheets lib — no DB / network / prod.
 vi.mock("@/lib/supabase-server", () => ({ createRouteHandlerClient: vi.fn() }))
 vi.mock("@/lib/attend-sheets", () => ({
-  pushRegistrationToSheets: vi.fn(async () => {}),
   pushAttendanceToSheets: vi.fn(async () => {}),
   pushMemberToSheets: vi.fn(async () => {}),
 }))
-// A retreat happening today. Which events accept sign-ups, and that walk-ins
-// need a leader, is tested in tests/integration/door-and-check-in.test.ts.
+// A retreat happening today. Which events accept sign-ups is tested in
+// tests/integration/door-and-check-in.test.ts. Walk-ins, and who ends up on the
+// list when a form is sent twice, are in tests/integration/members-retreat.test.ts.
 vi.mock("@/lib/public-events", async () => {
   const { manilaDay } = await import("@/lib/manila")
   return {
@@ -23,11 +23,10 @@ vi.mock("@/lib/public-events", async () => {
     }),
   }
 })
-vi.mock("@/lib/admin-auth", () => ({ requireRole: async () => ({ ok: true, session: {} }) }))
 
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { addDays, manilaDay } from "@/lib/manila"
-import { pushAttendanceToSheets, pushMemberToSheets, pushRegistrationToSheets } from "@/lib/attend-sheets"
+import { pushAttendanceToSheets, pushMemberToSheets } from "@/lib/attend-sheets"
 import { POST as retreatPOST, PATCH as retreatPATCH } from "@/app/api/attend/retreat-register/route"
 import { __resetRateLimit } from "@/lib/rate-limit"
 
@@ -53,6 +52,9 @@ function makeClient(cfg: ClientCfg) {
         select: () => qb,
         eq: () => qb,
         is: () => qb,
+        order: () => qb,
+        range: () => qb,
+        returns: async () => ({ data: [], error: null }), // nobody like them on file
         maybeSingle: async () => cfg.select?.[table] ?? { data: null, error: null },
         insert: async (payload: Record<string, unknown>) => {
           cfg.onInsert?.(table, payload)
@@ -101,6 +103,8 @@ function birthdateForAge(years: number): string {
 }
 
 const okMember = { id: "m1", first_name: "Juan", last_name: "DelaCruz", email: "juan@x.test" }
+/** Made with the form. */
+const CLIENT = "6b1f0a52-52a5-4a55-9a2c-0d3c7a1f5e10"
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -110,6 +114,7 @@ beforeEach(() => {
 describe("POST /api/attend/retreat-register — new person", () => {
   const validBody = () => ({
     eventId: "e1",
+    clientId: CLIENT,
     email: "juan@x.test",
     privacyConsent: true,
     guardianConsent: true,
@@ -242,13 +247,21 @@ describe("POST /api/attend/retreat-register — existing member", () => {
     expect(insertPayload!.category).toBe("ya")
   })
 
-  it("maps an existing attendance row to 409 (already registered)", async () => {
+  it("changes the answers of someone who's signed up already, instead of refusing them", async () => {
+    let payload: Record<string, unknown> | undefined
+    const inserts: string[] = []
     use({
-      select: { members: { data: { id: "m1", first_name: "Juan" } } },
-      insert: { attendance: { error: { code: "23505", message: "dup" } } },
+      select: {
+        members: { data: okMember },
+        attendance: { data: { id: "a1", category: "youth", baby_photo_url: null, guardian_name: null, guardian_contact: null } },
+      },
+      onInsert: (table) => { inserts.push(table) },
+      onUpdate: (_t, p) => { payload = p },
     })
     const res = await retreatPOST(req(validBody()))
-    expect(res.status).toBe(409)
+    expect(res.status).toBe(200)
+    expect(inserts).toEqual([])
+    expect(payload!.category).toBe("ya")
   })
 
   it("404s for an unknown memberId", async () => {
@@ -401,7 +414,7 @@ describe("POST /api/attend/retreat-register — self-selected core", () => {
     expect(payload!.baby_photo_url).toBeTruthy()
   })
 
-  it("new person: passes the choice to the RPC, backstops the attendance flag, and never sends privilege flags", async () => {
+  it("new person: passes the choice to the RPC, and never sends privilege flags", async () => {
     let rpcArgs: Record<string, unknown> | undefined
     const updates: Array<{ table: string; payload: Record<string, unknown> }> = []
     use({
@@ -412,6 +425,7 @@ describe("POST /api/attend/retreat-register — self-selected core", () => {
     const res = await retreatPOST(
       req({
         eventId: "e1",
+        clientId: CLIENT,
         email: "newcore@x.test",
         privacyConsent: true,
         // Hostile member payload: privilege flags must be stripped.
@@ -427,87 +441,8 @@ describe("POST /api/attend/retreat-register — self-selected core", () => {
     const sentMember = rpcArgs!.p_member as Record<string, unknown>
     expect(sentMember.is_admin).toBeUndefined()
     expect(sentMember.is_youth_ya_core).toBeUndefined()
-    // The pre-migration-RPC backstop touches attendance only, never members.
-    expect(updates).toEqual([{ table: "attendance", payload: { is_core: true } }])
-  })
-
-  it("new person without core does not fire the backstop update", async () => {
-    const updates: string[] = []
-    use({
-      rpc: { data: okMember, error: null },
-      onUpdate: (table) => { updates.push(table) },
-    })
-    const res = await retreatPOST(
-      req({
-        eventId: "e1",
-        email: "plainnew@x.test",
-        privacyConsent: true,
-        member: { first_name: "Plain", last_name: "New", birthdate: birthdateForAge(25) },
-        retreat: { category: "ya", baby_photo_url: "baby-1786166356633-abc.jpeg" },
-      }),
-    )
-    expect(res.status).toBe(200)
+    // It's all in that one call. Nothing is written to the member afterwards.
     expect(updates).toEqual([])
-  })
-})
-
-describe("POST /api/attend/retreat-register — walk-in mode (day-of)", () => {
-  it("new person walk-in registers with status='attended' and pushes member + attendance to Sheets", async () => {
-    let rpcArgs: Record<string, unknown> | undefined
-    use({ rpc: { data: okMember, error: null }, onRpc: (_fn, args) => { rpcArgs = args } })
-    const res = await retreatPOST(
-      req({
-        eventId: "e1",
-        email: "walkin@x.test",
-        privacyConsent: true,
-        walkIn: true,
-        member: { first_name: "Walk", last_name: "In", birthdate: birthdateForAge(20) },
-        retreat: { category: "youth" },
-      }),
-    )
-    expect(res.status).toBe(200)
-    expect(rpcArgs!.p_status).toBe("attended")
-    expect(pushRegistrationToSheets).toHaveBeenCalledTimes(1)
-    expect(pushMemberToSheets).not.toHaveBeenCalled()
-  })
-
-  it("existing member walk-in inserts status='attended' with attended_at stamped and pushes an attendance line", async () => {
-    let insertPayload: Record<string, unknown> | undefined
-    use({
-      select: { members: { data: { id: "m1", first_name: "Juan", last_name: "DelaCruz", email: "j@x.test" } } },
-      onInsert: (_t, payload) => { insertPayload = payload },
-    })
-    const res = await retreatPOST(
-      req({
-        eventId: "e1",
-        memberId: "m1", privacyConsent: true,
-        walkIn: true,
-        retreat: { birthdate: birthdateForAge(24), category: "ya", baby_photo_url: "baby-1786166356633-abc.jpeg" },
-      }),
-    )
-    expect(res.status).toBe(200)
-    expect(insertPayload!.status).toBe("attended")
-    expect(insertPayload!.attended_at).toBeTruthy()
-    expect(pushAttendanceToSheets).toHaveBeenCalledTimes(1)
-  })
-
-  it("without walkIn, existing-member insert stays 'registered' with attended_at null and no attendance push", async () => {
-    let insertPayload: Record<string, unknown> | undefined
-    use({
-      select: { members: { data: { id: "m1", first_name: "Juan", last_name: "DelaCruz", email: "j@x.test" } } },
-      onInsert: (_t, payload) => { insertPayload = payload },
-    })
-    const res = await retreatPOST(
-      req({
-        eventId: "e1",
-        memberId: "m1", privacyConsent: true,
-        retreat: { birthdate: birthdateForAge(24), category: "ya", baby_photo_url: "baby-1786166356633-abc.jpeg" },
-      }),
-    )
-    expect(res.status).toBe(200)
-    expect(insertPayload!.status).toBe("registered")
-    expect(insertPayload!.attended_at).toBeNull()
-    expect(pushAttendanceToSheets).not.toHaveBeenCalled()
   })
 })
 
@@ -536,7 +471,7 @@ describe("PATCH /api/attend/retreat-register — fix an existing registration", 
   it("updates ONLY the retreat answers — never status, attended_at, or the member row", async () => {
     const writes: { table: string; payload: Record<string, unknown> }[] = []
     use({
-      select: { attendance: { data: existingRow } },
+      select: { members: { data: okMember }, attendance: { data: existingRow } },
       onUpdate: (table, payload) => { writes.push({ table, payload }) },
       onInsert: (table, payload) => { writes.push({ table, payload }) },
     })
@@ -554,7 +489,7 @@ describe("PATCH /api/attend/retreat-register — fix an existing registration", 
   it("KEEPS the existing photo and guardian details when the form omits them", async () => {
     let payload: Record<string, unknown> | undefined
     use({
-      select: { attendance: { data: existingRow } },
+      select: { members: { data: okMember }, attendance: { data: existingRow } },
       onUpdate: (_t, p) => { payload = p },
     })
     // A YA registrant who only wants to switch to Core sends no photo — the
@@ -572,7 +507,7 @@ describe("PATCH /api/attend/retreat-register — fix an existing registration", 
   it("replaces the photo when a new one IS supplied", async () => {
     let payload: Record<string, unknown> | undefined
     use({
-      select: { attendance: { data: existingRow } },
+      select: { members: { data: okMember }, attendance: { data: existingRow } },
       onUpdate: (_t, p) => { payload = p },
     })
     await retreatPATCH(
@@ -587,7 +522,7 @@ describe("PATCH /api/attend/retreat-register — fix an existing registration", 
   it("lets a registrant add a photo to a Core registration that had none", async () => {
     let payload: Record<string, unknown> | undefined
     use({
-      select: { attendance: { data: { id: "a1", baby_photo_url: null, guardian_name: null, guardian_contact: null } } },
+      select: { members: { data: okMember }, attendance: { data: { id: "a1", baby_photo_url: null, guardian_name: null, guardian_contact: null } } },
       onUpdate: (_t, p) => { payload = p },
     })
     const res = await retreatPATCH(
@@ -602,13 +537,13 @@ describe("PATCH /api/attend/retreat-register — fix an existing registration", 
   })
 
   it("404s when there is no registration to update", async () => {
-    use({ select: { attendance: { data: null } } })
+    use({ select: { members: { data: okMember }, attendance: { data: null } } })
     const res = await retreatPATCH(patchReq(body()))
     expect(res.status).toBe(404)
   })
 
   it("400s on a missing birthday, member, or event", async () => {
-    use({ select: { attendance: { data: existingRow } } })
+    use({ select: { members: { data: okMember }, attendance: { data: existingRow } } })
     expect((await retreatPATCH(patchReq({ ...body(), memberId: "" }))).status).toBe(400)
     expect((await retreatPATCH(patchReq({ ...body(), eventId: "" }))).status).toBe(400)
     expect((await retreatPATCH(patchReq({ ...body(), retreat: { category: "ya" } }))).status).toBe(400)
@@ -617,7 +552,7 @@ describe("PATCH /api/attend/retreat-register — fix an existing registration", 
   it("applies the same validation as registering ('core' is still not a category)", async () => {
     let payload: Record<string, unknown> | undefined
     use({
-      select: { attendance: { data: existingRow } },
+      select: { members: { data: okMember }, attendance: { data: existingRow } },
       onUpdate: (_t, p) => { payload = p },
     })
     const res = await retreatPATCH(
@@ -629,7 +564,7 @@ describe("PATCH /api/attend/retreat-register — fix an existing registration", 
 
   it("rejects a YA update when no photo exists and none is supplied", async () => {
     use({
-      select: { attendance: { data: { id: "a1", baby_photo_url: null, guardian_name: null, guardian_contact: null } } },
+      select: { members: { data: okMember }, attendance: { data: { id: "a1", baby_photo_url: null, guardian_name: null, guardian_contact: null } } },
     })
     const res = await retreatPATCH(patchReq(body()))
     expect(res.status).toBe(400)
@@ -637,13 +572,13 @@ describe("PATCH /api/attend/retreat-register — fix an existing registration", 
   })
 
   it("500s cleanly when the update fails", async () => {
-    use({ select: { attendance: { data: existingRow } }, updateError: { message: "boom" } })
+    use({ select: { members: { data: okMember }, attendance: { data: existingRow } }, updateError: { message: "boom" } })
     const res = await retreatPATCH(patchReq(body()))
     expect(res.status).toBe(500)
   })
 
   it("is rate limited like the register path", async () => {
-    use({ select: { attendance: { data: existingRow } } })
+    use({ select: { members: { data: okMember }, attendance: { data: existingRow } } })
     const ip = "10.7.7.7"
     for (let i = 0; i < 60; i++) await retreatPATCH(patchReq(body(), ip))
     const res = await retreatPATCH(patchReq(body(), ip))
@@ -660,6 +595,7 @@ describe("retreat-register — the photo value a public caller may store", () =>
 
   const newPersonBody = (photo: string) => ({
     eventId: "e1",
+    clientId: CLIENT,
     email: "ya@x.test",
     privacyConsent: true,
     member: { first_name: "Ana", last_name: "Reyes", birthdate: birthdateForAge(24) },
@@ -701,7 +637,7 @@ describe("retreat-register — the photo value a public caller may store", () =>
   it("does not let an update overwrite a stored photo with an address", async () => {
     let payload: Record<string, unknown> | undefined
     use({
-      select: { attendance: { data: { id: "a1", baby_photo_url: "baby-existing.jpg", guardian_name: null, guardian_contact: null } } },
+      select: { members: { data: okMember }, attendance: { data: { id: "a1", baby_photo_url: "baby-existing.jpg", guardian_name: null, guardian_contact: null } } },
       onUpdate: (_t, p) => { payload = p },
     })
     const res = await retreatPATCH(

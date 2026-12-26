@@ -8,10 +8,10 @@ The values live in `app/globals.css` and `tailwind.config.ts`. This page is abou
 
 ## Rules
 
-1. **Outline carries state.** Dashed means expected, or not yet. Solid means done, or here. It works in daylight, in greyscale and for people who can't tell red from green.
+1. **Outline carries state.** Dashed means expected, or not yet. Solid means done, or here. It works in daylight, in grayscale and for people who can't tell red from green.
 2. **A shadow means you can press it.** Panels are flat. Only the pass has the big shadow.
-3. **One loud colour per screen**, either sunshine or the event's print. Leaf green means *present* and nothing else.
-4. **Type does the work icons usually do.** Each screen opens with one plain heading. No icon in a coloured tile, and no sparkles.
+3. **One loud color per screen**, either sunshine or the event's print. Leaf green means *present* and nothing else.
+4. **Type does the work icons usually do.** Each screen opens with one plain heading. No icon in a colored tile, and no sparkles.
 5. **Never fade text, borders or disabled buttons with opacity.** It vanishes in sunlight, which is where most of these screens are used. Use the solid tokens.
 6. **Nothing under 12px**, and nothing to tap under 44px.
 7. **One moving thing per tap**, finished within 600ms. Lists change in place and never slide under a finger.
@@ -19,7 +19,7 @@ The values live in `app/globals.css` and `tailwind.config.ts`. This page is abou
 9. **Faith isn't a score.** No points, streaks, levels or leaderboards. Nothing marks what a person hasn't done: "No record yet", never a cross.
 10. **Names of minors don't go on public pages**, posters or link previews. The big screen shows first names and an initial, and can hide them.
 
-## Colours
+## Colors
 
 Contrast is measured with the WCAG 2.1 formula against paper unless it says otherwise. Text needs 4.5, large text and outlines 3.
 
@@ -57,7 +57,7 @@ Gabarito, in one 34 KB file that comes with the app. Use `tabular-nums` for coun
 | `title-md` | 18px, 800 | A card |
 | (default) | 16px, 500 | Everything else |
 
-The font has no peso sign, tick, cross, star, arrow or non-breaking hyphen. Draw them as small SVGs, or use a word: a missing letter falls back to another font and looks like a mistake.
+The font has no peso sign, check mark, cross, star, arrow or non-breaking hyphen. Draw them as small SVGs, or use a word: a missing letter falls back to another font and looks like a mistake.
 
 ## Corners
 

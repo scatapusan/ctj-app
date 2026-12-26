@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useConsole, useLeaderData } from "@/components/admin/console"
+import { waitingWords, type Waiting } from "@/components/admin/door/on-this-phone"
 import { RecapView } from "@/components/admin/recap-view"
 import { Button } from "@/components/ui/button"
 import { FormError } from "@/components/ui/field"
@@ -50,8 +51,8 @@ export function ClosingSheet({
   event: ConsoleEvent
   /** How many names are on the list right now. */
   here: number
-  /** How many of those are still only on this phone. */
-  waiting: number
+  /** Taps for this event that are still only on this phone. */
+  waiting: Waiting
   canSave: boolean
   startOn: ClosingView
   onEvent: (event: ConsoleEvent) => void
@@ -94,7 +95,7 @@ function CountTheRoom({
 }: {
   event: ConsoleEvent
   here: number
-  waiting: number
+  waiting: Waiting
   canSave: boolean
   /** With the event as it now stands, if the number was kept. */
   onCounted: (closed?: ConsoleEvent) => void
@@ -116,8 +117,8 @@ function CountTheRoom({
   }
 
   async function close() {
-    if (count === null) return setError("Count the room first, then type the number.")
     if (!canSave) return onCounted()
+    if (count === null) return setError("Count the room first, then type the number.")
     setSaving(true)
     setError(null)
     try {
@@ -130,12 +131,18 @@ function CountTheRoom({
   }
 
   const done = !canSave ? "See how it went" : event.doorClosedAt ? "Save the number" : "Close the door"
+  // Theirs is what this one replaces, so say it's there.
+  const counted = event.headcount !== null && ` ${event.doorClosedBy === "you" ? "You" : (event.doorClosedBy ?? "A leader")} counted ${event.headcount}.`
   return (
     <Sheet
       open
       onClose={onClose}
       title={over ? "How many people were in the room?" : "How many people are in the room?"}
-      description={`Count everyone, leaders too. ${here === 1 ? "1 is" : `${here} are`} on the list.`}
+      description={
+        <>
+          Count everyone, leaders too. {here === 1 ? "1 is" : `${here} are`} on the list.{counted}
+        </>
+      }
       footer={
         Math.abs(gap) <= A_COUPLE ? (
           <Button size="lg" className="w-full" busy={saving} busyLabel="Saving" onClick={close}>
@@ -180,17 +187,16 @@ function CountTheRoom({
             (gap === 0
               ? "Same as the list. Good to go."
               : Math.abs(gap) <= A_COUPLE
-                ? `${gap > 0 ? `${people(gap)} more than` : `${people(-gap)} fewer than`} the list. Close enough.`
+                ? `${gap > 0 ? `${gap} more` : `${-gap} fewer`} than the list. Close enough.`
                 : gap > 0
                   ? `${people(gap)} aren't on the list yet.`
                   : `The list has ${-gap} more than the room. Was someone tapped in by mistake?`)}
         </p>
       </form>
       <FormError>{error}</FormError>
-      {waiting > 0 && (
+      {waitingWords(waiting) && (
         <p className="mt-3 rounded-lg bg-secondary px-3.5 py-3 text-[15px] font-semibold">
-          {waiting === 1 ? "1 check-in is" : `${waiting} check-ins are`} still waiting on this phone. Keep the door open until{" "}
-          {waiting === 1 ? "it's" : "they're"} sent.
+          {waitingWords(waiting)} still waiting on this phone. Keep the app open until there&apos;s signal.
         </p>
       )}
       {!canSave && (
@@ -210,7 +216,7 @@ function HowItWent({
   onClose,
 }: {
   event: ConsoleEvent
-  waiting: number
+  waiting: Waiting
   onEvent: (event: ConsoleEvent) => void
   onRecount?: () => void
   onClose: () => void
@@ -255,9 +261,9 @@ function HowItWent({
       }
     >
       <div ref={top} tabIndex={-1} className="outline-none">
-        {waiting > 0 && (
+        {waitingWords(waiting) && (
           <p className="mb-4 rounded-lg bg-secondary px-3.5 py-3 text-[15px] font-semibold">
-            {waiting === 1 ? "1 check-in isn't" : `${waiting} check-ins aren't`} counted here yet. Waiting for signal.
+            {waitingWords(waiting)} still waiting for signal, and not counted here yet.
           </p>
         )}
         {recap ? (

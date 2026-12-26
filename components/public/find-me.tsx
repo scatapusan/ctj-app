@@ -8,7 +8,7 @@ import { Field, FormError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import type { KnownPerson } from "@/lib/api-types"
 import { api, messageOf } from "@/lib/api-client"
-import { mobileKey } from "@/lib/mobile"
+import { numberKeys, numberProblem } from "@/lib/mobile"
 import type { RetreatCategory } from "@/lib/types"
 import { isEmail } from "@/lib/validate"
 
@@ -23,18 +23,28 @@ export interface RetreatAnswers {
   has_guardian: boolean
 }
 
+/** What they looked themselves up with. One of the two is empty. */
+export interface Typed {
+  email: string
+  mobile: string
+}
+
 interface FindMeProps {
   eventId?: string
   submitLabel?: string
   /** One person, chosen by them if several share a number. */
-  onFound: (person: FoundPerson, answers: RetreatAnswers | null) => void
+  onFound: (person: FoundPerson, answers: RetreatAnswers | null, typed: Typed) => void
   /** They'd like to be added. Gets what they typed, so they don't type it twice. */
-  onNew?: (typed: { email: string; mobile: string }) => void
+  onNew?: (typed: Typed) => void
   newLabel?: string
   /** Offers `onNew` from the start, with this line, to people who've nothing to look up. */
   newHint?: string
+  /** What someone new should do, where they can't be added. */
+  ifNew?: string
   /** An email or number we already know they use. */
   initialQuery?: string
+  /** A leader is looking someone else up, so it isn't about "you". */
+  forSomeone?: boolean
 }
 
 /**
@@ -51,7 +61,9 @@ export function FindMe({
   onNew,
   newLabel = "I'm new here",
   newHint,
+  ifNew,
   initialQuery = "",
+  forSomeone = false,
 }: FindMeProps) {
   const [query, setQuery] = useState(initialQuery)
   const [busy, setBusy] = useState(false)
@@ -75,9 +87,10 @@ export function FindMe({
     [],
   )
 
-  const typed = () => {
+  const typed = (): Typed => {
     const text = query.trim()
-    return { email: isEmail(text.toLowerCase()) ? text.toLowerCase() : "", mobile: mobileKey(text) ? text : "" }
+    const isNumber = numberKeys(text).length > 0 && numberProblem(text) === null
+    return { email: isEmail(text.toLowerCase()) ? text.toLowerCase() : "", mobile: isNumber ? text : "" }
   }
 
   async function submit(event: React.FormEvent) {
@@ -102,7 +115,7 @@ export function FindMe({
         { method: "POST", body: { query: query.trim(), eventId } },
       )
       if (turn !== asked.current) return
-      if (people.length === 1) onFound(people[0], registration)
+      if (people.length === 1) onFound(people[0], registration, typed())
       else if (people.length > 1) setSeveral(people)
       else setNotFound(query.trim())
     } catch (failure) {
@@ -124,7 +137,7 @@ export function FindMe({
   }
 
   async function pick(person: FoundPerson) {
-    if (!eventId || person.state === "none") return onFound(person, null)
+    if (!eventId || person.state === "none") return onFound(person, null, typed())
     // They've already signed up. With several people on one number the first
     // reply leaves their answers out, so ask again for this one.
     if (busy) return
@@ -136,7 +149,7 @@ export function FindMe({
         method: "POST",
         body: { query: query.trim(), eventId, memberId: person.id },
       })
-      if (turn === asked.current) onFound(person, registration)
+      if (turn === asked.current) onFound(person, registration, typed())
     } catch (failure) {
       if (turn === asked.current) setError(messageOf(failure))
     } finally {
@@ -176,26 +189,34 @@ export function FindMe({
       <div aria-live="polite">
         {several && (
           <div className="space-y-2.5">
-            <h2 className="title-lg">Which one is you?</h2>
-            <p className="text-[15px] text-muted-foreground">You share a number, so pick your name.</p>
+            <h2 className="title-lg">{forSomeone ? "Which one are they?" : "Which one is you?"}</h2>
+            <p className="text-[15px] text-muted-foreground">
+              {forSomeone ? "They share a number, so ask for their name." : "You share a number, so pick your name."}
+            </p>
             <ul className="space-y-2.5">
               {several.map((person) => (
                 <li key={person.id}>
-                  <Button variant="outline" size="lg" className="w-full justify-start" onClick={() => pick(person)}>
+                  <Button variant="outline" size="lg" className="w-full justify-start whitespace-normal text-left [overflow-wrap:anywhere]" onClick={() => pick(person)}>
                     {person.firstName} {person.lastInitial}
                   </Button>
                 </li>
               ))}
             </ul>
+            {onNew && (
+              <Button variant="outline" className="!mt-5 w-full" disabled={busy} onClick={() => onNew(typed())}>
+                {newLabel}
+              </Button>
+            )}
           </div>
         )}
         {notFound && (
           <div className="rounded-2xl border-2 border-dashed border-foreground px-4 py-4">
-            <h2 className="title-md">We can&apos;t find you</h2>
+            <h2 className="title-md">We can&apos;t find {forSomeone ? "them" : "you"}</h2>
             <p className="mt-1 break-words text-[15px]">
-              <strong className="font-extrabold">{notFound}</strong> isn&apos;t on our list. You may have used another email or number
-              before, so try that too.
+              <strong className="font-extrabold">{notFound}</strong> isn&apos;t on our list. {forSomeone ? "They" : "You"} may have used
+              another email or number before, or a parent&apos;s. Try that too.
             </p>
+            {ifNew && <p className="mt-2.5 font-bold">{ifNew}</p>}
             {onNew && (
               <Button variant="outline" className="mt-3.5 w-full" onClick={() => onNew(typed())}>
                 {newLabel}
@@ -204,6 +225,8 @@ export function FindMe({
           </div>
         )}
       </div>
+
+      {ifNew && !notFound && <p className="text-[15px] text-muted-foreground">{ifNew}</p>}
 
       {onNew && newHint && !several && !notFound && (
         <div className="border-t-2 border-dashed border-border pt-5">

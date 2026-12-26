@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { PinDialog } from "@/components/admin/pin-dialog"
+import { StillLoading } from "@/components/public/still-loading"
 import { Button } from "@/components/ui/button"
 import { Sheet } from "@/components/ui/sheet"
 import { api, ApiFailure, messageOf, type ApiOptions } from "@/lib/api-client"
@@ -20,6 +21,15 @@ interface ConsoleValue extends Leader {
    * backs out it throws, like any other failure.
    */
   call: <T = Record<string, unknown>>(url: string, options?: ApiOptions) => Promise<T>
+  /** Changes this leader has sent. Read by useLeaderData. */
+  saves: React.RefObject<Saves>
+}
+
+interface Saves {
+  /** On their way right now. */
+  pending: number
+  /** Ever sent, so a refresh can tell whether one began while it was away. */
+  sent: number
 }
 
 const ConsoleContext = createContext<ConsoleValue | null>(null)
@@ -60,18 +70,26 @@ export function ConsoleProvider({ leader, children }: { leader: Leader; children
     resolvers.forEach((resolve) => resolve(ok))
   }, [])
 
+  const saves = useRef<Saves>({ pending: 0, sent: 0 })
   const call = useCallback(
     async <T,>(url: string, options?: ApiOptions): Promise<T> => {
+      const saving = options?.method !== undefined && options.method !== "GET"
+      if (saving) {
+        saves.current.pending++
+        saves.current.sent++
+      }
       try {
         return await api<T>(url, options)
       } catch (error) {
         if (!(error instanceof ApiFailure)) throw error
         if (error.code === "PIN_NEEDED") {
           if (!(await askPin())) throw new PinDeclined()
-          return api<T>(url, options)
+          return await api<T>(url, options)
         }
         if (error.status === 403 && error.message === "Forbidden") setEnded(true)
         throw error
+      } finally {
+        if (saving) saves.current.pending--
       }
     },
     [askPin],
@@ -92,13 +110,14 @@ export function ConsoleProvider({ leader, children }: { leader: Leader; children
 
   const { memberId, email, role } = leader
   const value = useMemo<ConsoleValue>(
-    () => ({ memberId, email, role, isAdmin: role === "admin", call }),
+    () => ({ memberId, email, role, isAdmin: role === "admin", call, saves }),
     [memberId, email, role, call],
   )
 
   return (
     <ConsoleContext.Provider value={value}>
       {children}
+      <StillLoading />
       <PinDialog open={asking} onDone={() => settle(true)} onCancel={() => settle(false)} />
       <Sheet
         open={ended}
@@ -134,27 +153,41 @@ export interface Loaded<T> {
   setData: React.Dispatch<React.SetStateAction<T | null>>
 }
 
+/** How soon to ask again after a reply that was out of date when it came. */
+const ASK_AGAIN_MS = 1_000
+
 /**
  * Load a leader route, and keep it fresh.
  *
  * Replies for an address we've since moved away from are dropped: on slow
  * signal, tapping two events quickly used to show one event's people under the
  * other's name. A refresh that fails leaves the last good list alone and says so.
+ *
+ * So is a refresh that crossed with something this leader was saving. It was
+ * written before their tap, and showing it would take the tap back off the
+ * screen. It asks again a moment later.
  */
 export function useLeaderData<T>(url: string | null, { refreshMs }: { refreshMs?: number } = {}): Loaded<T> {
-  const { call } = useConsole()
+  const { call, saves } = useConsole()
   const [data, setData] = useState<T | null>(null)
+  const shown = useRef(false)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
   const [loading, setLoading] = useState(url !== null)
   const current = useRef<string | null>(null)
 
   const load = useCallback(
-    async (quiet: boolean) => {
+    async (quiet: boolean): Promise<void> => {
       if (!url) return
       if (!quiet) setLoading(true)
+      const { pending, sent } = saves.current
       try {
         const next = await call<T>(url)
         if (current.current !== url) return
+        if (shown.current && (pending > 0 || saves.current.sent !== sent)) {
+          setTimeout(() => current.current === url && void load(true), ASK_AGAIN_MS)
+          return
+        }
+        shown.current = true
         setData(next)
         setFailure(null)
       } catch (error) {
@@ -164,11 +197,12 @@ export function useLeaderData<T>(url: string | null, { refreshMs }: { refreshMs?
         if (current.current === url) setLoading(false)
       }
     },
-    [call, url],
+    [call, saves, url],
   )
 
   useEffect(() => {
     current.current = url
+    shown.current = false
     setData(null)
     setFailure(null)
     setLoading(url !== null)

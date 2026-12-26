@@ -2,6 +2,7 @@ import { TOPICS, type TopicField, type TopicKey } from "@/components/public/me/t
 import { Button } from "@/components/ui/button"
 import { ageOn, longDay } from "@/lib/manila"
 import { formatMobile } from "@/lib/mobile"
+import { isGuestEmail } from "@/lib/new-person"
 import type { Member } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -21,8 +22,10 @@ export function Details({ member, today, onEdit }: { member: Member; today: stri
     <div className="space-y-3">
       {TOPICS.map((topic) => {
         const rows = topic.fields.map((field) => ({ ...field, value: shown(member, field) }))
-        // The email is on file for everyone but can't be changed here, so it isn't one of the fields.
-        const filled = [...(topic.key === "contact" ? [{ key: "email", label: "Email", value: member.email, wide: true }] : []), ...rows].filter(
+        // The email can't be changed here, so it isn't one of the fields.
+        // Someone who never gave one is filed under an address we made up.
+        const showsEmail = topic.key === "contact" && !isGuestEmail(member.email)
+        const filled = [...(showsEmail ? [{ key: "email", label: "Email", value: member.email, wide: true }] : []), ...rows].filter(
           (row) => row.value,
         )
         const missing = rows.filter((row) => !row.value).map((row) => row.label)

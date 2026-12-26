@@ -11,12 +11,11 @@ import { isEmail } from "@/lib/validate"
  * Leader sign-in: email and PIN.
  *
  * Every refusal says the same thing, whether the email is unknown, belongs to
- * someone who isn't a leader, or the PIN is wrong. The old version answered a
- * member's email with "You don't have leader access", which told a stranger
- * whose emails were on file.
+ * someone who isn't a leader, or the PIN is wrong. Anything more would tell a
+ * stranger whose emails are on file.
  *
- * A four-digit PIN has ten thousand combinations, and there used to be no limit
- * on tries here at all.
+ * A four-digit PIN has only ten thousand combinations, so tries are counted for
+ * each email and for each address.
  */
 const REFUSED = "That email and PIN don't match. Check both, or ask an admin."
 

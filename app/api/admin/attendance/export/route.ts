@@ -6,13 +6,12 @@ import { manilaDay } from "@/lib/manila"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { signPhotos, babyPhotoObjectPath, PHOTO_EXPORT_TTL_SECONDS } from "@/lib/photos"
 import { buildRetreatCsv, exportFilename, type RetreatExportRow } from "@/lib/retreat-export"
-import type { RetreatCategory } from "@/lib/types"
+import type { AttendanceStatus, RetreatCategory } from "@/lib/types"
 
-// Full CSV export of one event's registrations.
+// Full CSV export of everyone on one event's list.
 //
-// Admin OR core, matching the rest of /api/admin/attendance. This was
-// admin-only when first built, and the ministry deliberately widened it: core
-// leaders run the retreat day-of and need the same file.
+// Admin OR core, matching the rest of /api/admin/attendance. The ministry
+// decided that: core leaders run the retreat on the day and need the same file.
 //
 // Be aware of what that means when changing this route. The file carries every
 // registrant's home address, personal phone number, birthday and (for minors)
@@ -33,7 +32,7 @@ export async function GET(request: Request) {
   if (!guard.ok) return guard.response
 
   const eventId = new URL(request.url).searchParams.get("eventId") ?? ""
-  if (!eventId) return NextResponse.json({ error: "Missing event." }, { status: 400 })
+  if (!eventId) return NextResponse.json({ error: "Which event?" }, { status: 400 })
 
   const supabase = createRouteHandlerClient()
 
@@ -45,9 +44,9 @@ export async function GET(request: Request) {
 
   if (eventError) {
     console.error("attendance export event error:", eventError)
-    return NextResponse.json({ error: "Failed to build the export." }, { status: 500 })
+    return NextResponse.json({ error: "Couldn't get the list. Please try again." }, { status: 500 })
   }
-  if (!event) return NextResponse.json({ error: "Event not found." }, { status: 404 })
+  if (!event) return NextResponse.json({ error: "That event no longer exists." }, { status: 404 })
 
   const { data: attendance, error } = await supabase
     .from("attendance")
@@ -58,7 +57,7 @@ export async function GET(request: Request) {
 
   if (error) {
     console.error("attendance export error:", error)
-    return NextResponse.json({ error: "Failed to build the export." }, { status: 500 })
+    return NextResponse.json({ error: "Couldn't get the list. Please try again." }, { status: 500 })
   }
 
   const attendanceRows = (attendance ?? []).filter((row) => onRecord(row, event, manilaDay()))
@@ -73,7 +72,7 @@ export async function GET(request: Request) {
 
     if (memberError) {
       console.error("attendance export members error:", memberError)
-      return NextResponse.json({ error: "Failed to build the export." }, { status: 500 })
+      return NextResponse.json({ error: "Couldn't get the list. Please try again." }, { status: 500 })
     }
 
     const memberMap = new Map((members ?? []).map((m) => [m.id, m]))
@@ -102,7 +101,9 @@ export async function GET(request: Request) {
         isCore: a.is_core === true,
         // Default matches the attendance route: rows read before the retreat
         // migration landed have no status column and were all real check-ins.
-        status: (a as { status?: string }).status ?? "attended",
+        status: (a as { status?: AttendanceStatus }).status ?? "attended",
+        madeAt: a.checked_in_at as string | null,
+        attendedAt: (a.attended_at as string | null) ?? null,
         birthdate: (m?.birthdate ?? a.birthdate ?? null) as string | null,
         address: m?.address ?? null,
         contactNumber: m?.contact_number ?? null,
@@ -110,21 +111,15 @@ export async function GET(request: Request) {
         guardianContact: (a.guardian_contact as string | null) ?? null,
         babyPhotoFile: photo,
         babyPhotoLink: photoPath ? (signed.get(photoPath) ?? null) : null,
-        registeredAt: a.checked_in_at as string | null,
-        attendedAt: (a.attended_at as string | null) ?? null,
       }
     })
   }
 
-  // Ages are computed against the EVENT date: "is this person a minor at the
-  // retreat" is the question the number has to answer.
-  const eventDate = new Date(`${String(event.event_date).slice(0, 10)}T00:00:00Z`)
-  const ageOn = isNaN(eventDate.getTime()) ? new Date() : eventDate
-
   // Leading BOM so Excel reads it as UTF-8 — Filipino names and addresses carry
   // accented characters that would otherwise arrive mojibaked. Written as an
   // escape because the literal character is invisible in an editor.
-  const csv = `\uFEFF${buildRetreatCsv(rows, ageOn)}`
+  const mode = event.registration_mode === "retreat" ? "retreat" : "checkin"
+  const csv = `\uFEFF${buildRetreatCsv(rows, { day: String(event.event_date), mode })}`
   await logAction(guard.session, "export_event", { eventId })
   const filename = exportFilename(event.name as string, new Date())
 

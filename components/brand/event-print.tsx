@@ -16,7 +16,7 @@ export function EventPrint({ seed, className, width = 360, height = 200, ...opti
     <div
       aria-hidden="true"
       className={cn("overflow-hidden bg-foreground [&>svg]:block [&>svg]:h-full [&>svg]:w-full", className)}
-      // Built by treadSvg from a hash of the id — numbers and fixed colours, no input text.
+      // Built by treadSvg from a hash of the id — numbers and fixed colors, no input text.
       dangerouslySetInnerHTML={{ __html: treadSvg(seed, { width, height, ...options }) }}
     />
   )

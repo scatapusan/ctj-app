@@ -64,6 +64,7 @@ export const TOPICS: Topic[] = [
   {
     key: "contact",
     title: "Contact",
+    whenEmpty: "Your cellphone number, Facebook and address.",
     fields: [
       { key: "contact_number", label: "Cellphone number", kind: "mobile", autoComplete: "tel" },
       { key: "facebook_link", label: "Facebook", wide: true, placeholder: "Your link, or your name there", maxLength: 300 },

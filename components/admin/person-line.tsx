@@ -1,11 +1,18 @@
 import type { PersonBrief } from "@/lib/api-types"
 import { PersonAvatar } from "@/components/ui/avatar"
 import { GroupTag } from "@/components/ui/tag"
+import { manilaDay, shortDay } from "@/lib/manila"
 import { fold } from "@/lib/search"
 import { cn } from "@/lib/utils"
 
 /** What people call them. */
 export const callName = (person: Pick<PersonBrief, "firstName" | "nickname">) => person.nickname || person.firstName
+
+/** "Last here Nov 22" */
+export function lastHere(lastSeen: { day: string } | null, today = manilaDay()): string {
+  if (!lastSeen) return "Hasn't been to an event yet"
+  return lastSeen.day === today ? "Here today" : `Last here ${shortDay(lastSeen.day, today)}`
+}
 
 /** 'Bea', then the full name beside it, so both the person and the record are clear. */
 export function PersonName({ person, className }: { person: Pick<PersonBrief, "firstName" | "lastName" | "nickname">; className?: string }) {

@@ -27,7 +27,7 @@ export function SignInForm({ next }: { next: string }) {
     setError(null)
 
     const problems = {
-      email: typedEmail ? undefined : "Type the email you're on file with.",
+      email: typedEmail ? undefined : "Type your email.",
       pin: isPinShape(typedPin) ? undefined : "Your PIN is 4 to 8 digits.",
     }
     setMissing(problems)

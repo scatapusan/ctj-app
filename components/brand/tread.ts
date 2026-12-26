@@ -11,7 +11,7 @@
 
 const INK = "#1F2B4D"
 
-/** Background and tread colours. Neighbouring events get different pairs. */
+/** Background and tread colors. Neighboring events get different pairs. */
 const PAIRS = [
   ["#FFC53D", INK],
   [INK, "#FFC53D"],

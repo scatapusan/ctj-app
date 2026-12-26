@@ -1,7 +1,7 @@
 import { monthName, parseDay, weekday } from "@/lib/manila"
 import { cn } from "@/lib/utils"
 
-/** Weekday, big number, month. Reads as one date to a screen reader. */
+/** Weekday, big number, month. A screen reader gets it as one date, in words. */
 export function DatePlate({ day, size = "md", className }: { day: string; size?: "sm" | "md"; className?: string }) {
   const date = parseDay(day)
   if (!date) return null
@@ -9,13 +9,13 @@ export function DatePlate({ day, size = "md", className }: { day: string; size?:
   return (
     <time
       dateTime={day}
-      aria-label={`${weekday(day)}, ${monthName(day)} ${date.getUTCDate()}`}
       className={cn(
-        "inline-block border-2 border-foreground bg-background font-extrabold leading-none text-foreground",
+        "relative inline-block border-2 border-foreground bg-background font-extrabold leading-none text-foreground",
         size === "md" ? "rounded-lg px-3 pb-2 pt-1.5 text-[13px]" : "rounded-md px-2 pb-1.5 pt-1 text-xs",
         className,
       )}
     >
+      <span className="sr-only">{`${weekday(day)}, ${monthName(day)} ${date.getUTCDate()}`}</span>
       <span aria-hidden="true" className="block">
         {weekday(day, length)}
       </span>

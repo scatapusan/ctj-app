@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Field, FormError } from "@/components/ui/field"
 import { PinField } from "@/components/ui/pin-field"
@@ -12,6 +12,7 @@ export function PinDialog({ open, onDone, onCancel }: { open: boolean; onDone: (
   const [pin, setPin] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const box = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (open) {
@@ -31,6 +32,7 @@ export function PinDialog({ open, onDone, onCancel }: { open: boolean; onDone: (
     } catch (failure) {
       setError(messageOf(failure))
       setPin("")
+      box.current?.focus()
     } finally {
       setBusy(false)
     }
@@ -41,12 +43,12 @@ export function PinDialog({ open, onDone, onCancel }: { open: boolean; onDone: (
       open={open}
       onClose={onCancel}
       title="Your PIN first"
-      description="This opens people's personal details, so type your PIN. You won't be asked again tonight."
+      description="This opens people's personal details, so type your PIN. You won't be asked again for 12 hours."
       size="sm"
     >
       <form onSubmit={submit} className="space-y-4">
         <Field label="Your PIN">
-          <PinField value={pin} onValueChange={setPin} autoComplete="current-password" autoFocus />
+          <PinField ref={box} value={pin} onValueChange={setPin} autoComplete="current-password" autoFocus />
         </Field>
         <FormError>{error}</FormError>
         <Button type="submit" className="w-full" busy={busy} busyLabel="Checking" disabled={pin.length < 4}>

@@ -9,7 +9,9 @@ export function whatHappened({ by, action, person, event }: Pick<LogEntry, "by" 
     case "export_event":
       return `${by} downloaded the list for ${what}`
     case "export_photos":
-      return `${by} downloaded the photos from ${what}`
+      return `${by} downloaded the baby photos from ${what}`
+    case "delete_photos":
+      return `${by} deleted the baby photos from ${what}`
     case "sync_sheet":
       return `${by} copied everything to the Google Sheet`
     case "delete_member":

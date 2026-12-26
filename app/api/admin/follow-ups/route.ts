@@ -18,7 +18,7 @@ export async function GET() {
   try {
     const [roster, followUps] = await Promise.all([loadRoster(supabase), loadFollowUps(supabase)])
     const { timeline, today } = roster
-    const care = await careList(supabase, roster, followUps.rows)
+    const care = await careList(supabase, roster, followUps.rows, guard.session.memberId)
     const fellowships = timeline.held.filter(
       (event) => event.event_date < today && event.registration_mode !== "retreat",
     )

@@ -2,9 +2,9 @@
  * The few Google Sheets and Drive calls this app makes, signed as the service
  * account in the environment.
  *
- * It used to go through the `googleapis` package: 196 MB covering every product
- * Google has, loaded before the first check-in of the day could be answered.
- * Now only Google's sign-in library is loaded, and only when there is a sheet.
+ * Not the `googleapis` package: that is 196 MB covering every product Google
+ * has, and the first check-in of the day would wait for it to load. Only
+ * Google's sign-in library is loaded, and only when there is a sheet.
  */
 const SHEETS = "https://sheets.googleapis.com/v4/spreadsheets"
 const DRIVE = "https://www.googleapis.com/drive/v3/files"
@@ -28,20 +28,38 @@ async function call<T>(scopes: string[], url: string, method: Method, data?: unk
 const SHEETS_ONLY = ["https://www.googleapis.com/auth/spreadsheets"]
 const range = (text: string) => encodeURIComponent(text)
 
+export interface Tab {
+  /** Google's number for it. Changes to a tab go by this, not by its name. */
+  id: number
+  title: string
+  rows: number
+  columns: number
+}
+
+interface TabProperties {
+  sheetId: number
+  title: string
+  /** A chart on a tab of its own has none. */
+  gridProperties?: { rowCount: number; columnCount: number }
+}
+
 /** One spreadsheet. */
 export function spreadsheet(id: string) {
   const at = `${SHEETS}/${encodeURIComponent(id)}`
   return {
-    async tabNames(): Promise<string[]> {
-      const { sheets } = await call<{ sheets?: { properties?: { title?: string } }[] }>(
+    async tabs(): Promise<Tab[]> {
+      const { sheets } = await call<{ sheets: { properties: TabProperties }[] }>(
         SHEETS_ONLY,
-        `${at}?fields=sheets.properties.title`,
+        `${at}?fields=sheets.properties(sheetId,title,gridProperties(rowCount,columnCount))`,
         "GET",
       )
-      return (sheets ?? []).map((sheet) => sheet.properties?.title ?? "")
+      return sheets.map(({ properties: { sheetId, title, gridProperties } }) => ({
+        id: sheetId,
+        title,
+        rows: gridProperties?.rowCount ?? 0,
+        columns: gridProperties?.columnCount ?? 0,
+      }))
     },
-    addTab: (title: string) =>
-      call(SHEETS_ONLY, `${at}:batchUpdate`, "POST", { requests: [{ addSheet: { properties: { title } } }] }),
     async read(cells: string): Promise<string[][]> {
       return (await call<{ values?: string[][] }>(SHEETS_ONLY, `${at}/values/${range(cells)}`, "GET")).values ?? []
     },
@@ -49,7 +67,8 @@ export function spreadsheet(id: string) {
       call(SHEETS_ONLY, `${at}/values/${range(cells)}?valueInputOption=RAW`, "PUT", { values }),
     append: (cells: string, values: string[][]) =>
       call(SHEETS_ONLY, `${at}/values/${range(cells)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, "POST", { values }),
-    clear: (cells: string) => call(SHEETS_ONLY, `${at}/values/${range(cells)}:clear`, "POST", {}),
+    /** Changes to the tabs themselves, in Google's own words. All of them happen, or none do. */
+    change: (requests: object[]) => call(SHEETS_ONLY, `${at}:batchUpdate`, "POST", { requests }),
   }
 }
 

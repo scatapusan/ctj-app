@@ -33,6 +33,10 @@ export default async function Home() {
   const nothingOn = events !== null && !main
   const howMany = main?.window === "upcoming" ? await howManyGoing(main.id) : null
   const more = events?.filter((event) => event !== main && event.day >= today).slice(0, 4) ?? []
+  const lists = [
+    { title: "Also today", events: more.filter((event) => event.day === today) },
+    { title: "Coming up", events: more.filter((event) => event.day > today) },
+  ].filter((list) => list.events.length > 0)
 
   return (
     <PublicShell wide>
@@ -63,18 +67,18 @@ export default async function Home() {
             !nothingOn && <ArriveButtons event={main ?? null} today={today} />
           )}
 
-          {more.length > 0 && (
-            <section>
-              <h2 className="title-lg">{more[0].day === today ? "Also today" : "Coming up"}</h2>
+          {lists.map(({ title, events }) => (
+            <section key={title}>
+              <h2 className="title-lg">{title}</h2>
               <ul className="mt-3 space-y-2.5">
-                {more.map((event) => (
+                {events.map((event) => (
                   <li key={event.id}>
                     <EventRow event={event} today={today} />
                   </li>
                 ))}
               </ul>
             </section>
-          )}
+          ))}
 
           <MyPageLink />
         </div>

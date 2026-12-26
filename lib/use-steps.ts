@@ -10,7 +10,8 @@ import { useCallback, useEffect, useRef, useState } from "react"
  *
  *   go      the next step; Back returns to this one
  *   back    the same as pressing Back
- *   finish  done: Back leaves the page, instead of offering a form that's been sent
+ *   finish  done: Back leaves the page, instead of offering a form that's been sent.
+ *           Given two, they're on the second, and Back goes to the first
  */
 export function useSteps<S>(first: S) {
   const [step, setStep] = useState(first)
@@ -21,6 +22,9 @@ export function useSteps<S>(first: S) {
   // where the last form was scrolled to, and the pass opened halfway down.
   useEffect(() => {
     window.history.scrollRestoration = "manual"
+    // Phones reload a tab they dropped. The browser still knows which step this
+    // was, but we start again at the first, and Back has to count from there.
+    window.history.replaceState({ ...window.history.state, step: 0 }, "")
     return () => {
       window.history.scrollRestoration = "auto"
     }
@@ -51,13 +55,18 @@ export function useSteps<S>(first: S) {
 
   const back = useCallback(() => window.history.back(), [])
 
-  const finish = useCallback((next: S) => {
-    const depth = stack.current.length - 1
-    stack.current = [next]
-    setStep(next)
-    if (depth > 0) {
+  const finish = useCallback((next: S, onTop?: S) => {
+    const steps = onTop === undefined ? [next] : [next, onTop]
+    const from = stack.current.length
+    stack.current = steps
+    setStep(steps[steps.length - 1])
+    // Only ever one or the other: going back takes a moment, and a step added
+    // meanwhile would end up in the wrong place.
+    if (from > steps.length) {
       unwinding.current = true
-      window.history.go(-depth)
+      window.history.go(steps.length - from)
+    } else if (from < steps.length) {
+      window.history.pushState({ step: 1 }, "")
     }
   }, [])
 

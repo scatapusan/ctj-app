@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { MyWalk } from "@/components/public/me/my-walk"
+import { SteadyTaps } from "@/components/ui/steady-taps"
 import { manilaDay } from "@/lib/manila"
 
 export const metadata: Metadata = {
@@ -11,5 +12,9 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic"
 
 export default function MePage() {
-  return <MyWalk today={manilaDay()} />
+  return (
+    <SteadyTaps>
+      <MyWalk today={manilaDay()} />
+    </SteadyTaps>
+  )
 }

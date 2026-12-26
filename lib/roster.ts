@@ -67,10 +67,18 @@ export function toEventRow(row: Record<string, unknown>): EventRow {
   }
 }
 
+/** Newest first. Two on one day go by when they start, so the order is the same every time. */
 export async function loadEvents(supabase: SupabaseClient): Promise<EventRow[]> {
   const { data, error } = await supabase.from("events").select("*").order("event_date", { ascending: false })
   if (error) throw new Error(error.message)
-  return (data ?? []).map(toEventRow)
+  return (data ?? [])
+    .map(toEventRow)
+    .sort(
+      (a, b) =>
+        b.event_date.localeCompare(a.event_date) ||
+        (b.start_time ?? "").localeCompare(a.start_time ?? "") ||
+        a.id.localeCompare(b.id),
+    )
 }
 
 /**

@@ -12,6 +12,10 @@ describe("people from the old app", () => {
     expect(isImported({ ...imported, privacy_consent_at: "2026-08-12T10:00:00Z" })).toBe(true)
   })
 
+  it("aren't the ones a leader typed in at the door, who haven't agreed to anything either", () => {
+    expect(isImported({ created_at: "2026-12-25T06:00:00Z", privacy_consent_at: null })).toBe(false)
+  })
+
   it("may type the day after the one we have", () => {
     expect(isTheirBirthday("2008-05-03", imported)).toBe(true)
     expect(isTheirBirthday("2008-05-04", imported)).toBe(true)

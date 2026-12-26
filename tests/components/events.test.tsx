@@ -5,9 +5,10 @@ import userEvent from "@testing-library/user-event"
 import { ConsoleProvider } from "@/components/admin/console"
 import { EventPage } from "@/components/admin/events/event-page"
 import { EventsList } from "@/components/admin/events/events-list"
-import { lastFellowship, nameForDay, publicPath, suggestDay } from "@/components/admin/events/planning"
+import { lastFellowship, nameForDay, suggestDay } from "@/components/admin/events/planning"
 import { layoutPoster, PAGE } from "@/components/admin/events/poster-layout"
 import type { ConsoleEvent } from "@/lib/api-types"
+import { eventPath } from "@/lib/event-path"
 
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }
 let query = ""
@@ -214,8 +215,8 @@ describe("same as last time", () => {
 
 describe("the poster", () => {
   it("points a retreat at its sign-up form and a fellowship at check-in", () => {
-    expect(publicPath(event())).toBe(`/attend?event=${ID}`)
-    expect(publicPath(event({ mode: "retreat" }))).toBe(`/retreat?event=${ID}`)
+    expect(eventPath(event())).toBe(`/attend?event=${ID}`)
+    expect(eventPath(event({ mode: "retreat" }))).toBe(`/retreat?event=${ID}`)
   })
 
   it("keeps everything on the page, and the code its full size, whatever the event is called", () => {
@@ -296,7 +297,7 @@ describe("recording a seminar", () => {
     retreat: null,
   })
 
-  it("sends only the people who were there and are still ticked", async () => {
+  it("sends only the people who were there and are still checked", async () => {
     const past = event({ attended: 3, registered: 1 })
     serve([past], {
       [`GET /api/admin/checkin?eventId=${ID}`]: {

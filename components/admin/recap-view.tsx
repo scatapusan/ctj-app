@@ -3,18 +3,19 @@ import { callName, Chevron, PersonLine } from "@/components/admin/person-line"
 import { CopyText } from "@/components/ui/copy-text"
 import type { PersonBrief, Recap } from "@/lib/api-types"
 import { recapForGroup, recapForLeaders } from "@/lib/event-texts"
+import { daysBetween } from "@/lib/manila"
 import { cn } from "@/lib/utils"
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-function People({ title, note, people }: { title: string; note: string; people: PersonBrief[] }) {
+function People({ title, note, people }: { title: string; note?: string; people: PersonBrief[] }) {
   if (people.length === 0) return null
   return (
     <section>
       <h3 className="title-md">
         {title} <span className="tabular-nums text-muted-foreground">{people.length}</span>
       </h3>
-      <p className="text-[15px] text-muted-foreground">{note}</p>
+      {note && <p className="text-[15px] text-muted-foreground">{note}</p>}
       <ul className="mt-2.5 divide-y-2 divide-muted">
         {people.map((person) => (
           <li key={person.memberId}>
@@ -34,7 +35,8 @@ function People({ title, note, people }: { title: string; note: string; people: 
  * month": it gets read out in a room with the people it is about.
  */
 export function RecapView({ recap, today, className }: { recap: Recap; today: string; className?: string }) {
-  const { event, youth, ya, otherAges, firstTimers, cameBack, birthdays, noGuardian, next } = recap
+  const { event, youth, ya, kids, noBirthday, firstTimers, cameBack, birthdays, noGuardian, next } = recap
+  const recent = daysBetween(event.day, today) <= 7
   const numbers = {
     day: event.day,
     today,
@@ -46,7 +48,8 @@ export function RecapView({ recap, today, className }: { recap: Recap; today: st
   const groups = [
     youth && `${youth} Youth`,
     ya && `${ya} YA`,
-    otherAges && `${otherAges} with no birthday saved`,
+    kids && `${kids} under 12`,
+    noBirthday && `${noBirthday} with no birthday saved`,
   ].filter(Boolean)
 
   if (event.attended === 0) {
@@ -62,7 +65,7 @@ export function RecapView({ recap, today, className }: { recap: Recap; today: st
         </p>
         <p className="mt-0.5 text-muted-foreground">{groups.join(", ")}</p>
       </div>
-      <People title="First time" note="Say thank you in the next day or two." people={firstTimers} />
+      <People title="First time" note={recent ? "Say thank you in the next day or two." : undefined} people={firstTimers} />
       <People title="Came back" note="They hadn't been on the list for two events or more." people={cameBack} />
       <People title="Birthdays" note="Since the last event, or on the day." people={birthdays} />
       {noGuardian > 0 && (

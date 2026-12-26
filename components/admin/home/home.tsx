@@ -3,7 +3,8 @@
 import { useCallback, useState } from "react"
 import Link from "next/link"
 import { useLeaderData } from "@/components/admin/console"
-import { ContactSheet, type ContactReason } from "@/components/admin/contact-sheet"
+import { ContactSheet } from "@/components/admin/contact-sheet"
+import { howManyCame } from "@/components/admin/events/planning"
 import { useRecord } from "@/components/admin/follow-up/use-record"
 import { ComingUp, EventNow, NothingPlanned } from "@/components/admin/home/event-now"
 import { Birthdays, SayHello } from "@/components/admin/home/people-panels"
@@ -12,17 +13,12 @@ import { TurnoutStrip } from "@/components/brand/year-strip"
 import { LoadError, StaleNote } from "@/components/ui/load-error"
 import { Loading, Skeleton } from "@/components/ui/skeleton"
 import type { CarePerson, HomeResponse, PersonBrief } from "@/lib/api-types"
+import type { ContactReason } from "@/lib/event-texts"
 import { cn } from "@/lib/utils"
 
 /** "Worship Night: 21 came, 3 for the first time." */
-function howItWent({ event, firstTimers }: NonNullable<HomeResponse["last"]>): string {
-  const isNew = firstTimers > 0 ? `${firstTimers} for the first time` : ""
-  const came =
-    (event.headcount ?? 0) > event.attended
-      ? `${event.headcount} came, ${event.attended} of them on the list`
-      : `${event.attended} came`
-  return `${event.name}: ${[came, isNew].filter(Boolean).join(", ")}.`
-}
+const howItWent = ({ event, firstTimers }: NonNullable<HomeResponse["last"]>) =>
+  `${event.name}: ${howManyCame(event)}${firstTimers > 0 ? `, ${firstTimers} for the first time` : ""}.`
 
 /** What needs doing now, most pressing first. A part with nothing in it isn't shown. */
 export function Home() {
@@ -55,6 +51,9 @@ export function Home() {
   }
 
   const { today, focus, next, last, year, followUps, birthdays, checks } = data
+  // Not something to tidy up one day, so it doesn't wait at the bottom with the rest.
+  const security = checks.find((check) => check.id === "security")
+  const toTidy = checks.filter((check) => check !== security)
   const hasPeople = followUps.people.length > 0 || birthdays.people.length > 0
   const focusIsOver = focus?.why === "unclosed" || (focus?.why === "today" && focus.event.doorClosedAt !== null)
 
@@ -71,6 +70,7 @@ export function Home() {
           <StaleNote message={error} onRetry={reload} />
         </div>
       )}
+      {security && <p className="mb-5 rounded-xl border-2 border-foreground bg-secondary px-4 py-3.5 font-bold">{security.text}</p>}
       {/* In the order a phone shows them. On a desktop the people move to the right. */}
       <div className={cn(
           "grid items-start gap-5",
@@ -106,13 +106,13 @@ export function Home() {
           </section>
         )}
 
-        {checks.length > 0 && (
+        {toTidy.length > 0 && (
           <section aria-labelledby="to-tidy" className="min-w-0">
             <h2 id="to-tidy" className="title-md mb-1">
               To tidy up
             </h2>
             <ul className="divide-y-2 divide-disabled border-y-2 border-disabled text-[15px]">
-              {checks.map(({ id, text, href }) => (
+              {toTidy.map(({ id, text, href }) => (
                 <li key={id}>
                   {href ? (
                     <Link href={href} className="flex min-h-12 items-center justify-between gap-3 py-2.5 hover:text-accent">

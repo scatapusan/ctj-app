@@ -2,9 +2,10 @@
 
 import { useEffect } from "react"
 
-/** Keep the screen on while this is open. Phones that can't just dim as usual. */
-export function useWakeLock() {
+/** Keep the screen awake while `on`. Phones that can't just dim as usual. */
+export function useWakeLock(on = true) {
   useEffect(() => {
+    if (!on) return
     let lock: WakeLockSentinel | null = null
     let gone = false
 
@@ -26,5 +27,5 @@ export function useWakeLock() {
       document.removeEventListener("visibilitychange", hold)
       void lock?.release().catch(() => {})
     }
-  }, [])
+  }, [on])
 }

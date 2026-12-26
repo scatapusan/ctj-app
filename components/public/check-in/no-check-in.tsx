@@ -1,15 +1,12 @@
 import Link from "next/link"
 import { EventActions } from "@/components/public/check-in/event-actions"
-import { eventHref } from "@/components/public/check-in/event-row"
 import { MyPageLink, NoEvent } from "@/components/public/check-in/no-event"
 import { EventHero, EventStrip } from "@/components/public/event-hero"
 import { Button } from "@/components/ui/button"
+import { eventPath } from "@/lib/event-path"
 import type { PublicEvent } from "@/lib/public-events"
 
-export type NoCheckInReason =
-  | { why: "over"; event: PublicEvent }
-  | { why: "nothing-today" | "unknown" }
-  | { why: "not-loaded"; retryHref: string }
+export type NoCheckInReason = { why: "over"; event: PublicEvent } | { why: "nothing-today" | "unknown" | "not-loaded" }
 
 function words(reason: NoCheckInReason): { title: string; line: string } {
   switch (reason.why) {
@@ -23,7 +20,7 @@ function words(reason: NoCheckInReason): { title: string; line: string } {
     case "unknown":
       return { title: "We can't find this event.", line: "The link or QR code may be an old one." }
     case "not-loaded":
-      return { title: "We couldn't load today's event.", line: "Try again, or go to a leader at the door." }
+      return { title: "We couldn't load the event.", line: "Try again, or go to a leader at the door." }
   }
 }
 
@@ -61,7 +58,8 @@ export function NoCheckIn({
 
       {reason.why === "not-loaded" && (
         <Button size="xl" className="w-full" asChild>
-          <a href={reason.retryHref}>Try again</a>
+          {/* This same address, asked for afresh. */}
+          <a href="">Try again</a>
         </Button>
       )}
 
@@ -78,7 +76,7 @@ export function NoCheckIn({
           <h2 className="title-lg">Happening today</h2>
           <EventStrip event={current} today={today} />
           <Button size="xl" className="w-full" asChild>
-            <Link href={eventHref(current)}>{current.mode === "retreat" ? "Go to the retreat" : "Check in here"}</Link>
+            <Link href={eventPath(current)}>{current.mode === "retreat" ? "Go to the retreat" : "Check in here"}</Link>
           </Button>
         </section>
       )}

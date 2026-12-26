@@ -1,15 +1,17 @@
+import { useEffect, useRef } from "react"
 import Link from "next/link"
-import { isReached, isSettled, whoHasIt, whyThem } from "@/components/admin/follow-up/words"
+import { whoHasIt, whyThem } from "@/components/admin/follow-up/words"
 import { callName, PersonLine } from "@/components/admin/person-line"
 import { Button } from "@/components/ui/button"
 import type { CarePerson, FollowUpAction } from "@/lib/api-types"
+import { isReached, isSettled } from "@/lib/follow-ups"
 import { cn } from "@/lib/utils"
 
 /**
  * One person to reach out to. Dashed until someone has, then solid.
  *
- * Someone taken off the list keeps their place until the page is opened again:
- * a wrong tap needs somewhere to be put right, and nothing below jumps.
+ * Someone taken off the list keeps their place for the rest of the day: a wrong
+ * tap needs somewhere to be put right, and nothing below jumps.
  */
 export function PersonCard({
   person,
@@ -35,6 +37,18 @@ export function PersonCard({
   const settled = isSettled(person)
   const free = !latest || latest.action === "wrong_number"
 
+  // "I'll do it" goes away once it's tapped, so the cursor moves on to what they'll do.
+  const mainButton = useRef<HTMLButtonElement>(null)
+  const taken = useRef(false)
+  useEffect(() => {
+    if (taken.current) mainButton.current?.focus()
+    taken.current = false
+  }, [latest])
+  function take() {
+    taken.current = true
+    onRecord("claimed")
+  }
+
   return (
     <li
       className={cn(
@@ -52,20 +66,20 @@ export function PersonCard({
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {settled ? (
-          <Button variant="outline" size="sm" onClick={() => onRecord("claimed")} aria-label={`Keep ${name} on the list, I'll do it`}>
+          <Button variant="outline" size="sm" onClick={take} aria-label={`Keep ${name} on the list, I'll do it`}>
             Keep them, I&apos;ll do it
           </Button>
         ) : onWasThere ? (
-          <Button variant="outline" size="sm" onClick={onWasThere} aria-haspopup="dialog" aria-label={`They were there: ${name}`}>
+          <Button ref={mainButton} variant="outline" size="sm" onClick={onWasThere} aria-haspopup="dialog" aria-label={`They were there: ${name}`}>
             They were there
           </Button>
         ) : (
           <>
-            <Button variant="outline" size="sm" onClick={onMessage} aria-haspopup="dialog" aria-label={`Message ${name}`}>
+            <Button ref={mainButton} variant="outline" size="sm" onClick={onMessage} aria-haspopup="dialog" aria-label={`Message ${name}`}>
               Message
             </Button>
             {remembers && free && (
-              <Button variant="outline" size="sm" onClick={() => onRecord("claimed")} aria-label={`I'll message ${name}`}>
+              <Button variant="outline" size="sm" onClick={take} aria-label={`I'll message ${name}`}>
                 I&apos;ll do it
               </Button>
             )}

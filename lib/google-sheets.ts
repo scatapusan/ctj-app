@@ -1,13 +1,13 @@
-import { spreadsheet } from "@/lib/google-api"
+import { spreadsheet, type Tab } from "@/lib/google-api"
 import { ageOn, clockTime, manilaDay } from "@/lib/manila"
 import type { Member } from "./types"
 
 const sheet = () => spreadsheet(process.env.GOOGLE_SHEET_ID!)
 
 /**
- * Whether there is a sheet to write to. Without this check a deployment with no
- * Google settings (a preview, the local demo) spent seconds per check-in
- * looking for credentials that aren't there.
+ * Whether there is a sheet to write to. A deployment with no Google settings (a
+ * preview, the local demo) would otherwise spend seconds per check-in looking
+ * for credentials that aren't there.
  */
 export function isSheetsConfigured(): boolean {
   return Boolean(
@@ -57,7 +57,7 @@ function fullName(m: Member): string {
   return `${m.first_name}${middle} ${m.last_name}`
 }
 
-export function memberToRow(m: Member): string[] {
+function memberToRow(m: Member): string[] {
   return [
     fullName(m),
     m.nickname || "",
@@ -99,8 +99,7 @@ export function attendanceToRow(
   eventName: string,
   checkedInAt: string
 ): string[] {
-  // Manila time. This runs on a server in UTC, and used to write every check-in
-  // eight hours early: a 3:00 PM fellowship showed up in the sheet as 7:00 AM.
+  // Manila time. The server runs in UTC, where a 3:00 PM fellowship is at 7:00 AM.
   const d = new Date(checkedInAt)
   const formatted = isNaN(d.getTime()) ? checkedInAt : `${formatDate(manilaDay(d))} ${clockTime(d)}`
   return [memberName, email, eventName, formatted]
@@ -108,43 +107,91 @@ export function attendanceToRow(
 
 // --- Sheet operations ---
 
-async function ensureTab(tab: string, headers: string[]) {
-  if ((await sheet().tabNames()).includes(tab)) return
-  await sheet().addTab(tab)
-  await sheet().write(`'${tab}'!A1`, [headers])
+/** The two tabs that are the app's, and the column in each with the email people are found by. */
+const EMAIL_COLUMN = { Members: "C", Attendance: "B" }
+type AppTab = keyof typeof EMAIL_COLUMN
+
+const appTabs = async () =>
+  (await sheet().tabs()).filter((tab): tab is Tab & { title: AppTab } => tab.title in EMAIL_COLUMN)
+
+const tidy = (email = "") => email.trim().toLowerCase()
+
+/** The emails in a tab, one for each row. The first is the heading. */
+async function emailsIn(tab: AppTab): Promise<string[]> {
+  const column = EMAIL_COLUMN[tab]
+  return (await sheet().read(`'${tab}'!${column}:${column}`)).map(([email]) => tidy(email))
 }
 
-/** Upsert a member row: find them by email (column C), then update or append. */
-export async function syncMemberToSheet(member: Member) {
-  const tab = "Members"
-  await ensureTab(tab, MEMBERS_HEADERS)
+async function ensureTab(title: AppTab, headers: string[]) {
+  if ((await appTabs()).some((tab) => tab.title === title)) return
+  await sheet().change([{ addSheet: { properties: { title } } }])
+  await sheet().write(`'${title}'!A1`, [headers])
+}
 
-  const emails = await sheet().read(`'${tab}'!C:C`)
-  const index = emails.findIndex((row) => row[0]?.toLowerCase().trim() === member.email.toLowerCase().trim())
+/**
+ * Update someone's row in the Members tab, or add one.
+ *
+ * `emailBefore` is the one they were filed under, when it has just been
+ * corrected. It changes in both tabs first. Otherwise they'd be in Members
+ * twice, and their check-ins would be under an address nobody has.
+ */
+export async function syncMemberToSheet(member: Member, emailBefore = member.email) {
+  await ensureTab("Members", MEMBERS_HEADERS)
+  if (tidy(emailBefore) !== tidy(member.email)) {
+    const correct = { find: emailBefore, replacement: member.email, matchEntireCell: true }
+    await sheet().change((await appTabs()).map(({ id }) => ({ findReplace: { ...correct, sheetId: id } })))
+  }
+
+  const index = (await emailsIn("Members")).indexOf(tidy(member.email))
   const row = memberToRow(member)
   // Row 0 is the headings, and sheets count from 1.
-  if (index > 0) await sheet().write(`'${tab}'!A${index + 1}`, [row])
-  else await sheet().append(`'${tab}'!A:AE`, [row])
+  if (index > 0) await sheet().write(`'Members'!A${index + 1}`, [row])
+  else await sheet().append("'Members'!A:AE", [row])
 }
 
 /** Add one line to the Attendance tab. */
 export async function syncAttendanceToSheet(memberName: string, email: string, eventName: string, checkedInAt: string) {
-  const tab = "Attendance"
-  await ensureTab(tab, ATTENDANCE_HEADERS)
-  await sheet().append(`'${tab}'!A:D`, [attendanceToRow(memberName, email, eventName, checkedInAt)])
+  await ensureTab("Attendance", ATTENDANCE_HEADERS)
+  await sheet().append("'Attendance'!A:D", [attendanceToRow(memberName, email, eventName, checkedInAt)])
 }
 
 /**
- * Replace a tab's contents.
- *
- * Writes first and clears what's left over second. The other way round, a
- * dropped connection between the two calls left the ministry with an empty
- * sheet.
+ * Take someone out of both tabs. Their rows go, rather than being emptied, so
+ * that whatever a leader typed beside them or pinned to a cell goes too.
  */
-async function replaceTab(tab: string, headers: string[], rows: string[][], lastColumn: string) {
-  await ensureTab(tab, headers)
-  await sheet().write(`'${tab}'!A1`, [headers, ...rows])
-  await sheet().clear(`'${tab}'!A${rows.length + 2}:${lastColumn}`)
+export async function removeFromSheet(email: string) {
+  const requests: object[] = []
+  for (const { id, title } of await appTabs()) {
+    const emails = await emailsIn(title)
+    // From the bottom up, so that taking one row out doesn't move the next.
+    for (let row = emails.length - 1; row > 0; row--) {
+      if (emails[row] !== tidy(email)) continue
+      requests.push({ deleteDimension: { range: { sheetId: id, dimension: "ROWS", startIndex: row, endIndex: row + 1 } } })
+    }
+  }
+  if (requests.length > 0) await sheet().change(requests)
+}
+
+/**
+ * Replace a tab's contents, and leave nothing else in it. The rows come in a
+ * new order, so a note left beside one would now be about somebody else.
+ *
+ * Writes first and clears the rest after. The other way round, a connection
+ * that drops in between would leave the ministry with an empty sheet.
+ */
+async function replaceTab(title: AppTab, headers: string[], rows: string[][]) {
+  await ensureTab(title, headers)
+  await sheet().write(`'${title}'!A1`, [headers, ...rows])
+
+  // Google refuses to clear past the edge, and the writing may just have moved it.
+  const tab = (await appTabs()).find((one) => one.title === title)!
+  const clear = (fields: string, from = {}) => ({ updateCells: { range: { sheetId: tab.id, ...from }, fields } })
+  await sheet().change([
+    // Google keeps a note that is pinned to a cell apart from what the cell says.
+    clear("note"),
+    ...(tab.rows > rows.length + 1 ? [clear("userEnteredValue", { startRowIndex: rows.length + 1 })] : []),
+    ...(tab.columns > headers.length ? [clear("userEnteredValue", { startColumnIndex: headers.length })] : []),
+  ])
 }
 
 /** Full export: rewrite both tabs from the database. */
@@ -152,12 +199,11 @@ export async function exportAllToSheet(
   members: Member[],
   attendanceRecords: { memberName: string; email: string; eventName: string; checkedInAt: string }[]
 ) {
-  await replaceTab("Members", MEMBERS_HEADERS, members.map(memberToRow), "AE")
+  await replaceTab("Members", MEMBERS_HEADERS, members.map(memberToRow))
   await replaceTab(
     "Attendance",
     ATTENDANCE_HEADERS,
     attendanceRecords.map((r) => attendanceToRow(r.memberName, r.email, r.eventName, r.checkedInAt)),
-    "D",
   )
   return { members: members.length, attendance: attendanceRecords.length }
 }

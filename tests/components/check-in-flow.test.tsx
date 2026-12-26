@@ -19,6 +19,9 @@ vi.mock("@/lib/api-client", async (original) => ({
   api: vi.fn(),
 }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+// The taps here come faster than any thumb, all in one place. What stops those has its own tests: double-taps.test.tsx.
+vi.mock("@/components/ui/steady-taps", () => ({ SteadyTaps: ({ children }: { children: React.ReactNode }) => children }))
+vi.mock("@/components/public/check-in/time-to-read", () => ({ TimeToRead: ({ children }: { children: React.ReactNode }) => children }))
 
 const call = vi.mocked(api)
 const today = manilaDay()
@@ -43,7 +46,7 @@ const passFor = (person: Pick<KnownPerson, "id" | "firstName" | "lastInitial">, 
   already: false,
   arrival: 12,
   group: "youth",
-  steps: 3,
+  firstTime: false,
   ...more,
 })
 
@@ -146,13 +149,13 @@ describe("someone this phone remembers", () => {
     expect(within(alert).getByRole("link", { name: "See what's on today" })).toHaveAttribute("href", "/attend")
   })
 
-  it("checks in only the siblings who are ticked", async () => {
+  it("checks in only the siblings who are picked", async () => {
     open({ remembered: [bea, { ...bea, id: "kyla", firstName: "Kyla" }, { ...bea, id: "josh", firstName: "Josh" }] })
     expect(button("Pick someone first")).toBeDisabled()
     await userEvent.click(screen.getByRole("checkbox", { name: "Bea S." }))
     await userEvent.click(screen.getByRole("checkbox", { name: "Josh S." }))
     call.mockResolvedValueOnce({ passes: [passFor(bea), passFor({ ...bea, id: "josh", firstName: "Josh" })] })
-    await userEvent.click(button("All 2 of us are here"))
+    await userEvent.click(button("Both of us are here"))
     expect(await screen.findAllByLabelText("Present")).toHaveLength(2)
     expect(bodyOf("/api/attend/check-in").memberIds).toEqual(["bea", "josh"])
   })
@@ -245,11 +248,11 @@ describe("a first-timer", () => {
 
     const consent = screen.getByRole("checkbox", { name: /My parent or guardian knows/ })
     await waitFor(() => expect(consent).toHaveFocus())
-    expect(consent).toHaveAccessibleDescription("Your parent or guardian needs to know.")
+    expect(consent).toHaveAccessibleDescription(/Ask or text them first, then check this box/)
     expect(call).not.toHaveBeenCalled()
 
     await userEvent.click(consent)
-    call.mockResolvedValueOnce({ passes: [passFor({ id: "mika", firstName: "Mika", lastInitial: "R." }, { steps: 1 })] })
+    call.mockResolvedValueOnce({ passes: [passFor({ id: "mika", firstName: "Mika", lastInitial: "R." }, { firstTime: true })] })
     await userEvent.click(button("I'm here"))
     expect(await screen.findByText("Your first time here. Welcome to CTJ!")).toBeInTheDocument()
     expect(bodyOf("/api/attend/register")).toMatchObject({
@@ -261,7 +264,7 @@ describe("a first-timer", () => {
   it("under 12 is sent to a leader, and asked nothing more", async () => {
     open({ isNew: true })
     await fillCard({ age: 9 })
-    expect(screen.getByText("You're not 12 yet!")).toBeInTheDocument()
+    expect(screen.getByText("Please find a leader at the door")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "I'm here" })).toBeNull()
     expect(screen.queryByLabelText("Your cellphone number")).toBeNull()
     expect(window.sessionStorage).toHaveLength(0)

@@ -36,4 +36,11 @@ describe("the picture a shared link shows", () => {
     const { bytes } = await draw("?event=nope")
     expect(sizeOf(bytes)).toEqual([1200, 630])
   })
+
+  it("isn't kept for an hour when it was only made because the database didn't answer", async () => {
+    getPublicEvent.mockResolvedValue(undefined)
+    expect((await draw("?event=e1")).response.headers.get("cache-control")).toBe("no-store")
+    getPublicEvent.mockResolvedValue(null)
+    expect((await draw("?event=e1")).response.headers.get("cache-control")).toMatch(/max-age=3600/)
+  })
 })

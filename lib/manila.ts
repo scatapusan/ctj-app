@@ -76,15 +76,21 @@ export function arrivalStamp(eventDay: string, startTime?: string | null, now: D
   return new Date(`${day}T${time}:00+08:00`).toISOString()
 }
 
+/** Two clocks are never quite together. */
+const AHEAD_MS = 5_000
+
 /**
- * When a leader tapped, for a tap that waited on the phone for signal. Only
- * believed if it's from the last half day and not from the future: a phone's
- * clock can be wrong.
+ * When a leader tapped. A tap can wait on the phone for signal, even until the
+ * next morning. Only believed if it isn't from the future, and is from the last
+ * half day or since the day of the event: a phone's clock can be wrong.
+ *
+ * What's believed is kept to the millisecond. If the answer gets lost, that time
+ * is how the phone knows its own tap from another leader's.
  */
-export function tappedAt(sent: unknown, now: Date = new Date()): Date {
+export function tappedAt(sent: unknown, eventDay: string, now: Date = new Date()): Date {
   const tapped = typeof sent === "string" ? new Date(sent) : now
-  const ago = now.getTime() - tapped.getTime()
-  return ago > 0 && ago < DAY_MS / 2 ? tapped : now
+  const earliest = Math.min(now.getTime() - DAY_MS / 2, manilaDayStart(eventDay).getTime())
+  return tapped.getTime() > earliest && tapped.getTime() < now.getTime() + AHEAD_MS ? tapped : now
 }
 
 function formatDay(day: string, options: Intl.DateTimeFormatOptions): string {
@@ -140,6 +146,11 @@ export function clockTime(moment: string | Date): string {
   const date = moment instanceof Date ? moment : new Date(moment)
   if (isNaN(date.getTime())) return ""
   return new Intl.DateTimeFormat("en-US", { timeZone: MANILA, hour: "numeric", minute: "2-digit" }).format(date)
+}
+
+/** '15:42', Manila time, to compare with an event's start time as stored. */
+export function manilaClock(moment: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: MANILA, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(moment)
 }
 
 /** 'Nov 22, 3:42 PM', Manila time. */

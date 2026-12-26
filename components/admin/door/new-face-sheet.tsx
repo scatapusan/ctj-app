@@ -1,7 +1,8 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useConsole } from "@/components/admin/console"
+import { lastHere } from "@/components/admin/person-line"
 import { Button } from "@/components/ui/button"
 import { BirthdayField } from "@/components/ui/birthday-field"
 import { Disclosure } from "@/components/ui/disclosure"
@@ -11,9 +12,21 @@ import { Sheet } from "@/components/ui/sheet"
 import { ApiFailure, messageOf } from "@/lib/api-client"
 import type { ConsoleEvent, DoorPerson, MaybeSame } from "@/lib/api-types"
 import { ageGroup } from "@/lib/insights"
-import { shortDay } from "@/lib/manila"
+import { numberProblem } from "@/lib/mobile"
+import { newId } from "@/lib/new-id"
 
 const NO_DETAILS = { nickname: "", birthday: "", mobile: "", guardian: "", guardianMobile: "", invitedBy: "" }
+
+type Typed = { first: string; last: string } & typeof NO_DETAILS
+type Problems = Partial<Record<keyof Typed, string | null>>
+
+const check = (typed: Typed, birthdayUnfinished: boolean): Problems => ({
+  first: typed.first.trim() ? null : "Type their first name.",
+  last: typed.last.trim() ? null : "Type their last name.",
+  birthday: birthdayUnfinished ? "Finish the birthday, or clear it." : null,
+  mobile: numberProblem(typed.mobile, { cellphoneOnly: true }),
+  guardianMobile: numberProblem(typed.guardianMobile),
+})
 
 /**
  * Someone new. Two names and they're in; everything else can wait until they
@@ -22,12 +35,15 @@ const NO_DETAILS = { nickname: "", birthday: "", mobile: "", guardian: "", guard
 export function NewFaceSheet({
   event,
   startWith,
+  canSaveInviter,
   onSaved,
   onExisting,
   onClose,
 }: {
   event: ConsoleEvent
   startWith: { first: string; last: string }
+  /** False until the database update: there's nowhere to keep the answer, so it isn't asked. */
+  canSaveInviter: boolean
   onSaved: (person: DoorPerson) => void
   /** They were on file all along. */
   onExisting: (memberId: string) => void
@@ -36,31 +52,56 @@ export function NewFaceSheet({
   const { call } = useConsole()
   // One id for this person, however many times it takes to get through, so a
   // lost reply can't turn into a second record.
-  const [clientId] = useState(() => crypto.randomUUID())
-  const firstName = useRef<HTMLInputElement>(null)
-  const lastName = useRef<HTMLInputElement>(null)
-  const [names, setNames] = useState(startWith)
-  const [details, setDetails] = useState(NO_DETAILS)
+  const [clientId] = useState(newId)
+  const form = useRef<HTMLFormElement>(null)
+  const [typed, setTyped] = useState<Typed>({ ...startWith, ...NO_DETAILS })
   const [birthdayUnfinished, setBirthdayUnfinished] = useState(false)
-  const [asked, setAsked] = useState(false)
+  const [problems, setProblems] = useState<Problems>({})
+  const [refusals, setRefusals] = useState(0)
   const [saving, setSaving] = useState<"new" | "sure" | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [alike, setAlike] = useState<MaybeSame[] | null>(null)
 
-  const change = (patch: Partial<typeof NO_DETAILS>) => setDetails((now) => ({ ...now, ...patch }))
-  const missing = (name: string, label: string) => (asked && !name.trim() ? `Type their ${label}.` : null)
+  const { first, last, ...details } = typed
   // More than two names is worth protecting from a stray tap outside the sheet.
   const worthKeeping = birthdayUnfinished || Object.values(details).some(Boolean)
 
+  function change(field: keyof Typed, value: string) {
+    setTyped((now) => ({ ...now, [field]: value }))
+    setProblems((now) => ({ ...now, [field]: null }))
+  }
+  const text = (field: keyof Typed) => ({
+    value: typed[field],
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => change(field, event.target.value),
+    autoComplete: "off",
+  })
+
+  // Go to the first thing that's wrong. It may be under "Add details now", folded away.
+  useEffect(() => {
+    if (refusals === 0) return
+    const wrong = [...form.current!.querySelectorAll<HTMLInputElement>("[aria-invalid=true]")]
+    // Of the three parts of a birthday, the one still to fill in.
+    const next = wrong.find((field) => !field.value) ?? wrong[0]
+    const folded = next.closest("details")
+    if (folded) folded.open = true
+    // In the middle, so what's wrong with it, just below, is in view too.
+    next.focus({ preventScroll: true })
+    next.scrollIntoView({ block: "center" })
+  }, [refusals])
+
+  // The message is at the top. With the details open, the button is a long way below it.
+  useEffect(() => {
+    if (error) form.current?.scrollIntoView()
+  }, [error])
+
   async function save(sure: boolean) {
-    setAsked(true)
     setError(null)
-    if (!names.first.trim()) return firstName.current?.focus()
-    if (!names.last.trim()) return lastName.current?.focus()
-    if (birthdayUnfinished) return
+    const found = check(typed, birthdayUnfinished)
+    setProblems(found)
+    if (Object.values(found).some(Boolean)) return setRefusals((count) => count + 1)
     setSaving(sure ? "sure" : "new")
     try {
-      const reply = await call<{ memberId: string; attendanceId: string | null; attendedAt: string }>("/api/admin/checkin/new", {
+      const reply = await call<{ memberId: string; attendanceId: string; attendedAt: string }>("/api/admin/checkin/new", {
         method: "POST",
         body: {
           eventId: event.id,
@@ -68,8 +109,8 @@ export function NewFaceSheet({
           sure,
           invitedBy: details.invitedBy,
           member: {
-            first_name: names.first,
-            last_name: names.last,
+            first_name: first,
+            last_name: last,
             nickname: details.nickname,
             birthdate: details.birthday,
             contact_number: details.mobile,
@@ -80,8 +121,8 @@ export function NewFaceSheet({
       })
       onSaved({
         ...reply,
-        firstName: names.first.trim(),
-        lastName: names.last.trim(),
+        firstName: first.trim(),
+        lastName: last.trim(),
         nickname: details.nickname.trim() || null,
         photoUrl: null,
         group: ageGroup(details.birthday || null, event.day),
@@ -106,7 +147,7 @@ export function NewFaceSheet({
         open
         onClose={onClose}
         title="Is this them?"
-        description={`${names.first.trim()} ${names.last.trim()} may already be on file.`}
+        description={`${first.trim()} ${last.trim()} may already be on file.`}
         footer={
           <Button variant="outline" size="lg" className="w-full" busy={saving !== null} busyLabel="Checking in" onClick={() => save(true)}>
             No, someone new
@@ -120,7 +161,7 @@ export function NewFaceSheet({
                 <p className="break-words text-lg font-extrabold leading-tight">{person.name}</p>
                 <p className="mt-0.5 text-[15px] text-muted-foreground">
                   {person.nickname && <>Called {person.nickname}. </>}
-                  {person.lastSeen ? `Last here ${shortDay(person.lastSeen.day)}.` : "Never been on a list."}
+                  {lastHere(person.lastSeen)}.
                 </p>
               </div>
               <Button size="sm" className="shrink-0" onClick={() => onExisting(person.memberId)} aria-label={`That's them: ${person.name}`}>
@@ -154,6 +195,7 @@ export function NewFaceSheet({
       }
     >
       <form
+        ref={form}
         id="new-face"
         noValidate
         onSubmit={(event) => {
@@ -163,59 +205,39 @@ export function NewFaceSheet({
         className="space-y-4"
       >
         <FormError>{error}</FormError>
-        <Field label="First name" error={missing(names.first, "first name")}>
-          <Input
-            ref={firstName}
-            autoFocus={!startWith.first}
-            autoComplete="off"
-            autoCapitalize="words"
-            maxLength={80}
-            value={names.first}
-            onChange={(event) => setNames({ ...names, first: event.target.value })}
-          />
+        <Field label="First name" error={problems.first}>
+          <Input {...text("first")} autoFocus={!startWith.first} autoCapitalize="words" maxLength={80} />
         </Field>
-        <Field label="Last name" error={missing(names.last, "last name")}>
-          <Input
-            ref={lastName}
-            autoFocus={Boolean(startWith.first)}
-            autoComplete="off"
-            autoCapitalize="words"
-            maxLength={80}
-            value={names.last}
-            onChange={(event) => setNames({ ...names, last: event.target.value })}
-          />
+        <Field label="Last name" error={problems.last}>
+          <Input {...text("last")} autoFocus={Boolean(startWith.first)} autoCapitalize="words" maxLength={80} />
         </Field>
         <Disclosure title="Add details now" detail="All optional">
           <div className="space-y-4 pb-1">
             <Field label="Nickname">
-              <Input autoComplete="off" maxLength={60} value={details.nickname} onChange={(event) => change({ nickname: event.target.value })} />
+              <Input {...text("nickname")} maxLength={60} />
             </Field>
             <BirthdayField
-              value={details.birthday}
-              error={asked && birthdayUnfinished ? "Finish the birthday, or clear it." : null}
+              value={typed.birthday}
+              error={problems.birthday}
               onChange={(birthday, unfinished) => {
-                change({ birthday })
+                change("birthday", birthday)
                 setBirthdayUnfinished(unfinished)
               }}
             />
-            <Field label="Cellphone">
-              <Input type="tel" autoComplete="off" maxLength={40} value={details.mobile} onChange={(event) => change({ mobile: event.target.value })} />
+            <Field label="Cellphone number" error={problems.mobile}>
+              <Input {...text("mobile")} type="tel" maxLength={40} />
             </Field>
             <Field label="Parent or guardian">
-              <Input autoComplete="off" autoCapitalize="words" maxLength={120} value={details.guardian} onChange={(event) => change({ guardian: event.target.value })} />
+              <Input {...text("guardian")} autoCapitalize="words" maxLength={120} />
             </Field>
-            <Field label="Their number">
-              <Input
-                type="tel"
-                autoComplete="off"
-                maxLength={40}
-                value={details.guardianMobile}
-                onChange={(event) => change({ guardianMobile: event.target.value })}
-              />
+            <Field label="Their number" error={problems.guardianMobile}>
+              <Input {...text("guardianMobile")} type="tel" maxLength={40} />
             </Field>
-            <Field label="Who invited them?">
-              <Input autoComplete="off" autoCapitalize="words" maxLength={120} value={details.invitedBy} onChange={(event) => change({ invitedBy: event.target.value })} />
-            </Field>
+            {canSaveInviter && (
+              <Field label="Who invited them?">
+                <Input {...text("invitedBy")} autoCapitalize="words" maxLength={120} />
+              </Field>
+            )}
           </div>
         </Disclosure>
       </form>

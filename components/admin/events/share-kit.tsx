@@ -1,25 +1,26 @@
 "use client"
 
 import { useState } from "react"
-import { fileNameFor, publicPath } from "@/components/admin/events/planning"
+import { fileNameFor } from "@/components/admin/events/planning"
 import { Button } from "@/components/ui/button"
 import { CopyText } from "@/components/ui/copy-text"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { ConsoleEvent } from "@/lib/api-types"
+import { eventPath } from "@/lib/event-path"
 import { inviteForGroup, inviteForParents, inviteForStory } from "@/lib/event-texts"
 import { copyText, shareText } from "@/lib/share"
 import { toast } from "@/lib/toast"
 
 /** The invite, by the phone's share sheet, or copied where there isn't one. */
 export async function shareInvite(event: ConsoleEvent, origin: string) {
-  const result = await shareText(inviteForGroup(event, origin + publicPath(event)), event.name)
+  const result = await shareText(inviteForGroup(event, origin + eventPath(event)), event.name)
   if (result === "copied") toast.success("Invite copied", { description: "Paste it in the group chat." })
   if (result === "failed") toast.error("Couldn't share it", { description: "Copy one of the messages below instead." })
 }
 
 /** Everything needed to tell people about an event, with the details already filled in. */
 export function ShareKit({ event, origin }: { event: ConsoleEvent; origin: string }) {
-  const link = origin + publicPath(event)
+  const link = origin + eventPath(event)
   return (
     <section aria-labelledby="share" className="space-y-4">
       <h2 id="share" className="title-lg">

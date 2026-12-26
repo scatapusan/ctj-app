@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { afterResponse } from "@/lib/after-response"
 import type { PassInfo } from "@/lib/api-types"
+import { arrive } from "@/lib/arrive"
 import { pushAttendanceToSheets } from "@/lib/attend-sheets"
 import { openForCheckIn, passFor } from "@/lib/check-in"
 import { rememberPeople } from "@/lib/people-cookie"
@@ -21,8 +22,7 @@ interface MemberRow {
  * "I'm here." Checks in one person, or up to four who share a phone.
  *
  * Doing it twice is fine: the second time returns the same pass. Someone who
- * signed up beforehand is marked as arrived; they used to be told "you're
- * already checked in", walk in, and go down as a no-show.
+ * said beforehand that they're coming is marked as arrived.
  *
  * POST { eventId, memberIds, remember? } -> { event, passes }
  */
@@ -36,8 +36,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Something's missing. Please start again." }, { status: 400 })
   }
 
-  const { event, problem } = await openForCheckIn(body.eventId)
-  if (problem !== null) return NextResponse.json({ error: problem, code: "NOT_OPEN" }, { status: 409 })
+  const event = await openForCheckIn(body.eventId)
+  if (event instanceof NextResponse) return event
 
   const supabase = createRouteHandlerClient()
   const { data: members, error: membersError } = await supabase
@@ -50,46 +50,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "That didn't go through. Please tap again." }, { status: 500 })
   }
   if (!members || members.length === 0) {
-    return NextResponse.json({ error: "We couldn't find you. Try your email or mobile number." }, { status: 404 })
+    return NextResponse.json({ error: "We couldn't find you. Try your email or cellphone number." }, { status: 404 })
   }
 
   const passes: PassInfo[] = []
-  for (const member of ids.map((id) => members.find((m) => m.id === id)).filter((m) => m !== undefined)) {
-    const now = new Date().toISOString()
-    let attendedAt = now
-    let already = false
-
-    const { error: insertError } = await supabase
-      .from("attendance")
-      .insert({ member_id: member.id, event_id: event.id, checked_in_at: now, attended_at: now })
-
-    if (insertError?.code === "23505") {
-      // There's a row already. If it was only a sign-up, they've now arrived.
-      const { data: flipped } = await supabase
-        .from("attendance")
-        .update({ status: "attended", attended_at: now })
-        .eq("member_id", member.id)
-        .eq("event_id", event.id)
-        .eq("status", "registered")
-        .select("id")
-        .maybeSingle()
-      if (!flipped) {
-        already = true
-        const { data: row } = await supabase
-          .from("attendance")
-          .select("checked_in_at, attended_at")
-          .eq("member_id", member.id)
-          .eq("event_id", event.id)
-          .maybeSingle()
-        attendedAt = (row?.attended_at ?? row?.checked_in_at ?? now) as string
-      }
-    } else if (insertError) {
-      console.error("check-in insert error:", insertError.message)
-      return NextResponse.json({ error: "That didn't go through. Please tap again." }, { status: 500 })
+  try {
+    for (const member of ids.map((id) => members.find((m) => m.id === id)).filter((m) => m !== undefined)) {
+      const { at, already } = await arrive(supabase, { eventId: event.id, memberId: member.id, at: new Date().toISOString() })
+      if (!already) afterResponse(() => pushAttendanceToSheets(supabase, member, event.id))
+      passes.push(await passFor(supabase, member, event, { at, already }))
     }
-
-    if (!already) afterResponse(() => pushAttendanceToSheets(supabase, member, event.id))
-    passes.push(await passFor(supabase, member, event, attendedAt, already))
+  } catch (error) {
+    console.error("check-in error:", error)
+    return NextResponse.json({ error: "That didn't go through. Please tap again." }, { status: 500 })
   }
 
   if (body.remember === true) await rememberPeople(passes.map((pass) => pass.memberId))

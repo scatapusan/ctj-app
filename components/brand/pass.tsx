@@ -78,11 +78,11 @@ export function Pass({ eventId, eventName, day, firstName, lastName, state, time
           !present && "divide-dashed border-dashed",
         )}
       >
-        <Box label="Day" value={weekday(day)} detail={fullDay(day)} />
+        <Box label="Day" value={weekday(day, "short")} detail={fullDay(day)} />
         {present ? (
           <Box label="Time in" value={time ? clockTime(time) : "Now"} />
         ) : (
-          <Box label="Status" value="On the list" detail="See you there!" />
+          <Box label="Status" value="Coming" detail="See you there!" />
         )}
         {arrival ? (
           <Box label="Arrival" value={`#${arrival}`} detail={tag ?? undefined} />
@@ -98,6 +98,7 @@ export function Pass({ eventId, eventName, day, firstName, lastName, state, time
         </div>
         {present && (
           <span
+            role="img"
             className="stamp-in absolute right-3 top-1/2 -mt-7 rotate-[-8deg] rounded-lg border-4 border-leaf-deep px-3 pb-2 pt-1.5 text-[1.75rem] font-black leading-none tracking-[0.02em] text-leaf-deep"
             aria-label="Present"
           >

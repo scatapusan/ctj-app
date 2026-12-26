@@ -55,11 +55,12 @@ export function ChoiceGroup<T extends string>({
                 checked={chosen}
                 disabled={option.disabled}
                 onChange={() => onChange(option.value)}
-                className="sr-only"
+                className="peer sr-only"
               />
               <span
                 aria-hidden="true"
-                className="grid size-[22px] shrink-0 place-items-center rounded-full border-2 border-foreground bg-card"
+                // The card's own ring needs :has(), which Chrome 104 and older don't know.
+                className="grid size-[22px] shrink-0 place-items-center rounded-full border-2 border-foreground bg-card peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring supports-[selector(:has(a))]:peer-focus-visible:outline-none"
               >
                 {chosen && <span className="size-2.5 rounded-full bg-foreground" />}
               </span>

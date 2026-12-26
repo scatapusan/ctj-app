@@ -87,7 +87,7 @@ function Year({ events, today }: { events: Profile["events"]; today: string }) {
   if (events.length === 0) {
     return (
       <Empty title="Your year starts here">
-        Every event you come to adds its own print. See you at the next one!
+        The events you come to will show up here. See you at the next one!
       </Empty>
     )
   }

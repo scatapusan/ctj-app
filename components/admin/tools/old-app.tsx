@@ -1,13 +1,16 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { PinDeclined, useConsole } from "@/components/admin/console"
 import { useConfirm } from "@/components/admin/confirm-dialog"
 import { Birthdays, count, type Imported } from "@/components/admin/tools/birthdays"
 import { Button } from "@/components/ui/button"
 import { FormError } from "@/components/ui/field"
-import type { RepairsResponse } from "@/lib/api-types"
+import type { PhotosBroughtOver, RepairsResponse } from "@/lib/api-types"
 import { ApiFailure, messageOf } from "@/lib/api-client"
+
+type Part = "birthdays" | "photos"
 
 /** Two things to put right once, after moving here from the old app. */
 export function OldApp({
@@ -24,16 +27,17 @@ export function OldApp({
   const { call } = useConsole()
   const { confirm, confirmDialog } = useConfirm()
   const [busy, setBusy] = useState<"move" | "keep" | "photos" | null>(null)
-  const [done, setDone] = useState<string[]>([])
-  const [error, setError] = useState<{ about: "birthdays" | "photos"; message: string } | null>(null)
+  /** How the last run of each went. */
+  const [done, setDone] = useState<Partial<Record<Part, React.ReactNode>>>({})
+  const [error, setError] = useState<{ about: Part; message: string } | null>(null)
 
-  async function run<T>(what: NonNullable<typeof busy>, body: Record<string, unknown>, sayDone: (result: T) => string) {
-    const about = what === "photos" ? "photos" : "birthdays"
+  async function run<T>(what: NonNullable<typeof busy>, body: Record<string, unknown>, sayDone: (result: T) => React.ReactNode) {
+    const about: Part = what === "photos" ? "photos" : "birthdays"
     setBusy(what)
     setError(null)
     try {
       const result = await call<T>("/api/admin/repairs", { method: "POST", body, timeoutMs: 5 * 60_000 })
-      setDone((lines) => [...lines, sayDone(result)])
+      setDone((now) => ({ ...now, [about]: sayDone(result) }))
     } catch (failure) {
       if (!(failure instanceof PinDeclined)) {
         const cutOff = failure instanceof ApiFailure && failure.offline
@@ -74,28 +78,22 @@ export function OldApp({
   }
 
   const bringPhotos = () =>
-    run<{ done: number; failed: number }>("photos", { action: "photos" }, ({ done: worked, failed }) =>
-      failed === 0
-        ? `${count(worked, "photo")} brought over.`
-        : `${count(worked, "photo")} brought over, ${failed} couldn't be. Try again, or ask those people for a new photo.`,
-    )
+    run<PhotosBroughtOver>("photos", { action: "photos" }, (result) => <PhotosDone {...result} />)
 
   return (
     <div className="space-y-6">
-      {done.length > 0 && (
-        <ul role="status" className="space-y-1 rounded-lg bg-secondary px-3.5 py-3 text-[15px] font-bold">
-          {done.map((line, i) => (
-            <li key={i}>{line}</li>
-          ))}
-        </ul>
-      )}
+      {/* Always there, so a screen reader hears it when it fills in. */}
+      <div role="status" className="space-y-3 rounded-lg bg-secondary px-3.5 py-3 text-[15px] font-bold empty:hidden">
+        {done.birthdays && <p>{done.birthdays}</p>}
+        {done.photos}
+      </div>
       {birthdays.count === 0 && photos.count === 0 && (
-        <p className="text-[15px]">All done. Nothing is left to bring over or put right.</p>
+        <p className="text-[15px]">Nothing is left to bring over or put right here.</p>
       )}
 
       {birthdays.count > 0 && (
         <Birthdays
-          // A fresh start whenever what's saved has changed, so nobody already moved stays ticked.
+          // A fresh start whenever what's saved has changed, so nobody already moved stays checked.
           key={birthdays.people.map(({ stored, edited }) => `${stored} ${edited}`).join()}
           people={birthdays.people}
           busy={busy === "photos" ? null : busy}
@@ -132,5 +130,33 @@ export function OldApp({
       )}
       {confirmDialog}
     </div>
+  )
+}
+
+/** Who still needs a photo goes by name: nothing else in the app would say. */
+function PhotosDone({ done, failed }: PhotosBroughtOver) {
+  return (
+    <>
+      {done > 0 && (
+        <p>{count(done, "photo")} brought over. The old copies stay on Bubble until you delete them there or close that app.</p>
+      )}
+      {failed.length > 0 && (
+        <div>
+          <p>
+            {count(failed.length, "photo")} couldn&apos;t be copied. Try again. If it still doesn&apos;t work, ask{" "}
+            {failed.length === 1 ? "them" : "these people"} to put a new photo on their own page:
+          </p>
+          <ul>
+            {failed.map(({ memberId, name }) => (
+              <li key={memberId}>
+                <Link href={`/admin/members/${memberId}`} prefetch={false} className="link inline-flex min-h-11 items-center break-words">
+                  {name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
   )
 }

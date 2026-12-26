@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { whoHasIt, whyThemShort } from "@/components/admin/follow-up/words"
 import { callName, Chevron, PersonLine } from "@/components/admin/person-line"
@@ -108,6 +108,13 @@ export function Birthdays({
   const [all, setAll] = useState(false)
   // Hiding one or two behind a button would save nothing.
   const shown = all || people.length <= FIRST + 2 ? people : people.slice(0, FIRST)
+
+  // The button goes away with the tap, so the cursor goes on to the first new name.
+  const list = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    if (all) list.current?.children[FIRST]?.querySelector("button")?.focus()
+  }, [all])
+
   return (
     <section aria-labelledby="birthdays" className="panel overflow-hidden">
       <div className="px-4 py-3">
@@ -118,7 +125,7 @@ export function Birthdays({
           {untilEvent ? `Greet them at ${untilEvent}, ${shortDay(until, until)}` : `Until ${shortDay(until, until)}`}
         </p>
       </div>
-      <ul className={rows}>
+      <ul ref={list} className={rows}>
         {shown.map((person) => (
           <PersonButton
             key={person.memberId}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 
 /** The address bar, as Next would report it after history.replaceState. */
 vi.mock("next/navigation", async () => {
@@ -63,10 +63,12 @@ function server(method: string, url: string, body: Record<string, unknown> | nul
   if (method === "GET") {
     const eventId = query.get("eventId")!
     const list = people[eventId]
+    const now = new Date().toISOString()
     if (query.get("light")) {
-      return json({ marks: list.filter((p) => p.state !== "none").map(({ memberId, attendanceId, state, attendedAt }) => ({ memberId, attendanceId, state, attendedAt })) })
+      const marks = list.filter((p) => p.state !== "none").map(({ memberId, attendanceId, state, attendedAt }) => ({ memberId, attendanceId, state, attendedAt }))
+      return json({ marks, headcount: null, doorClosedAt: null, doorClosedBy: null, now })
     }
-    return json({ event: EVENTS.find((event) => event.id === eventId), people: list, canSaveHeadcount: true })
+    return json({ event: EVENTS.find((event) => event.id === eventId), people: list, canSaveHeadcount: true, now })
   }
   if (method === "POST") {
     const person = people[body!.eventId as string].find((one) => one.memberId === body!.memberId)!
@@ -103,9 +105,15 @@ const row = (name: RegExp) => {
 /** Every person on screen, top to bottom. Folded or not, "Here already" is left out. */
 const order = () =>
   screen.getAllByRole("button").filter((button) => button.parentElement?.tagName === "LI" && !button.closest("details")).map((button) => button.textContent!.match(/^\w+/)![0])
-/** A thumb, somewhere on the glass. Each call lands in its own place unless told otherwise. */
+/** A thumb, somewhere on the glass. Each tap lands in its own place, a second after the last one, unless told otherwise. */
 let spot = 0
-const tap = (element: Element, at = (spot += 100)) => fireEvent.click(element, { clientX: at, clientY: at, detail: 1 })
+let clock = 0
+const QUICK = 150
+function tap(element: Element, at = (spot += 100), after = 1000) {
+  const click = createEvent.click(element, { clientX: at, clientY: at, detail: 1 })
+  Object.defineProperty(click, "timeStamp", { value: (clock += after) })
+  fireEvent(element, click)
+}
 const isHere = (name: RegExp) => expect(row(name)).toHaveTextContent(/Here since/)
 const isNotHere = (name: RegExp) => expect(row(name)).not.toHaveAttribute("aria-haspopup")
 /** A few more seconds go by. */
@@ -173,10 +181,10 @@ describe("marking someone", () => {
   it("ignores a second quick tap in the same place, whatever is there by then", async () => {
     await openDoor()
     tap(row(/Migz/), 300)
-    tap(row(/Migz/), 304)
+    tap(row(/Migz/), 304, QUICK)
     expect(screen.queryByRole("dialog")).toBeNull()
-    tap(screen.getByRole("button", { name: "Undo" }), 306)
-    tap(row(/Bea/), 300)
+    tap(screen.getByRole("button", { name: "Undo" }), 306, QUICK)
+    tap(row(/Bea/), 300, QUICK)
     isHere(/Migz/)
     isNotHere(/Bea/)
     expect(marksSent()).toHaveLength(1)
@@ -186,7 +194,7 @@ describe("marking someone", () => {
   it("marks five friends in a row without waiting for any of them", async () => {
     intercept = (method) => (method === "POST" ? new Promise(() => {}) : null)
     await openDoor()
-    for (const name of [/Bea/, /Migz/, /Trisha/]) tap(row(name))
+    for (const name of [/Bea/, /Migz/, /Trisha/]) tap(row(name), undefined, QUICK)
     for (const name of [/Bea/, /Migz/, /Trisha/]) isHere(name)
     expect(marksSent()).toHaveLength(3)
   })
@@ -298,17 +306,11 @@ describe("weak signal", () => {
   })
 
   it("sends what an earlier visit left behind", async () => {
-    const tapped = { migz: "2026-12-25T06:01:00.000Z", kyle: "2026-11-22T07:00:00.000Z" }
-    window.localStorage.setItem(`ctj-door-${CHRISTMAS}`, JSON.stringify({ migz: tapped.migz }))
-    window.localStorage.setItem(`ctj-door-${NOVEMBER}`, JSON.stringify({ kyle: tapped.kyle }))
+    const tappedAt = "2026-12-25T06:01:00.000Z"
+    window.localStorage.setItem(`ctj-door-${CHRISTMAS}`, JSON.stringify({ migz: tappedAt }))
     await openDoor()
-    await waitFor(() => expect(marksSent()).toHaveLength(2))
-    expect(marksSent().map(({ body }) => body)).toEqual(
-      expect.arrayContaining([
-        { eventId: CHRISTMAS, memberId: "migz", tappedAt: tapped.migz },
-        { eventId: NOVEMBER, memberId: "kyle", tappedAt: tapped.kyle },
-      ]),
-    )
+    await waitFor(() => expect(marksSent()).toHaveLength(1))
+    expect(marksSent()[0].body).toEqual({ eventId: CHRISTMAS, memberId: "migz", tappedAt })
     await waitFor(() => expect(window.localStorage).toHaveLength(0))
   })
 

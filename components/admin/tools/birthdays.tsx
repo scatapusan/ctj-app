@@ -14,7 +14,7 @@ export const count = (many: number, thing: string) => `${many} ${thing}${many ==
 const FIRST = 5
 
 /**
- * Which birthdays from the old app are a day early. Everyone starts ticked,
+ * Which birthdays from the old app are a day early. Everyone starts checked,
  * except people whose details were changed since: theirs may be right already,
  * and moving a right date makes it wrong.
  */
@@ -37,7 +37,7 @@ export function Birthdays({
   const inOrder = [...people].sort((a, b) => Number(a.edited) - Number(b.edited))
   const shown = all ? inOrder : inOrder.slice(0, FIRST)
 
-  function tick(memberId: string, on: boolean) {
+  function check(memberId: string, on: boolean) {
     const next = new Set(late)
     if (on) next.add(memberId)
     else next.delete(memberId)
@@ -49,7 +49,7 @@ export function Birthdays({
       <h3 className="title-md">Birthdays that may be a day early</h3>
       <p className="mt-1 text-[15px]">
         {count(people.length, "birthday")} came from the old app, and that copy probably saved each one a day early. Ask two or
-        three of these people first. Untick anyone whose saved date is right.
+        three of these people first. Uncheck anyone whose saved date is right.
       </p>
       <ul className="mt-3.5 divide-y-2 divide-disabled border-y-2 border-disabled">
         {shown.map((person) => (
@@ -58,7 +58,7 @@ export function Birthdays({
             person={person}
             late={late.has(person.memberId)}
             disabled={disabled}
-            onChange={(on) => tick(person.memberId, on)}
+            onChange={(on) => check(person.memberId, on)}
           />
         ))}
       </ul>

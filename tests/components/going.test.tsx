@@ -6,6 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const api = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/api-client", async (original) => ({ ...(await original<object>()), api }))
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+// The taps here come faster than any thumb. What stops those has its own tests: double-taps.test.tsx.
+vi.mock("@/components/public/check-in/time-to-read", () => ({ TimeToRead: ({ children }: { children: React.ReactNode }) => children }))
 
 import { Going } from "@/components/public/going"
 import { ApiFailure } from "@/lib/api-client"

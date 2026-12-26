@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { useConfirm } from "@/components/admin/confirm-dialog"
 import { PinDeclined, useConsole, useLeaderData } from "@/components/admin/console"
 import { EventForm } from "@/components/admin/events/event-form"
@@ -12,6 +12,7 @@ import { ShareKit, shareInvite } from "@/components/admin/events/share-kit"
 import type { EventsResponse } from "@/components/admin/event-switcher"
 import { RecapView } from "@/components/admin/recap-view"
 import { BackLink, PageHeader } from "@/components/admin/shell"
+import { useOpened } from "@/components/admin/use-opened"
 import { DatePlate } from "@/components/brand/date-plate"
 import { EventPrint } from "@/components/brand/event-print"
 import { whereAndWhen } from "@/components/public/event-hero"
@@ -27,12 +28,16 @@ import { toast } from "@/lib/toast"
 
 const BACK = { href: "/admin/events", label: "Events" }
 
+/** Two leaders often look after one event, and each has to see what the other changed. */
+const REFRESH_MS = 60_000
+
 export function EventPage({ id, origin }: { id: string; origin: string }) {
-  const editing = useSearchParams().get("edit") === "1"
-  const { data, error, reload } = useLeaderData<EventsResponse>("/api/admin/events")
+  const form = useOpened("edit")
+  const { data, error, reload } = useLeaderData<EventsResponse>("/api/admin/events", { refreshMs: REFRESH_MS })
   const { isAdmin } = useConsole()
   const [recording, setRecording] = useState(false)
   const [justHidden, setJustHidden] = useState(false)
+  const editButton = useRef<HTMLButtonElement>(null)
   const event = data?.events.find((one) => one.id === id)
 
   if (!data) {
@@ -59,8 +64,7 @@ export function EventPage({ id, origin }: { id: string; origin: string }) {
   const offShow = checkInWindow(event.day, today) === "over"
   const locked = whyLocked(event, isAdmin, today)
   const door = `/admin/checkin?event=${event.id}`
-  const openForm = () => window.history.pushState(null, "", "?edit=1")
-  const closeForm = () => window.history.replaceState(null, "", window.location.pathname)
+  const openForm = () => form.open("1")
 
   return (
     <>
@@ -134,7 +138,7 @@ export function EventPage({ id, origin }: { id: string; origin: string }) {
                 </Button>
               )}
               {!locked && (
-                <Button variant="outline" onClick={openForm}>
+                <Button ref={editButton} variant="outline" onClick={openForm}>
                   {!past && hasDetails && !event.startTime && !event.location ? "Add the time and place" : "Edit event"}
                 </Button>
               )}
@@ -152,12 +156,24 @@ export function EventPage({ id, origin }: { id: string; origin: string }) {
               <p className="mt-0.5 whitespace-pre-line break-words">{event.description}</p>
             </section>
           )}
+          {!event.visible && !offShow && (
+            <HiddenNotice
+              event={event}
+              canShow={!locked}
+              focus={justHidden}
+              onShown={() => {
+                setJustHidden(false)
+                // The button they pressed is about to go. This one is just before what takes its place.
+                editButton.current?.focus({ preventScroll: true })
+                return reload()
+              }}
+            />
+          )}
           {past ? (
-            <HowItWent event={event} today={today} canCount={hasDetails} />
-          ) : event.visible ? (
-            <ShareKit key={event.id} event={event} origin={origin} />
+            // Its messages say when it was, so a corrected date needs new ones.
+            <HowItWent key={event.day} event={event} today={today} canCount={hasDetails} />
           ) : (
-            <HiddenNotice event={event} canShow={!locked} onShown={reload} focus={justHidden} />
+            event.visible && <ShareKit key={event.id} event={event} origin={origin} />
           )}
           {event.phase !== "upcoming" && event.attended > 0 && (
             <section aria-labelledby="seminar">
@@ -184,15 +200,15 @@ export function EventPage({ id, origin }: { id: string; origin: string }) {
         </div>
       </div>
 
-      {editing && !locked && (
+      {form.value === "1" && !locked && (
         <EventForm
           key={event.id}
           list={data}
           event={event}
-          onClose={closeForm}
+          onClose={form.close}
           onUnsure={reload}
           onSaved={() => {
-            closeForm()
+            form.close()
             toast.success("Changes saved")
             void reload()
           }}
@@ -205,7 +221,7 @@ export function EventPage({ id, origin }: { id: string; origin: string }) {
 
 /** After the day: who came, how many were in the room, and anyone nobody marked. */
 function HowItWent({ event, today, canCount }: { event: ConsoleEvent; today: string; canCount: boolean }) {
-  const { data: recap, error, reload } = useLeaderData<Recap>(`/api/admin/events/${event.id}/recap`)
+  const { data: recap, error, reload } = useLeaderData<Recap>(`/api/admin/events/${event.id}/recap`, { refreshMs: REFRESH_MS })
   const { registered, headcount, doorClosedBy } = event
   return (
     <section aria-labelledby="recap" className="flex flex-col gap-7">
@@ -215,8 +231,10 @@ function HowItWent({ event, today, canCount }: { event: ConsoleEvent; today: str
       {registered > 0 && (
         <div className="rounded-xl border-2 border-dashed border-foreground px-4 py-3.5">
           <p className="font-extrabold">
-            {registered === 1 ? "1 person signed up and was never marked." : `${registered} signed up and were never marked.`} Did they come?
+            {registered === 1 ? "1 person signed up and was never marked." : `${registered} people signed up and were never marked.`} Did
+            they come?
           </p>
+          <p className="mt-0.5 text-[15px]">If they didn&apos;t, there&apos;s nothing to do.</p>
           <Button variant="outline" size="sm" className="mt-3" asChild>
             <Link href={`/admin/checkin?event=${event.id}`}>Mark who came</Link>
           </Button>
@@ -248,7 +266,7 @@ function HowItWent({ event, today, canCount }: { event: ConsoleEvent; today: str
   )
 }
 
-/** Takes the place of the share kit, and is where to bring the event back. */
+/** Says that nobody else can see it, and is where to bring it back. */
 function HiddenNotice({
   event,
   canShow,
@@ -272,7 +290,7 @@ function HiddenNotice({
     setBusy(true)
     try {
       await call(`/api/admin/events/${event.id}`, { method: "PATCH", body: { is_active: true } })
-      toast.success("Everyone can see it again")
+      toast.success("Everyone can see it now")
       await onShown()
     } catch (failure) {
       toast.error("It's still hidden", { description: messageOf(failure) })

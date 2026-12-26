@@ -1,11 +1,14 @@
 -- Follow-ups, a headcount, and a time and place for events. ADDITIVE.
 --
--- The app works before this is applied. Until then the follow-up list still
--- shows who is new, without remembering who reached out; closing the door shows
--- the recap without saving the headcount; and events have no time or place.
+-- APPLY AFTER 20261225090000, and before the new app goes live
+-- (docs/update-december-2026.md). The old app doesn't notice any of this.
+--
+-- The new app also copes if this comes later. Until then the follow-up list
+-- shows who is new without remembering who reached out, closing the door shows
+-- the recap without saving the headcount, and events have no time or place.
 -- Each switches on by itself within a minute of running this.
 --
--- APPLY: Supabase SQL editor. Safe to re-run.
+-- Supabase SQL editor. Safe to re-run.
 
 -- 1. Follow-ups ------------------------------------------------------------------
 -- One row each time a leader taps what happened, so that two leaders don't
@@ -65,10 +68,10 @@ do $$ begin
 exception when duplicate_object then null; end $$;
 
 -- 4. The birthday given on a retreat form ------------------------------------------------
--- The form asks everyone, but for people already on file the answer was thrown
--- away. When their profile has no birthday, nobody could tell on the day whether
--- they were a minor. It is kept with the registration, not copied onto the
--- profile: that would let a stranger fill in someone's birthday.
+-- The form asks everyone. For someone on file without a birthday, the answer is
+-- what tells a leader on the day whether they're a minor. It is kept with the
+-- registration, not copied onto the profile: that would let a stranger fill in
+-- someone's birthday.
 alter table public.attendance
   add column if not exists birthdate date;
 

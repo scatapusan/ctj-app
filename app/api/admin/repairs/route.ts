@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { requireFreshPin } from "@/lib/admin-auth"
-import type { RepairsResponse } from "@/lib/api-types"
+import type { PhotosBroughtOver, RepairsResponse } from "@/lib/api-types"
 import { isSheetsConfigured } from "@/lib/google-sheets"
-import { isImported, isUntouched } from "@/lib/imported"
+import { isBubbleFile, isImported, isUntouched } from "@/lib/imported"
 import { addDays, longDay } from "@/lib/manila"
-import { generatePhotoPath, MAX_PHOTO_BYTES, PHOTO_BUCKET, sniffPhotoType } from "@/lib/photos"
+import { generatePhotoPath, PHOTO_BUCKET, sniffPhotoType } from "@/lib/photos"
 import { fullName } from "@/lib/roster"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 
@@ -18,13 +18,16 @@ import { createRouteHandlerClient } from "@/lib/supabase-server"
  * PHOTOS. Imported profile pictures are still public links to Bubble. Anyone
  * with a link can open one, deleting the member doesn't delete it, and they
  * vanish if that account is ever closed. This copies them into our own private
- * storage.
+ * storage. Only Bubble can delete the ones over there.
  *
  * GET                                       what is left to do
  * POST { action: "birthdays", late: { id: birthdate as shown } }
  *                                           these are a day early; the rest are right
  *      { action: "photos" }
  */
+
+/** Ours are held to what a phone can send through Vercel. These come straight from Bubble, and some are bigger. */
+const MAX_OLD_PHOTO_BYTES = 15 * 1024 * 1024
 
 interface Imported {
   id: string
@@ -49,24 +52,21 @@ async function importedPeople(supabase: SupabaseClient): Promise<Imported[]> {
   return (data ?? []).filter(isImported)
 }
 
-/** Only the places Bubble keeps files. This server must not fetch whatever address a row holds. */
-function isBubbleFile(address: string): boolean {
-  try {
-    const url = new URL(address)
-    if (url.protocol !== "https:") return false
-    return url.hostname.endsWith(".bubble.io") || (url.hostname.endsWith(".amazonaws.com") && url.pathname.includes("appforest"))
-  } catch {
-    return false
-  }
+interface OnBubble {
+  id: string
+  first_name: string
+  last_name: string
+  photo_url: string
 }
 
-async function bubblePhotos(supabase: SupabaseClient): Promise<{ id: string; photo_url: string }[]> {
+async function bubblePhotos(supabase: SupabaseClient): Promise<OnBubble[]> {
   const { data, error } = await supabase
     .from("members")
-    .select("id, photo_url")
+    .select("id, first_name, last_name, photo_url")
     .like("photo_url", "http%")
+    .order("first_name")
     .limit(1000)
-    .returns<{ id: string; photo_url: string }[]>()
+    .returns<OnBubble[]>()
   if (error) throw new Error(error.message)
   return (data ?? []).filter((member) => isBubbleFile(member.photo_url))
 }
@@ -113,36 +113,41 @@ export async function POST(request: Request) {
       const late = (body.late ?? {}) as Record<string, unknown>
       /** Moved only from the date the admin was looking at. Sent twice, the second finds it changed. */
       const isLate = (person: Imported) => late[person.id] === person.birthdate.slice(0, 10)
-      const people = await importedPeople(supabase)
-      let moved = 0
       // Everyone untouched is settled either way. Someone edited since is
       // changed only if they were picked by hand.
-      for (const person of people.filter((one) => isUntouched(one) || isLate(one))) {
+      const people = (await importedPeople(supabase)).filter((person) => isUntouched(person) || isLate(person))
+
+      // The ones that are right go first, all at once. If this stops partway,
+      // none of them is offered again as probably wrong.
+      const right = people.filter((person) => !isLate(person)).map((person) => person.id)
+      if (right.length > 0) {
+        const { error } = await supabase.from("members").update({ updated_at: new Date().toISOString() }).in("id", right)
+        if (error) throw new Error(error.message)
+      }
+
+      let moved = 0
+      for (const person of people.filter(isLate)) {
         const { data, error } = await supabase
           .from("members")
-          .update({
-            ...(isLate(person) ? { birthdate: addDays(person.birthdate.slice(0, 10), 1) } : {}),
-            updated_at: new Date().toISOString(),
-          })
+          .update({ birthdate: addDays(person.birthdate.slice(0, 10), 1), updated_at: new Date().toISOString() })
           .eq("id", person.id)
           // Unchanged since we read it: if this runs in two tabs, only one wins.
           .eq("updated_at", person.updated_at)
           .select("id")
           .maybeSingle()
         if (error) throw new Error(error.message)
-        if (data && isLate(person)) moved++
+        if (data) moved++
       }
       return NextResponse.json({ ok: true, moved })
     }
 
     if (body.action === "photos") {
-      let done = 0
-      let failed = 0
+      const result: PhotosBroughtOver = { done: 0, failed: [] }
       for (const member of await bubblePhotos(supabase)) {
         try {
           const response = await fetch(member.photo_url, { signal: AbortSignal.timeout(10_000), redirect: "error" })
           const bytes = new Uint8Array(await response.arrayBuffer())
-          const type = response.ok && bytes.length <= MAX_PHOTO_BYTES ? sniffPhotoType(bytes) : null
+          const type = response.ok && bytes.length <= MAX_OLD_PHOTO_BYTES ? sniffPhotoType(bytes) : null
           if (!type) throw new Error(`not a usable photo (${response.status}, ${bytes.length} bytes)`)
           const path = generatePhotoPath("profile", type)
           const { error: uploadError } = await supabase.storage
@@ -155,13 +160,13 @@ export async function POST(request: Request) {
             .eq("id", member.id)
             .eq("photo_url", member.photo_url)
           if (error) throw new Error(error.message)
-          done++
+          result.done++
         } catch (error) {
           console.error("photo copy failed:", member.id, error)
-          failed++
+          result.failed.push({ memberId: member.id, name: fullName(member) })
         }
       }
-      return NextResponse.json({ ok: true, done, failed })
+      return NextResponse.json(result)
     }
   } catch (error) {
     console.error("repair error:", error)

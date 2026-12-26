@@ -17,7 +17,7 @@ export function GoogleSheet() {
   async function copy() {
     const yes = await confirm({
       title: "Replace what's in the Google Sheet?",
-      body: "Every row in the Members and Attendance tabs is cleared and written again. Notes typed into those two tabs are lost. The only way back is the Sheet's own version history.",
+      body: "The Members and Attendance tabs are cleared and written again. Anything else in those two tabs is lost, like notes or columns your team added. If you need them, copy them to another tab first. The only way back is the Sheet's own version history.",
       confirmLabel: "Replace and copy",
     })
     if (!yes) return
@@ -42,7 +42,7 @@ export function GoogleSheet() {
   return (
     <div className="space-y-3.5">
       <p className="text-[15px]">
-        Copies everyone and every check-in, replacing the rows in the Members and Attendance tabs. Only people who came are
+        Copies everyone and every check-in, replacing everything in the Members and Attendance tabs. Only people who came are
         listed, not people who signed up and weren&apos;t marked. It can take a minute.
       </p>
       <FormError>{error}</FormError>

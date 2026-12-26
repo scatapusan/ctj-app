@@ -9,7 +9,7 @@ import { PeopleList } from "@/components/admin/follow-up/people-list"
 import { PersonCard } from "@/components/admin/follow-up/person-card"
 import { useRecord } from "@/components/admin/follow-up/use-record"
 import { WasThereSheet, type RecentEvent } from "@/components/admin/follow-up/was-there-sheet"
-import { isWaiting } from "@/components/admin/follow-up/words"
+import { whoHasIt } from "@/components/admin/follow-up/words"
 import { callName } from "@/components/admin/person-line"
 import { PageHeader } from "@/components/admin/shell"
 import { Button } from "@/components/ui/button"
@@ -17,16 +17,21 @@ import { Disclosure } from "@/components/ui/disclosure"
 import { Empty } from "@/components/ui/empty"
 import { LoadError, StaleNote } from "@/components/ui/load-error"
 import { Loading } from "@/components/ui/skeleton"
-import type { CarePerson, FollowUpsResponse } from "@/lib/api-types"
+import { SteadyTaps } from "@/components/ui/steady-taps"
+import type { CarePerson, FollowUpAction, FollowUpsResponse } from "@/lib/api-types"
 import { messageOf } from "@/lib/api-client"
+import { isWaiting, ME } from "@/lib/follow-ups"
 import { manilaDay } from "@/lib/manila"
 import { toast } from "@/lib/toast"
 
 /** Who to say hello to: new faces, and people we haven't seen in a while. */
 export function FollowUp() {
   const { call } = useConsole()
-  const { data, error, reload, setData } = useLeaderData<FollowUpsResponse>("/api/admin/follow-ups")
-  const [open, setOpen] = useState<{ sheet: "message" | "more" | "was-there"; memberId: string } | null>(null)
+  // Kept fresh, or two leaders working through it both message the same person.
+  const { data, error, reload, setData } = useLeaderData<FollowUpsResponse>("/api/admin/follow-ups", { refreshMs: 60_000 })
+  const [open, setOpen] = useState<{ sheet: "message" | "more" | "was-there"; person: CarePerson } | null>(null)
+  /** Whose card was tapped last, to say what happened to someone who can't see it. */
+  const [tapped, setTapped] = useState<string | null>(null)
   const unsureRef = useRef<HTMLDivElement>(null)
   const today = manilaDay()
 
@@ -41,17 +46,21 @@ export function FollowUp() {
   )
   const record = useRecord(show)
 
-  // The card that opened the sheet has gone, so the keyboard would be left nowhere.
-  const unsureCount = data?.unsure.length ?? 0
-  const lastCount = useRef(unsureCount)
+  function tap(person: CarePerson, action: FollowUpAction) {
+    setTapped(person.memberId)
+    record(person, action)
+  }
+
+  // The card they answered on has gone, so the keyboard would be left nowhere.
+  const answered = useRef(false)
   useEffect(() => {
-    if (unsureCount < lastCount.current) unsureRef.current?.focus({ preventScroll: true })
-    lastCount.current = unsureCount
-  }, [unsureCount])
+    if (answered.current) unsureRef.current?.focus({ preventScroll: true })
+    answered.current = false
+  }, [data?.unsure])
 
   async function addToEvent(person: CarePerson, event: RecentEvent) {
     const name = callName(person)
-    const at = data!.unsure.indexOf(person)
+    const at = Math.max(0, data!.unsure.indexOf(person))
     const others = (people: CarePerson[]) => people.filter((one) => one.memberId !== person.memberId)
     const putBack = () =>
       setData((old) => {
@@ -61,6 +70,7 @@ export function FollowUp() {
       })
 
     setOpen(null)
+    answered.current = true
     setData((old) => old && { ...old, unsure: others(old.unsure) })
     try {
       const mark = await call<{ already: boolean; attendanceId: string; attendedAt: string }>("/api/admin/checkin", {
@@ -87,17 +97,16 @@ export function FollowUp() {
   }
 
   function card(person: CarePerson) {
-    const { memberId, kind } = person
     return (
       <PersonCard
-        key={memberId}
+        key={person.memberId}
         person={person}
         today={today}
         remembers={data!.enabled}
-        onMessage={() => setOpen({ sheet: "message", memberId })}
-        onRecord={(action) => record(person, action)}
-        onMore={() => setOpen({ sheet: "more", memberId })}
-        onWasThere={kind === "unsure" ? () => setOpen({ sheet: "was-there", memberId }) : undefined}
+        onMessage={() => setOpen({ sheet: "message", person })}
+        onRecord={(action) => tap(person, action)}
+        onMore={() => setOpen({ sheet: "more", person })}
+        onWasThere={person.kind === "unsure" ? () => setOpen({ sheet: "was-there", person }) : undefined}
       />
     )
   }
@@ -114,15 +123,25 @@ export function FollowUp() {
   const { enabled, firstTimers, missing, unsure, recentEvents, completeLists } = data
   const waiting = [...firstTimers, ...missing].filter(isWaiting).length
   const nobody = firstTimers.length === 0 && missing.length === 0
+  const find = (memberId: string | null) => [...firstTimers, ...missing, ...unsure].find((one) => one.memberId === memberId)
 
-  // Looked up fresh each time, so a sheet left open knows what was just tapped.
-  const chosen = open ? [...firstTimers, ...missing, ...unsure].find((one) => one.memberId === open.memberId) : undefined
-  const inSheet = (sheet: NonNullable<typeof open>["sheet"]) => (open?.sheet === sheet && chosen ? chosen : null)
+  // Read from the card, so a tap that couldn't be saved isn't left standing here.
+  const about = find(tapped)
+  const said = about?.latest?.by === ME ? `${callName(about)}: ${whoHasIt(about.latest, today)}` : ""
+
+  // Looked up fresh each time, so a sheet left open knows what was just tapped. It
+  // stays open when a refresh has taken them off the list: someone is reading it.
+  const chosen = open && (find(open.person.memberId) ?? open.person)
+  const inSheet = (sheet: NonNullable<typeof open>["sheet"]) => (open?.sheet === sheet ? chosen : null)
   const messaging = inSheet("message")
 
   return (
-    <>
+    // "Not now", tapped twice, must not also say "I'll do it" on the card under the sheet.
+    <SteadyTaps>
       <PageHeader title="Follow-ups" />
+      <p role="status" className="sr-only">
+        {said}
+      </p>
       <div className="space-y-5">
         {error && <StaleNote message={error} onRetry={reload} />}
         {!nobody && (
@@ -163,17 +182,18 @@ export function FollowUp() {
           )}
 
           <div className="space-y-8">
-            {(missing.length > 0 || completeLists < 2) && (
+            {/* Before the database update a headcount can't be saved, so there is nothing to promise. */}
+            {(missing.length > 0 || (enabled && completeLists < 2)) && (
               <section aria-labelledby="not-lately">
                 <h2 id="not-lately" className="title-lg mb-3">
-                  Haven&apos;t seen lately
+                  Not seen lately
                 </h2>
                 {missing.length > 0 ? (
                   <PeopleList people={missing} card={card} />
                 ) : (
                   <p className="rounded-xl border-2 border-dashed border-border px-3.5 py-3 text-[15px]">
-                    We can&apos;t tell yet. It takes two events in a row where the room was counted. Type how many people were
-                    there when you close the door, and this fills in by itself.
+                    We can&apos;t tell yet. It takes two events in a row where someone counted the room and the list nearly
+                    matched it. Count before people start going home, and this fills in by itself.
                   </p>
                 )}
               </section>
@@ -183,8 +203,8 @@ export function FollowUp() {
               <div ref={unsureRef} tabIndex={-1} className="outline-none">
                 <Disclosure title="Not sure" detail={unsure.length} className="border-t-2 border-foreground pt-2">
                   <p className="mb-3 text-[15px] text-muted-foreground">
-                    They aren&apos;t on the last few lists, but those lists were missing names, so they may well have been there.
-                    If you remember seeing them, add them.
+                    They aren&apos;t on the last few lists, but we can&apos;t be sure those lists had everyone, so they may well
+                    have been there. If you remember seeing them, add them.
                   </p>
                   <PeopleList people={unsure} card={card} />
                 </Disclosure>
@@ -194,7 +214,8 @@ export function FollowUp() {
         </div>
 
         <p className="border-t-2 border-disabled pt-4 text-[15px] text-muted-foreground">
-          Worried about someone? Talk to the pastor or whoever handles safeguarding, in person, not in an app.
+          Worried about someone&apos;s safety? Talk to the pastor, or whoever is in charge of child protection, in person, not in
+          an app.
         </p>
       </div>
 
@@ -202,14 +223,14 @@ export function FollowUp() {
         person={messaging && { memberId: messaging.memberId, name: callName(messaging) }}
         about={messaging?.kind === "first-timer" ? "welcome" : "missed"}
         onClose={() => setOpen(null)}
-        onReached={() => messaging && enabled && record(messaging, "messaged")}
+        onReached={() => messaging && enabled && tap(messaging, "messaged")}
       />
       <MoreSheet
         person={inSheet("more")}
         today={today}
         remembers={enabled}
-        onMessage={chosen?.kind === "unsure" ? () => setOpen({ sheet: "message", memberId: chosen.memberId }) : undefined}
-        onRecord={(action) => chosen && record(chosen, action)}
+        onMessage={chosen?.kind === "unsure" ? () => setOpen({ sheet: "message", person: chosen }) : undefined}
+        onRecord={(action) => chosen && tap(chosen, action)}
         onClose={() => setOpen(null)}
       />
       <WasThereSheet
@@ -219,6 +240,6 @@ export function FollowUp() {
         onChoose={(event) => chosen && void addToEvent(chosen, event)}
         onClose={() => setOpen(null)}
       />
-    </>
+    </SteadyTaps>
   )
 }

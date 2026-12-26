@@ -7,7 +7,7 @@ import { getPublicEvent } from "@/lib/public-events"
 
 /**
  * The picture a link shows in the group chat: the event's print, its name and
- * its date. Without one a shared link was a line of grey text.
+ * its date. Without one a shared link is a line of gray text.
  *
  * Never a photo of anyone, and never who is going.
  */
@@ -110,7 +110,8 @@ export async function GET(request: Request) {
         { name: "Gabarito", data: black, weight: 900 },
         { name: "Gabarito", data: bold, weight: 700 },
       ],
-      headers: { "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400" },
+      // Nobody should keep the picture we make up when the event couldn't be looked up.
+      headers: { "Cache-Control": event === undefined ? "no-store" : "public, max-age=3600, stale-while-revalidate=86400" },
     },
   )
 }

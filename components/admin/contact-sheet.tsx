@@ -8,17 +8,16 @@ import { Sheet } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { ContactResponse } from "@/lib/api-types"
 import { messageOf } from "@/lib/api-client"
-import { MANILA } from "@/lib/manila"
+import type { ContactReason } from "@/lib/event-texts"
+import { manilaClock } from "@/lib/manila"
 import { dialable } from "@/lib/mobile"
 import { copyText } from "@/lib/share"
 import { toast } from "@/lib/toast"
 
-export type ContactReason = "welcome" | "missed" | "birthday"
-
-/** After nine at night, or before eight, in Marikina. */
-function isLate(now = new Date()): boolean {
-  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: MANILA, hour: "numeric", hourCycle: "h23" }).format(now))
-  return hour >= 21 || hour < 8
+/** Not a time to text a parent: 'late' from nine at night, 'early' until eight in the morning. */
+function badTime(): "late" | "early" | null {
+  const now = manilaClock()
+  return now >= "21:00" ? "late" : now < "08:00" ? "early" : null
 }
 
 /**
@@ -69,6 +68,7 @@ export function ContactSheet({
 
   const number = dialable(contact?.number)
   const guardian = contact?.who === "guardian"
+  const tooSoon = badTime()
 
   async function copy() {
     if (await copyText(contact!.message)) {
@@ -96,7 +96,7 @@ export function ContactSheet({
       ) : contact.missingGuardian ? (
         <div className="space-y-3">
           <p>
-            There&apos;s no parent or guardian on file for {person?.name}, and they&apos;re under 18 or have no birthday saved.
+            We don&apos;t have a parent or guardian&apos;s number for {person?.name}, who is under 18 or has no birthday saved.
           </p>
           <p className="font-bold">Say hello in person next time, with another leader, and ask who we can contact.</p>
         </div>
@@ -110,13 +110,13 @@ export function ContactSheet({
           )}
           <div>
             <p className="text-sm font-bold text-muted-foreground">{guardian ? "Parent or guardian" : "Their number"}</p>
-            <p className="text-lg font-extrabold">
-              {guardian && contact.name ? `${contact.name}, ` : ""}
-              <span className="tabular-nums">{contact.number ?? "no number on file"}</span>
+            <p className="break-words text-lg font-extrabold leading-snug">
+              {guardian && contact.name && <span className="block">{contact.name}</span>}
+              <span className="block tabular-nums [text-wrap:balance]">{contact.number ?? "No number on file"}</span>
             </p>
           </div>
           <p className="select-text rounded-lg border-2 border-border bg-card px-3.5 py-3 text-[15px] leading-relaxed">{contact.message}</p>
-          {isLate() && <p className="text-[15px] font-bold">It&apos;s late. Better to send this after 8 in the morning.</p>}
+          {tooSoon && <p className="text-[15px] font-bold">It&apos;s {tooSoon}. Better to send this after 8 in the morning.</p>}
           <div className="grid grid-cols-2 gap-2.5">
             {number && (
               <Button asChild className="col-span-2">

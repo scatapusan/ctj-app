@@ -1,23 +1,64 @@
 import { NextResponse } from "next/server"
+import type { SupabaseClient } from "@supabase/supabase-js"
 import { requireFreshPin } from "@/lib/admin-auth"
+import { afterResponse } from "@/lib/after-response"
+import type { LeaderToBe, MaybeSame } from "@/lib/api-types"
+import { pushMemberToSheets } from "@/lib/attend-sheets"
 import { logAction } from "@/lib/leader-log"
 import { ageOn } from "@/lib/manila"
+import { describeLookalikes, findLookalikes, isGuestEmail } from "@/lib/new-person"
 import { UNSET_PIN } from "@/lib/pin"
 import { randomPin } from "@/lib/pin-server"
 import { fullName } from "@/lib/roster"
+import { MEMBER_COLUMNS } from "@/lib/supabase"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
-import { cleanMemberInput, isEmail } from "@/lib/validate"
+import type { Member } from "@/lib/types"
+import { cleanMemberInput, isEmail, isUuid } from "@/lib/validate"
+
+const COULDNT = () => NextResponse.json({ error: "Couldn't do that just now. Please try again." }, { status: 500 })
+
+const COLUMNS = "id, email, first_name, last_name, nickname, birthdate, pin, is_admin, is_youth_ya_core, is_guest"
+type OnFile = Pick<
+  Member,
+  "id" | "email" | "first_name" | "last_name" | "nickname" | "birthdate" | "is_admin" | "is_youth_ya_core" | "is_guest"
+> & { pin: string }
+
+const leaderToBe = (person: OnFile): LeaderToBe => ({
+  memberId: person.id,
+  name: fullName(person),
+  age: ageOn(person.birthdate),
+  email: person.is_guest ? null : person.email,
+})
+
+/** People on file with a name like this one, the likeliest first. */
+async function whoItMightBe(supabase: SupabaseClient, firstName: string, lastName: string): Promise<(LeaderToBe & MaybeSame)[]> {
+  const ids = (await findLookalikes(supabase, { firstName, lastName })).slice(0, 4).map(({ id }) => id)
+  if (ids.length === 0) return []
+  const [{ data, error }, lastSeen] = await Promise.all([
+    supabase.from("members").select(COLUMNS).in("id", ids).returns<OnFile[]>(),
+    describeLookalikes(supabase, ids),
+  ])
+  if (error) throw new Error(error.message)
+  return [...data]
+    .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
+    .map((person) => ({ ...leaderToBe(person), nickname: person.nickname, lastSeen: lastSeen.get(person.id) ?? null }))
+}
 
 /**
  * Give someone a leader sign-in. Admin, with a recent PIN.
  *
- * If the email already belongs to someone, it says who (409 EXISTS) and changes
- * nothing until the admin confirms. It used to overwrite their PIN and hand
- * them the console without a word, so one wrong autocomplete could give a
- * fifteen-year-old every member's address.
+ * It opens every member's address to them, so nobody on file gets it by
+ * accident: one wrong autocomplete could pick a fifteen-year-old. If the email
+ * is someone's already, it says whose (409 EXISTS). If it isn't, but someone
+ * with that name is on file, it says who that might be (409 MAYBE_SAME), because
+ * two records of one person can't be joined again. Nothing changes until the
+ * admin answers.
  *
- * POST { email, role, firstName?, lastName?, confirm? }
- *   -> { ok, email, role, pin }   pin is null when they keep the one they have
+ * POST { email, role, firstName?, lastName? }   and to answer, one of
+ *        confirm: true                          yes, whoever has that email
+ *        confirm: true, memberId, changeEmail   yes, this person; use the typed email from now on?
+ *        sure: true                             no, someone new
+ *   -> { ok, email, role, pin }                 pin is null when they keep the one they have
  */
 export async function POST(request: Request) {
   const guard = await requireFreshPin("admin")
@@ -26,23 +67,25 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : ""
   const role = body.role
-  if (!isEmail(email)) return NextResponse.json({ error: "Check the email address." }, { status: 400 })
+  if (!isEmail(email) || isGuestEmail(email)) return NextResponse.json({ error: "Check the email address." }, { status: 400 })
   if (role !== "admin" && role !== "core") return NextResponse.json({ error: "Pick core leader or admin." }, { status: 400 })
 
   const supabase = createRouteHandlerClient()
+  const picked = isUuid(body.memberId) ? body.memberId : null
   const { data: existing, error: readError } = await supabase
     .from("members")
-    .select("id, first_name, last_name, birthdate, pin, is_admin, is_youth_ya_core")
-    .eq("email", email)
-    .maybeSingle()
+    .select(COLUMNS)
+    .eq(picked ? "id" : "email", picked ?? email)
+    .maybeSingle<OnFile>()
   if (readError) {
     console.error("invite read error:", readError.message)
-    return NextResponse.json({ error: "Couldn't do that just now. Please try again." }, { status: 500 })
+    return COULDNT()
   }
+  if (picked && !existing) return NextResponse.json({ error: "That person is no longer on file." }, { status: 404 })
 
   const flags = role === "admin" ? { is_admin: true, is_youth_ya_core: true } : { is_youth_ya_core: true }
   let pin: string | null = null
-  let memberId: string
+  let saved: Member
 
   if (existing) {
     const already = role === "admin" ? existing.is_admin : existing.is_admin || existing.is_youth_ya_core
@@ -54,22 +97,30 @@ export async function POST(request: Request) {
     }
     if (body.confirm !== true) {
       return NextResponse.json(
-        {
-          error: "That email belongs to someone already on file.",
-          code: "EXISTS",
-          person: { name: fullName(existing), age: ageOn(existing.birthdate as string | null) },
-        },
+        { error: "That email belongs to someone already on file.", code: "EXISTS", person: leaderToBe(existing) },
         { status: 409 },
       )
     }
     // They keep the PIN they chose. Only someone who never chose one gets a new one.
     if (existing.pin === UNSET_PIN) pin = randomPin(6)
-    memberId = existing.id as string
-    const { error } = await supabase.from("members").update({ ...flags, ...(pin ? { pin } : {}) }).eq("id", memberId)
+    const patch: Record<string, unknown> = { ...flags, is_guest: false, ...(pin ? { pin } : {}) }
+    // A guest has no email of their own, so there is none to keep.
+    const newEmail = email !== existing.email && (existing.is_guest || body.changeEmail === true)
+    if (newEmail) Object.assign(patch, { email, updated_at: new Date().toISOString() })
+
+    const { data, error } = await supabase
+      .from("members")
+      .update(patch)
+      .eq("id", existing.id)
+      .select(MEMBER_COLUMNS)
+      .single<Member>()
+    if (error?.code === "23505") return NextResponse.json({ error: "Someone else already uses that email." }, { status: 409 })
     if (error) {
       console.error("invite update error:", error.message)
-      return NextResponse.json({ error: "Couldn't do that just now. Please try again." }, { status: 500 })
+      return COULDNT()
     }
+    saved = data
+    if (newEmail) await logAction(guard.session, "change_email", { subjectId: existing.id })
   } else {
     const { values, problem } = cleanMemberInput(
       { first_name: body.firstName, last_name: body.lastName },
@@ -78,19 +129,32 @@ export async function POST(request: Request) {
     if (problem || !values.first_name || !values.last_name) {
       return NextResponse.json({ error: "Type their first and last name." }, { status: 400 })
     }
+    const [firstName, lastName] = [values.first_name as string, values.last_name as string]
+    if (body.sure !== true) {
+      try {
+        const people = await whoItMightBe(supabase, firstName, lastName)
+        if (people.length > 0) {
+          return NextResponse.json({ error: "Someone like this is already on file.", code: "MAYBE_SAME", people }, { status: 409 })
+        }
+      } catch (error) {
+        console.error("invite lookalike error:", error)
+        return COULDNT()
+      }
+    }
     pin = randomPin(6)
     const { data, error } = await supabase
       .from("members")
-      .insert({ email, first_name: values.first_name, last_name: values.last_name, pin, ...flags })
-      .select("id")
-      .single()
+      .insert({ email, first_name: firstName, last_name: lastName, pin, ...flags })
+      .select(MEMBER_COLUMNS)
+      .single<Member>()
     if (error) {
       console.error("invite insert error:", error.message)
-      return NextResponse.json({ error: "Couldn't do that just now. Please try again." }, { status: 500 })
+      return COULDNT()
     }
-    memberId = data.id as string
+    saved = data
   }
 
-  await logAction(guard.session, "invite_leader", { subjectId: memberId })
-  return NextResponse.json({ ok: true, email, role, pin }, { headers: { "Cache-Control": "no-store, private" } })
+  await logAction(guard.session, "invite_leader", { subjectId: saved.id })
+  afterResponse(() => pushMemberToSheets(saved, existing?.email))
+  return NextResponse.json({ ok: true, email: saved.email, role, pin }, { headers: { "Cache-Control": "no-store, private" } })
 }

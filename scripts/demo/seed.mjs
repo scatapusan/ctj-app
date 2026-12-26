@@ -266,8 +266,9 @@ export async function seed(client, shim) {
   for (let g = 0; g < GUESTS.length; g++) {
     const event = past[past.length - 1 - (g % 2)]
     const { rows } = await client.query(
-      `insert into public.members (email, first_name, last_name, contact_number, is_guest, privacy_consent_at, created_at)
-       values ($1, $2, $3, $4, true, $5, $5) returning id`,
+      // Typed in by a leader at the door, so nobody has asked them about the privacy policy.
+      `insert into public.members (email, first_name, last_name, contact_number, is_guest, created_at)
+       values ($1, $2, $3, $4, true, $5) returning id`,
       [`guest-${1760000000000 + g}-demo@guest.local`, ...GUESTS[g], g === 1 ? null : `0919555030${g}`, event.date.toISOString()],
     )
     await attend(rows[0].id, event, 20 + g)

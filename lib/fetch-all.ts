@@ -27,10 +27,3 @@ export async function fetchAll<T>(page: (from: number, to: number) => PromiseLik
     if ((data ?? []).length < PAGE) return rows
   }
 }
-
-/** Split a long id list so an `.in()` filter never outgrows a URL. */
-export function chunk<T>(items: T[], size = 150): T[][] {
-  const chunks: T[][] = []
-  for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size))
-  return chunks
-}

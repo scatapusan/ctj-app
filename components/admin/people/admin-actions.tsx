@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { useConfirm, type ConfirmOptions } from "@/components/admin/confirm-dialog"
 import { PinDeclined, useConsole } from "@/components/admin/console"
 import { ADMIN_CAN, CORE_CAN, MinorWarning } from "@/components/admin/people/add-leader-sheet"
@@ -8,10 +9,15 @@ import type { MemberPatch } from "@/components/admin/people/fields"
 import { NewPinSheet, type SignIn } from "@/components/admin/people/new-pin-sheet"
 import { Button } from "@/components/ui/button"
 import { ApiFailure, messageOf } from "@/lib/api-client"
-import type { PersonDetail } from "@/lib/api-types"
+import type { PersonDetail, SheetCopy } from "@/lib/api-types"
 import { toast } from "@/lib/toast"
 
 type Doing = "core" | "admin" | "pin" | "delete"
+/** `pin` when there's a new one to pass on. `sheet` when they were deleted. */
+type Reply = { pin?: string; sheet?: SheetCopy }
+
+/** A copy left behind is easy to forget, so the message about it stays up for a minute. */
+const COPY_LEFT_MS = 60_000
 
 /** Access, PIN and deleting. Admins only, last on the page, and nothing happens without a yes. */
 export function AdminActions({
@@ -29,6 +35,7 @@ export function AdminActions({
   onExport: () => void
   onDeleted: () => void
 }) {
+  const router = useRouter()
   const { call, memberId: leaderId } = useConsole()
   const { confirm, confirmDialog } = useConfirm()
   const [doing, setDoing] = useState<Doing | null>(null)
@@ -41,12 +48,11 @@ export function AdminActions({
   const myself = id === leaderId
 
   /** Ask, do it, and put the result on screen. Every one of these is one call. */
-  async function run(what: Doing, question: ConfirmOptions, body: Record<string, unknown> | null, done: (pin: string | null) => void) {
+  async function run(what: Doing, question: ConfirmOptions, body: Record<string, unknown> | null, done: (reply: Reply) => void) {
     if (doing || !(await confirm(question))) return
     setDoing(what)
     try {
-      const reply = await call<{ pin?: string }>(`/api/admin/members/${id}`, body ? { method: "PATCH", body } : { method: "DELETE" })
-      done(reply.pin ?? null)
+      done(await call<Reply>(`/api/admin/members/${id}`, body ? { method: "PATCH", body } : { method: "DELETE" }))
     } catch (failure) {
       if (failure instanceof PinDeclined) return
       if (failure instanceof ApiFailure && failure.offline) {
@@ -97,7 +103,7 @@ export function AdminActions({
       role,
       question,
       { action: role === "admin" ? "toggleAdmin" : "toggleCore", value },
-      (pin) => {
+      ({ pin }) => {
         // Changing your own access changes this whole console, so start it again.
         if (myself) return window.location.assign("/admin")
         onChange(role === "admin" ? { is_admin: value } : { is_youth_ya_core: value })
@@ -120,7 +126,7 @@ export function AdminActions({
         tone: "default",
       },
       { action: "resetPin" },
-      (pin) => pin && setSignIn({ name, pin, email: leader ? member.email : null }),
+      ({ pin }) => pin && setSignIn({ name, pin, email: leader ? member.email : null }),
     )
   }
 
@@ -138,6 +144,7 @@ export function AdminActions({
               <li>{events === 0 ? "their attendance (nothing yet)" : `their place at ${events} ${events === 1 ? "event" : "events"}, sign-ups included`}</li>
               <li>their photos, retreat photos included</li>
               {(admin || core) && <li>their leader sign-in</li>}
+              {detail.sheet && <li>their rows in the Google Sheet, and anything typed beside them</li>}
             </ul>
             <Button variant="outline" size="sm" onClick={onExport}>
               Export their record first
@@ -148,8 +155,16 @@ export function AdminActions({
         cancelLabel: "Keep them",
       },
       null,
-      () => {
-        toast.success(`${fullName} is deleted`)
+      ({ sheet }) => {
+        if (sheet === "left") {
+          toast.warning(`${fullName} is deleted, but we couldn't reach the Google Sheet`, {
+            description: "Their rows may still be in it. Open Admin tools and tap Copy everything to the Sheet.",
+            action: { label: "Admin tools", onClick: () => router.push("/admin/tools") },
+            duration: COPY_LEFT_MS,
+          })
+        } else {
+          toast.success(`${fullName} is deleted`, sheet === "removed" ? { description: "From the Google Sheet too." } : undefined)
+        }
         onDeleted()
       },
     )

@@ -2,10 +2,11 @@
 
 import { useCallback, useRef } from "react"
 import { useConsole } from "@/components/admin/console"
-import { ME } from "@/components/admin/follow-up/words"
 import { callName } from "@/components/admin/person-line"
 import type { CarePerson, FollowUpAction } from "@/lib/api-types"
 import { ApiFailure, messageOf } from "@/lib/api-client"
+import { ME } from "@/lib/follow-ups"
+import { manilaDay } from "@/lib/manila"
 import { toast } from "@/lib/toast"
 
 type Latest = CarePerson["latest"]
@@ -24,8 +25,8 @@ export function useRecord(show: (memberId: string, latest: Latest) => void) {
   return useCallback(
     (person: CarePerson, action: FollowUpAction) => {
       const { memberId, latest } = person
-      // Text and then Copy is one message, not two.
-      if (latest?.by === ME && latest.action === action) return
+      // Text and then Copy is one message, not two. Another one next week is.
+      if (latest?.by === ME && latest.action === action && manilaDay(latest.at) === manilaDay()) return
 
       const line = lines.current.get(memberId) ?? { saved: latest, waiting: 0, tail: Promise.resolve() }
       lines.current.set(memberId, line)

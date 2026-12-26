@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { Mark } from "@/components/brand/mark"
+import { StillLoading } from "@/components/public/still-loading"
 import { cn } from "@/lib/utils"
 
 /**
@@ -43,6 +44,7 @@ export function PublicShell({
         )}
       </header>
       <main className={cn("flex-1 pb-8 pt-1", className)}>{children}</main>
+      <StillLoading />
       <footer className="shrink-0 pb-6 pt-4 text-center text-xs font-semibold text-muted-foreground">
         <p>Come To Jesus Community Church of Marikina</p>
         <Link href="/privacy" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">

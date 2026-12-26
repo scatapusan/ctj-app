@@ -8,14 +8,13 @@ import {
   sniffPhotoType,
 } from "@/lib/photos"
 
-// Public photo upload. The browser no longer writes to storage directly — the
-// bucket is private and the anon key (which ships in the client bundle) has no
-// access to it. This route holds the only write path, using the service role.
+// Public photo upload, for the retreat form and for someone's own page. The
+// bucket is private and the browser has no key to it, so this is the only way in.
 //
 // Accepts multipart/form-data: file=<File>, kind=profile|baby
-// Returns { path } — a bucket-relative object path to store on the row. The
-// caller never receives a URL; reads go through short-lived signed URLs issued
-// to signed-in staff (or to the member themselves via /api/attend/lookup).
+// Returns { path }, the name to store on the row. Never a link: those are made
+// for signed-in leaders, and for the member once they've typed their PIN
+// (/api/attend/profile).
 //
 // Guards: IP rate limit, a look at the file's first bytes, size cap,
 // server-generated filename. Phones shrink the picture before sending it

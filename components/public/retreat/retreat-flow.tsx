@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useState } from "react"
 import { Pass } from "@/components/brand/pass"
 import { EventHero, EventStrip, whereAndWhen } from "@/components/public/event-hero"
-import { FindMe, type FoundPerson, type RetreatAnswers } from "@/components/public/find-me"
+import { FindMe, type FoundPerson, type RetreatAnswers, type Typed } from "@/components/public/find-me"
 import { AnswersForm, type SignedUp } from "@/components/public/retreat/answers-form"
 import { useIsHere } from "@/components/public/retreat/use-is-here"
 import { ShareAndSave } from "@/components/public/share-and-save"
@@ -21,11 +21,12 @@ import { useSteps } from "@/lib/use-steps"
 
 type RetreatStep =
   | { at: "start" }
-  | { at: "form"; person: FoundPerson | null; typed: { email: string; mobile: string } }
+  | { at: "form"; person: FoundPerson | null; typed?: Typed }
   | { at: "edit"; signedUp: SignedUp }
   /** At the door: they signed up before, and a leader still has to mark them. */
   | { at: "mark"; signedUp: SignedUp }
-  | { at: "pass"; signedUp: SignedUp }
+  /** `lookedUp`: found by an email or a number, which a brother may share. */
+  | { at: "pass"; signedUp: SignedUp; lookedUp?: boolean }
 
 const NOTHING_KNOWN: RetreatAnswers = { category: null, is_core: false, has_baby_photo: false, has_guardian: false }
 
@@ -38,12 +39,15 @@ interface RetreatFlowProps {
 
 export function RetreatFlow({ event, today, walkIn }: RetreatFlowProps) {
   const { step, go, back, finish } = useSteps<RetreatStep>({ at: "start" })
+  /** Bumped to throw a half-finished form away and start with an empty one. */
+  const [formNumber, setFormNumber] = useState(0)
   const atDoor = walkIn === "open"
 
   function found(person: FoundPerson, answers: RetreatAnswers | null) {
-    if (person.state === "none") return go({ at: "form", person, typed: { email: "", mobile: "" } })
+    if (person.state === "none") return go({ at: "form", person })
     const signedUp = { person, answers: answers ?? NOTHING_KNOWN }
-    go({ at: atDoor && person.state === "registered" ? "mark" : "pass", signedUp })
+    if (atDoor && person.state === "registered") return go({ at: "mark", signedUp })
+    go({ at: "pass", signedUp, lookedUp: true })
   }
 
   const findMe = (
@@ -51,6 +55,12 @@ export function RetreatFlow({ event, today, walkIn }: RetreatFlowProps) {
       eventId={event.id}
       submitLabel={atDoor ? "Find them" : "Continue"}
       newLabel={atDoor ? "They're new" : "I'm new here"}
+      newHint={
+        atDoor
+          ? "Their first time, or no email or number?"
+          : "First time with us? You can sign up right here, even without your own email or number."
+      }
+      forSomeone={atDoor}
       onFound={found}
       onNew={(typed) => go({ at: "form", person: null, typed })}
     />
@@ -59,7 +69,7 @@ export function RetreatFlow({ event, today, walkIn }: RetreatFlowProps) {
 
   if (step.at === "pass") {
     return (
-      <PublicShell wide action={atDoor ? null : undefined}>
+      <PublicShell wide back={step.lookedUp ? <BackButton onClick={back} /> : undefined} action={atDoor || step.lookedUp ? null : undefined}>
         <SignedUpPass
           event={event}
           signedUp={step.signedUp}
@@ -67,6 +77,7 @@ export function RetreatFlow({ event, today, walkIn }: RetreatFlowProps) {
           doorLink={doorLink}
           onEdit={() => go({ at: "edit", signedUp: step.signedUp })}
           onNext={() => finish({ at: "start" })}
+          onNotMe={step.lookedUp && !atDoor ? back : undefined}
         />
       </PublicShell>
     )
@@ -109,22 +120,22 @@ export function RetreatFlow({ event, today, walkIn }: RetreatFlowProps) {
                 </p>
               )}
               <h2 className="title-xl">Are you joining?</h2>
-              <p className="mb-4 mt-1.5 text-muted-foreground">Let&apos;s see if we have you on file. If you&apos;re new, type your email.</p>
+              <p className="mb-4 mt-1.5 text-muted-foreground">Let&apos;s see if we know you already.</p>
               {findMe}
             </section>
           )}
 
           {step.at === "form" && (
-            <Step
-              key={step.person?.id ?? "new"}
-              {...formHeading(step.person, atDoor)}
-            >
+            <Step key={step.person?.id ?? "new"} {...formHeading(step.person, atDoor)}>
               <AnswersForm
+                key={formNumber}
                 event={event}
                 person={step.person}
                 typed={step.typed}
                 walkIn={atDoor}
                 onSent={(signedUp) => finish({ at: "pass", signedUp })}
+                onNotMe={step.person ? back : undefined}
+                onStartOver={() => setFormNumber((number) => number + 1)}
               />
             </Step>
           )}
@@ -157,7 +168,7 @@ function formHeading(person: FoundPerson | null, atDoor: boolean): { title: stri
   if (atDoor && person) return { title: `${person.firstName} ${person.lastInitial}`, intro: "Not signed up yet. A few questions first." }
   if (atDoor) return { title: "Someone new", intro: "A few details, then they're checked in." }
   if (person) return { title: `Hi, ${person.firstName}!`, intro: "We know you already, so there are only a few questions." }
-  return { title: "Great, join us!", intro: "A few details, and you're on the list." }
+  return { title: "Great, join us!", intro: "A few details, and you're signed up." }
 }
 
 function DoorLink({ href }: { href: string }) {
@@ -213,20 +224,33 @@ interface SignedUpPassProps {
   doorLink: string
   onEdit: () => void
   onNext: () => void
+  onNotMe?: () => void
 }
 
-function SignedUpPass({ event, signedUp, atDoor, doorLink, onEdit, onNext }: SignedUpPassProps) {
-  const { person, lastName, answers } = signedUp
+function SignedUpPass({ event, signedUp, atDoor, doorLink, onEdit, onNext, onNotMe }: SignedUpPassProps) {
+  const { person, lastName, answers, known } = signedUp
   const present = person.state === "attended"
   const title = atDoor
     ? `${person.firstName} is in`
     : present
       ? `You're in, ${person.firstName}!`
-      : `You're on the list, ${person.firstName}!`
+      : `You're signed up, ${person.firstName}!`
   const place = whereAndWhen(event)
 
   return (
     <Step title={title}>
+      {onNotMe && (
+        <Button variant="outline" className="mb-5" onClick={onNotMe}>
+          That&apos;s not me
+        </Button>
+      )}
+      {known && (
+        <p className="mb-5 rounded-xl bg-secondary px-4 py-3 text-[15px] font-bold">
+          {atDoor
+            ? "We had them on file already, so we kept the details we had. They can change them on My page."
+            : "We had you on file already, so we kept the details we had. You can change them on My page."}
+        </p>
+      )}
       <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-12">
         <Pass
           eventId={event.id}
@@ -269,7 +293,7 @@ function SignedUpPass({ event, signedUp, atDoor, doorLink, onEdit, onNext }: Sig
               </section>
               <section>
                 <h2 className="title-lg">Did something change?</h2>
-                <p className="mt-1.5 text-[17px] [text-wrap:pretty]">You can still change your category, guardian and photo.</p>
+                <p className="mt-1.5 text-[17px] [text-wrap:pretty]">You can still change your group, guardian and photo.</p>
                 <Button size="lg" variant="outline" className="mt-4 w-full" onClick={onEdit}>
                   Change my details
                 </Button>

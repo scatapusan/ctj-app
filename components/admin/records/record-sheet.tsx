@@ -1,19 +1,11 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useConfirm } from "@/components/admin/confirm-dialog"
 import { useConsole, useLeaderData } from "@/components/admin/console"
 import { Chevron } from "@/components/admin/person-line"
-import {
-  arrivalLabel,
-  arrivedAt,
-  CATEGORIES,
-  signedUpAt,
-  signUpLabel,
-  type AttendanceRecord,
-  type FullRecord,
-} from "@/components/admin/records/record"
+import { arrivalLabel, CATEGORIES, signUpLabel, type AttendanceRecord, type FullRecord } from "@/components/admin/records/record"
 import { StatusTag } from "@/components/admin/records/record-list"
 import { Button } from "@/components/ui/button"
 import { FilterChips } from "@/components/ui/choice"
@@ -22,6 +14,7 @@ import { Sheet } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { ConsoleEvent } from "@/lib/api-types"
 import { messageOf } from "@/lib/api-client"
+import { arrivedAt, signedUpAt } from "@/lib/attendance-times"
 import { treatAsMinor } from "@/lib/insights"
 import { dialable, formatMobile } from "@/lib/mobile"
 import { toast } from "@/lib/toast"
@@ -47,10 +40,14 @@ interface RecordSheetProps extends RecordActions {
   onOtherEvent: (eventId: string) => void
 }
 
+/** Someone's row in the list behind. They're in the page twice, for phones and for laptops, with one of the two hidden. */
+const rowOf = (id: string | null) =>
+  [...document.querySelectorAll<HTMLElement>("[data-record]")].find((row) => row.dataset.record === id && row.offsetParent !== null) ?? null
+
 /**
- * One person's own answers, fetched when a leader opens them and dropped when
- * they close. This is the only place in the app that shows a home address or a
- * guardian's number from a sign-up, and the only one that loads the photo.
+ * One person's own answers: their address, their guardian's number, their baby
+ * photo. Fetched when a leader opens them and dropped when they close, so the
+ * list behind never holds a whole retreat's details.
  */
 export function RecordSheet({ id, event, listed, place, onMove, onClose, onOtherEvent, ...actions }: RecordSheetProps) {
   const { data, error, reload, setData } = useLeaderData<{ record: FullRecord }>(id && `/api/admin/attendance/${id}`)
@@ -62,19 +59,28 @@ export function RecordSheet({ id, event, listed, place, onMove, onClose, onOther
     if (elsewhere) onOtherEvent(elsewhere)
   }, [elsewhere, onOtherEvent])
 
+  // Previous and Next may have led far from the row it was opened from.
+  const about = useRef(id)
+  useEffect(() => {
+    if (id) about.current = id
+  }, [id])
+
   const name = record?.name ?? listed?.member_name ?? "Record"
 
   return (
     <Sheet
       open={id !== null}
       onClose={onClose}
+      focusAfter={() => rowOf(about.current)}
       title={name}
       footer={
         place &&
         place.of > 1 && (
           <div className="flex items-center justify-between gap-3">
             <MoveButton label="Previous" to={place.previous} onMove={onMove} />
-            <span aria-live="polite" className="whitespace-nowrap text-[15px] font-bold tabular-nums text-muted-foreground">
+            <span aria-live="polite" aria-atomic="true" className="whitespace-nowrap text-[15px] font-bold tabular-nums text-muted-foreground">
+              {/* Heard, not seen: the title above has changed, and the cursor is still down here. */}
+              <span className="sr-only">{name}, </span>
               {place.number} of {place.of}
             </span>
             <MoveButton label="Next" to={place.next} onMove={onMove} />
@@ -160,7 +166,7 @@ function RecordDetails({ record, event, onCategory, onCancelled }: { record: Ful
       onCategory(record.id, { category: saved.category, is_core: saved.is_core })
       toast.success(`${record.name} is now ${label}`)
     } catch (error) {
-      toast.error(`${record.name}'s category wasn't changed`, { description: messageOf(error) })
+      toast.error(`${record.name}'s group wasn't changed`, { description: messageOf(error) })
     } finally {
       setSaving(null)
     }
@@ -218,7 +224,7 @@ function RecordDetails({ record, event, onCategory, onCancelled }: { record: Ful
           <span>
             {arrived && `Arrived ${arrivalLabel(arrived, event.day)}`}
             {arrived && signedUp && ", signed up "}
-            {!arrived && signedUp && "On "}
+            {!arrived && signedUp && (retreat ? "On " : "Told us on ")}
             {signedUp && signUpLabel(signedUp)}
           </span>
         </p>
@@ -250,9 +256,9 @@ function RecordDetails({ record, event, onCategory, onCancelled }: { record: Ful
 
       {retreat && (
         <section>
-          <h3 className="title-md">Category</h3>
+          <h3 className="title-md">Group</h3>
           <FilterChips<RetreatSelection | "">
-            label={`Category for ${record.name}`}
+            label={`Group for ${record.name}`}
             value={currentCategory(record) ?? ""}
             onChange={(next) => next && void changeCategory(next)}
             options={CATEGORIES}
@@ -321,26 +327,26 @@ function Contact({
 }) {
   const dial = dialable(number)
   return (
-    <div className="flex items-center justify-between gap-3 py-3">
-      <div className="min-w-0">
-        <dt className="text-sm font-bold text-muted-foreground">{label}</dt>
-        <dd className="select-text break-words font-extrabold leading-snug">
-          {name && <span className="block">{name}</span>}
-          {number ? (
-            <span className="block tabular-nums">{formatMobile(number)}</span>
-          ) : name ? (
-            <None>No number on file</None>
-          ) : (
-            <None>{none}</None>
-          )}
-        </dd>
-      </div>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 py-3">
+      <dt className="text-sm font-bold text-muted-foreground">{label}</dt>
+      <dd className="col-start-1 select-text break-words font-extrabold leading-snug">
+        {name && <span className="block">{name}</span>}
+        {number ? (
+          <span className="block tabular-nums [text-wrap:balance]">{formatMobile(number)}</span>
+        ) : name ? (
+          <None>No number on file</None>
+        ) : (
+          <None>{none}</None>
+        )}
+      </dd>
       {dial && (
-        <Button asChild size="sm" variant={urgent ? "default" : "outline"}>
-          <a href={`tel:${dial}`} aria-label={`Call ${name ?? whose ?? label}`}>
-            Call
-          </a>
-        </Button>
+        <dd className="col-start-2 row-span-2 row-start-1 self-center">
+          <Button asChild size="sm" variant={urgent ? "default" : "outline"}>
+            <a href={`tel:${dial}`} aria-label={`Call ${name ?? whose ?? label}`}>
+              Call
+            </a>
+          </Button>
+        </dd>
       )}
     </div>
   )
@@ -363,7 +369,7 @@ function BabyPhoto({ url, name }: { url: string | null; name: string }) {
           aria-expanded={large}
           className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-2 rounded-xl text-left"
         >
-          {/* A signed link that works for ten minutes, so there is nothing for next/image to cache or resize. */}
+          {/* A signed link that only works for an hour, so there is nothing for next/image to cache or resize. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={url}
@@ -371,7 +377,7 @@ function BabyPhoto({ url, name }: { url: string | null; name: string }) {
             onError={() => setBroken(true)}
             className={
               large
-                ? "max-h-[70dvh] w-full rounded-xl border-2 border-foreground bg-muted object-contain"
+                ? "max-h-photo w-full rounded-xl border-2 border-foreground bg-muted object-contain"
                 : "size-28 rounded-xl border-2 border-foreground bg-muted object-cover"
             }
           />

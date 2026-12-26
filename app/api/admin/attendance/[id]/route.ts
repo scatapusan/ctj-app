@@ -1,17 +1,14 @@
 import { NextResponse } from "next/server"
 import { requireFreshPin } from "@/lib/admin-auth"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
+import { ageOn, isDay, manilaDay } from "@/lib/manila"
 import { signPhoto, babyPhotoObjectPath } from "@/lib/photos"
-import { ageOnDate } from "@/lib/retreat-export"
 import { categoryLabel, type RetreatCategory } from "@/lib/types"
 
-// One registrant's full retreat registration. Admin OR core.
-//
-// Until this route existed, the answers the retreat form collects — birthday,
-// address, contact number, guardian name and number, and the baby photo — could
-// only leave the database through the CSV export. They were in no screen at
-// all, so checking one person's guardian contact meant downloading a
-// spreadsheet of all 44 registrants.
+// Everything one person answered on the retreat form: birthday, address, their
+// number, their guardian's name and number, and the baby photo. Admin OR core.
+// One person at a time, so looking up a guardian doesn't take a spreadsheet of
+// everybody's details.
 //
 // The gate matches the rest of /api/admin/attendance and the export: core
 // leaders run the retreat day-of and were given the same access as admin
@@ -33,7 +30,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!guard.ok) return guard.response
 
   const { id } = await params
-  if (!id) return NextResponse.json({ error: "Missing registration id." }, { status: 400 })
+  if (!id) return NextResponse.json({ error: "Who?" }, { status: 400 })
 
   const supabase = createRouteHandlerClient()
 
@@ -46,9 +43,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
   if (error) {
     console.error("attendance detail error:", error)
-    return NextResponse.json({ error: "Failed to load this registration." }, { status: 500 })
+    return NextResponse.json({ error: "Couldn't load this record. Please try again." }, { status: 500 })
   }
-  if (!row) return NextResponse.json({ error: "Registration not found." }, { status: 404 })
+  if (!row) return NextResponse.json({ error: "This person is no longer on the list." }, { status: 404 })
 
   const [{ data: member, error: memberError }, { data: event, error: eventError }] =
     await Promise.all([
@@ -67,16 +64,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   // render a screen full of blanks that reads exactly like a deleted member.
   if (memberError || eventError) {
     console.error("attendance detail join error:", memberError ?? eventError)
-    return NextResponse.json({ error: "Failed to load this registration." }, { status: 500 })
+    return NextResponse.json({ error: "Couldn't load this record. Please try again." }, { status: 500 })
   }
 
-  // Age answers "is this person a minor AT the retreat", so it is computed
-  // against the event date — the same rule the CSV export uses. Falls back to
-  // today only if the event has no readable date.
-  const rawEventDate = event?.event_date ? String(event.event_date).slice(0, 10) : null
-  const parsedEventDate = rawEventDate ? new Date(`${rawEventDate}T00:00:00Z`) : null
-  const ageOn =
-    parsedEventDate && !isNaN(parsedEventDate.getTime()) ? parsedEventDate : new Date()
+  const day = event?.event_date ? String(event.event_date).slice(0, 10) : null
 
   // The profile's birthday, or failing that the one given on the form.
   const birthdate = ((member?.birthdate ?? row.birthdate) as string | null | undefined) ?? null
@@ -91,7 +82,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     memberId: row.member_id,
     eventId: row.event_id,
     eventName: (event?.name as string | undefined) ?? null,
-    eventDate: rawEventDate,
+    eventDate: day,
 
     // A member row can be missing (deleted out from under the registration).
     // The registration's own answers still matter, so the record is returned
@@ -103,7 +94,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     nickname: member?.nickname ?? null,
     email: member?.email ?? null,
     birthdate,
-    age: ageOnDate(birthdate, ageOn),
+    // On the day of the event: were they a minor there? Today, if we don't know the day.
+    age: ageOn(birthdate, isDay(day) ? day : manilaDay()),
     address: member?.address ?? null,
     contactNumber: member?.contact_number ?? null,
 

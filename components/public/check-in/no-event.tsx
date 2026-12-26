@@ -14,11 +14,11 @@ export function NoEvent({ loaded }: { loaded: boolean }) {
         className="h-[clamp(9rem,42vw,13rem)] border-b-2 border-foreground"
       />
       <div className="px-4 pb-5 pt-4">
-        <h1 className="title-xl">{loaded ? "Nothing on right now." : "See you there!"}</h1>
+        <h1 className="title-xl">{loaded ? "Nothing on right now." : "Are you here?"}</h1>
         <p className="mt-2 text-[17px] font-semibold text-muted-foreground">
           {loaded
             ? "The next event isn't set yet. Watch the group chat!"
-            : "We couldn't load today's event, but if you're here you can still check in."}
+            : "We couldn't load today's event. Tap I'm here to try again, or go to a leader at the door."}
         </p>
       </div>
     </article>

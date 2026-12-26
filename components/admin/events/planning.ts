@@ -4,18 +4,23 @@ import { addDays, fullDay, lastSundayOfMonth, parseDay, weekday } from "@/lib/ma
 /** 'Sunday, Jan 31, 2027' */
 export const dayWithWeekday = (day: string) => `${weekday(day)}, ${fullDay(day)}`
 
-/** The page people open for this event. A retreat has its own form. */
-export const publicPath = (event: Pick<ConsoleEvent, "id" | "mode">) =>
-  `${event.mode === "retreat" ? "/retreat" : "/attend"}?event=${event.id}`
+/**
+ * How many came, in the same words on every screen. Once the room has been
+ * counted, that's the number people remember, and the list may be short of it.
+ */
+export function howManyCame({ phase, attended, headcount }: Pick<ConsoleEvent, "phase" | "attended" | "headcount">): string {
+  if ((headcount ?? 0) > attended) return `${headcount} came, ${attended || "none"} of them on the list`
+  return `${attended} ${phase === "past" ? "came" : "here"}`
+}
 
 /**
  * Who came and who only signed up, in words, one phrase each. Two numbers on
  * purpose: added together they say people came who never did.
  */
-export function countPhrases(event: Pick<ConsoleEvent, "phase" | "mode" | "attended" | "registered">): string[] {
-  const { phase, mode, attended, registered } = event
+export function countPhrases(event: Pick<ConsoleEvent, "phase" | "mode" | "attended" | "registered" | "headcount">): string[] {
+  const { phase, mode, attended, registered, headcount } = event
   const phrases: string[] = []
-  if (attended > 0) phrases.push(phase === "past" ? `${attended} came` : `${attended} here`)
+  if (attended > 0 || headcount) phrases.push(howManyCame(event))
   if (registered > 0) {
     phrases.push(
       mode === "retreat"

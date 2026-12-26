@@ -1,0 +1,110 @@
+import { randomUUID } from "node:crypto"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+
+vi.mock("next/headers", async () => {
+  const { jar } = await import("./app")
+  return { cookies: async () => jar }
+})
+const { google, GoogleAuth } = await vi.hoisted(() => import("../helpers/google-sheet"))
+vi.mock("google-auth-library", () => ({ GoogleAuth }))
+
+import { clearCookies, reply, request, startApp, withId } from "./app"
+import { __resetRateLimit } from "@/lib/rate-limit"
+import { POST as login } from "@/app/api/admin/login/route"
+import { POST as newFace } from "@/app/api/admin/checkin/new/route"
+import { DELETE as deletePerson, GET as person, PATCH as changePerson } from "@/app/api/admin/members/[id]/route"
+import { POST as copyEverything } from "@/app/api/sheets/export/route"
+
+/** The routes that write to the ministry's Google Sheet, with a sheet that lives in memory. */
+const app = startApp()
+const id = async (email: string) => (await app.sql<{ id: string }>("select id from members where email = $1", [email]))[0].id
+/** A person's rows, as someone looking at the sheet would find them. */
+const inMembers = (text: string) => google.see("Members").filter((row) => row.includes(text))
+const inAttendance = (text: string) => google.see("Attendance").filter((row) => row.includes(text))
+
+beforeAll(() => {
+  vi.stubEnv("GOOGLE_SHEET_ID", "SHEET")
+  vi.stubEnv("GOOGLE_SERVICE_ACCOUNT_EMAIL", "app@example.iam.gserviceaccount.com")
+  vi.stubEnv("GOOGLE_PRIVATE_KEY", "not a key")
+})
+beforeEach(async () => {
+  clearCookies()
+  __resetRateLimit()
+  google.reset()
+  await login(request("POST", { email: "admin@example.com", pin: "2468" }))
+  expect((await copyEverything()).status).toBe(200)
+})
+
+describe("copying everything", () => {
+  it("lists the people who came, and nobody who only signed up", async () => {
+    const rows = await app.sql<{ email: string; event: string; status: string }>(
+      "select m.email, e.name as event, a.status from attendance a join members m on m.id = a.member_id join events e on e.id = a.event_id",
+    )
+    const signedUpOnly = rows.filter((row) => row.status === "registered")
+    expect(signedUpOnly.length).toBeGreaterThan(1)
+    for (const { email, event } of signedUpOnly) expect(google.see("Attendance").some((row) => row.includes(`${email}|${event}`))).toBe(false)
+    expect(google.see("Attendance")).toHaveLength(1 + rows.length - signedUpOnly.length)
+  })
+})
+
+describe("deleting someone", () => {
+  it("takes them out of both tabs before it says so", async () => {
+    const memberId = await id("chloe.natividad@example.com")
+    expect((await reply(await person(request("GET"), withId(memberId)))).body.sheet).toBe(true)
+    expect(inMembers("chloe.natividad")).toHaveLength(1)
+    expect(inAttendance("chloe.natividad").length).toBeGreaterThan(0)
+    const others = google.see("Members").length - 1
+
+    const { status, body } = await reply(await deletePerson(request("DELETE"), withId(memberId)))
+    expect(status).toBe(200)
+    expect(body.sheet).toBe("removed")
+    expect([...inMembers("chloe"), ...inAttendance("chloe")]).toEqual([])
+    expect(google.see("Members")).toHaveLength(others)
+  })
+
+  it("says when the sheet couldn't be reached, and copying everything finishes the job", async () => {
+    const memberId = await id("adrian.pineda@example.com")
+    google.refuseWhen((call) => call.includes("deleteDimension"))
+    const { status, body } = await reply(await deletePerson(request("DELETE"), withId(memberId)))
+    expect([status, body.ok, body.sheet]).toEqual([200, true, "left"])
+    expect(await app.sql("select 1 from members where id = $1", [memberId])).toEqual([])
+    expect(inMembers("adrian.pineda")).toHaveLength(1)
+
+    google.refuseWhen(() => false)
+    await copyEverything()
+    expect([...inMembers("adrian.pineda"), ...inAttendance("adrian.pineda")]).toEqual([])
+  })
+
+  it("has nothing to say about a sheet when there isn't one", async () => {
+    vi.stubEnv("GOOGLE_SHEET_ID", "")
+    const memberId = await id("bianca.soriano@example.com")
+    expect((await reply(await person(request("GET"), withId(memberId)))).body.sheet).toBe(false)
+    expect((await reply(await deletePerson(request("DELETE"), withId(memberId)))).body.sheet).toBe("none")
+    vi.stubEnv("GOOGLE_SHEET_ID", "SHEET")
+  })
+})
+
+describe("someone whose email changes", () => {
+  it("keeps one row, and is found by the new email when they're deleted", async () => {
+    const memberId = await id("timothy.garciauy@example.com")
+    const cameTo = inAttendance("timothy.garciauy").length
+    expect(cameTo).toBeGreaterThan(0)
+    await changePerson(request("PATCH", { action: "updateDetails", fields: { email: "tim.uy@example.com" } }), withId(memberId))
+    await vi.waitFor(() => expect(inMembers("tim.uy@example.com")).toHaveLength(1))
+    expect(inAttendance("tim.uy@example.com")).toHaveLength(cameTo)
+    expect([...inMembers("timothy.garciauy"), ...inAttendance("timothy.garciauy")]).toEqual([])
+
+    await deletePerson(request("DELETE"), withId(memberId))
+    expect([...inMembers("tim.uy"), ...inAttendance("tim.uy")]).toEqual([])
+  })
+
+  it("because they were a guest and are a member now, keeps one row too", async () => {
+    const face = { eventId: app.todayEventId, clientId: randomUUID(), member: { first_name: "Totoy", last_name: "Bagong" } }
+    const { memberId } = (await reply(await newFace(request("POST", face)))).body
+    await vi.waitFor(() => expect(inAttendance("Totoy")).toHaveLength(1))
+    await changePerson(request("PATCH", { action: "makeMember", email: "totoy@example.com" }), withId(memberId))
+    await vi.waitFor(() => expect(inMembers("totoy@example.com")).toHaveLength(1))
+    expect(inMembers("Totoy")).toHaveLength(1)
+    expect(inAttendance("Totoy Bagong|totoy@example.com")).toHaveLength(1)
+  })
+})

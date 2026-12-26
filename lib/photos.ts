@@ -2,93 +2,94 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 
 export const PHOTO_BUCKET = "member-photos"
 
-/** Signed URLs are short-lived: long enough to render a page, short enough
- *  that a leaked link is useless soon after. */
-export const PHOTO_URL_TTL_SECONDS = 600 // 10 minutes
+/** How long a link to a photo works. An hour, so one that's far down a list still loads when someone gets there. */
+export const PHOTO_URL_TTL_SECONDS = 60 * 60
 
 /**
- * Longer TTL for links written into a downloaded CSV. A 10-minute link is dead
- * before the file finishes downloading, so exports get a week — long enough to
- * be useful for retreat prep, short enough that a mislaid spreadsheet stops
- * granting photo access soon after. Anyone who needs a link after it lapses
- * re-exports; the "Baby Photo File" column never expires.
+ * The links written into a downloaded CSV work for a week: long enough to get
+ * ready for a retreat, short enough that a mislaid spreadsheet stops opening
+ * photos soon after. Whoever needs one later downloads the list again. The
+ * "Baby Photo File" column never expires.
  */
 export const PHOTO_EXPORT_TTL_SECONDS = 7 * 24 * 60 * 60 // 7 days
 
-/**
- * Vercel refuses request bodies over 4.5 MB before our code ever runs, so the
- * old 5 MB limit was a promise it couldn't keep: photos in between failed with
- * "check your connection".
- */
+/** Vercel refuses request bodies over 4.5 MB before our code ever runs. */
 export const MAX_PHOTO_BYTES = 4 * 1024 * 1024
 
 /**
- * Stored photo values are bucket-relative object paths after the Batch 4
- * migration, but rows written before it still hold absolute public URLs.
- * Anything that already looks like a URL is passed through untouched so the
- * app renders correctly either side of the migration.
+ * Links this server made lately. A phone keeps a photo under its link, so a new
+ * link each time means downloading everybody again each time. A photo that has
+ * been deleted is gone, whatever its link says.
+ */
+const links = new Map<string, { url: string; madeAt: number }>()
+const SAME_LINK_MS = 30 * 60 * 1000
+
+function recentLink(path: string): string | null {
+  const link = links.get(path)
+  return link && Date.now() - link.madeAt < SAME_LINK_MS ? link.url : null
+}
+
+/**
+ * What's stored for a photo is its name in our own bucket. People brought over
+ * from the old app may still have an address on Bubble instead, until an admin
+ * brings those over too (/api/admin/repairs). It is used as it is.
  */
 export function isLegacyAbsoluteUrl(value: string): boolean {
   return /^https?:\/\//i.test(value)
 }
 
 /**
- * Mint a short-lived signed URL for one stored photo value.
- * Returns null when there is no photo or the object is missing/unreadable —
- * callers fall back to initials rather than showing a broken image.
+ * A link that opens one stored photo for a while. Null when there is no photo,
+ * or it can't be read: callers show initials rather than a broken image.
  */
-export async function signPhoto(
-  supabase: SupabaseClient,
-  value: string | null | undefined,
-  ttlSeconds: number = PHOTO_URL_TTL_SECONDS,
-): Promise<string | null> {
+export async function signPhoto(supabase: SupabaseClient, value: string | null | undefined): Promise<string | null> {
   if (!value) return null
   if (isLegacyAbsoluteUrl(value)) return value
+  const recent = recentLink(value)
+  if (recent) return recent
 
-  const { data, error } = await supabase.storage
-    .from(PHOTO_BUCKET)
-    .createSignedUrl(value, ttlSeconds)
-
+  const { data, error } = await supabase.storage.from(PHOTO_BUCKET).createSignedUrl(value, PHOTO_URL_TTL_SECONDS)
   if (error) {
     console.error("signPhoto error:", error.message)
     return null
   }
-  return data?.signedUrl ?? null
+  links.set(value, { url: data.signedUrl, madeAt: Date.now() })
+  return data.signedUrl
 }
 
 /**
- * Batch version — one round trip for a list of photos (member rosters).
- * Falls back to per-item signing for legacy absolute URLs, which cannot be
- * batched because they are not bucket paths.
+ * The same for a whole list, in one round trip. With `ttlSeconds` the links are
+ * made for that and nothing else: ones in a file have to last from today.
  */
 export async function signPhotos(
   supabase: SupabaseClient,
   values: (string | null | undefined)[],
-  ttlSeconds: number = PHOTO_URL_TTL_SECONDS,
+  ttlSeconds?: number,
 ): Promise<Map<string, string>> {
   const out = new Map<string, string>()
-  const paths: string[] = []
+  const paths = new Set<string>()
 
-  for (const v of values) {
-    if (!v) continue
-    if (isLegacyAbsoluteUrl(v)) out.set(v, v)
-    else if (!paths.includes(v)) paths.push(v)
+  for (const value of values) {
+    if (!value) continue
+    const ready = isLegacyAbsoluteUrl(value) ? value : ttlSeconds ? null : recentLink(value)
+    if (ready) out.set(value, ready)
+    else paths.add(value)
   }
-
-  if (paths.length === 0) return out
+  if (paths.size === 0) return out
 
   const { data, error } = await supabase.storage
     .from(PHOTO_BUCKET)
-    .createSignedUrls(paths, ttlSeconds)
-
+    .createSignedUrls([...paths], ttlSeconds ?? PHOTO_URL_TTL_SECONDS)
   if (error) {
     console.error("signPhotos error:", error.message)
     return out
   }
 
-  for (const item of data ?? []) {
+  for (const { path, signedUrl } of data ?? []) {
     // `path` echoes back the requested path; skip entries that failed.
-    if (item.path && item.signedUrl) out.set(item.path, item.signedUrl)
+    if (!path || !signedUrl) continue
+    out.set(path, signedUrl)
+    if (!ttlSeconds) links.set(path, { url: signedUrl, madeAt: Date.now() })
   }
   return out
 }
@@ -133,7 +134,7 @@ function isUploadedPath(value: string): boolean {
 /**
  * The stored path for a photo a PUBLIC caller claims to have uploaded, or null.
  *
- * toStoredPhotoValue() above deliberately passes an unrecognised URL straight
+ * toStoredPhotoValue() above deliberately passes an unrecognized URL straight
  * through, because members.photo_url legitimately holds third-party URLs
  * imported from Bubble. Nothing legitimate does that for a retreat baby photo:
  * /api/photos/upload is the only writer and it returns a bucket path. So on the

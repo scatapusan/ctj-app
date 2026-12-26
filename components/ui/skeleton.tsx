@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils"
 
-/** A grey bar. Say what is loading once, on the wrapper (see Loading), not on every bar. */
+/** A gray bar. Say what is loading once, on the wrapper (see Loading), not on every bar. */
 export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden="true" className={cn("skeleton rounded-md bg-disabled", className)} />
 }

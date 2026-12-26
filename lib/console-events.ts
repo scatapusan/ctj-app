@@ -44,3 +44,17 @@ export function consoleEvents(roster: Pick<Roster, "events" | "attendance" | "to
   const counts = countByEvent(roster.attendance)
   return new Map(roster.events.map((event) => [event.id, toConsoleEvent(event, counts.get(event.id), roster.today)]))
 }
+
+/** The first to come first, two on one day by when they start. */
+export const byStart = (a: ConsoleEvent, b: ConsoleEvent) =>
+  a.day.localeCompare(b.day) || (a.startTime ?? "").localeCompare(b.startTime ?? "") || b.id.localeCompare(a.id)
+
+/**
+ * What's on today. Of two on one day, the first whose door is still open. Home,
+ * the door and Records all ask here: a leader who came from one to the other
+ * would mark the morning's people at the afternoon's event.
+ */
+export function todaysEvent(events: ConsoleEvent[]): ConsoleEvent | null {
+  const today = events.filter((event) => event.phase === "today" && event.visible).sort(byStart)
+  return today.find((event) => !event.doorClosedAt) ?? today.at(-1) ?? null
+}

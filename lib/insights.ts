@@ -1,3 +1,4 @@
+import { APP_OPENED } from "@/lib/imported"
 import { addDays, ageOn, daysBetween, manilaDay, nextBirthday } from "@/lib/manila"
 
 /**
@@ -13,7 +14,7 @@ import { addDays, ageOn, daysBetween, manilaDay, nextBirthday } from "@/lib/mani
  *    naively, that says most of the ministry stopped coming, and a leader who
  *    messages "we missed you" to someone who was there has lost their trust.
  *    So a fellowship only counts as MISSED when its door list was complete:
- *    someone counted the room, and the names nearly match.
+ *    someone counted the room, and the two numbers nearly match.
  *
  * Pure functions over plain rows, so the rules can be tested without a
  * database and read by someone who isn't an engineer.
@@ -48,13 +49,17 @@ export interface MemberProgress {
   eventsAgo: number
 }
 
-/** People counted, minus names on the list, may differ by this much and still be "complete". */
+/** People counted and names on the list may differ by this much and still be "complete". */
 export function allowedGap(headcount: number): number {
   return Math.max(2, Math.ceil(headcount * 0.1))
 }
 
+/**
+ * Either way: far more names than people means the room was counted after many
+ * had gone home, and that number can't say who was missing.
+ */
 export function isListComplete(headcount: number | null | undefined, names: number): boolean {
-  return typeof headcount === "number" && headcount - names <= allowedGap(headcount)
+  return typeof headcount === "number" && Math.abs(headcount - names) <= allowedGap(headcount)
 }
 
 /** Came means marked attended. Signing up is not coming. */
@@ -81,10 +86,15 @@ export interface Timeline {
   attendees: (eventId: string) => string[]
   attendedCount: (eventId: string) => number
   isComplete: (eventId: string) => boolean
-  /** New faces: this was their first event, and they were added around that day. */
+  /** New faces: this was their first event, and it's what put them on file. */
   firstTimers: (eventId: string) => string[]
   progress: (memberId: string) => MemberProgress
+  /** What someone needs from a leader. The one answer every screen uses. */
+  care: (memberId: string) => CareKind
 }
+
+/** How long after an event a leader may still be adding who was there. */
+const ADDED_AFTER_DAYS = 14
 
 export function buildTimeline(
   events: InsightEvent[],
@@ -123,14 +133,19 @@ export function buildTimeline(
     }
   }
 
-  function firstTimers(eventId: string): string[] {
-    return [...(byEvent.get(eventId) ?? [])].filter((memberId) => {
-      const first = firstEventOf.get(memberId)
-      if (first?.id !== eventId) return false
-      const joined = joinedOn?.get(memberId)
-      return !joined || joined >= addDays(first.event_date, -1)
-    })
+  /** Whether their first event here was their first event, or only the first one we have. */
+  function wasNew(memberId: string): boolean {
+    const first = firstEventOf.get(memberId)
+    if (!first) return false
+    const joined = joinedOn?.get(memberId)
+    // Nobody who was put on file since the app opened had been coming before that.
+    if (!joined || joined >= APP_OPENED) return true
+    // The others were brought over from the old app, all but the few who came for the first time just then.
+    return joined >= addDays(first.event_date, -1) && joined <= addDays(first.event_date, ADDED_AFTER_DAYS)
   }
+
+  const firstTimers = (eventId: string) =>
+    [...(byEvent.get(eventId) ?? [])].filter((memberId) => firstEventOf.get(memberId)?.id === eventId && wasNew(memberId))
 
   function progress(memberId: string): MemberProgress {
     const attended = held.map((event) => byEvent.get(event.id)!.has(memberId))
@@ -154,6 +169,12 @@ export function buildTimeline(
     }
   }
 
+  function care(memberId: string): CareKind {
+    const kind = careKind(progress(memberId))
+    // Someone from the old app isn't new just because their first tap here is.
+    return kind === "first-timer" && !wasNew(memberId) ? "steady" : kind
+  }
+
   return {
     held,
     attendees: (eventId) => [...(byEvent.get(eventId) ?? [])],
@@ -161,13 +182,14 @@ export function buildTimeline(
     isComplete: (eventId) => complete.has(eventId),
     firstTimers,
     progress,
+    care,
   }
 }
 
 /**
  * Where someone is, from a leader's point of view.
- *   first-timer — came once, at one of the last two events. Welcome them.
- *   missing     — came at least twice, then missed two complete fellowships.
+ *   first-timer — came once, and there has been one fellowship since at most. Welcome them.
+ *   missing     — came, then missed two complete fellowships.
  *   unsure      — same, but the lists weren't complete, so they may have been there.
  *   away        — not seen for a long time. Not a to-do for this week.
  *   steady      — everyone else who has ever come.

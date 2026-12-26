@@ -5,6 +5,7 @@ import type { SendCheckIn } from "@/components/public/check-in/check-in"
 import { emailSlip } from "@/components/public/check-in/email-slip"
 import { SendError } from "@/components/public/check-in/send-error"
 import { useReady } from "@/components/public/check-in/use-ready"
+import type { Typed } from "@/components/public/find-me"
 import { Step } from "@/components/public/step"
 import { BirthdayField } from "@/components/ui/birthday-field"
 import { Button } from "@/components/ui/button"
@@ -14,15 +15,10 @@ import { Input } from "@/components/ui/input"
 import { ApiFailure } from "@/lib/api-client"
 import { treatAsMinor } from "@/lib/insights"
 import { ageOn } from "@/lib/manila"
-import { mobileKey } from "@/lib/mobile"
+import { mobileKey, numberProblem } from "@/lib/mobile"
+import { newId } from "@/lib/new-id"
 import { useDraft } from "@/lib/use-draft"
 import { isEmail } from "@/lib/validate"
-
-/** What someone typed while looking for themselves. */
-export interface Typed {
-  email: string
-  mobile: string
-}
 
 interface Card {
   /** Made with the card, so sending it twice still makes one person. */
@@ -65,16 +61,6 @@ export function keepDraftOnlyFor(eventId: string, typed: Typed) {
   }
 }
 
-/** crypto.randomUUID only exists on https, and some phones open the site by its plain address. */
-function newId(): string {
-  if (typeof crypto.randomUUID === "function") return crypto.randomUUID()
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = (bytes[6] & 0x0f) | 0x40
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-")
-}
-
 const blankCard = (typed: Typed): Card => ({
   clientId: newId(),
   firstName: "",
@@ -91,9 +77,6 @@ const blankCard = (typed: Typed): Card => ({
   guardianConsent: false,
 })
 
-/** A Philippine mobile, or a number from abroad: people visit home for Christmas. */
-const canCall = (text: string) => mobileKey(text) !== null || /^\+\d{8,}$/.test(text.replace(/[\s()-]/g, ""))
-
 function check(card: Card, birthdayUnfinished: boolean): Problems {
   const problems: Problems = {}
   const minor = Boolean(card.birthdate) && treatAsMinor(card.birthdate)
@@ -103,17 +86,17 @@ function check(card: Card, birthdayUnfinished: boolean): Problems {
     problems.birthdate = birthdayUnfinished ? "Finish your birthday: day, month and the full year." : "When's your birthday?"
   }
   if (minor && !card.guardianName.trim()) problems.guardianName = "Who's your parent or guardian?"
-  if (minor && !card.guardianMobileUnknown && !canCall(card.guardianMobile)) {
-    problems.guardianMobile = card.guardianMobile.trim()
-      ? "Check the number. It should look like 0917 123 4567."
-      : "Add their number, or tick the box below."
+  if (minor && !card.guardianMobileUnknown) {
+    const theirs = card.guardianMobile.trim() ? numberProblem(card.guardianMobile) : "Add their number, or check the box below."
+    if (theirs) problems.guardianMobile = theirs
   }
-  if (card.mobile.trim() ? !canCall(card.mobile) : !minor) {
-    problems.mobile = card.mobile.trim() ? "Check the number. It should look like 0917 123 4567." : "What's your cellphone number?"
-  }
+  const own = card.mobile.trim() ? numberProblem(card.mobile, { cellphoneOnly: true }) : !minor && "What's your cellphone number?"
+  if (own) problems.mobile = own
   if (card.email.trim() && !isEmail(card.email.trim())) problems.email = "Check the email. It should look like bea@gmail.com."
   if (!card.consent) problems.consent = "We need your okay before we can add you."
-  if (minor && !card.guardianConsent) problems.guardianConsent = "Your parent or guardian needs to know."
+  if (minor && !card.guardianConsent) {
+    problems.guardianConsent = "Ask or text them first, then check this box. Can't reach them? Go to a leader at the door."
+  }
   return problems
 }
 
@@ -225,7 +208,9 @@ export function FirstTimer({
       if (error instanceof ApiFailure && error.body?.field === "email") {
         const taken = error.status === 409
         setEmailTaken(taken)
-        setProblems({ email: taken ? "That email is already on our list." : "Check your email." })
+        setProblems({
+          email: taken ? "That email is already on our list. If you share it with your family, leave this empty." : "Check your email.",
+        })
         setAttempts((count) => count + 1)
       } else {
         setFailure(error)
@@ -267,14 +252,22 @@ export function FirstTimer({
             onChange={(birthdate, unfinished) => {
               setUnfinishedBirthday(unfinished)
               set("birthdate", birthdate)
+              // What has to be filled in goes by age, so what was missing a moment ago may not be.
+              setProblems((now) => ({
+                ...now,
+                mobile: undefined,
+                guardianName: undefined,
+                guardianMobile: undefined,
+                guardianConsent: undefined,
+              }))
             }}
           />
 
           <div aria-live="polite">
             {tooYoung && (
               <div className="rounded-2xl border-2 border-foreground bg-secondary px-4 py-4">
-                <p className="title-lg">You&apos;re not 12 yet!</p>
-                <p className="mt-1 font-semibold">Find a leader at the door first. They&apos;ll take care of you.</p>
+                <p className="title-lg [text-wrap:balance]">Please find a leader at the door</p>
+                <p className="mt-1 font-semibold">They&apos;ll check you in. If that birthday isn&apos;t right, just change it.</p>
               </div>
             )}
           </div>

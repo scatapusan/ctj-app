@@ -21,7 +21,7 @@ interface DoorRowProps {
   time: string | null
   /** The search text stays selected for the next name, so the keyboard must stay up. */
   keepFocus: boolean
-  onTap: (person: DoorPerson, event: React.MouseEvent) => void
+  onTap: (person: DoorPerson) => void
 }
 
 /**
@@ -37,7 +37,7 @@ export const DoorRow = memo(function DoorRow({ person, here, waiting, time, keep
       type="button"
       aria-haspopup={here ? "dialog" : undefined}
       onMouseDown={keepFocus ? (event) => event.preventDefault() : undefined}
-      onClick={(event) => onTap(person, event)}
+      onClick={() => onTap(person)}
       className={cn(
         "flex min-h-[72px] w-full touch-manipulation items-center gap-3 rounded-xl border-2 border-foreground py-2.5 pl-3.5 pr-3 text-left",
         here ? "bg-leaf" : "border-dashed bg-card active:bg-secondary",

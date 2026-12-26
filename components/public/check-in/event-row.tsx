@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { EventPrint } from "@/components/brand/event-print"
+import { eventPath } from "@/lib/event-path"
 import { timeShort, whenShort } from "@/lib/event-texts"
 import type { PublicEvent } from "@/lib/public-events"
 
@@ -11,15 +12,11 @@ export function Chevron() {
   )
 }
 
-/** Where an event is opened: retreats have their own sign-up. */
-export const eventHref = (event: Pick<PublicEvent, "id" | "mode">) =>
-  `${event.mode === "retreat" ? "/retreat" : "/attend"}?event=${event.id}`
-
 /** An event further down the calendar, in one line that can be tapped. */
 export function EventRow({ event, today }: { event: PublicEvent; today: string }) {
   return (
     <Link
-      href={eventHref(event)}
+      href={eventPath(event)}
       className="flex min-h-[72px] items-center gap-3 rounded-xl border-2 border-foreground bg-card p-2 pr-3.5 hover:bg-secondary active:bg-secondary"
     >
       <span className="size-[52px] shrink-0 overflow-hidden rounded-md border-2 border-foreground">

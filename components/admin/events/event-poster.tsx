@@ -2,17 +2,18 @@
 
 import Link from "next/link"
 import { useLeaderData } from "@/components/admin/console"
-import { publicPath } from "@/components/admin/events/planning"
 import { Poster } from "@/components/admin/events/poster"
 import type { EventsResponse } from "@/components/admin/event-switcher"
 import { PageHeader } from "@/components/admin/shell"
 import { whereAndWhen } from "@/components/public/event-hero"
 import { LoadError } from "@/components/ui/load-error"
 import { Skeleton } from "@/components/ui/skeleton"
+import { eventPath } from "@/lib/event-path"
 
 /** The poster for one event: its own print, date, name and QR code. */
 export function EventPoster({ id, origin }: { id: string; origin: string }) {
-  const { data, error, reload } = useLeaderData<EventsResponse>("/api/admin/events")
+  // A poster stays on the wall for weeks, so it must not print a date that has since moved.
+  const { data, error, reload } = useLeaderData<EventsResponse>("/api/admin/events", { refreshMs: 60_000 })
   const event = data?.events.find((one) => one.id === id)
   const back = event ? { href: `/admin/events/${id}`, label: "Back to the event" } : { href: "/admin/events", label: "Events" }
   const retreat = event?.mode === "retreat"
@@ -37,7 +38,7 @@ export function EventPoster({ id, origin }: { id: string; origin: string }) {
         <Poster
           content={{
             seed: event.id,
-            url: origin + publicPath(event),
+            url: origin + eventPath(event),
             title: event.name,
             details: whereAndWhen(event),
             instruction: retreat ? "Scan to sign up" : "Scan to check in",

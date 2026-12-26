@@ -11,11 +11,9 @@ export type LeaderCheck =
 /**
  * Is the person holding this cookie still a leader, right now?
  *
- * The cookie is signed and lasts 14 days, and used to be believed on its own.
- * "Remove core access" said they could no longer sign in, which was true and
- * beside the point: they were already signed in, and kept reading members'
- * addresses for up to two weeks. The role now comes from the database on every
- * request, so taking access away takes it away.
+ * The cookie is signed and lasts 100 days, but it only knows who someone was
+ * when they signed in. Their role comes from the database on every request, so
+ * that taking access away takes it away at once, on every phone.
  */
 export async function confirmLeader(session: AdminSession): Promise<LeaderCheck> {
   const supabase = createRouteHandlerClient()

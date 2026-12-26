@@ -36,8 +36,8 @@ export function useBackToClose(open: boolean, { canClose, onClose }: { canClose:
       })
       watcher.addEventListener("close", () => {
         if (latest.current.canClose) latest.current.onClose()
-        // A second press in a row can't be refused, but it can be ignored.
-        else watch()
+        // It may stay open: something would be lost, or it asks first. Then the next press counts too.
+        watch()
       })
     }
     watch()

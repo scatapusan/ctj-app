@@ -1,8 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import type { CarePerson, FollowUpAction, PersonBrief } from "@/lib/api-types"
-import { ageGroup, careKind } from "@/lib/insights"
+import { isSettled, ME } from "@/lib/follow-ups"
+import { ageGroup } from "@/lib/insights"
 import { addDays, manilaDay } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
+import { nextFellowship } from "@/lib/next-fellowship"
 import { signPhotos } from "@/lib/photos"
 import type { PersonRow, Roster } from "@/lib/roster"
 
@@ -31,6 +33,7 @@ export async function briefs(
 
 export interface FollowUpRow {
   member_id: string
+  leader_id: string | null
   leader_name: string
   action: FollowUpAction
   created_at: string
@@ -40,18 +43,13 @@ export interface FollowUpRow {
 export async function loadFollowUps(supabase: SupabaseClient): Promise<{ enabled: boolean; rows: FollowUpRow[] }> {
   const { data, error } = await supabase
     .from("follow_ups")
-    .select("member_id, leader_name, action, created_at")
+    .select("member_id, leader_id, leader_name, action, created_at")
     .order("created_at", { ascending: false })
     .limit(1000)
   if (isMissing(error)) return { enabled: false, rows: [] }
   if (error) throw new Error(error.message)
   return { enabled: true, rows: (data ?? []) as FollowUpRow[] }
 }
-
-/** Taps that take someone off the list until they come again. */
-const SETTLED = new Set<FollowUpAction>(["not_now", "moved"])
-/** Taps that mean someone has been reached. */
-export const REACHED = new Set<FollowUpAction>(["messaged", "replied", "coming"])
 
 export interface CareList {
   firstTimers: CarePerson[]
@@ -64,33 +62,32 @@ export interface CareList {
  *
  * Only follow-ups made since someone was last here count. If they were messaged
  * in September, came back, and then went quiet again, they start fresh.
+ *
+ * Someone taken off the list goes the next day. Until then every leader sees who
+ * did it, and a wrong tap can still be put right.
  */
 export async function careList(
   supabase: SupabaseClient,
   roster: Roster,
   followUps: FollowUpRow[],
+  /** The leader asking. */
+  leaderId: string,
 ): Promise<CareList> {
   const { timeline, today } = roster
   const latestOf = new Map<string, FollowUpRow>()
   for (const row of followUps) if (!latestOf.has(row.member_id)) latestOf.set(row.member_id, row)
 
-  // People at one of the last two events for the first time ever. Someone
-  // brought over from the old app isn't new just because it's new to the app.
-  const newFaces = new Set(timeline.held.slice(-2).flatMap((event) => timeline.firstTimers(event.id)))
-
-  const chosen: { person: PersonRow; kind: "first-timer" | "missing" | "unsure" }[] = []
+  const chosen: { person: PersonRow; kind: "first-timer" | "missing" | "unsure"; latest: FollowUpRow | null }[] = []
   for (const person of roster.people) {
     if (person.is_youth_ya_core || person.is_admin) continue
-    const progress = timeline.progress(person.id)
-    const kind = careKind(progress)
+    const kind = timeline.care(person.id)
     if (kind !== "first-timer" && kind !== "missing" && kind !== "unsure") continue
-    if (kind === "first-timer" && !newFaces.has(person.id)) continue
 
-    const latest = latestOf.get(person.id)
-    const settledSinceSeen =
-      latest && SETTLED.has(latest.action) && progress.last && manilaDay(latest.created_at) >= progress.last.event_date
-    if (settledSinceSeen) continue
-    chosen.push({ person, kind })
+    const { last } = timeline.progress(person.id)
+    const tap = latestOf.get(person.id)
+    const latest = tap && last && manilaDay(tap.created_at) >= last.event_date ? tap : null
+    if (latest && isSettled({ latest }) && manilaDay(latest.created_at) < today) continue
+    chosen.push({ person, kind, latest })
   }
 
   const [brief, invitedBy] = await Promise.all([
@@ -98,18 +95,15 @@ export async function careList(
     loadInvitedBy(supabase, chosen.map(({ person }) => person.id)),
   ])
 
-  const toCarePerson = ({ person, kind }: (typeof chosen)[number]): CarePerson => {
-    const progress = timeline.progress(person.id)
-    const last = progress.last
-    const latest = latestOf.get(person.id)
-    const current = latest && last && manilaDay(latest.created_at) >= last.event_date ? latest : null
+  const toCarePerson = ({ person, kind, latest }: (typeof chosen)[number]): CarePerson => {
+    const { steps, last } = timeline.progress(person.id)
     return {
       ...brief.get(person.id)!,
       kind,
-      steps: progress.steps,
+      steps,
       last: last ? { eventId: last.id, name: last.name, day: last.event_date } : null,
       invitedBy: invitedBy.get(person.id) ?? null,
-      latest: current ? { action: current.action, by: current.leader_name, at: current.created_at } : null,
+      latest: latest && { action: latest.action, by: latest.leader_id === leaderId ? ME : latest.leader_name, at: latest.created_at },
     }
   }
 
@@ -134,21 +128,13 @@ async function loadInvitedBy(supabase: SupabaseClient, ids: string[]): Promise<M
   return new Map((data ?? []).map((row) => [row.id as string, row.invited_by as string]))
 }
 
-/** Still needs someone: nobody has reached them since they came onto the list. */
-export function isWaiting(person: CarePerson): boolean {
-  return !person.latest || !REACHED.has(person.latest.action)
-}
-
 /**
  * Greet people at the next fellowship: birthdays from now until then. With
  * events a month apart, a "this week" list would miss the one day everyone is
  * in the same room.
  */
-export function birthdayWindow(roster: Roster): { until: string; untilEvent: string | null } {
-  const next = roster.events
-    .filter((event) => event.event_date > roster.today && event.is_active)
-    .sort((a, b) => a.event_date.localeCompare(b.event_date))[0]
-  const month = addDays(roster.today, 30)
-  if (!next || next.event_date > addDays(roster.today, 60)) return { until: month, untilEvent: null }
-  return { until: next.event_date, untilEvent: next.name }
+export function birthdayWindow({ events, today }: Roster): { until: string; untilEvent: string | null } {
+  const next = nextFellowship(events, { after: today })
+  if (!next || next.day > addDays(today, 60)) return { until: addDays(today, 30), untilEvent: null }
+  return { until: next.day, untilEvent: next.name }
 }

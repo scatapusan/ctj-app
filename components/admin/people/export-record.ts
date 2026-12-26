@@ -1,18 +1,13 @@
 import { FIELDS, groupLabel, valueOf } from "@/components/admin/people/fields"
+import { whatHappened } from "@/components/admin/people/follow-up-words"
 import type { PersonDetail } from "@/lib/api-types"
+import { notAFormula } from "@/lib/csv"
 import { SEMINARS } from "@/lib/insights"
 import { fullDay, isDay, manilaDay, momentLabel } from "@/lib/manila"
 import { formatMobile } from "@/lib/mobile"
 import { fold } from "@/lib/search"
 
-/**
- * One cell. Spreadsheets run anything that starts with = + - or @ as a formula,
- * and a name on a public form can be anything, so those get a quote in front.
- */
-function cell(text: string): string {
-  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text
-  return `"${safe.replace(/"/g, '""')}"`
-}
+const cell = (text: string) => `"${notAFormula(text).replace(/"/g, '""')}"`
 
 /**
  * Everything this page has about one person, as a spreadsheet. Made only from
@@ -40,9 +35,10 @@ export function recordAsCsv(detail: PersonDetail, today: string = manilaDay()): 
     ["Seminars", "Baptized in water", yesNo(member.baptized_in_water)],
     ...came.map((entry): [string, string, string] => ["Came to", entry.eventName, fullDay(entry.day)]),
     ...signedUp.map((entry): [string, string, string] => ["Signed up, not marked as here", entry.eventName, fullDay(entry.day)]),
-    ...followUps.map((entry): [string, string, string] => ["Follow-ups", `${entry.by}: ${entry.action.replace("_", " ")}`, momentLabel(entry.at)]),
+    ...followUps.map((entry): [string, string, string] => ["Follow-ups", whatHappened(entry), momentLabel(entry.at)]),
     ["This file", "Profile photo", member.photo_path || member.photo_url ? "On file, not included here" : "None on file"],
-    ["This file", "Privacy notice accepted", member.privacy_consent_at ? fullDay(manilaDay(member.privacy_consent_at)) : "No record"],
+    // People a leader typed in, or who came from the old app, have never been asked.
+    ["This file", "Privacy notice accepted", member.privacy_consent_at ? fullDay(manilaDay(member.privacy_consent_at)) : "Not asked yet"],
     ["This file", "Added on", fullDay(manilaDay(member.created_at))],
     ["This file", "Exported on", fullDay(today)],
     ["This file", "Not included", "Photos, and the answers given on a retreat sign-up. Those are with the event."],

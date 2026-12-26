@@ -1,9 +1,9 @@
 "use client"
 
 import Link from "next/link"
-import { useRef, useState } from "react"
-import type { FoundPerson, RetreatAnswers } from "@/components/public/find-me"
-import { findProblems, readAnswers, type Answers, type Asking, type Problems } from "@/components/public/retreat/answers"
+import { useEffect, useRef, useState } from "react"
+import type { FoundPerson, RetreatAnswers, Typed } from "@/components/public/find-me"
+import { findProblems, readAnswers, SETTLES, type Answers, type Asking, type Problems } from "@/components/public/retreat/answers"
 import { useIsHere } from "@/components/public/retreat/use-is-here"
 import { BirthdayField } from "@/components/ui/birthday-field"
 import { Button } from "@/components/ui/button"
@@ -13,6 +13,7 @@ import { Field, FormError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { PhotoField } from "@/components/ui/photo-field"
 import { api, ApiFailure, messageOf } from "@/lib/api-client"
+import { newId } from "@/lib/new-id"
 import type { PublicEvent } from "@/lib/public-events"
 import type { RetreatSelection } from "@/lib/types"
 import { uploadPhoto } from "@/lib/upload-photo"
@@ -24,6 +25,8 @@ export interface SignedUp {
   /** Known only when they just typed it. */
   lastName?: string
   answers: RetreatAnswers
+  /** They filled in the form for new people, and we had them on file already. */
+  known?: boolean
 }
 
 interface AnswersFormProps {
@@ -33,10 +36,14 @@ interface AnswersFormProps {
   /** Given when they're correcting a sign-up that's already there. */
   onFile?: RetreatAnswers | null
   /** What they searched with, so they don't type it twice. */
-  typed?: { email: string; mobile: string }
+  typed?: Typed
   /** A leader is adding them at the door, so they count as here. */
   walkIn?: boolean
   onSent: (result: SignedUp) => void
+  /** The person we found isn't them. */
+  onNotMe?: () => void
+  /** What was kept from before is somebody else's. */
+  onStartOver?: () => void
 }
 
 const CATEGORIES: { value: RetreatSelection; label: string; hint: string }[] = [
@@ -45,11 +52,23 @@ const CATEGORIES: { value: RetreatSelection; label: string; hint: string }[] = [
   { value: "core", label: "Core", hint: "One of the core leaders" },
 ]
 
-export function AnswersForm({ event, person, onFile = null, typed = { email: "", mobile: "" }, walkIn = false, onSent }: AnswersFormProps) {
+const NOTHING_TYPED: Typed = { email: "", mobile: "" }
+
+export function AnswersForm({
+  event,
+  person,
+  onFile = null,
+  typed = NOTHING_TYPED,
+  walkIn = false,
+  onSent,
+  onNotMe,
+  onStartOver,
+}: AnswersFormProps) {
   const isNew = !person
-  const asking: Asking = { isNew, onFile, knownCore: person?.core === true, eventDay: event.day }
-  const who = person?.id ?? (typed.email || typed.mobile)
-  const draft = useDraft<Answers>(`retreat:${event.id}:${who}${onFile ? ":edit" : ""}`, {
+  const asking: Asking = { isNew, onFile, knownCore: person?.core === true, walkIn, eventDay: event.day }
+  const who = person?.id ?? (typed.email || typed.mobile || "new")
+  const [blank] = useState<Answers>(() => ({
+    clientId: newId(),
     firstName: "",
     lastName: "",
     nickname: "",
@@ -60,7 +79,8 @@ export function AnswersForm({ event, person, onFile = null, typed = { email: "",
     choice: onFile?.is_core ? "core" : (onFile?.category ?? null),
     guardianName: "",
     guardianNumber: "",
-  })
+  }))
+  const draft = useDraft<Answers>(`retreat:${event.id}:${who}${onFile ? ":edit" : ""}`, blank)
   const answers = draft.value
   const { selection, category, tooYoung, minor, asksPhoto, needsPhoto } = readAnswers(answers, asking)
 
@@ -75,9 +95,18 @@ export function AnswersForm({ event, person, onFile = null, typed = { email: "",
   const form = useRef<HTMLFormElement>(null)
   const here = useIsHere()
 
+  // A name that's there before anyone has typed was kept from an earlier try,
+  // and on a shared phone that may have been a brother's.
+  const touched = useRef(false)
+  const [keptFor, setKeptFor] = useState("")
+  useEffect(() => {
+    if (!touched.current) setKeptFor(answers.firstName)
+  }, [answers.firstName])
+
   function change(patch: Partial<Answers>) {
+    touched.current = true
     draft.change(patch)
-    forget(...(Object.keys(patch) as (keyof Answers)[]))
+    forget(...(Object.keys(patch) as (keyof Answers)[]).flatMap((key) => [key, ...(SETTLES[key] ?? [])]))
   }
 
   function forget(...keys: (keyof Problems)[]) {
@@ -113,8 +142,9 @@ export function AnswersForm({ event, person, onFile = null, typed = { email: "",
       draft.clear()
       if (here.current) onSent(result)
     } catch (failure) {
-      // A correction is only refused when the birthday isn't the one we have.
-      if (onFile && failure instanceof ApiFailure && failure.status === 403) show({ birthdate: failure.message })
+      // A birthday that isn't the one we have, or an email that's someone else's.
+      const box = failure instanceof ApiFailure ? failure.body?.field : undefined
+      if (box === "birthdate" || box === "email") show({ [box]: messageOf(failure) })
       else setError(messageOf(failure))
     } finally {
       setBusy(false)
@@ -143,58 +173,33 @@ export function AnswersForm({ event, person, onFile = null, typed = { email: "",
       return { person, answers: kept }
     }
 
-    const state = walkIn ? "attended" : "registered"
-    const signUp = {
-      eventId: event.id,
-      retreat,
-      ...(consent && { privacyConsent: true }),
-      ...(minor && guardianConsent && { guardianConsent: true }),
-      ...(walkIn && { walkIn: true }),
-    }
-    if (person) {
-      try {
-        await api(url, { method: "POST", body: { ...signUp, memberId: person.id } })
-      } catch (failure) {
-        // Already on the list: the first try got through and only its reply was
-        // lost. At the door they still have to be marked, whichever try it was.
-        if (!(failure instanceof ApiFailure && failure.code === "ALREADY_REGISTERED")) throw failure
-        if (walkIn) await api("/api/admin/checkin", { method: "POST", body: { eventId: event.id, memberId: person.id } })
-      }
-      return { person: { ...person, state }, answers: kept }
-    }
-
-    const email = answers.email.trim().toLowerCase()
-    const firstName = answers.firstName.trim()
     const lastName = answers.lastName.trim()
-    try {
-      const { memberId } = await api<{ memberId: string }>(url, {
-        method: "POST",
-        body: {
-          ...signUp,
-          email,
-          member: {
-            first_name: firstName,
-            last_name: lastName,
-            nickname: answers.nickname.trim(),
-            birthdate: answers.birthdate,
-            contact_number: answers.mobile.trim(),
-            address: answers.address.trim(),
-          },
-        },
-      })
-      const added = { id: memberId, firstName, lastInitial: `${lastName[0].toUpperCase()}.`, state, attendedAt: null, arrival: null, core: false } as const
-      return { person: added, lastName, answers: kept }
-    } catch (failure) {
-      // Same as above, for someone new: is it them on the list, or someone else's email?
-      if (!(failure instanceof ApiFailure && failure.status === 409)) throw failure
-      const { people } = await api<{ people: FoundPerson[] }>("/api/attend/lookup", {
-        method: "POST",
-        body: { query: email, eventId: event.id },
-      })
-      const same = people.find((one) => one.state === state && one.firstName.toLowerCase() === firstName.toLowerCase())
-      if (!same) throw failure
-      return { person: same, lastName, answers: kept }
+    const newcomer = {
+      clientId: answers.clientId,
+      email: answers.email.trim(),
+      member: {
+        first_name: answers.firstName.trim(),
+        last_name: lastName,
+        nickname: answers.nickname.trim(),
+        contact_number: answers.mobile.trim(),
+        address: answers.address.trim(),
+      },
     }
+    const saved = await api<{ memberId: string; firstName: string; known: boolean; attendedAt: string | null }>(url, {
+      method: "POST",
+      body: {
+        eventId: event.id,
+        retreat,
+        ...(person ? { memberId: person.id } : newcomer),
+        privacyConsent: consent,
+        guardianConsent: minor && guardianConsent,
+        walkIn,
+      },
+    })
+    const now = { state: walkIn ? "attended" : "registered", attendedAt: saved.attendedAt } as const
+    if (person) return { person: { ...person, ...now }, answers: kept }
+    const added = { id: saved.memberId, firstName: saved.firstName, lastInitial: `${lastName[0].toUpperCase()}.`, arrival: null, core: false, ...now }
+    return { person: added, lastName, answers: kept, known: saved.known }
   }
 
   const text = (key: keyof Answers) => ({
@@ -217,6 +222,35 @@ export function AnswersForm({ event, person, onFile = null, typed = { email: "",
 
   return (
     <form ref={form} onSubmit={submit} noValidate className="space-y-5">
+      {onNotMe && (
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={() => {
+            draft.clear()
+            onNotMe()
+          }}
+        >
+          {walkIn ? "That's not them" : "That's not me"}
+        </Button>
+      )}
+      {isNew && keptFor && (
+        <div className="rounded-xl bg-secondary px-4 pt-3 text-[15px]">
+          <p>
+            We kept what <strong className="break-words font-extrabold">{keptFor}</strong> started typing.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              draft.clear()
+              onStartOver?.()
+            }}
+            className="link min-h-11"
+          >
+            {walkIn ? "Not them? Start over" : "Not you? Start over"}
+          </button>
+        </div>
+      )}
       {isNew && (
         <>
           <div data-ask="firstName">
@@ -250,7 +284,7 @@ export function AnswersForm({ event, person, onFile = null, typed = { email: "",
                 </Field>
               </div>
               <div data-ask="email">
-                <Field label="Email" error={problems.email}>
+                <Field label="Email" optional hint="So we can find you faster next time." error={problems.email}>
                   <Input
                     type="email"
                     inputMode="email"
@@ -310,7 +344,9 @@ export function AnswersForm({ event, person, onFile = null, typed = { email: "",
                 hint={
                   onFile?.has_baby_photo
                     ? "We have your photo already. Pick another only if you want to change it."
-                    : "It's for a game at the retreat, so pick one you're happy for others to see."
+                    : walkIn
+                      ? "It's for a game at the retreat. Skip it if they don't have one with them."
+                      : "It's for a game at the retreat, so pick one you're happy for others to see."
                 }
                 error={problems.photo}
                 file={photo}

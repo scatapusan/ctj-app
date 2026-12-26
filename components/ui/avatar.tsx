@@ -1,7 +1,6 @@
 "use client"
 
-import * as React from "react"
-import * as AvatarPrimitive from "@radix-ui/react-avatar"
+import { useState } from "react"
 
 import { cn } from "@/lib/utils"
 
@@ -21,7 +20,12 @@ export function initialsOf(name: string): string {
   return (first + last).toUpperCase()
 }
 
-/** A person's photo, or their initials on their own colour. */
+/**
+ * A person's photo, or their initials on their own color. The initials are
+ * always there, and the photo covers them once it arrives. It's only fetched
+ * when it comes near the screen: a list of eighty people is a lot of data for
+ * somebody's prepaid load.
+ */
 export function PersonAvatar({
   name,
   photoUrl,
@@ -30,25 +34,32 @@ export function PersonAvatar({
 }: {
   name: string
   photoUrl?: string | null
-  /** What picks the colour; an id is best. Falls back to the name. */
+  /** What picks the color; an id is best. Falls back to the name. */
   seed?: string
   className?: string
 }) {
+  const [broken, setBroken] = useState<string | null>(null)
   return (
-    <AvatarPrimitive.Root
+    <span
       className={cn(
         "relative inline-flex size-11 shrink-0 overflow-hidden rounded-full border-2 border-foreground text-[15px]",
         className,
       )}
     >
-      {photoUrl && <AvatarPrimitive.Image src={photoUrl} alt="" className="size-full object-cover" />}
-      <AvatarPrimitive.Fallback
-        delayMs={photoUrl ? 400 : 0}
-        aria-hidden="true"
-        className={cn("flex size-full items-center justify-center font-extrabold", tintFor(seed ?? name))}
-      >
+      <span aria-hidden="true" className={cn("flex size-full items-center justify-center font-extrabold", tintFor(seed ?? name))}>
         {initialsOf(name)}
-      </AvatarPrimitive.Fallback>
-    </AvatarPrimitive.Root>
+      </span>
+      {photoUrl && photoUrl !== broken && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={photoUrl}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setBroken(photoUrl)}
+          className="absolute inset-0 size-full object-cover"
+        />
+      )}
+    </span>
   )
 }

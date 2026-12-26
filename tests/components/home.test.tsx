@@ -1,0 +1,161 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import type { BirthdayItem, CarePerson, ConsoleEvent, HomeResponse } from "@/lib/api-types"
+
+vi.mock("next/navigation", () => ({ usePathname: () => "/admin", useRouter: () => ({}) }))
+
+import { ConsoleProvider } from "@/components/admin/console"
+import { Home } from "@/components/admin/home/home"
+
+const TODAY = "2026-12-25"
+
+const event = (patch: Partial<ConsoleEvent>): ConsoleEvent => ({
+  id: "e1",
+  name: "Worship Night",
+  description: null,
+  day: "2026-11-27",
+  startTime: "15:00:00",
+  location: null,
+  mode: "checkin",
+  visible: true,
+  phase: "past",
+  attended: 19,
+  registered: 0,
+  headcount: null,
+  doorClosedAt: null,
+  doorClosedBy: null,
+  complete: false,
+  ...patch,
+})
+const brief = (memberId: string, firstName: string) => ({
+  memberId,
+  firstName,
+  lastName: "Santos",
+  nickname: null,
+  photoUrl: null,
+  group: "ya" as const,
+  core: false,
+})
+const person = (memberId: string, firstName: string, latest: CarePerson["latest"] = null): CarePerson => ({
+  ...brief(memberId, firstName),
+  kind: "first-timer",
+  steps: 1,
+  last: { eventId: "e1", name: "Worship Night", day: "2026-11-27" },
+  invitedBy: null,
+  latest,
+})
+const homeWith = (patch: Partial<HomeResponse> = {}): HomeResponse => ({
+  today: TODAY,
+  focus: null,
+  next: null,
+  last: null,
+  year: [],
+  followUps: { waiting: 1, people: [person("m1", "Bibi")] },
+  birthdays: { until: "2027-01-25", untilEvent: null, people: [] },
+  checks: [],
+  ...patch,
+})
+
+let answer: HomeResponse
+/** How often Home has been asked for. */
+let asked: number
+/** Lets go of the tap that's on its way to the server. */
+let release: () => void
+
+beforeEach(() => {
+  asked = 0
+  answer = homeWith()
+  const saving = new Promise<void>((resolve) => (release = resolve))
+  vi.stubGlobal("fetch", async (url: string, options: RequestInit = {}) => {
+    const json = (body: unknown) => new Response(JSON.stringify(body))
+    if (url === "/api/admin/home") {
+      asked++
+      return json(answer)
+    }
+    if (url.startsWith("/api/admin/follow-ups/contact")) {
+      return json({ who: "self", name: "Bibi", number: "0917 555 0100", missingGuardian: false, message: "Hi Bibi!" })
+    }
+    if (options.method === "POST") {
+      await saving
+      return json({ ok: true })
+    }
+    return json({ authenticated: true })
+  })
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+const show = () =>
+  render(
+    <ConsoleProvider leader={{ memberId: "me", email: "core@example.com", role: "core" }}>
+      <Home />
+    </ConsoleProvider>,
+  )
+/** They were in Messages, and come back to the app. */
+const comeBack = () => act(async () => void document.dispatchEvent(new Event("visibilitychange")))
+
+describe("coming back while a tap is still on its way", () => {
+  it("never takes the tap back off the screen", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T04:00:00Z`) })
+    const user = userEvent.setup()
+    show()
+    await user.click(await screen.findByRole("button", { name: /^Message.*Bibi Santos/ }))
+    const sheet = await screen.findByRole("dialog", { name: "Message Bibi" })
+    await user.click(await within(sheet).findByRole("button", { name: "Copy" }))
+    await user.keyboard("{Escape}")
+    const followUps = screen.getByRole("region", { name: "Follow-ups" })
+    expect(followUps).toHaveTextContent("You messaged, today")
+
+    // This answer was written before the tap got there.
+    const before = asked
+    await comeBack()
+    await waitFor(() => expect(asked).toBe(before + 1))
+    await act(async () => {})
+    expect(followUps).toHaveTextContent("You messaged, today")
+
+    // Once it's saved, what the server says is right again, and that's what is shown.
+    answer = homeWith({ followUps: { waiting: 0, people: [person("m2", "Migs")] } })
+    await act(async () => release())
+    await waitFor(() => expect(followUps).toHaveTextContent("Migs"), { timeout: 3000 })
+  })
+})
+
+describe("how the last one went", () => {
+  it("goes by the room once it has been counted", async () => {
+    answer = homeWith({
+      last: { event: event({ headcount: 30 }), firstTimers: 5, returning: 14 },
+      year: [{ eventId: "e1", name: "Worship Night", day: "2026-11-27", attended: 19, firstTimers: 5, headcount: 30 }],
+    })
+    show()
+    expect(await screen.findByText("Worship Night: 30 came, 19 of them on the list, 5 for the first time.")).toBeInTheDocument()
+  })
+})
+
+it("puts a missing security update before everything else, not among the things to tidy up", async () => {
+  answer = homeWith({
+    checks: [
+      { id: "security", text: "The security update hasn't run yet." },
+      { id: "pins", text: "2 members haven't chosen a PIN yet." },
+    ],
+  })
+  show()
+  const warning = await screen.findByText("The security update hasn't run yet.")
+  const event = screen.getByRole("heading", { name: "Nothing planned yet" })
+  expect(warning.compareDocumentPosition(event) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(within(screen.getByRole("region", { name: "To tidy up" })).getAllByRole("listitem").map((one) => one.textContent)).toEqual([
+    "2 members haven't chosen a PIN yet.",
+  ])
+})
+
+it("goes on to the first new name after Show all birthdays", async () => {
+  const people: BirthdayItem[] = Array.from({ length: 8 }, (_, i) => ({ ...brief(`b${i}`, `Kid${i}`), day: "2027-01-04", inDays: 10, turning: null }))
+  answer = homeWith({ birthdays: { until: "2027-01-25", untilEvent: "New Year Fellowship", people } })
+  show()
+  await userEvent.click(await screen.findByRole("button", { name: "Show all 8" }))
+  expect(screen.getByRole("button", { name: /Kid4/ })).toHaveFocus()
+})

@@ -5,12 +5,19 @@ import { countByEvent, toConsoleEvent } from "@/lib/console-events"
 import { fetchAll } from "@/lib/fetch-all"
 import { ageGroup, treatAsMinor } from "@/lib/insights"
 import { addDays, nextBirthday } from "@/lib/manila"
+import { nextFellowship } from "@/lib/next-fellowship"
 import { briefs } from "@/lib/people"
-import { loadRoster } from "@/lib/roster"
+import { loadRoster, type PersonRow } from "@/lib/roster"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { isUuid } from "@/lib/validate"
 
 type Params = { params: Promise<{ id: string }> }
+
+interface SignUpAnswers {
+  id: string
+  member_id: string
+  birthdate?: string | null
+}
 
 /** How it went: who came, who was new, who came back, whose birthday it is. */
 export async function GET(_request: Request, { params }: Params) {
@@ -45,34 +52,50 @@ export async function GET(_request: Request, { params }: Params) {
       return birthday && birthday <= day
     })
 
-    const minors = here.filter((person) => treatAsMinor(person.birthdate, day)).map((person) => person.id)
-    const contacts = await fetchAll<{ id: string; emergency_contact_number: string | null }>((from, to) =>
-      supabase
-        .from("members")
-        .select("id, emergency_contact_number")
-        .not("emergency_contact_number", "is", null)
-        .order("id")
-        .range(from, to)
-        .returns<{ id: string; emergency_contact_number: string | null }[]>(),
-    )
-    const covered = new Set(contacts.map((contact) => contact.id))
+    const [contacts, answers, fromSignUps] = await Promise.all([
+      fetchAll<{ id: string; emergency_contact_number: string | null }>((from, to) =>
+        supabase
+          .from("members")
+          .select("id, emergency_contact_number")
+          .not("emergency_contact_number", "is", null)
+          .order("id")
+          .range(from, to)
+          .returns<{ id: string; emergency_contact_number: string | null }[]>(),
+      ),
+      // "*" because the birthday they gave for this event is a newer column.
+      fetchAll<SignUpAnswers>((from, to) =>
+        supabase.from("attendance").select("*").eq("event_id", id).order("id").range(from, to).returns<SignUpAnswers[]>(),
+      ),
+      // Given at any event. It's the number a leader is shown on their page.
+      fetchAll<{ id: string; member_id: string }>((from, to) =>
+        supabase
+          .from("attendance")
+          .select("id, member_id")
+          .not("guardian_contact", "is", null)
+          .order("id")
+          .range(from, to)
+          .returns<{ id: string; member_id: string }[]>(),
+      ),
+    ])
+    const answersOf = new Map(answers.map((row) => [row.member_id, row]))
+    const birthdayOf = (person: PersonRow) => person.birthdate ?? answersOf.get(person.id)?.birthdate ?? null
+    const covered = new Set([...contacts.map((contact) => contact.id), ...fromSignUps.map((row) => row.member_id)])
+    const noGuardian = here.filter((person) => treatAsMinor(birthdayOf(person), day) && !covered.has(person.id)).length
 
     const brief = await briefs(supabase, here, day)
-    const groups = here.map((person) => ageGroup(person.birthdate, day))
-    const next = roster.events
-      .filter((other) => other.event_date > day && other.event_date >= roster.today && other.is_active)
-      .sort((a, b) => a.event_date.localeCompare(b.event_date))[0]
+    const groups = here.map((person) => ageGroup(birthdayOf(person), day))
 
     const recap: Recap = {
       event: toConsoleEvent(event, countByEvent(roster.attendance).get(id), roster.today),
       youth: groups.filter((group) => group === "youth").length,
       ya: groups.filter((group) => group === "ya").length,
-      otherAges: groups.filter((group) => group === null || group === "kids").length,
+      kids: groups.filter((group) => group === "kids").length,
+      noBirthday: groups.filter((group) => group === null).length,
       firstTimers: here.filter((person) => newIds.has(person.id)).map((person) => brief.get(person.id)!),
       cameBack: cameBack.map((person) => brief.get(person.id)!),
       birthdays: birthdays.map((person) => brief.get(person.id)!),
-      noGuardian: minors.filter((memberId) => !covered.has(memberId)).length,
-      next: next ? { name: next.name, day: next.event_date, startTime: next.start_time } : null,
+      noGuardian,
+      next: nextFellowship(roster.events, { after: day }),
     }
     return NextResponse.json(recap)
   } catch (error) {

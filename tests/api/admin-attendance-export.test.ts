@@ -142,8 +142,8 @@ describe("GET /api/admin/attendance/export — access control", () => {
       const lines = await csvLines(res)
       const c = cells(lines[1])
       expect(c[7]).toBe("12 Shoe Ave, Marikina") // Address
-      expect(c[8]).toBe("0917 123 4567") // Contact Number
-      expect(c[10]).toBe("0918 123 4567") // Guardian Contact
+      expect(c[8]).toBe("0917 123 4567") // Cellphone Number
+      expect(c[10]).toBe("0918 123 4567") // Parent or Guardian's Number
       bodies.push(lines.join("\r\n"))
     }
     expect(bodies[0]).toBe(bodies[1])
@@ -197,7 +197,7 @@ describe("GET /api/admin/attendance/export — response shape", () => {
     use({ attendanceRows: [], memberRows: [] })
     const lines = await csvLines(await get())
     expect(lines).toHaveLength(1)
-    expect(lines[0]).toContain('"Guardian Contact"')
+    expect(lines[0]).toContain(`"Parent or Guardian's Number"`)
   })
 })
 
@@ -213,7 +213,7 @@ describe("GET /api/admin/attendance/export — every submitted field", () => {
     expect(c[2]).toBe("juan@ctj.test")
     expect(c[5]).toBe("2010-09-05") // Birthday
     expect(c[7]).toBe("12 Shoe Ave, Marikina") // Address
-    expect(c[8]).toBe("0917 123 4567") // Contact Number
+    expect(c[8]).toBe("0917 123 4567") // Cellphone Number
   })
 
   it("carries the guardian details, matching what the detail panel shows", async () => {
@@ -298,7 +298,7 @@ describe("GET /api/admin/attendance/export — every submitted field", () => {
     expect(lines).toHaveLength(3)
     expect(cells(lines[1])[0]).toBe("Juan Dela Cruz")
     expect(cells(lines[2])[0]).toBe("Ana Dela Cruz")
-    expect(cells(lines[2])[4]).toBe("Attended")
+    expect(cells(lines[2])[4]).toBe("Came")
   })
 
   it("does not drop a registration whose member row is missing", async () => {

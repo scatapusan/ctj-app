@@ -86,6 +86,9 @@ describe("when a door list can be trusted", () => {
     expect(isListComplete(34, 32)).toBe(true)
     expect(isListComplete(34, 27)).toBe(false)
     expect(isListComplete(10, 12)).toBe(true)
+    // Counted after most had gone home. That says nothing about who was missing.
+    expect(isListComplete(6, 19)).toBe(false)
+    expect(isListComplete(0, 5)).toBe(false)
   })
 
   it("is never assumed when nobody counted the room", () => {
@@ -179,5 +182,56 @@ describe("ages", () => {
     expect(treatAsMinor(null, TODAY)).toBe(true)
     expect(treatAsMinor("2008-12-26", TODAY)).toBe(true) // 17
     expect(treatAsMinor("2008-12-25", TODAY)).toBe(false) // 18 today
+  })
+})
+
+describe("who counts as new", () => {
+  const made = (member: string, event_id: string, day: string, status = "attended") => ({
+    member_id: member,
+    event_id,
+    status,
+    checked_in_at: `${day}T04:00:00Z`,
+  })
+  const events = [
+    event("feb", "2026-02-21"),
+    event("nov", "2026-11-22"),
+    event("retreat", "2026-12-01", { registration_mode: "retreat" }),
+  ]
+
+  it("includes someone who signed up weeks before their first retreat", () => {
+    const rows = [...attend("crowd", "feb nov"), made("lea", "retreat", "2026-11-05"), made("crowd", "retreat", "2026-11-05")]
+    const joinedOn = new Map([["lea", "2026-11-05"], ["crowd", "2026-02-21"]])
+    const { firstTimers, care } = buildTimeline(events, rows, { today: TODAY, joinedOn })
+    expect(firstTimers("retreat")).toEqual(["lea"])
+    expect(care("lea")).toBe("first-timer")
+  })
+
+  it("includes someone who signed up for a retreat and came to a fellowship first", () => {
+    // On file since October, for a retreat that isn't until later, or that they couldn't go to.
+    const rows = [...attend("crowd", "feb nov"), ...attend("lea", "nov"), ...attend("lea", "retreat", "registered")]
+    const joinedOn = new Map([["lea", "2026-10-03"], ["crowd", "2026-02-21"]])
+    const { firstTimers, care } = buildTimeline(events, rows, { today: TODAY, joinedOn })
+    expect(firstTimers("nov")).toEqual(["lea"])
+    expect(care("lea")).toBe("first-timer")
+  })
+
+  it("leaves out people whose records were brought over long after the event", () => {
+    const rows = [made("cess", "feb", "2026-04-02"), made("bea", "feb", "2026-04-02")]
+    const joinedOn = new Map([["cess", "2026-04-02"], ["bea", "2026-04-02"]])
+    const { firstTimers, care } = buildTimeline(events, rows, { today: "2026-03-01", joinedOn })
+    expect(firstTimers("feb")).toEqual([])
+    expect(care("cess")).toBe("steady")
+  })
+
+  it("includes someone a leader added a few days late", () => {
+    const joinedOn = new Map([["late", "2026-11-25"]])
+    expect(buildTimeline(events, [made("late", "nov", "2026-11-22")], { today: TODAY, joinedOn }).firstTimers("nov")).toEqual(["late"])
+  })
+
+  it("lasts until they've had two fellowships to come back to, whatever retreats fall between", () => {
+    const year = [event("oct", "2026-10-30"), event("r", "2026-11-14", { registration_mode: "retreat" }), event("nov", "2026-11-27"), event("dec", TODAY)]
+    const rows = [...attend("crowd", "oct r nov dec"), ...attend("adrian", "oct")]
+    expect(buildTimeline(year, rows, on()).care("adrian")).toBe("first-timer")
+    expect(buildTimeline(year, rows, on("2026-12-26")).care("adrian")).toBe("unsure")
   })
 })

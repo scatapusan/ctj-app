@@ -15,9 +15,9 @@ npm install
 npm run demo
 ```
 
-This starts the whole app on http://localhost:3000 with made-up people and a throwaway database. The sign-ins it prints are for the demo only. Nothing you do in it reaches the real ministry's data, so this is the way to try a change, show someone around, or practise for the door.
+This starts the whole app on http://localhost:3000 with made-up people and a throwaway database. The sign-ins it prints are for the demo only. Nothing you do in it reaches the real ministry's data, so this is the way to try a change, show someone around, or practice for the door.
 
-`npm run demo -- --skip 20261225` runs it without the two newest database updates, to check that the app still works before they've been applied.
+`npm run demo -- --skip 20261225` runs it without the two newest database updates, to check that the app still copes when they haven't been applied.
 
 ## Settings
 
@@ -29,7 +29,10 @@ Copy `.env.example` to `.env.local` and fill it in. On Vercel, set the same name
 | `SUPABASE_SERVICE_ROLE_KEY` | The server's key to the database. It can read everything, so it must never reach a browser or a chat |
 | `ADMIN_SESSION_SECRET` | A long random string that signs leaders' sign-ins and the "remember me" cookie. Changing it signs everybody out |
 | `GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY` | Optional. The Google Sheet that new check-ins are copied to |
+| `GOOGLE_SHEET_OWNER_EMAIL` | Optional. Who a sheet made by the app is shared with |
 | `NEXT_PUBLIC_SITE_URL` | Optional. The site's address, for link previews when it isn't hosted on Vercel |
+
+To start a new Google Sheet, set the service account's two settings, then sign in to the site as an admin and run `await (await fetch("/api/sheets/init", { method: "POST" })).json()` in the browser's console. It makes the sheet, shares it with `GOOGLE_SHEET_OWNER_EMAIL`, and answers with the id for `GOOGLE_SHEET_ID`. Once that is set, **Admin tools** can copy everything to it.
 
 `npm run dev` uses `.env.local`. If that points at the real project, you are looking at real children's records and every tap is real. Prefer the demo.
 
@@ -37,7 +40,7 @@ Copy `.env.example` to `.env.local` and fill it in. On Vercel, set the same name
 
 The files in `supabase/migrations/` are applied **by hand**, in order, in the Supabase SQL editor. Don't use `supabase db push` or `supabase db reset` on this project: it was set up by hand, so the tool doesn't know which files have already run and would run them all again. `supabase/schema-snapshot.sql` shows how the oldest tables were made.
 
-The app is written to keep working when a migration hasn't been applied yet. The features that need it stay hidden until it has.
+Apply a new one before the app that comes with it goes live. The app also copes when one is late: the features that need it stay hidden until it has run. But a migration can close a hole as well as add a feature, and a hole stays open until then.
 
 ## Tests
 

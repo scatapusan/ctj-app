@@ -261,7 +261,7 @@ describe("the first-timer card", () => {
   it("checks in a guest without an email, and recognises them next time", async () => {
     const first = await reply(await register(request("POST", card())))
     expect(first.status).toBe(200)
-    expect(first.body.passes[0]).toMatchObject({ firstName: "Mayumi", steps: 1 })
+    expect(first.body.passes[0]).toMatchObject({ firstName: "Mayumi", firstTime: true })
     // The leader at the door can see it's their first time.
     await asCore()
     const tagged = (await doorList(app.todayEventId)).people.filter((p) => p.isNew).map((p) => p.firstName)
@@ -409,6 +409,7 @@ describe("the retreat", () => {
       await retreatSignUp(
         request("POST", {
           eventId: retreat,
+          clientId: randomUUID(),
           email: "almost.twelve@example.com",
           privacyConsent: true,
           guardianConsent: true,
@@ -431,8 +432,9 @@ describe("closing the door", () => {
     const { body } = await reply(await recap(request("GET"), withId(app.todayEventId)))
     expect(body.event).toMatchObject({ headcount: event.attended + 1, complete: true, doorClosedBy: "Paolo" })
     expect(body.firstTimers.map((p: { firstName: string }) => p.firstName)).toContain("Rowena")
-    expect(body.youth + body.ya + body.otherAges).toBe(body.event.attended)
-    expect(body.next.name).toBe("Next Retreat")
+    expect(body.youth + body.ya + body.kids + body.noBirthday).toBe(body.event.attended)
+    // Not the retreat that comes before it: that isn't for everybody.
+    expect(body.next.name).toBe("New Year Fellowship")
     await reopen(request("DELETE"), withId(app.todayEventId))
     expect((await reply(await recap(request("GET"), withId(app.todayEventId)))).body.event.headcount).toBeNull()
   })

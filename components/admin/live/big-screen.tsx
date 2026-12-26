@@ -4,8 +4,9 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useDoor } from "@/components/admin/door/use-door"
-import { useWakeLock } from "@/components/admin/door/use-wake-lock"
+import { useSendLeftovers } from "@/components/admin/door/waiting-line"
 import { useChosenEvent } from "@/components/admin/event-switcher"
+import { roomName } from "@/components/admin/games/room"
 import { ScanToCheckIn } from "@/components/admin/live/scan-to-check-in"
 import { callName } from "@/components/admin/person-line"
 import { EventPrint } from "@/components/brand/event-print"
@@ -14,17 +15,20 @@ import { Empty } from "@/components/ui/empty"
 import { LoadError } from "@/components/ui/load-error"
 import { checkInWindow } from "@/lib/check-in-window"
 import type { ConsoleEvent } from "@/lib/api-types"
+import { todaysEvent } from "@/lib/console-events"
 import { clockTime } from "@/lib/manila"
+import { useWakeLock } from "@/lib/use-wake-lock"
 import { cn } from "@/lib/utils"
 
 const REFRESH_MS = 6_000
 const BEFORE_THEM = 3
 
 export function BigScreen() {
-  const { event, error, loading, reload } = useChosenEvent()
+  const { events, event, choose, error, loading, reload } = useChosenEvent()
   useWakeLock()
+  useSendLeftovers()
 
-  if (event) return <Room key={event.id} chosen={event} />
+  if (event) return <Room key={event.id} chosen={event} today={todaysEvent(events)} onChoose={choose} />
   return (
     <main className="mx-auto max-w-lg px-4 py-12">
       <h1 className="title-xl mb-5">Big screen</h1>
@@ -51,8 +55,11 @@ export function BigScreen() {
 /**
  * What the whole room sees. First names and an initial, only for people who are
  * already in the room, and nothing else about anyone.
+ *
+ * New faces are welcomed, but not by name. Anyone who scans the code can type
+ * whatever they like as theirs, and this would put it on the wall in seconds.
  */
-function Room({ chosen }: { chosen: ConsoleEvent }) {
+function Room({ chosen, today, onChoose }: { chosen: ConsoleEvent; today: ConsoleEvent | null; onChoose: (id: string) => void }) {
   const { door, state } = useDoor(chosen.id, { refreshMs: REFRESH_MS })
   const event = state.event ?? chosen
   const { people, marks } = state
@@ -62,6 +69,7 @@ function Room({ chosen }: { chosen: ConsoleEvent }) {
     .filter((person) => marks.get(person.memberId)?.state === "attended")
     .sort((a, b) => arrivedAt(b.memberId).localeCompare(arrivedAt(a.memberId)))
   const [latest, ...earlier] = here
+  const before = earlier.filter((person) => !person.isNew).slice(0, BEFORE_THEM)
   const count = people ? [...marks.values()].filter((mark) => mark.state === "attended").length : null
 
   const params = useSearchParams()
@@ -85,7 +93,7 @@ function Room({ chosen }: { chosen: ConsoleEvent }) {
         <div className="flex min-h-0 flex-1 flex-col justify-center">
           {count === null ? (
             state.error ? (
-              <LoadError message={state.error} onRetry={() => void door?.refresh()} className="w-full max-w-lg" />
+              <LoadError message={state.error} onRetry={() => void door.refresh()} className="w-full max-w-lg" />
             ) : (
               <p role="status" className="text-[clamp(1.25rem,4vh,3rem)] font-bold text-muted-foreground">
                 Loading
@@ -105,14 +113,10 @@ function Room({ chosen }: { chosen: ConsoleEvent }) {
                     key={latest.memberId}
                     className="pop-in origin-left break-words text-[clamp(2.25rem,min(9.5vh,11vw),6.5rem)] font-black leading-none tracking-[-0.03em]"
                   >
-                    Welcome, <span className="inline-block">{callName(latest)}!</span>
+                    Welcome, <span className="inline-block">{latest.isNew ? "new friend" : callName(latest)}!</span>
                   </p>
                   <p className="mt-[2.5vh] text-[clamp(1.25rem,min(4vh,5vw),2.75rem)] font-bold leading-snug text-muted-foreground lg:line-clamp-1">
-                    {earlier.slice(0, BEFORE_THEM).map((person, i, shown) => (
-                      <span key={person.memberId}>
-                        {callName(person)} {person.lastName[0]}.{i < shown.length - 1 && ", "}
-                      </span>
-                    ))}
+                    {before.map(roomName).join(", ")}
                   </p>
                 </div>
               )}
@@ -127,6 +131,11 @@ function Room({ chosen }: { chosen: ConsoleEvent }) {
             </button>
           )}
           <FullScreenButton />
+          {today && event.phase !== "today" && (
+            <button type="button" onClick={() => onChoose(today.id)} className="min-h-11 rounded-lg px-2 text-left hover:bg-muted hover:text-foreground">
+              {today.name} is today. Show that one.
+            </button>
+          )}
           {state.error && people && (
             <p role="status" className="px-2">
               No signal. {state.freshAt && `Last updated ${clockTime(state.freshAt)}.`}

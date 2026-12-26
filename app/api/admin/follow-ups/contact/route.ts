@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server"
 import { requireFreshPin } from "@/lib/admin-auth"
 import type { ContactResponse } from "@/lib/api-types"
-import { whenLong, whenShort } from "@/lib/event-texts"
-import { treatAsMinor } from "@/lib/insights"
+import { helloToParent, helloToThem, whenLong, whenNext, type ContactReason } from "@/lib/event-texts"
+import { came, treatAsMinor } from "@/lib/insights"
 import { manilaDay } from "@/lib/manila"
 import { formatMobile } from "@/lib/mobile"
+import { nextFellowship } from "@/lib/next-fellowship"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { isUuid } from "@/lib/validate"
 
@@ -24,12 +25,12 @@ export async function GET(request: Request) {
 
   const params = new URL(request.url).searchParams
   const memberId = params.get("memberId")
-  const about = params.get("about")
+  const about = params.get("about") as ContactReason
   if (!isUuid(memberId)) return NextResponse.json({ error: "Who?" }, { status: 400 })
 
   const supabase = createRouteHandlerClient()
   const today = manilaDay()
-  const [{ data: member, error }, { data: leader }, { data: registrations }, { data: events }] = await Promise.all([
+  const [person, leader, lists, events] = await Promise.all([
     supabase
       .from("members")
       .select("first_name, nickname, birthdate, contact_number, emergency_contact_name, emergency_contact_number")
@@ -38,64 +39,56 @@ export async function GET(request: Request) {
     supabase.from("members").select("first_name").eq("id", guard.session.memberId).maybeSingle(),
     supabase
       .from("attendance")
-      .select("guardian_name, guardian_contact, checked_in_at")
+      .select("event_id, status, guardian_name, guardian_contact")
       .eq("member_id", memberId)
-      .not("guardian_contact", "is", null)
-      .order("checked_in_at", { ascending: false })
-      .limit(1),
-    supabase
-      .from("events")
-      .select("name, event_date")
-      .eq("is_active", true)
-      .gt("event_date", today)
-      .order("event_date", { ascending: true })
-      .limit(1),
+      .order("checked_in_at", { ascending: false }),
+    // "*" because the start time is a newer column.
+    supabase.from("events").select("*"),
   ])
-  if (error) {
-    console.error("contact read error:", error.message)
+  const failed = person.error ?? leader.error ?? lists.error ?? events.error
+  if (failed) {
+    console.error("contact read error:", failed.message)
     return NextResponse.json({ error: "Couldn't load that. Please try again." }, { status: 500 })
   }
+  const member = person.data
   if (!member) return NextResponse.json({ error: "That person is no longer on file." }, { status: 404 })
 
   const minor = treatAsMinor(member.birthdate as string | null)
   const name = (member.nickname || member.first_name) as string
-  const me = (leader?.first_name as string | undefined) ?? "a leader"
-  const next = events?.[0]
-  const nextDay = next ? String(next.event_date).slice(0, 10) : null
-  const nextLine = nextDay ? (minor ? whenLong(nextDay) : whenShort(nextDay)) : null
+  const me = (leader.data?.first_name as string | undefined) ?? "a leader"
 
-  const guardianName = (member.emergency_contact_name ?? registrations?.[0]?.guardian_name ?? null) as string | null
-  const guardianNumber = (member.emergency_contact_number ?? registrations?.[0]?.guardian_contact ?? null) as string | null
+  // Someone who is in at today's already is told about the one after it.
+  const been = (events.data ?? []).filter((event) => lists.data?.some((row) => row.event_id === event.id && came(row)))
+  const next = nextFellowship((events.data ?? []).filter((event) => !been.includes(event)))
+  const latest = been.sort((a, b) => String(a.event_date).localeCompare(String(b.event_date))).at(-1)
+  const words = {
+    name,
+    me,
+    next: next && whenNext(next, today, minor ? whenLong : undefined),
+    retreat: latest?.registration_mode === "retreat" ? (latest.name as string) : null,
+  }
+
+  // The name and the number from the same place: greeting a parent by somebody
+  // else's name is worse than not knowing it.
+  const signUp = lists.data?.find((row) => row.guardian_contact)
+  const guardian: { name: string | null; number: string | null } = member.emergency_contact_number
+    ? { name: member.emergency_contact_name, number: member.emergency_contact_number }
+    : { name: signUp?.guardian_name ?? null, number: signUp?.guardian_contact ?? null }
 
   const response: ContactResponse = minor
     ? {
         who: "guardian",
-        name: guardianName,
-        number: guardianNumber ? formatMobile(guardianNumber) : null,
-        missingGuardian: !guardianNumber,
-        message:
-          `Good day po! This is ${me} from the youth ministry of CTJCC Marikina. ` +
-          (about === "welcome"
-            ? `${name} joined our Youth & YA fellowship, and we just wanted to introduce ourselves.`
-            : about === "birthday"
-              ? `Happy birthday to ${name} from all of us at CTJ!`
-              : `We were thinking of ${name}. How are they doing?`) +
-          (nextLine && about !== "birthday" ? ` Our next fellowship is on ${nextLine}.` : "") +
-          ` If you have any questions, please message me po. Thank you!`,
+        name: guardian.name,
+        number: guardian.number && formatMobile(guardian.number),
+        missingGuardian: !guardian.number,
+        message: helloToParent(about, words),
       }
     : {
         who: "self",
         name,
-        number: member.contact_number ? formatMobile(member.contact_number as string) : null,
+        number: member.contact_number && formatMobile(member.contact_number),
         missingGuardian: false,
-        message:
-          about === "welcome"
-            ? `Hi ${name}! This is ${me} from CTJ Youth & YA. Thank you for coming, we're so glad you were with us! How was it for you?` +
-              (nextLine ? ` The next one is on ${nextLine}. Hope to see you there!` : "")
-            : about === "birthday"
-              ? `Happy birthday, ${name}! We're glad you're part of CTJ. We're praying for you today.`
-              : `Hi ${name}! This is ${me} from CTJ. We were thinking of you. How have you been? No pressure, we'd just love to hear how you're doing.` +
-                (nextLine ? ` We're having another fellowship on ${nextLine}.` : ""),
+        message: helloToThem(about, words),
       }
   return NextResponse.json(response, { headers: { "Cache-Control": "no-store, private" } })
 }

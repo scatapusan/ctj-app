@@ -5,6 +5,7 @@ import { cache } from "react"
 import { RetreatFlow } from "@/components/public/retreat/retreat-flow"
 import { PublicShell } from "@/components/public/shell"
 import { Button } from "@/components/ui/button"
+import { SteadyTaps } from "@/components/ui/steady-taps"
 import { readSession } from "@/lib/admin-session"
 import { inviteForStory, whenLong } from "@/lib/event-texts"
 import { confirmLeader } from "@/lib/leader-check"
@@ -23,9 +24,7 @@ const findRetreat = cache(async (id: string | undefined): Promise<Found> => {
   if (id) {
     const event = await getPublicEvent(id)
     if (event) return { event, problem: null }
-    // "Not there" and "couldn't look" come back the same for a single event, so
-    // see whether anything can be read at all before calling the link wrong.
-    return { event: null, problem: (await getPublicEvents()) ? "not-found" : "not-loaded" }
+    return { event: null, problem: event === null ? "not-found" : "not-loaded" }
   }
   const events = await getPublicEvents()
   if (!events) return { event: null, problem: "not-loaded" }
@@ -95,7 +94,11 @@ export default async function RetreatPage({ searchParams }: { searchParams: Sear
   // Before the day there is nobody to check in, so a leader gets the ordinary
   // sign-up and is told so, instead of marking people present weeks early.
   const walkIn = !leaderWalkIn ? null : event.day > today ? "early" : "open"
-  return <RetreatFlow event={event} today={today} walkIn={walkIn} />
+  return (
+    <SteadyTaps>
+      <RetreatFlow event={event} today={today} walkIn={walkIn} />
+    </SteadyTaps>
+  )
 }
 
 const HomeLink = () => (

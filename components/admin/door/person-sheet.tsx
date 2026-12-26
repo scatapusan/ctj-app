@@ -48,10 +48,10 @@ export function PersonSheet({
         />
       )}
       <div className="grid gap-3 pt-1">
-        <Button size="lg" onClick={onUndo} aria-label={`Undo check-in for ${callName(person)}`}>
+        <Button variant="outline" size="lg" onClick={onUndo} aria-label={`Undo check-in for ${callName(person)}`}>
           Undo check-in
         </Button>
-        <Button asChild variant="outline">
+        <Button asChild variant="ghost">
           <Link href={`/admin/members/${person.memberId}`}>Open profile</Link>
         </Button>
       </div>

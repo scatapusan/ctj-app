@@ -1,8 +1,8 @@
 "use client"
 
 import type { DoorState } from "@/components/admin/door/door-store"
-import { useKeyboardHeight } from "@/components/admin/door/use-keyboard-height"
 import { StaleNote } from "@/components/ui/load-error"
+import { cn } from "@/lib/utils"
 
 function Close({ label, onClick }: { label: string; onClick: React.MouseEventHandler }) {
   return (
@@ -22,68 +22,99 @@ export interface JustMarked {
   onClose: React.MouseEventHandler
 }
 
+interface BarsProps {
+  state: DoorState
+  marked: JustMarked | null
+  /** "2 check-ins are", if anything is waiting on this phone. */
+  waiting: string | null
+  /** The phone's keyboard is up, so there's no bottom of the screen to speak of. */
+  typing: boolean
+  onRetry: () => void
+  onProblemRead: () => void
+  onNoteRead: () => void
+}
+
 /**
  * Everything the door has to say, in one place above the tab bar. Never in the
  * list: a message appearing up there would push the names down mid-tap.
+ *
+ * While a leader types, what's left of the screen is the search and the first
+ * results. The bar then lies over the count, inside the header, where it can't
+ * be on top of the next person's name. There's room for one message there.
  */
-export function Bars({
-  state,
-  marked,
-  onRetry,
-  onProblemRead,
-}: {
-  state: DoorState
-  marked: JustMarked | null
-  onRetry: () => void
-  onProblemRead: () => void
-}) {
-  const keyboard = useKeyboardHeight()
-  const waiting = state.waiting.size
+export function Bars({ state, marked, waiting, typing, onRetry, onProblemRead, onNoteRead }: BarsProps) {
+  const problem = state.problem && (
+    <div role="alert" className="flex items-center gap-1 rounded-xl border-2 border-destructive bg-card py-1.5 pl-4 pr-1.5 text-destructive">
+      <p className="min-w-0 flex-1 break-words py-1 text-[15px] font-bold leading-snug">{state.problem}</p>
+      <Close label="Close this message" onClick={onProblemRead} />
+    </div>
+  )
+  const justMarked = marked && (
+    <div className={cn("on-ink flex items-center gap-1 rounded-2xl bg-foreground py-2 pr-1.5 text-background", typing ? "pl-2" : "pl-4")}>
+      <div className="min-w-0 flex-1 py-0.5 leading-snug">
+        <p className={cn("text-[17px] font-extrabold leading-tight", typing ? "truncate" : "line-clamp-2 break-words")}>{marked.title}</p>
+        <p className="text-sm font-semibold tabular-nums text-on-ink">{marked.detail}</p>
+      </div>
+      {marked.onUndo && (
+        <button
+          type="button"
+          onClick={marked.onUndo}
+          className="min-h-12 shrink-0 touch-manipulation rounded-lg bg-primary px-5 text-base font-extrabold text-foreground hover:bg-primary-hover"
+        >
+          Undo
+        </button>
+      )}
+      <Close label="Close" onClick={marked.onClose} />
+    </div>
+  )
+  const note = state.note && (
+    <div role="status" className="flex items-center gap-1 rounded-xl border-2 border-foreground bg-secondary py-1.5 pl-4 pr-1.5 text-foreground">
+      <p className="min-w-0 flex-1 break-words py-1 text-sm font-bold leading-snug">{state.note}</p>
+      <Close label="Close this message" onClick={onNoteRead} />
+    </div>
+  )
+  const quiet = waiting ? (
+    <p className="rounded-lg border-2 border-dashed border-foreground bg-secondary px-3.5 py-2 text-sm font-bold leading-snug text-foreground">
+      {state.noSignal && "No signal. "}
+      {waiting} waiting on this phone.
+    </p>
+  ) : (
+    state.error &&
+    state.people && (
+      <div className="overflow-hidden rounded-lg border-2 border-foreground text-foreground">
+        <StaleNote message="Couldn't refresh the list." onRetry={onRetry} />
+      </div>
+    )
+  )
 
+  if (typing) {
+    const first = problem || justMarked || note || quiet
+    // Whole sentences need the room the event's name takes up. The others leave it alone.
+    const long = first && (first === problem || first === note)
+    return (
+      first && (
+        <div
+          data-bars
+          // Without this a tap on Undo would put the keyboard away.
+          onMouseDown={(event) => event.preventDefault()}
+          className={cn("absolute inset-x-0 bottom-0 flex flex-col justify-end bg-foreground p-2 lg:rounded-2xl", long && "top-0")}
+        >
+          {first}
+        </div>
+      )
+    )
+  }
   return (
     <div
-      style={keyboard ? { bottom: keyboard + 8 } : undefined}
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(70px+env(safe-area-inset-bottom))] z-30 lg:bottom-6 lg:left-60 print:hidden"
+      data-bars
+      className="above-the-tabs pointer-events-none fixed inset-x-0 bottom-[calc(70px+env(safe-area-inset-bottom))] z-30 lg:bottom-6 lg:left-60 print:hidden"
     >
       <div className="mx-auto max-w-6xl px-3 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8 lg:px-8">
         <div className="mx-auto w-full max-w-lg space-y-2 [&>*]:pointer-events-auto">
-          {waiting > 0 ? (
-            <p className="rounded-lg border-2 border-dashed border-foreground bg-secondary px-3.5 py-2 text-sm font-bold leading-snug">
-              {state.noSignal && "No signal. "}
-              {waiting === 1 ? "1 check-in is" : `${waiting} check-ins are`} waiting on this phone.
-            </p>
-          ) : (
-            state.error &&
-            state.people && (
-              <div className="overflow-hidden rounded-lg border-2 border-foreground">
-                <StaleNote message="Couldn't refresh the list." onRetry={onRetry} />
-              </div>
-            )
-          )}
-          {state.problem && (
-            <div role="alert" className="flex items-center gap-1 rounded-xl border-2 border-destructive bg-card py-1.5 pl-4 pr-1.5">
-              <p className="min-w-0 flex-1 break-words py-1 text-[15px] font-bold leading-snug text-destructive">{state.problem}</p>
-              <Close label="Close this message" onClick={onProblemRead} />
-            </div>
-          )}
-          {marked && (
-            <div className="on-ink flex items-center gap-1 rounded-2xl bg-foreground py-2 pl-4 pr-1.5 text-background">
-              <div className="min-w-0 flex-1 py-0.5 leading-snug">
-                <p className="line-clamp-2 break-words text-[17px] font-extrabold leading-tight">{marked.title}</p>
-                <p className="text-sm font-semibold tabular-nums text-on-ink">{marked.detail}</p>
-              </div>
-              {marked.onUndo && (
-                <button
-                  type="button"
-                  onClick={marked.onUndo}
-                  className="min-h-12 shrink-0 touch-manipulation rounded-lg bg-primary px-5 text-base font-extrabold text-foreground hover:bg-primary-hover"
-                >
-                  Undo
-                </button>
-              )}
-              <Close label="Close" onClick={marked.onClose} />
-            </div>
-          )}
+          {quiet}
+          {note}
+          {problem}
+          {justMarked}
         </div>
       </div>
     </div>

@@ -40,13 +40,13 @@ export const FIELDS: DetailField[] = [
   { key: "nickname", label: "Nickname", group: "about", edit: "core", hint: "What people call them. It's how they show on every list." },
   { key: "birthdate", label: "Birthday", group: "about", edit: "core", kind: "birthday" },
 
-  { key: "contact_number", label: "Mobile", group: "contact", edit: "core", kind: "phone" },
+  { key: "contact_number", label: "Cellphone number", group: "contact", edit: "core", kind: "phone" },
   { key: "email", label: "Email", group: "contact", edit: "admin", kind: "email", required: true, hint: "They check in with this, so ask how it's spelled." },
   { key: "facebook_link", label: "Facebook", group: "contact", edit: "core", kind: "facebook" },
   { key: "address", label: "Address", group: "contact", edit: "core", kind: "long" },
 
   { key: "emergency_contact_name", label: "Name", group: "emergency", edit: "core" },
-  { key: "emergency_contact_number", label: "Mobile", group: "emergency", edit: "core", kind: "phone" },
+  { key: "emergency_contact_number", label: "Cellphone number", group: "emergency", edit: "core", kind: "phone" },
 
   { key: "discipler_name", label: "Discipler", group: "church", edit: "core" },
   { key: "lifeline_leader", label: "Lifeline leader", group: "church", edit: "core" },

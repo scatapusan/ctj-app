@@ -28,10 +28,9 @@ import { zipStream, type ZipEntry } from "@/lib/zip"
 //   * The bucket is private. Downloads go through the service-role client
 //     server-side, so no signed URL is ever minted for these bytes and nothing
 //     downloadable leaks into a link that outlives the request.
-//   * The archive is STREAMED. Buffering 44 photos would mean holding ~90MB in
-//     the function and, on Vercel, exceeding the non-streaming response body
-//     limit. Streaming keeps memory at a few photos and starts the download
-//     immediately.
+//   * The archive is STREAMED. A retreat's worth of photos held in memory is
+//     more than Vercel lets a function answer with in one piece. Streaming
+//     keeps memory at a few photos and starts the download immediately.
 //   * Because the response has already begun by the time a photo can fail, a
 //     photo whose object has gone missing is skipped rather than aborting the
 //     whole archive, and the archive then carries a _read-me.txt naming exactly
@@ -42,13 +41,11 @@ import { zipStream, type ZipEntry } from "@/lib/zip"
 //     session as a toast before it starts a download it cannot intercept.
 
 export const runtime = "nodejs"
-// GET route handlers are cached by default in Next 14. reading the session
-// cookie already forces this route dynamic, but the archive must never be
-// served from a cache, so it is stated rather than relied upon.
+// Childhood photos must never come out of a cache, so it's said here and not
+// left to whatever Next does by default.
 export const dynamic = "force-dynamic"
-// Vercel's default is 300s on every plan and 300s is also Hobby's maximum, so
-// this is the ceiling, not a reduction of it. Up to 44 photos at the 5MB cap
-// is far inside it; the headroom is for a slow venue connection.
+// The longest Vercel's free plan allows: a retreat's photos, 4 MB each at most,
+// may have to go out over a venue's slow connection.
 export const maxDuration = 300
 
 /** How many photos to fetch ahead of the writer. Bounds memory AND wall clock. */
@@ -111,14 +108,14 @@ async function loadPhoto(supabase: SupabaseClient, target: PhotoTarget): Promise
     }
   } catch (err) {
     console.error(`baby photo download failed for ${target.stored}:`, err)
-    return { target, bytes: null, contentType: null, reason: "file could not be read from storage" }
+    return { target, bytes: null, contentType: null, reason: "it couldn't be opened" }
   }
 }
 
 /**
  * Yield loaded photos IN ORDER while keeping a few downloads in flight, so the
- * archive still reads in check-in order but the request is not 44 sequential
- * round trips to storage.
+ * archive still reads in check-in order without waiting for one round trip to
+ * storage after another.
  */
 async function* loadInOrder(
   supabase: SupabaseClient,
@@ -149,9 +146,9 @@ function buildNote(missing: string[], unnamed: string[], awkward: string[]): str
 
   if (missing.length > 0) {
     sections.push(
-      "NOT IN THIS ARCHIVE\r\n" +
-        "These registrants have a photo on their registration, but it could not " +
-        "be included:\r\n" +
+      "NOT IN HERE\r\n" +
+        "These people added a baby photo when they signed up, but it couldn't be " +
+        "put in this file:\r\n" +
         missing.map((m) => `  - ${m}`).join("\r\n"),
     )
   }
@@ -159,8 +156,8 @@ function buildNote(missing: string[], unnamed: string[], awkward: string[]): str
   if (unnamed.length > 0) {
     sections.push(
       "COULD NOT BE NAMED\r\n" +
-        "These photos are in the archive, but the member record they belong to " +
-        "is gone, so they are named after the stored file instead of a person:\r\n" +
+        "These photos are here, but the person in them is no longer on file, so " +
+        "they have the name of the stored file:\r\n" +
         unnamed.map((m) => `  - ${m}`).join("\r\n"),
     )
   }
@@ -169,8 +166,8 @@ function buildNote(missing: string[], unnamed: string[], awkward: string[]): str
     sections.push(
       "MAY NOT OPEN ON WINDOWS\r\n" +
         "These are iPhone HEIC photos. Windows 10 and 11 need the free HEIF " +
-        "Image Extensions from the Microsoft Store to open them; macOS, iOS and " +
-        "Google Photos open them as they are:\r\n" +
+        "Image Extensions from the Microsoft Store to open them. Macs, iPhones " +
+        "and Google Photos open them as they are:\r\n" +
         awkward.map((m) => `  - ${m}`).join("\r\n"),
     )
   }
@@ -194,7 +191,7 @@ async function* photoEntries(
   for await (const loaded of loadInOrder(supabase, targets)) {
     const { target } = loaded
     if (!loaded.bytes) {
-      missing.push(`${target.personName} — ${loaded.reason ?? "unavailable"}`)
+      missing.push(`${target.personName}: ${loaded.reason}`)
       continue
     }
 
@@ -227,7 +224,7 @@ export async function GET(request: Request) {
   if (!guard.ok) return guard.response
 
   const eventId = new URL(request.url).searchParams.get("eventId") ?? ""
-  if (!eventId) return NextResponse.json({ error: "Missing event." }, { status: 400 })
+  if (!eventId) return NextResponse.json({ error: "Which event?" }, { status: 400 })
 
   const supabase = createRouteHandlerClient()
 
@@ -239,9 +236,9 @@ export async function GET(request: Request) {
 
   if (eventError) {
     console.error("photo zip event error:", eventError)
-    return NextResponse.json({ error: "Failed to build the download." }, { status: 500 })
+    return NextResponse.json({ error: "Couldn't get the photos. Please try again." }, { status: 500 })
   }
-  if (!event) return NextResponse.json({ error: "Event not found." }, { status: 404 })
+  if (!event) return NextResponse.json({ error: "That event no longer exists." }, { status: 404 })
 
   const { data: attendance, error } = await supabase
     .from("attendance")
@@ -251,7 +248,7 @@ export async function GET(request: Request) {
 
   if (error) {
     console.error("photo zip attendance error:", error)
-    return NextResponse.json({ error: "Failed to build the download." }, { status: 500 })
+    return NextResponse.json({ error: "Couldn't get the photos. Please try again." }, { status: 500 })
   }
 
   // Registrants without a photo are skipped here, before anything else runs.
@@ -261,7 +258,7 @@ export async function GET(request: Request) {
 
   if (withPhotos.length === 0) {
     return NextResponse.json(
-      { error: "No baby photos have been uploaded for this event yet." },
+      { error: "There are no baby photos for this event." },
       { status: 404 },
     )
   }
@@ -274,7 +271,7 @@ export async function GET(request: Request) {
 
   if (memberError) {
     console.error("photo zip members error:", memberError)
-    return NextResponse.json({ error: "Failed to build the download." }, { status: 500 })
+    return NextResponse.json({ error: "Couldn't get the photos. Please try again." }, { status: 500 })
   }
 
   const memberMap = new Map(
@@ -341,7 +338,7 @@ export async function DELETE(request: Request) {
   if (!guard.ok) return guard.response
 
   const eventId = new URL(request.url).searchParams.get("eventId") ?? ""
-  if (!isUuid(eventId)) return NextResponse.json({ error: "Missing event." }, { status: 400 })
+  if (!isUuid(eventId)) return NextResponse.json({ error: "Which event?" }, { status: 400 })
 
   const supabase = createRouteHandlerClient()
   const { data: rows, error } = await supabase
@@ -365,5 +362,6 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Couldn't delete the photos. Nothing was changed." }, { status: 500 })
   }
   await removePhotos(supabase, rows.map((row) => row.baby_photo_url as string))
+  await logAction(guard.session, "delete_photos", { eventId })
   return NextResponse.json({ ok: true, deleted: rows.length })
 }

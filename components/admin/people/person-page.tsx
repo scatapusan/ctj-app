@@ -102,8 +102,15 @@ export function PersonPage({ id }: { id: string }) {
                 A spreadsheet of what&apos;s on this page, for when they or a parent ask for a copy.
               </p>
             </div>
-            {isAdmin && (
+            {isAdmin ? (
               <AdminActions id={id} detail={detail} onChange={change} reload={reload} onExport={exportRecord} onDeleted={onDeleted} />
+            ) : (
+              !detail.member.is_guest &&
+              id !== leaderId && (
+                <p className="px-1 text-[15px]">
+                  <strong className="font-extrabold">Forgot their PIN, or changed their email?</strong> An admin can fix that.
+                </p>
+              )
             )}
           </div>
         </div>

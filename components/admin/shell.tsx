@@ -21,6 +21,9 @@ import {
 } from "lucide-react"
 import { ChangePinSheet } from "@/components/admin/change-pin-sheet"
 import { useConsole } from "@/components/admin/console"
+import { useSendLeftovers, WaitingLine } from "@/components/admin/door/waiting-line"
+import { useKeyboardUp } from "@/components/admin/use-keyboard-up"
+import { useSteadyTaps } from "@/components/admin/use-steady-taps"
 import { Mark } from "@/components/brand/mark"
 import { Sheet } from "@/components/ui/sheet"
 import { api, messageOf } from "@/lib/api-client"
@@ -60,6 +63,23 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
   const isHere = ({ href }: Destination) => (href === "/admin" ? pathname === href : pathname.startsWith(href))
   // Door mode is a full screen of its own on a phone: every pixel is a name.
   const atTheDoor = pathname.startsWith("/admin/checkin")
+  // Where the keyboard squeezes the page, the tab bar would sit on top of it, over the first search result.
+  const typing = useKeyboardUp()
+  const { onClickCapture } = useSteadyTaps()
+  useSendLeftovers()
+
+  /**
+   * Without signal, going anywhere else swaps this page for the browser's own
+   * "no internet" one, and there's no way back until the signal is.
+   */
+  function stayWithoutSignal(event: React.MouseEvent) {
+    const link = (event.target as Element).closest<HTMLAnchorElement>("a[href]:not([download]):not([href^='#'])")
+    if (navigator.onLine || link?.origin !== window.location.origin) return
+    event.preventDefault()
+    toast.info("No signal", {
+      description: `${atTheDoor ? "The door still works." : "You can stay on this page."} Other pages open when it's back.`,
+    })
+  }
 
   async function signOut() {
     if (leaving) return
@@ -98,7 +118,13 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
     "flex min-h-11 w-full items-center gap-3 rounded-lg px-3.5 text-[15px] font-bold text-on-ink hover:bg-ink-line hover:text-background"
 
   return (
-    <div className="min-h-dvh lg:pl-60 print:pl-0">
+    <div
+      onClickCapture={(event) => {
+        onClickCapture(event)
+        if (!event.isPropagationStopped()) stayWithoutSignal(event)
+      }}
+      className="min-h-dvh lg:pl-60 print:pl-0"
+    >
       <a
         href="#content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-3 focus:font-extrabold"
@@ -134,13 +160,18 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <main id="content" tabIndex={-1} className={cn("outline-none", atTheDoor ? "pb-24 lg:pb-10" : "mx-auto max-w-5xl px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8 print:max-w-none print:p-0")}>
+      <main id="content" tabIndex={-1} className={cn("room-for-tabs outline-none", atTheDoor ? "pb-24 lg:pb-10" : "mx-auto max-w-5xl px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8 print:max-w-none print:p-0")}>
         {children}
       </main>
 
+      {!atTheDoor && !typing && <WaitingLine />}
+
       <nav
         aria-label="Leader console"
-        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t-2 border-foreground bg-background lg:hidden print:hidden"
+        className={cn(
+          "scrolls-when-short safe-bottom fixed inset-x-0 bottom-0 z-40 border-t-2 border-foreground bg-background lg:hidden print:hidden",
+          typing && "hidden",
+        )}
       >
         <ul className="mx-auto grid max-w-lg grid-cols-5">
           {MAIN.map((item) => {

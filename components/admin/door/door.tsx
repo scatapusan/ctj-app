@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Bars, type JustMarked } from "@/components/admin/door/bars"
@@ -8,15 +8,16 @@ import { ClosingSheet, type ClosingView } from "@/components/admin/door/closing-
 import { DoorRow, DoorRowsLoading } from "@/components/admin/door/door-row"
 import type { DoorState } from "@/components/admin/door/door-store"
 import { NewFaceSheet } from "@/components/admin/door/new-face-sheet"
+import { useLeftOnPhone, waitingWords } from "@/components/admin/door/on-this-phone"
 import { PersonSheet } from "@/components/admin/door/person-sheet"
 import { typedName } from "@/components/admin/door/typed-name"
 import { useDoor } from "@/components/admin/door/use-door"
 import { WalkInSheet } from "@/components/admin/door/walk-in-sheet"
-import { useSteadyTaps } from "@/components/admin/door/use-steady-taps"
-import { useWakeLock } from "@/components/admin/door/use-wake-lock"
 import { EventSheet, useChosenEvent } from "@/components/admin/event-switcher"
 import { callName, PersonName } from "@/components/admin/person-line"
 import { PageHeader } from "@/components/admin/shell"
+import { useKeyboardUp } from "@/components/admin/use-keyboard-up"
+import { useSteadyTaps } from "@/components/admin/use-steady-taps"
 import { Button } from "@/components/ui/button"
 import { Disclosure } from "@/components/ui/disclosure"
 import { Empty } from "@/components/ui/empty"
@@ -24,8 +25,10 @@ import { LoadError } from "@/components/ui/load-error"
 import { SearchField } from "@/components/ui/search-field"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { ConsoleEvent, DoorPerson } from "@/lib/api-types"
+import { todaysEvent } from "@/lib/console-events"
 import { clockTime, manilaDay, momentLabel, shortDay } from "@/lib/manila"
 import { searchPeople } from "@/lib/search"
+import { useWakeLock } from "@/lib/use-wake-lock"
 import { cn } from "@/lib/utils"
 
 const REFRESH_MS = 12_000
@@ -99,6 +102,22 @@ function arrange(state: DoorState): Section[] {
   ]
 }
 
+/**
+ * Tells the page how tall the header is that stays on top of it, so a name that
+ * gets focus is never behind it. See .at-the-door in globals.css.
+ */
+function useHeaderOnTop() {
+  const header = useRef<HTMLDivElement>(null)
+  // Every time: it grows with the event's name, and with what there is to say about the day.
+  useEffect(() => document.documentElement.style.setProperty("--door-header", `${header.current!.offsetHeight}px`))
+  useEffect(() => {
+    const { classList } = document.documentElement
+    classList.add("at-the-door")
+    return () => classList.remove("at-the-door")
+  }, [])
+  return header
+}
+
 function EventDoor({
   eventId,
   chosen,
@@ -114,6 +133,12 @@ function EventDoor({
   const { people, marks, waiting } = state
   const event = state.event ?? chosen
   const retreat = event?.mode === "retreat"
+  const today = event && event.phase !== "today" ? todaysEvent(events) : null
+  const unsent = { marks: waiting.size, undos: state.undosWaiting }
+  const others = useLeftOnPhone(eventId)
+  const waitingNow = waitingWords({ marks: unsent.marks + others.marks, undos: unsent.undos + others.undos })
+  const header = useHeaderOnTop()
+  const typing = useKeyboardUp()
 
   const search = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState("")
@@ -130,7 +155,7 @@ function EventDoor({
   const [switching, setSwitching] = useState(false)
   const params = useSearchParams()
   const [closing, setClosing] = useState<ClosingView | null>(params.get("close") === "1" ? "count" : null)
-  const { onClickCapture, marked } = useSteadyTaps()
+  const { onClickCapture, changed } = useSteadyTaps()
 
   const byId = new Map(people?.map((person) => [person.memberId, person]))
   // Undone here or on another phone. Forget them, or their sheet and their bar
@@ -149,6 +174,15 @@ function EventDoor({
     setQuery(next)
     if (!next.trim()) setSections(arrange(state))
     if (next !== query) window.scrollTo(0, 0)
+    setSaid(next.trim() && people ? foundWords(next.trim(), searchPeople(people, next)) : "")
+  }
+
+  /** For someone who can't see the results. Enter checks in the only one, so they have to know who that is. */
+  function foundWords(typed: string, found: DoorPerson[]): string {
+    if (found.length === 0) return `Nobody called ${typed}`
+    if (found.length > 1) return `${found.length} people`
+    const [{ firstName, lastName, memberId }] = found
+    return `1 match: ${firstName} ${lastName}${isHere(state, memberId) ? ", already here" : ""}`
   }
 
   /** The next name typed replaces this one. */
@@ -163,7 +197,7 @@ function EventDoor({
 
   const mark = useCallback(
     (person: DoorPerson) => {
-      door!.mark(person.memberId)
+      door.mark(person.memberId)
       setLast({ memberId: person.memberId })
       setSaid(`${callName(person)} is here`)
       navigator.vibrate?.(20)
@@ -173,22 +207,28 @@ function EventDoor({
   )
 
   const tap = useCallback(
-    (person: DoorPerson, tapped: React.MouseEvent) => {
-      if (isHere(door!.get(), person.memberId)) return setOpenId(person.memberId)
-      marked(tapped)
-      mark(person)
+    (person: DoorPerson) => {
+      changed()
+      if (isHere(door.get(), person.memberId)) setOpenId(person.memberId)
+      else mark(person)
     },
-    [door, mark, marked],
+    [door, mark, changed],
   )
 
   function undo(person: DoorPerson, shown?: string | null) {
-    door!.undo(person.memberId, shown)
+    door.undo(person.memberId, shown)
     setSaid(`${callName(person)} is no longer checked in`)
   }
 
   /** The bar goes when it is used. Someone on a keyboard carries on from the search; a thumb must not open one. */
   function keepKeyboardPlace(event: React.MouseEvent) {
     if (event.detail === 0) search.current?.focus()
+  }
+
+  /** Another leader may have closed it a moment ago. */
+  function startClosing(view: ClosingView) {
+    setClosing(view)
+    void door.refresh()
   }
 
   function stopClosing() {
@@ -224,7 +264,7 @@ function EventDoor({
       return { title: `${callName(person)} was already in`, detail: time ? `Since ${time}` : `For ${shortDay(event.day)}`, onClose }
     }
     return {
-      title: `${callName(person)}, here`,
+      title: `${callName(person)} is here`,
       detail: waiting.has(person.memberId) ? "Not sent yet" : (last.note ?? time ?? `Saved under ${shortDay(event.day)}`),
       onUndo: (event) => {
         undo(person)
@@ -263,22 +303,36 @@ function EventDoor({
     </Button>
   )
   const closeButton = event && people && hereCount > 0 && (
-    <Button variant="outline" size="lg" className="w-full" onClick={() => setClosing(event.doorClosedAt ? "recap" : "count")}>
+    <Button variant="outline" size="lg" className="w-full" onClick={() => startClosing(event.doorClosedAt ? "recap" : "count")}>
       {event.doorClosedAt ? "See how it went" : "Close the door"}
     </Button>
   )
   const count = people ? hereCount : state.error ? "–" : null
   const notYet = retreat && people ? people.length - present.length : null
+  const bars = (
+    <Bars
+      state={state}
+      marked={justMarked()}
+      waiting={waitingNow}
+      typing={typing}
+      onRetry={() => void door.refresh()}
+      onProblemRead={door.clearProblem}
+      onNoteRead={door.clearNote}
+    />
+  )
 
   return (
     <div onClickCapture={onClickCapture} className="mx-auto max-w-6xl lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8 lg:px-8">
       <p role="status" className="sr-only">
         {said}
       </p>
+      <p role="status" className="sr-only">
+        {waitingNow && `${waitingNow} waiting on this phone.`} {state.note}
+      </p>
 
       <div className="min-w-0">
-        <div className="sticky top-0 z-20 bg-background">
-          <header className="on-ink bg-foreground px-4 pb-3.5 pt-[max(0.5rem,env(safe-area-inset-top))] text-background lg:bg-background lg:px-0 lg:pb-3 lg:pt-8 lg:text-foreground">
+        <div ref={header} className="scrolls-when-short sticky top-0 z-20 bg-background">
+          <header className="on-ink relative bg-foreground px-4 pb-3.5 pt-[max(0.5rem,env(safe-area-inset-top))] text-background lg:bg-background lg:px-0 lg:pb-3 lg:pt-8 lg:text-foreground">
             <div className="flex items-start justify-between gap-4">
               <h1 className="line-clamp-2 min-h-11 min-w-0 break-words pt-2.5 text-[17px] font-extrabold leading-snug lg:title-xl lg:pt-1">
                 {event?.name ?? "Door"}
@@ -308,7 +362,18 @@ function EventDoor({
                 {event.phase === "past" ? "This was on" : "This is on"} {shortDay(event.day)}. Marks are saved under that day.
               </p>
             )}
+            {typing && bars}
           </header>
+          {today && !typing && (
+            <div className="flex items-center justify-between gap-3 border-b-2 border-foreground bg-primary px-4 py-2 lg:rounded-xl lg:border-2">
+              <p role="status" className="min-w-0 break-words font-extrabold leading-snug">
+                {today.name} is today.
+              </p>
+              <Button variant="outline" size="sm" className="shrink-0" onClick={() => onChoose(today.id)}>
+                Go to its door
+              </Button>
+            </div>
+          )}
           <div className="px-4 py-2.5 lg:px-0">
             <SearchField
               ref={search}
@@ -324,10 +389,10 @@ function EventDoor({
           </div>
         </div>
 
-        <div className="space-y-6 px-4 pb-36 pt-0.5 lg:px-0 lg:pb-32">
+        <div className="room-for-tabs space-y-6 px-4 pb-36 pt-0.5 lg:px-0 lg:pb-32">
           {!people ? (
             state.error ? (
-              <LoadError message={state.error} onRetry={() => void door?.refresh()} />
+              <LoadError message={state.error} onRetry={() => void door.refresh()} />
             ) : (
               <DoorRowsLoading />
             )
@@ -343,7 +408,7 @@ function EventDoor({
             )
           ) : (
             <>
-              {event && <ClosedNote event={event} onRecap={() => setClosing("recap")} />}
+              {event && <ClosedNote event={event} onRecap={() => startClosing("recap")} />}
               {people.length === 0 && (
                 <Empty title={retreat ? "Nobody has signed up yet" : "Nobody on file yet"}>
                   {retreat ? "Tap Walk-in when someone arrives." : "Tap New face when someone arrives."}
@@ -384,12 +449,7 @@ function EventDoor({
         </div>
       </aside>
 
-      <Bars
-        state={state}
-        marked={justMarked()}
-        onRetry={() => void door?.refresh()}
-        onProblemRead={() => door?.clearProblem()}
-      />
+      {!typing && bars}
 
       <EventSheet open={switching} onClose={() => setSwitching(false)} events={events} chosenId={eventId} onChoose={onChoose} />
       {retreat && (
@@ -400,8 +460,9 @@ function EventDoor({
         <NewFaceSheet
           event={event}
           startWith={adding}
+          canSaveInviter={state.canSaveHeadcount}
           onSaved={(person) => {
-            door!.add(person)
+            door.add(person)
             setAdding(null)
             setLast({ memberId: person.memberId, note: "Introduce them to someone their age." })
             setSaid(`${callName(person)} is here`)
@@ -411,18 +472,18 @@ function EventDoor({
             setAdding(null)
             backToSearch()
             const person = byId.get(memberId)
-            if (!person) door!.mark(memberId)
+            if (!person) door.mark(memberId)
             else if (isHere(state, memberId)) setOpenId(memberId)
             else mark(person)
           }}
           onClose={() => setAdding(null)}
         />
       )}
-      {closing && event && people && door && (
+      {closing && event && people && (
         <ClosingSheet
           event={event}
           here={hereCount}
-          waiting={waiting.size}
+          waiting={unsent}
           canSave={state.canSaveHeadcount}
           startOn={closing}
           onEvent={door.setEvent}

@@ -24,7 +24,7 @@ export function EventCard({ event, today, door }: { event: ConsoleEvent; today: 
   // A line each: run together, a narrow phone breaks the place in the middle.
   const details = event.phase === "past" ? [] : [startTimeLabel(event.startTime), event.location].filter(Boolean)
   return (
-    <article className="panel relative flex overflow-hidden hover:bg-secondary has-[h3_a:focus-visible]:outline has-[h3_a:focus-visible]:outline-[3px] has-[h3_a:focus-visible]:outline-offset-2 has-[h3_a:focus-visible]:outline-ring">
+    <article className="panel relative flex overflow-hidden hover:bg-secondary">
       <PrintStrip seed={event.id}>
         <DatePlate day={event.day} size="sm" className="w-14 text-center" />
       </PrintStrip>
@@ -36,7 +36,10 @@ export function EventCard({ event, today, door }: { event: ConsoleEvent; today: 
           {!event.visible && checkInWindow(event.day, today) !== "over" && <Tag tone="core">Hidden</Tag>}
         </p>
         <h3 className="mt-0.5">
-          <Link href={`/admin/events/${event.id}`} className="title-md line-clamp-2 break-words outline-none after:absolute after:inset-0">
+          <Link
+            href={`/admin/events/${event.id}`}
+            className="title-md line-clamp-2 break-words outline-none after:absolute after:inset-0 after:rounded-[18px] focus-visible:after:outline focus-visible:after:outline-[3px] focus-visible:after:outline-offset-[-3px] focus-visible:after:outline-ring"
+          >
             {event.name}
           </Link>
         </h3>
@@ -46,7 +49,7 @@ export function EventCard({ event, today, door }: { event: ConsoleEvent; today: 
           </p>
         ))}
         {countPhrases(event).map((phrase) => (
-          <p key={phrase} className="mt-0.5 text-[15px] font-bold tabular-nums">
+          <p key={phrase} className="mt-0.5 text-[15px] font-bold tabular-nums [text-wrap:balance]">
             {phrase}
           </p>
         ))}

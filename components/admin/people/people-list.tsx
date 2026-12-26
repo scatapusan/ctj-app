@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation"
 import { useConsole, useLeaderData } from "@/components/admin/console"
 import { AddLeaderSheet } from "@/components/admin/people/add-leader-sheet"
 import { readView, recallPeople, rememberPeople, saveView, type ListPerson } from "@/components/admin/people/list-memory"
-import { callName, Chevron, PersonName } from "@/components/admin/person-line"
+import { callName, Chevron, lastHere, PersonName } from "@/components/admin/person-line"
 import { PageHeader } from "@/components/admin/shell"
 import { PersonAvatar } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -59,7 +59,9 @@ function setFilter(name: string, value: string | null) {
   const next = new URLSearchParams(window.location.search)
   if (value) next.set(name, value)
   else next.delete(name)
-  window.history.replaceState(null, "", next.size ? `?${next}` : window.location.pathname)
+  // Not next.size: an iPhone that stopped at iOS 16 doesn't have it, and no filter would ever be set.
+  const query = next.toString()
+  window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname)
 }
 
 const PILL = "h-11 rounded-full pl-4 pr-9"
@@ -86,24 +88,30 @@ export function PeopleList() {
   }, [data, leaderId])
 
   // Back from someone's page: the same search, the same place in the list.
-  const returningTo = useRef<ReturnType<typeof readView>>(null)
+  const [leftAt] = useState(readView)
+  const putBack = useRef(false)
   useLayoutEffect(() => {
-    returningTo.current = readView()
-    if (returningTo.current) setSearch(returningTo.current.search)
-  }, [])
+    if (leftAt) setSearch(leftAt.search)
+  }, [leftAt])
   useLayoutEffect(() => {
-    const view = returningTo.current
-    if (!view || !people || query !== view.search) return
-    returningTo.current = null
-    window.scrollTo(0, view.scroll)
-    if (view.opened) document.getElementById(`person-${view.opened}`)?.focus({ preventScroll: true })
-  }, [people, query])
+    if (!leftAt || putBack.current || !people || query !== leftAt.search) return
+    putBack.current = true
+    // The bar's own People link leaves the filters behind, and that's another list.
+    if (leftAt.filters !== window.location.search) return
+    window.scrollTo(0, leftAt.scroll)
+    if (leftAt.opened) document.getElementById(`person-${leftAt.opened}`)?.focus({ preventScroll: true })
+    // Once is enough: a refresh after this starts at the top.
+    saveView({ ...leftAt, scroll: 0, opened: null })
+  }, [leftAt, people, query])
 
   // A link may land on a filter at the far end of the row. The counts change its width, so wait for them.
+  // Only the row moves: scrollIntoView would take the page along, away from the place just put back.
   const chipRow = useRef<HTMLDivElement>(null)
   const loaded = people !== null
   useEffect(() => {
-    chipRow.current?.querySelector("[aria-pressed=true]")?.scrollIntoView({ inline: "center", block: "nearest" })
+    const row = chipRow.current!.firstElementChild!
+    const middleOf = (element: Element) => element.getBoundingClientRect().left + element.clientWidth / 2
+    row.scrollLeft += middleOf(row.querySelector("[aria-pressed=true]")!) - middleOf(row)
   }, [loaded])
 
   function type(next: string) {
@@ -291,7 +299,7 @@ function PersonRow({ person, today, onOpen }: { person: ListPerson; today: strin
             <PersonName person={person} className="line-clamp-2 text-[17px]" />
             <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 lg:hidden">
               <Tags person={person} />
-              <LastHere lastSeen={lastSeen} today={today} />
+              <span className="text-sm text-muted-foreground">{lastHere(lastSeen, today)}</span>
             </span>
           </span>
         </span>
@@ -335,13 +343,5 @@ function Tags({ person }: { person: ListPerson }) {
       {person.admin && <Tag tone="cream">Admin</Tag>}
       {person.guest && <Tag>Guest</Tag>}
     </>
-  )
-}
-
-function LastHere({ lastSeen, today }: Pick<ListPerson, "lastSeen"> & { today: string }) {
-  return (
-    <span className="text-sm text-muted-foreground">
-      {!lastSeen ? "Hasn't been to an event yet" : lastSeen.day === today ? "Here today" : `Last here ${shortDay(lastSeen.day, today)}`}
-    </span>
   )
 }

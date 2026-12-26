@@ -33,7 +33,7 @@ export async function GET(request: Request) {
 
   if (error || eventError) {
     console.error("admin attendance error:", error ?? eventError)
-    return NextResponse.json({ error: "Failed to load attendance." }, { status: 500 })
+    return NextResponse.json({ error: "Couldn't load this list. Please try again." }, { status: 500 })
   }
 
   let records: {
@@ -60,7 +60,7 @@ export async function GET(request: Request) {
     // A list of forty people all called "Unknown" is worse than an error.
     if (memberError) {
       console.error("admin attendance members error:", memberError)
-      return NextResponse.json({ error: "Failed to load attendance." }, { status: 500 })
+      return NextResponse.json({ error: "Couldn't load this list. Please try again." }, { status: 500 })
     }
     const memberMap = new Map(
       (members ?? []).map((m) => [m.id, { name: `${m.first_name} ${m.last_name}`, nickname: m.nickname, email: m.email }]),
@@ -98,9 +98,9 @@ export async function PATCH(request: Request) {
   const id = typeof body.id === "string" ? body.id : ""
   const category = typeof body.category === "string" ? body.category : ""
 
-  if (!id) return NextResponse.json({ error: "Missing attendance id." }, { status: 400 })
+  if (!id) return NextResponse.json({ error: "Who?" }, { status: 400 })
   if (!["youth", "ya", "core"].includes(category)) {
-    return NextResponse.json({ error: "Invalid category." }, { status: 400 })
+    return NextResponse.json({ error: "Pick Youth, YA or Core." }, { status: 400 })
   }
 
   const patch =
@@ -116,9 +116,9 @@ export async function PATCH(request: Request) {
 
   if (error) {
     console.error("admin attendance category error:", error)
-    return NextResponse.json({ error: "Update failed." }, { status: 500 })
+    return NextResponse.json({ error: "That didn't go through. Please try again." }, { status: 500 })
   }
-  if (!data) return NextResponse.json({ error: "Attendance row not found." }, { status: 404 })
+  if (!data) return NextResponse.json({ error: "They're already off this list." }, { status: 404 })
 
   return NextResponse.json({ ok: true, record: data })
 }
@@ -141,7 +141,7 @@ export async function DELETE(request: Request) {
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
     id = typeof body.id === "string" ? body.id : ""
   }
-  if (!id) return NextResponse.json({ error: "Missing attendance id." }, { status: 400 })
+  if (!id) return NextResponse.json({ error: "Who?" }, { status: 400 })
 
   const supabase = createRouteHandlerClient()
 
@@ -152,14 +152,15 @@ export async function DELETE(request: Request) {
     .maybeSingle()
   if (readError) {
     console.error("admin attendance read error:", readError)
-    return NextResponse.json({ error: "Couldn't cancel this registration." }, { status: 500 })
+    return NextResponse.json({ error: "That didn't go through. Please try again." }, { status: 500 })
   }
-  if (!row) return NextResponse.json({ error: "Registration not found." }, { status: 404 })
+  // Off the list already, by another admin or by a tap whose reply got lost. That's what was asked for.
+  if (!row) return NextResponse.json({ ok: true })
 
   const { error } = await supabase.from("attendance").delete().eq("id", id)
   if (error) {
     console.error("admin attendance delete error:", error)
-    return NextResponse.json({ error: "Couldn't cancel this registration." }, { status: 500 })
+    return NextResponse.json({ error: "That didn't go through. Please try again." }, { status: 500 })
   }
 
   await removePhotos(supabase, [row.baby_photo_url as string | null])

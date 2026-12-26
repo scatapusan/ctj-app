@@ -4,17 +4,6 @@
  */
 export type RegistrationMode = "checkin" | "retreat"
 
-export interface Event {
-  id: string
-  name: string
-  description: string | null
-  event_date: string
-  is_active: boolean
-  created_at: string
-  /** Optional so code still compiles against pre-migration reads. */
-  registration_mode?: RegistrationMode
-}
-
 export interface Member {
   id: string
   email: string
@@ -26,9 +15,9 @@ export interface Member {
   facebook_link: string | null
   address: string | null
   /**
-   * From READ endpoints this is display-ready: a short-lived signed URL (or a
-   * legacy absolute URL for rows written before the private-bucket migration).
-   * Never send it back on save — use `photo_path`.
+   * As the API sends it, this is a link that works for an hour (or an address
+   * on Bubble, for someone from the old app). Never send it back on save: use
+   * `photo_path`.
    */
   photo_url: string | null
   /** The raw stored object path, supplied by read endpoints for round-tripping. */
@@ -77,55 +66,6 @@ export type RetreatCategory = "youth" | "ya"
  * age bracket (derived from the birthday) and `is_core` records the choice.
  */
 export type RetreatSelection = RetreatCategory | "core"
-
-export interface Attendance {
-  id: string
-  member_id: string
-  event_id: string
-  checked_in_at: string
-  /** 'registered' = pre-registered, not yet at the event. Default 'attended'. */
-  status: AttendanceStatus
-  attended_at: string | null
-  /** Event-scoped retreat registration answers (null outside retreat flows). */
-  category: RetreatCategory | null
-  /**
-   * Whether this person registered as Core for this event. A registration
-   * label chosen on the form (prefilled from the member's roster flag when
-   * recognised), NOT a privilege — it never feeds back into the member record.
-   * Kept alongside `category` so the age bracket isn't lost.
-   */
-  is_core: boolean
-  baby_photo_url: string | null
-  guardian_name: string | null
-  guardian_contact: string | null
-}
-
-/**
- * The state of an EXISTING retreat registration, returned by /api/attend/lookup
- * so the update form can prefill the category and say whether a photo is
- * already on file. Deliberately carries no PII — the guardian fields and the
- * photo's storage path are never exposed to a caller who only knows an email.
- */
-export interface RetreatRegistrationSummary {
-  category: RetreatCategory | null
-  is_core: boolean
-  has_baby_photo: boolean
-}
-
-/**
- * Minimal member identity returned by /api/attend/lookup. Used by the pre-edit
- * check-in screens; the full Member (with PII) is only fetched after the PIN via
- * /api/attend/profile.
- */
-export interface MemberSummary {
-  id: string
-  first_name: string
-  last_name: string
-  photo_url: string | null
-  is_guest: boolean
-  /** Recognised core leader — prefills the Core option on the retreat form. */
-  is_core?: boolean
-}
 
 /** Single display value the ministry asked for: Core / Youth / YA. */
 export function categoryLabel(

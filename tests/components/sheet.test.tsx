@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { useState } from "react"
-import { cleanup, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { useConfirm } from "@/components/admin/confirm-dialog"
 import { Sheet } from "@/components/ui/sheet"
+import { Toaster } from "@/components/ui/toaster"
+import { toast } from "@/lib/toast"
 
 /** Chrome's own, as far as this app uses it: the last one made hears Back first. */
 const watchers: FakeWatcher[] = []
@@ -76,6 +78,41 @@ describe("the sheet", () => {
     await openIt()
     pressBack()
     pressBack()
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
+  })
+
+  it("lets a question on top of it be answered from the keyboard", async () => {
+    const onYes = vi.fn()
+    render(<Screen onYes={onYes} />)
+    await openIt()
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }))
+    const question = await screen.findByRole("alertdialog")
+    await waitFor(() => expect(within(question).getByRole("button", { name: "Cancel" })).toHaveFocus())
+    await userEvent.tab()
+    expect(within(question).getByRole("button", { name: "Delete" })).toHaveFocus()
+    await userEvent.keyboard("{Enter}")
+    await waitFor(() => expect(onYes).toHaveBeenCalledTimes(1))
+    // And back to where they were in the sheet.
+    await waitFor(() => expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" })).toHaveFocus())
+  })
+
+  it("moves messages out of its way, and tapping one doesn't close it", async () => {
+    // jsdom has no pointers to capture.
+    Element.prototype.setPointerCapture ??= () => {}
+    const onUndo = vi.fn()
+    render(
+      <>
+        <Toaster />
+        <Screen />
+      </>,
+    )
+    act(() => toast.success("Added", { action: { label: "Undo", onClick: onUndo } }))
+    await screen.findByText("Added")
+    expect(document.querySelector("[data-sonner-toaster]")).toHaveAttribute("data-y-position", "bottom")
+    await openIt()
+    await waitFor(() => expect(document.querySelector("[data-sonner-toaster]")).toHaveAttribute("data-y-position", "top"))
+    await userEvent.click(screen.getByRole("button", { name: "Undo", hidden: true }))
+    expect(onUndo).toHaveBeenCalledTimes(1)
     expect(screen.getByRole("dialog")).toBeInTheDocument()
   })
 

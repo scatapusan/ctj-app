@@ -5,6 +5,9 @@ import userEvent from "@testing-library/user-event"
 import type { CarePerson, FollowUpsResponse } from "@/lib/api-types"
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/admin/follow-up", useRouter: () => ({}) }))
+// Nothing has a place on the screen in here, so every tap would be a second tap on the same spot.
+// Real double taps are in follow-up-taps.test.tsx.
+vi.mock("@/components/ui/steady-taps", () => ({ SteadyTaps: ({ children }: { children: React.ReactNode }) => children }))
 
 import { ConsoleProvider } from "@/components/admin/console"
 import { FollowUp } from "@/components/admin/follow-up/follow-up"
@@ -192,4 +195,123 @@ it("never calls a failed load an empty list", async () => {
   replies["GET /api/admin/follow-ups"] = { json: lists({ firstTimers: [], unsure: [], completeLists: 2 }) }
   await userEvent.click(screen.getByRole("button", { name: "Try again" }))
   expect(await screen.findByText("Everyone's been reached.")).toBeInTheDocument()
+})
+
+describe("the message to a parent", () => {
+  afterEach(() => void vi.useRealTimers())
+  const contact = { who: "guardian", name: "Mrs. Santos", number: "0917 333 4444 / 0928 555 6666", missingGuardian: false, message: "Good day po!" }
+
+  async function read(json: object, at = "2026-12-25T12:00:00+08:00") {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(at) })
+    replies["GET /api/admin/follow-ups/contact"] = { json }
+    open()
+    await userEvent.click(within(await cardOf("Bea")).getByRole("button", { name: "Message Bea" }))
+    const sheet = await screen.findByRole("dialog")
+    await waitFor(() => expect(sheet).not.toHaveTextContent("Loading"))
+    return sheet
+  }
+
+  it("shows both numbers they left, and calls the first", async () => {
+    const sheet = await read(contact)
+    expect(within(sheet).getByText("0917 333 4444 / 0928 555 6666")).toBeInTheDocument()
+    expect(within(sheet).getByRole("link", { name: "Call" })).toHaveAttribute("href", "tel:+639173334444")
+    expect(sheet).not.toHaveTextContent(/It's (late|early)/)
+  })
+
+  it.each([
+    ["21:00", "It's late."],
+    ["07:59", "It's early."],
+  ])("at %s says %s", async (clock, words) => {
+    expect(await read(contact, `2026-12-25T${clock}:00+08:00`)).toHaveTextContent(words)
+  })
+
+  it("offers nothing to send when there's nobody to send it to", async () => {
+    const sheet = await read({ ...contact, name: null, number: null, missingGuardian: true })
+    expect(sheet).toHaveTextContent("We don't have a parent or guardian's number for Bea")
+    expect(within(sheet).queryByRole("link")).toBeNull()
+    expect(within(sheet).queryByRole("button", { name: "Copy" })).toBeNull()
+  })
+})
+
+describe("two leaders with the same list open", () => {
+  /** They put the phone away and take it out again. */
+  const comeBack = () => act(async () => void document.dispatchEvent(new Event("visibilitychange")))
+  const byPaolo = (action: "claimed" | "moved") => ({ action, by: "Paolo", at: new Date().toISOString() })
+
+  it("shows who the other one took, when the phone comes back", async () => {
+    open()
+    const card = await cardOf("Bea")
+    expect(within(card).getByRole("button", { name: "I'll message Bea" })).toBeInTheDocument()
+    replies["GET /api/admin/follow-ups"] = { json: lists({ firstTimers: [person("m1", "Bea", { latest: byPaolo("claimed") }), person("m2", "Migs")] }) }
+    await comeBack()
+    await waitFor(() => expect(card).toHaveTextContent("Paolo is on it, today"))
+    expect(within(card).queryByRole("button", { name: "I'll message Bea" })).toBeNull()
+  })
+
+  it("keeps the message someone is reading open when that person comes off the list", async () => {
+    replies["GET /api/admin/follow-ups/contact"] = {
+      json: { who: "guardian", name: "Mrs. Santos", number: "0918 555 0200", missingGuardian: false, message: "Good day po!" },
+    }
+    open()
+    await userEvent.click(within(await cardOf("Bea")).getByRole("button", { name: "Message Bea" }))
+    const sheet = await screen.findByRole("dialog", { name: "Message Bea's parent or guardian" })
+    expect(await within(sheet).findByText("Good day po!")).toBeInTheDocument()
+    replies["GET /api/admin/follow-ups"] = { json: lists({ firstTimers: [person("m2", "Migs")] }) }
+    await comeBack()
+    await waitFor(() => expect(screen.queryByText("Bea Santos")).toBeNull())
+    expect(sheet).toHaveAccessibleName("Message Bea's parent or guardian")
+    expect(within(sheet).getByText("Good day po!")).toBeInTheDocument()
+    expect(sent.filter(({ key }) => key === "GET /api/admin/follow-ups/contact")).toHaveLength(1)
+  })
+
+  it("leaves the cursor alone when it's the other one who took someone off Not sure", async () => {
+    open()
+    const button = within(await cardOf("Bea")).getByRole("button", { name: "Message Bea" })
+    act(() => button.focus())
+    replies["GET /api/admin/follow-ups"] = { json: lists({ unsure: [] }) }
+    await comeBack()
+    await waitFor(() => expect(screen.queryByText("Ian Santos")).toBeNull())
+    expect(button).toHaveFocus()
+  })
+})
+
+describe("someone who works by keyboard or by ear", () => {
+  const said = () => screen.getAllByRole("status").map((one) => one.textContent)
+
+  it("hears that they're on it, and goes on to the message", async () => {
+    replies["POST /api/admin/follow-ups"] = { json: { ok: true } }
+    open()
+    const card = await cardOf("Bea")
+    act(() => within(card).getByRole("button", { name: "I'll message Bea" }).focus())
+    await userEvent.keyboard("{Enter}")
+    expect(within(card).getByRole("button", { name: "Message Bea" })).toHaveFocus()
+    expect(said()).toContain("Bea: You're on it, today")
+  })
+
+  it("isn't left with that when it couldn't be saved", async () => {
+    replies["POST /api/admin/follow-ups"] = { status: 500, json: { error: "Couldn't save that. Please try again." } }
+    open()
+    await userEvent.click(within(await cardOf("Bea")).getByRole("button", { name: "I'll message Bea" }))
+    expect(await screen.findByText("Not saved for Bea")).toBeInTheDocument()
+    expect(said().join()).not.toContain("You're on it")
+  })
+
+  it("goes on to the message after keeping somebody on the list, too", async () => {
+    replies["POST /api/admin/follow-ups"] = { json: { ok: true } }
+    const latest = { action: "moved" as const, by: "Paolo", at: new Date().toISOString() }
+    replies["GET /api/admin/follow-ups"] = { json: lists({ firstTimers: [person("m1", "Bea", { latest })] }) }
+    open()
+    const card = await cardOf("Bea")
+    act(() => within(card).getByRole("button", { name: /Keep Bea on the list/ }).focus())
+    await userEvent.keyboard("{Enter}")
+    expect(within(card).getByRole("button", { name: "Message Bea" })).toHaveFocus()
+  })
+
+  it("goes on to the first new card after Show more", async () => {
+    const many = Array.from({ length: 14 }, (_, i) => person(`n${i}`, `New${i}`))
+    replies["GET /api/admin/follow-ups"] = { json: lists({ firstTimers: many }) }
+    open()
+    await userEvent.click(await screen.findByRole("button", { name: "Show 4 more" }))
+    expect(screen.getByRole("button", { name: "Message New10" })).toHaveFocus()
+  })
 })

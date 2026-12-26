@@ -33,9 +33,15 @@ export interface PassInfo {
   /** The how-many-eth person to arrive. */
   arrival: number | null
   group: AgeGroup | null
-  /** Events they have come to, this one included. */
-  steps: number
+  /** This check-in is what put them on file. Nobody else is told "your first time": the old lists missed people. */
+  firstTime: boolean
 }
+
+/**
+ * For someone new who turned out to be on file: which of the things they've just
+ * typed will find them next time. Null when none of them will.
+ */
+export type FindBy = "number" | "email" | "guardian" | null
 
 // ---- Leader console --------------------------------------------------------------
 
@@ -88,6 +94,8 @@ export interface DoorResponse {
   people: DoorPerson[]
   /** False until the follow-ups migration is applied: the headcount can't be saved. */
   canSaveHeadcount: boolean
+  /** The server's clock, as in DoorRefresh. */
+  now: string
 }
 
 /** One row of the light refresh. Anyone not listed isn't in. */
@@ -98,11 +106,30 @@ export interface DoorMark {
   attendedAt: string | null
 }
 
+/** The light refresh: who is in, and whether another leader has closed the door. */
+export interface DoorRefresh {
+  marks: DoorMark[]
+  headcount: number | null
+  doorClosedAt: string | null
+  doorClosedBy: string | null
+  /** The server's clock, so a phone set to the wrong time still marks people at the right one. */
+  now: string
+}
+
 export interface MaybeSame {
   memberId: string
   name: string
   nickname: string | null
   lastSeen: { name: string; day: string } | null
+}
+
+/** Someone on file who is about to be made a leader, for an admin to say yes to. */
+export interface LeaderToBe {
+  memberId: string
+  name: string
+  age: number | null
+  /** What they check in with now. Null for a guest, who has none. */
+  email: string | null
 }
 
 export interface PersonBrief {
@@ -119,8 +146,9 @@ export interface Recap {
   event: ConsoleEvent
   youth: number
   ya: number
-  /** No birthday on file, or under 12. */
-  otherAges: number
+  /** Under 12. */
+  kids: number
+  noBirthday: number
   firstTimers: PersonBrief[]
   /** Hadn't been seen for two or more events, and came. */
   cameBack: PersonBrief[]
@@ -221,7 +249,12 @@ export interface PersonDetail {
   /** Still on the starter PIN: they'll choose one the first time they open their profile. */
   pinUnset: boolean
   followUps: { action: FollowUpAction; by: string; at: string }[]
+  /** A Google Sheet is connected to this server, so there is a copy of this in it. */
+  sheet: boolean
 }
+
+/** What became of the copy in the Google Sheet when someone was deleted. */
+export type SheetCopy = "none" | "removed" | "left"
 
 export interface LogEntry {
   id: string
@@ -260,7 +293,8 @@ export interface RepairsResponse {
   sheet: boolean
 }
 
-export interface ApiError {
-  error: string
-  code?: string
+/** What became of the photos that were still on the old app. */
+export interface PhotosBroughtOver {
+  done: number
+  failed: { memberId: string; name: string }[]
 }

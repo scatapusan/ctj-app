@@ -4,21 +4,25 @@ import type { Group, Groupable } from "@/lib/groups"
 
 /** Someone who is here. */
 export interface RoomPerson extends Groupable {
-  /** What they're called and one letter of their surname. These screens get held up and cast to a TV. */
   name: string
+}
+
+/** What they're called and one letter of their surname, for screens the whole room can see. */
+export function roomName(person: Pick<DoorPerson, "firstName" | "lastName" | "nickname">): string {
+  const called = callName(person).trim()
+  // Some nicknames already carry it: "Sam T" is what tells him from the other Sam.
+  const initial = /\s\S\.?$/.test(called) ? undefined : person.lastName.trim()[0]
+  return initial ? `${called} ${initial.toUpperCase()}.` : called
 }
 
 export function whoIsHere(people: DoorPerson[]): RoomPerson[] {
   return people
     .filter((person) => person.state === "attended")
     .map((person) => {
-      const called = callName(person).trim()
-      // Some nicknames already carry it: "Sam T" is what tells him from the other Sam.
-      const initial = /\s\S\.?$/.test(called) ? undefined : person.lastName.trim()[0]
       const group = person.retreat?.category ?? person.group
       return {
         id: person.memberId,
-        name: initial ? `${called} ${initial.toUpperCase()}.` : called,
+        name: roomName(person),
         bracket: group === "kids" ? "youth" : group,
         leader: person.core,
       }
@@ -32,7 +36,7 @@ const NAMES = [
   "Tañong", "Fortune", "Shoe Avenue", "Marikina Heights",
 ]
 
-export const groupName = (index: number) => NAMES[index] ?? `Group ${index + 1}`
+const groupName = (index: number) => NAMES[index] ?? `Group ${index + 1}`
 
 export const BRACKET_LABEL = { youth: "Youth", ya: "YA" }
 

@@ -93,7 +93,7 @@ function Page({ layout, title }: { layout: PosterLayout; title: string }) {
       aria-label={`Poster: ${title}`}
       className="block h-auto w-full bg-white [-webkit-print-color-adjust:exact] [print-color-adjust:exact] print:max-h-screen"
     >
-      {/* Built by treadSvg from the event's id: numbers and fixed colours, no typed text. */}
+      {/* Built by treadSvg from the event's id: numbers and fixed colors, no typed text. */}
       <svg x={0} y={0} width={PAGE.width} height={print.height} dangerouslySetInnerHTML={{ __html: print.svg }} />
       <rect x={0} y={print.height} width={PAGE.width} height={LINE} fill={INK} />
       {[plate, frame].map((box) => (

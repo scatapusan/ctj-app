@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server"
-import { forgetPerson, rememberedIds, rememberPeople } from "@/lib/people-cookie"
+import { forgetPeople, rememberPeople } from "@/lib/people-cookie"
 import { isUuid } from "@/lib/validate"
 
 /**
  * "Remember me on this phone", and "forget me".
  *
  * POST   { memberIds }  after a check-in, so next month it's one tap
- * DELETE ?memberId=     forget one person; leave it out to forget everyone
+ * DELETE ?memberId=     once for each person to forget
  */
 export async function POST(request: Request) {
   const { memberIds } = (await request.json().catch(() => ({}))) as { memberIds?: unknown }
@@ -17,7 +17,6 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const memberId = new URL(request.url).searchParams.get("memberId")
-  for (const id of memberId ? [memberId] : await rememberedIds()) await forgetPerson(id)
+  await forgetPeople(new URL(request.url).searchParams.getAll("memberId"))
   return NextResponse.json({ ok: true })
 }

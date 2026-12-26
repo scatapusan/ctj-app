@@ -70,9 +70,9 @@ export function PersonHeader({ person, detail }: { person: HeaderPerson; detail:
         </p>
       )}
       <Sheet open={enlarged} onClose={() => setEnlarged(false)} title={name} size="md">
-        {/* A signed link to private storage; nothing for the image optimiser to do. */}
+        {/* A signed link to private storage; nothing for the image optimizer to do. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={person.photoUrl ?? ""} alt={fullName} className="mx-auto max-h-[70dvh] w-full rounded-xl border-2 border-foreground object-contain" />
+        <img src={person.photoUrl ?? ""} alt={fullName} className="mx-auto max-h-[70vh] w-full rounded-xl border-2 border-foreground object-contain" />
       </Sheet>
     </header>
   )

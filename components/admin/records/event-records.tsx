@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useLeaderData } from "@/components/admin/console"
@@ -36,6 +36,7 @@ export function EventRecords({ event, filesOpen, onFilesClose, onOtherEvent, onC
   const wanted = useSearchParams().get("show")
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<Sort>({ by: "name", down: false })
+  const section = useRef<HTMLElement>(null)
 
   const records = data?.records
   const filters = useMemo(() => filtersFor(records ?? [], event), [records, event])
@@ -50,7 +51,6 @@ export function EventRecords({ event, filesOpen, onFilesClose, onOtherEvent, onC
   const updateRecords = (change: (records: AttendanceRecord[]) => AttendanceRecord[]) =>
     setData((current) => current && { records: change(current.records) })
 
-  useFocusOnReturn(opened.value)
 
   const at = shown.findIndex((record) => record.id === opened.value)
 
@@ -68,7 +68,7 @@ export function EventRecords({ event, filesOpen, onFilesClose, onOtherEvent, onC
       ) : records.length === 0 ? (
         <NobodyYet event={event} />
       ) : (
-        <section aria-label={event.name} className="space-y-4">
+        <section ref={section} tabIndex={-1} aria-label={event.name} className="space-y-4 outline-none">
           <Summary records={records} event={event} />
           <div className="space-y-2.5 lg:flex lg:items-center lg:gap-4 lg:space-y-0">
             <SearchField
@@ -103,6 +103,8 @@ export function EventRecords({ event, filesOpen, onFilesClose, onOtherEvent, onC
                   onClick={() => {
                     setQuery("")
                     replaceInAddress("show", null)
+                    // This button goes away with the search it was about.
+                    section.current?.focus({ preventScroll: true })
                   }}
                 >
                   Show everyone
@@ -183,19 +185,4 @@ function NobodyYet({ event }: { event: ConsoleEvent }) {
       {ahead ? "People are listed here once they say they're coming, or check in." : "Add the people who came from the door list."}
     </Empty>
   )
-}
-
-/** After a record closes, put the keyboard back on the row it was about, wherever Previous and Next led. */
-function useFocusOnReturn(openId: string | null) {
-  const last = useRef<string | null>(null)
-  useEffect(() => {
-    const closed = last.current
-    last.current = openId
-    if (openId || !closed) return
-    const rows = document.querySelectorAll<HTMLElement>("[data-record]")
-    // Each person is in the page twice, for phones and for desktops, with one of them hidden.
-    Array.from(rows)
-      .find((row) => row.dataset.record === closed && row.offsetParent !== null)
-      ?.focus()
-  }, [openId])
 }

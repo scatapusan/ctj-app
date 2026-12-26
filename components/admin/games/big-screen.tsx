@@ -1,7 +1,10 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useRef } from "react"
 import * as Dialog from "@radix-ui/react-dialog"
+import { onAMessage } from "@/components/ui/sheet"
+import { useCoversThePage } from "@/lib/open-sheets"
+import { useWakeLock } from "@/lib/use-wake-lock"
 
 /**
  * The whole screen, for holding up or casting to a TV. It stays awake while it
@@ -23,22 +26,8 @@ export function BigScreen({
 }) {
   const opener = useRef<Element | null>(null)
 
-  useEffect(() => {
-    if (!open || !("wakeLock" in navigator)) return
-    let lock: WakeLockSentinel | null = null
-    let done = false
-    navigator.wakeLock.request("screen").then(
-      (next) => {
-        if (done) void next.release()
-        else lock = next
-      },
-      () => {}, // Low battery can refuse. The screen just dims as usual.
-    )
-    return () => {
-      done = true
-      void lock?.release()
-    }
-  }, [open])
+  useWakeLock(open)
+  useCoversThePage(open)
 
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
@@ -53,6 +42,7 @@ export function BigScreen({
             event.preventDefault()
             if (opener.current instanceof HTMLElement) opener.current.focus()
           }}
+          onInteractOutside={(event) => onAMessage(event) && event.preventDefault()}
           className="fixed inset-0 z-50 flex flex-col bg-background outline-none"
         >
           <div className="flex items-center justify-between gap-3 border-b-2 border-foreground py-2 pl-4 pr-2 lg:pl-8 lg:pr-6">

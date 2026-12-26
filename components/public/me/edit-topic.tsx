@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import { AskPin } from "@/components/public/me/ask-pin"
 import type { Profile } from "@/components/public/me/profile"
 import type { FieldKey, Topic, TopicField } from "@/components/public/me/topics"
@@ -13,15 +13,24 @@ import { PhotoField } from "@/components/ui/photo-field"
 import { Sheet } from "@/components/ui/sheet"
 import { Textarea } from "@/components/ui/textarea"
 import { api, ApiFailure, messageOf } from "@/lib/api-client"
+import { numberProblem } from "@/lib/mobile"
+import { isGuestEmail } from "@/lib/new-person"
 import type { Member } from "@/lib/types"
 import { uploadPhoto } from "@/lib/upload-photo"
 
 type Problems = Partial<Record<FieldKey | "photo", string>>
 
+/** What they've typed and not saved yet. */
+export type Typing = Partial<Record<FieldKey, string>>
+
 interface EditTopicProps {
   topic: Topic
   member: Member
   pin: string
+  /** To carry on with, if the page locked itself while they were typing. */
+  typedBefore?: Typing
+  /** Every time something changes, in case that happens. */
+  onTyping: (typed: Typing) => void
   onClose: () => void
   onSaved: (member: Member) => void
   /** Their PIN was changed somewhere else, and they've just typed the new one. */
@@ -29,9 +38,9 @@ interface EditTopicProps {
 }
 
 /** One topic of someone's details. Sends only what they changed, and stays open until it's saved. */
-export function EditTopic({ topic, member, pin, onClose, onSaved, onPin }: EditTopicProps) {
+export function EditTopic({ topic, member, pin, typedBefore, onTyping, onClose, onSaved, onPin }: EditTopicProps) {
   const formId = useId()
-  const [typed, setTyped] = useState<Partial<Record<FieldKey, string>>>({})
+  const [typed, setTyped] = useState(typedBefore ?? {})
   const [photo, setPhoto] = useState<File | null>(null)
   const [removePhoto, setRemovePhoto] = useState(false)
   const [birthdayUnfinished, setBirthdayUnfinished] = useState(false)
@@ -40,6 +49,17 @@ export function EditTopic({ topic, member, pin, onClose, onSaved, onPin }: EditT
   const [busy, setBusy] = useState(false)
   const [pinChanged, setPinChanged] = useState(false)
 
+  // A sheet that opens selects what's in its first box. With their words back in
+  // there, the next letter they typed would wipe them, so the cursor goes behind.
+  useEffect(() => {
+    if (!typedBefore) return
+    const timer = setTimeout(() => {
+      const box = document.activeElement
+      if (box instanceof HTMLInputElement) box.setSelectionRange(box.value.length, box.value.length)
+    })
+    return () => clearTimeout(timer)
+  }, [typedBefore])
+
   const hasPhoto = topic.key === "me"
   const onFile = (key: FieldKey) => member[key] ?? ""
   const value = (key: FieldKey) => typed[key] ?? onFile(key)
@@ -47,8 +67,17 @@ export function EditTopic({ topic, member, pin, onClose, onSaved, onPin }: EditT
   const dirty = Object.keys(changes).length > 0 || photo !== null || removePhoto || birthdayUnfinished
 
   function change(key: FieldKey, text: string) {
-    setTyped((now) => ({ ...now, [key]: text }))
+    const next = { ...typed, [key]: text }
+    setTyped(next)
+    onTyping(next)
     setProblems((now) => ({ ...now, [key]: undefined }))
+  }
+
+  function changeBirthday(day: string, unfinished: boolean) {
+    change("birthdate", day)
+    setBirthdayUnfinished(unfinished)
+    // Half a birthday is empty until it's a date. Put back like that, it would wipe the one we have.
+    if (unfinished) onTyping({ ...typed, birthdate: onFile("birthdate") })
   }
 
   function findProblems(): Problems {
@@ -56,6 +85,9 @@ export function EditTopic({ topic, member, pin, onClose, onSaved, onPin }: EditT
     for (const field of topic.fields) {
       if (field.required && !value(field.key).trim()) found[field.key] = `We need your ${field.label.toLowerCase()}.`
       if (field.kind === "birthday" && birthdayUnfinished) found[field.key] = "Finish your birthday: day, month and the full year."
+      // Only a number they've just typed. One saved badly long ago mustn't stop them from changing something else.
+      const number = field.kind === "mobile" && numberProblem(changes[field.key], { cellphoneOnly: field.key === "contact_number" })
+      if (number) found[field.key] = number
     }
     return found
   }
@@ -103,7 +135,7 @@ export function EditTopic({ topic, member, pin, onClose, onSaved, onPin }: EditT
         onClose={onClose}
         dismissible={false}
         title="Your PIN again, please"
-        description="Your PIN was changed. What you typed is still here, and it saves after this."
+        description="Your PIN was changed. Type the new one, and we'll save what you typed."
       >
         <AskPin
           memberId={member.id}
@@ -173,11 +205,16 @@ export function EditTopic({ topic, member, pin, onClose, onSaved, onPin }: EditT
             )}
           </div>
         )}
-        {topic.key === "contact" && (
-          <Field label="Email" hint="You check in with this. A leader can change it for you.">
-            <Input readOnly value={member.email} />
-          </Field>
-        )}
+        {topic.key === "contact" &&
+          (isGuestEmail(member.email) ? (
+            <p className="text-[15px] text-muted-foreground">
+              You check in with your {!member.contact_number && "parent or guardian's "}number. A leader can add an email for you.
+            </p>
+          ) : (
+            <Field label="Email" hint="You check in with this. To change it, tell a leader. An admin can do it for you.">
+              <Input readOnly value={member.email} />
+            </Field>
+          ))}
         {topic.fields.map((field) => (
           <div key={field.key} data-field={field.key}>
             {field.kind === "birthday" ? (
@@ -185,10 +222,7 @@ export function EditTopic({ topic, member, pin, onClose, onSaved, onPin }: EditT
                 optional
                 value={value(field.key).slice(0, 10)}
                 error={problems[field.key]}
-                onChange={(day, unfinished) => {
-                  change(field.key, day)
-                  setBirthdayUnfinished(unfinished)
-                }}
+                onChange={changeBirthday}
               />
             ) : (
               <TextField field={field} value={value(field.key)} error={problems[field.key]} onChange={(text) => change(field.key, text)} />

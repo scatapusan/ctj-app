@@ -4,20 +4,19 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { PinDeclined, useConsole } from "@/components/admin/console"
 import { NewPinSheet, type SignIn } from "@/components/admin/people/new-pin-sheet"
+import { lastHere } from "@/components/admin/person-line"
 import { Button } from "@/components/ui/button"
 import { ChoiceGroup } from "@/components/ui/choice"
 import { Field, FormError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Sheet } from "@/components/ui/sheet"
 import { ApiFailure, messageOf } from "@/lib/api-client"
+import type { LeaderToBe, MaybeSame } from "@/lib/api-types"
 
 type Role = "core" | "admin"
-interface OnFile {
-  name: string
-  age: number | null
-}
+type Alike = LeaderToBe & MaybeSame
 
-/** Give someone a leader sign-in. An email that is already someone's asks first. */
+/** Give someone a leader sign-in. If they may be on file already, it asks first. */
 export function AddLeaderSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: () => void }) {
   const [signIn, setSignIn] = useState<SignIn | null>(null)
 
@@ -30,7 +29,7 @@ export function AddLeaderSheet({ open, onClose, onAdded }: { open: boolean; onCl
         description="They'll be able to sign in to this console."
         dismissible={false}
       >
-        <AddLeaderForm
+        <AddLeader
           onClose={onClose}
           onAdded={(next) => {
             onClose()
@@ -44,13 +43,16 @@ export function AddLeaderSheet({ open, onClose, onAdded }: { open: boolean; onCl
   )
 }
 
-function AddLeaderForm({ onClose, onAdded }: { onClose: () => void; onAdded: (signIn: SignIn) => void }) {
+function AddLeader({ onClose, onAdded }: { onClose: () => void; onAdded: (signIn: SignIn) => void }) {
   const { call } = useConsole()
   const [email, setEmail] = useState("")
   const [firstName, setFirstName] = useState("")
   const [lastName, setLastName] = useState("")
   const [role, setRole] = useState<Role>("core")
-  const [onFile, setOnFile] = useState<OnFile | null>(null)
+  /** Who it might be, by name. */
+  const [alike, setAlike] = useState<Alike[] | null>(null)
+  /** Who it is, by email or because the admin said so. */
+  const [person, setPerson] = useState<LeaderToBe | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   /** The page of someone who turned out to be a leader already. */
@@ -67,59 +69,89 @@ function AddLeaderForm({ onClose, onAdded }: { onClose: () => void; onAdded: (si
     setError(null)
     setTheirs(null)
   }
+  function show(step: { alike?: Alike[] | null; person?: LeaderToBe | null }) {
+    setError(null)
+    if (step.alike !== undefined) setAlike(step.alike)
+    if (step.person !== undefined) setPerson(step.person)
+  }
 
-  async function send(confirm: boolean) {
+  async function send(said: { confirm?: true; memberId?: string; changeEmail?: boolean; sure?: true } = {}) {
     if (busy) return
     setBusy(true)
     setError(null)
     try {
       const reply = await call<{ email: string; pin: string | null }>("/api/admin/invite", {
         method: "POST",
-        body: { email, firstName, lastName, role, confirm },
+        body: { email, firstName, lastName, role, ...said },
       })
-      onAdded({ name: onFile?.name ?? `${firstName.trim()} ${lastName.trim()}`, pin: reply.pin, email: reply.email })
+      onAdded({ name: person?.name ?? `${firstName.trim()} ${lastName.trim()}`, pin: reply.pin, email: reply.email })
       return
     } catch (failure) {
-      if (failure instanceof ApiFailure && failure.code === "EXISTS") setOnFile(failure.body?.person as OnFile)
-      else if (failure instanceof ApiFailure && failure.code === "HAS_ACCESS") {
-        setTheirs(failure.body?.memberId as string)
-        setError(messageOf(failure))
-      } else if (failure instanceof ApiFailure && failure.offline) {
-        setError(
-          "No answer, so they may or may not have been added. Try again.",
-        )
-      } else if (!(failure instanceof PinDeclined)) setError(messageOf(failure))
+      const { code, body, offline } = failure instanceof ApiFailure ? failure : { code: undefined, body: undefined, offline: false }
+      if (code === "EXISTS") show({ alike: null, person: body?.person as LeaderToBe })
+      else if (code === "MAYBE_SAME") show({ alike: body?.people as Alike[] })
+      else {
+        if (code === "HAS_ACCESS") {
+          show({ alike: null, person: null })
+          setTheirs(body?.memberId as string)
+        }
+        if (offline) setError("No answer, so they may or may not have been added. Try again.")
+        else if (!(failure instanceof PinDeclined)) setError(messageOf(failure))
+      }
     }
     setBusy(false)
   }
 
-  if (onFile) {
-    const minor = onFile.age !== null && onFile.age < 18
+  if (person) {
     return (
-      <div className="space-y-4" role="group" aria-labelledby="on-file">
-        <p id="on-file" className="title-md" role="alert">
-          That email is {onFile.name}&apos;s, {onFile.age === null ? "with no birthday on file" : onFile.age}. Give them{" "}
-          {role === "admin" ? "admin" : "core"} access?
-        </p>
-        <p className="text-[15px] text-muted-foreground">
-          {role === "admin" ? ADMIN_CAN : CORE_CAN} If they&apos;ve chosen a PIN, they keep it.
-        </p>
-        {(minor || onFile.age === null) && <MinorWarning name={onFile.name} age={onFile.age} />}
+      <GiveAccess
+        person={person}
+        role={role}
+        typedEmail={email.trim().toLowerCase()}
+        // Picked from the list, so the email that was typed isn't the one on file.
+        picked={alike !== null}
+        busy={busy}
+        error={error}
+        onYes={(changeEmail) => void send({ confirm: true, ...(alike && { memberId: person.memberId, changeEmail }) })}
+        onBack={() => show({ person: null })}
+      />
+    )
+  }
+
+  if (alike) {
+    return (
+      <div className="space-y-4" role="group" aria-labelledby="is-this-them">
+        <div role="alert">
+          <h3 id="is-this-them" className="title-md">
+            Is this them?
+          </h3>
+          <p className="mt-1 text-[15px] text-muted-foreground">
+            {firstName.trim()} {lastName.trim()} may already be on file.
+          </p>
+        </div>
+        <ul className="space-y-2.5">
+          {alike.map((one) => (
+            <li key={one.memberId} className="rounded-xl border-2 border-dashed border-foreground bg-card px-3.5 py-3">
+              <p className="break-words text-lg font-extrabold leading-tight">{one.name}</p>
+              <p className="mt-1 break-words text-[15px] text-muted-foreground">
+                {one.nickname && `Called ${one.nickname}. `}
+                {one.age === null ? "No birthday on file" : `${one.age} years old`}. {lastHere(one.lastSeen)}.
+                <br />
+                {one.email ?? "A guest, with no email on file."}
+              </p>
+              <Button size="sm" className="mt-2.5" disabled={busy} aria-label={`That's them: ${one.name}`} onClick={() => show({ person: one })}>
+                That&apos;s them
+              </Button>
+            </li>
+          ))}
+        </ul>
         <FormError>{error}</FormError>
-        <div className="space-y-2.5">
-          <Button className="w-full" busy={busy} busyLabel="Giving access" onClick={() => void send(true)}>
-            Give them access
+        <div className="flex gap-3">
+          <Button variant="outline" disabled={busy} onClick={() => show({ alike: null })}>
+            Back
           </Button>
-          <Button
-            variant="outline"
-            className="w-full"
-            disabled={busy}
-            onClick={() => {
-              setOnFile(null)
-              setError(null)
-            }}
-          >
-            Use a different email
+          <Button variant="outline" className="flex-1" busy={busy} busyLabel="Adding" onClick={() => void send({ sure: true })}>
+            No, someone new
           </Button>
         </div>
       </div>
@@ -132,7 +164,7 @@ function AddLeaderForm({ onClose, onAdded }: { onClose: () => void; onAdded: (si
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault()
-        void send(false)
+        void send()
       }}
     >
       <Field label="Email" hint="If they're already on file, type the email they check in with and skip the name.">
@@ -159,11 +191,11 @@ function AddLeaderForm({ onClose, onAdded }: { onClose: () => void; onAdded: (si
         <FormError>{error}</FormError>
         {theirs && (
           <p className="text-[15px]">
-            Lost their PIN?{" "}
+            Lost their PIN, or using another email?{" "}
             <Link href={`/admin/members/${theirs}`} className="link">
               Open their page
             </Link>{" "}
-            and reset it there.
+            and change it there.
           </p>
         )}
       </div>
@@ -173,6 +205,84 @@ function AddLeaderForm({ onClose, onAdded }: { onClose: () => void; onAdded: (si
         </Button>
         <Button type="submit" className="flex-1" busy={busy} busyLabel="Adding" disabled={!email.trim()}>
           Add leader
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+/** The last question, about someone who is on file already: how old they are, and which email is right. */
+function GiveAccess({
+  person,
+  role,
+  typedEmail,
+  picked,
+  busy,
+  error,
+  onYes,
+  onBack,
+}: {
+  person: LeaderToBe
+  role: Role
+  typedEmail: string
+  picked: boolean
+  busy: boolean
+  error: string | null
+  onYes: (changeEmail: boolean) => void
+  onBack: () => void
+}) {
+  const [use, setUse] = useState<"saved" | "typed" | null>(null)
+  const [asked, setAsked] = useState(false)
+  const { name, age, email } = person
+  const access = role === "admin" ? "admin" : "core"
+  // They sign in with it from now on, so guessing wrong locks them out.
+  const whichEmail = picked && email !== null
+
+  return (
+    <form
+      noValidate
+      className="space-y-4"
+      aria-labelledby="give-access"
+      onSubmit={(event) => {
+        event.preventDefault()
+        setAsked(true)
+        if (whichEmail && !use) return event.currentTarget.querySelector("input")!.focus()
+        onYes(use === "typed")
+      }}
+    >
+      <h3 id="give-access" className="title-md" role="alert">
+        {picked
+          ? `Give ${name} ${access} access?`
+          : `That email belongs to ${name}, who ${age === null ? "has no birthday on file" : `is ${age}`}. Give them ${access} access?`}
+      </h3>
+      <p className="text-[15px] text-muted-foreground">
+        {role === "admin" ? ADMIN_CAN : CORE_CAN} If they&apos;ve chosen a PIN, they keep it.
+      </p>
+      {(age === null || age < 18) && <MinorWarning name={name} age={age} />}
+      {whichEmail && (
+        <ChoiceGroup
+          legend="Which email should they use?"
+          value={use}
+          onChange={setUse}
+          error={asked && !use ? "Pick one. They sign in and check in with it." : null}
+          options={[
+            { value: "saved", label: <span className="break-all">{email}</span>, hint: "The one on file. Nothing changes." },
+            { value: "typed", label: <span className="break-all">{typedEmail}</span>, hint: "The one you typed. It replaces the one on file." },
+          ]}
+        />
+      )}
+      {picked && !email && (
+        <p className="break-words text-[15px]">
+          They&apos;re on file as a guest. This makes them a member, and they sign in and check in with {typedEmail}.
+        </p>
+      )}
+      <FormError>{error}</FormError>
+      <div className="space-y-2.5">
+        <Button type="submit" className="w-full" busy={busy} busyLabel="Giving access">
+          Give them access
+        </Button>
+        <Button variant="outline" className="w-full" disabled={busy} onClick={onBack}>
+          {picked ? "Back" : "Use a different email"}
         </Button>
       </div>
     </form>

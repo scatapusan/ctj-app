@@ -7,11 +7,13 @@ import { cn } from "@/lib/utils"
 
 /** Choosing a PIN. It can be shown, so nobody has to type it twice to be sure. */
 export function NewPinField({
+  ref,
   label,
   value,
   onChange,
   error,
 }: {
+  ref?: React.Ref<HTMLInputElement>
   label: string
   value: string
   onChange: (value: string) => void
@@ -26,6 +28,7 @@ export function NewPinField({
       </label>
       <div className="relative">
         <input
+          ref={ref}
           id={id}
           type={shown ? "text" : "password"}
           inputMode="numeric"
@@ -46,11 +49,15 @@ export function NewPinField({
           <span className="sr-only"> the PIN</span>
         </button>
       </div>
-      {error ? (
-        <p id={`${id}-error`} className="text-sm font-bold text-destructive">
-          {error}
-        </p>
-      ) : (
+      {/* Here even when it's empty, or a screen reader wouldn't say what comes into it. */}
+      <div aria-live="assertive" className="!mt-0">
+        {error && (
+          <p id={`${id}-error`} className="mt-1.5 text-sm font-bold text-destructive">
+            {error}
+          </p>
+        )}
+      </div>
+      {!error && (
         <p id={`${id}-hint`} className="text-sm text-muted-foreground">
           4 to 8 digits. Pick one your friends couldn&apos;t guess.
         </p>

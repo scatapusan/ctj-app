@@ -64,8 +64,14 @@ export async function getPublicEvents(today: string = manilaDay()): Promise<Publ
   }
 }
 
-/** One active event, whatever its date, or null. Throws nothing; a failed read is logged and also null. */
-export async function getPublicEvent(id: string, today: string = manilaDay()): Promise<PublicEvent | null> {
+/**
+ * One event the public may see, whatever its date.
+ *
+ * `null`: there's no such event, or it's hidden. `undefined`: we couldn't look.
+ * Those two mustn't read the same, or one missed answer tells a queue that the
+ * event doesn't exist and sends them back to the QR code.
+ */
+export async function getPublicEvent(id: string, today: string = manilaDay()): Promise<PublicEvent | null | undefined> {
   if (!isUuid(id)) return null
   try {
     const { data, error } = await createRouteHandlerClient()
@@ -74,11 +80,14 @@ export async function getPublicEvent(id: string, today: string = manilaDay()): P
       .eq("id", id)
       .eq("is_active", true)
       .maybeSingle()
-    if (error) console.error("public event error:", error.message)
+    if (error) {
+      console.error("public event error:", error.message)
+      return undefined
+    }
     return data ? toPublicEvent(data as EventRow, today) : null
   } catch (error) {
     console.error("public event failed:", error)
-    return null
+    return undefined
   }
 }
 

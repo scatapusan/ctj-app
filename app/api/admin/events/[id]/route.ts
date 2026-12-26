@@ -62,8 +62,8 @@ export async function PATCH(request: Request, { params }: Params) {
 
 /**
  * Delete an event and everyone's registration for it (the FK cascades). Admin,
- * with a recent PIN. Their baby photos go too: the dialog has always promised
- * that, and until now the files stayed in storage with nothing pointing at them.
+ * with a recent PIN. Their baby photos go too, as the dialog promises: a file
+ * that nothing points at would stay in storage for good.
  */
 export async function DELETE(_request: Request, { params }: Params) {
   const guard = await requireFreshPin("admin")

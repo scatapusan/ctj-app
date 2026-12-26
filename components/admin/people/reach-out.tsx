@@ -5,24 +5,14 @@ import { useConsole } from "@/components/admin/console"
 import { ContactSheet } from "@/components/admin/contact-sheet"
 import { EditSheet } from "@/components/admin/people/edit-sheet"
 import { fieldsIn, type MemberPatch } from "@/components/admin/people/fields"
+import { whatHappened } from "@/components/admin/people/follow-up-words"
 import { Button } from "@/components/ui/button"
 import { ApiFailure, messageOf } from "@/lib/api-client"
-import type { FollowUpAction, PersonDetail } from "@/lib/api-types"
+import type { PersonDetail } from "@/lib/api-types"
 import { momentLabel } from "@/lib/manila"
 import { dialable, formatMobile } from "@/lib/mobile"
 import { copyText } from "@/lib/share"
 import { toast } from "@/lib/toast"
-
-/** What each saved tap reads like, with the leader who made it. */
-const DID: Record<FollowUpAction, (by: string) => string> = {
-  claimed: (by) => `${by} said they'll reach out`,
-  messaged: (by) => `${by} sent a message`,
-  replied: (by) => `They replied to ${by}`,
-  coming: (by) => `They told ${by} they're coming`,
-  not_now: (by) => `${by} marked them "not now"`,
-  moved: (by) => `${by} noted that they moved`,
-  wrong_number: (by) => `${by} found the number is wrong`,
-}
 
 /**
  * How to reach someone, and who already has.
@@ -143,7 +133,7 @@ export function ReachOut({
           <ul className="mt-1.5 space-y-1.5">
             {followUps.map((entry) => (
               <li key={`${entry.at}-${entry.action}`} className="flex flex-wrap items-baseline justify-between gap-x-3 text-[15px]">
-                <span className="font-semibold">{DID[entry.action](entry.by)}</span>
+                <span className="font-semibold">{whatHappened(entry)}</span>
                 <span className="text-sm tabular-nums text-muted-foreground">{momentLabel(entry.at)}</span>
               </li>
             ))}

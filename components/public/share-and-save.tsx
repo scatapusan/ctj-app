@@ -1,7 +1,8 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
-import { inviteForGroup, type EventForText } from "@/lib/event-texts"
+import { eventPath } from "@/lib/event-path"
+import { inviteForFriend, type EventForText } from "@/lib/event-texts"
 import { shareText } from "@/lib/share"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
@@ -18,10 +19,9 @@ export function ShareAndSave({
   className?: string
 }) {
   async function share() {
-    const path = event.mode === "retreat" ? "/retreat" : "/attend"
-    const text = inviteForGroup(event, `${window.location.origin}${path}?event=${event.id}`)
+    const text = inviteForFriend(event, window.location.origin + eventPath(event))
     const result = await shareText(text, event.name)
-    if (result === "copied") toast.success("Copied!", { description: "Paste it in your group chat, or send it to a friend." })
+    if (result === "copied") toast.success("Copied!", { description: "Paste it in a message to your friend." })
     if (result === "failed") toast.error("Couldn't share it here", { description: "Copy the link at the top of your browser instead." })
   }
   return (

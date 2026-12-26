@@ -40,7 +40,9 @@ export function SwitchRow({
   return (
     <div className="flex items-center justify-between gap-4 py-2">
       <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
-        <span className="block text-base font-bold">{label}</span>
+        <span id={`${id}-label`} className="block text-base font-bold">
+          {label}
+        </span>
         {hint && (
           <span id={`${id}-hint`} className="block text-sm text-muted-foreground">
             {hint}
@@ -52,6 +54,8 @@ export function SwitchRow({
         checked={checked}
         onCheckedChange={onCheckedChange}
         disabled={disabled}
+        // Named by the label alone, or the hint would be read out twice.
+        aria-labelledby={`${id}-label`}
         aria-describedby={hint ? `${id}-hint` : undefined}
       />
     </div>

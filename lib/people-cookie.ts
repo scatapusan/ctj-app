@@ -63,6 +63,6 @@ export async function rememberPeople(ids: string[]): Promise<void> {
   await write(next)
 }
 
-export async function forgetPerson(id: string): Promise<void> {
-  await write((await rememberedIds()).filter((known) => known !== id))
+export async function forgetPeople(ids: string[]): Promise<void> {
+  await write((await rememberedIds()).filter((known) => !ids.includes(known)))
 }

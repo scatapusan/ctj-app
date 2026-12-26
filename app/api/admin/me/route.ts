@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { unavailable } from "@/lib/admin-auth"
 import { isPinFresh, needsRenewal, readSession, writeSession } from "@/lib/admin-session"
 import { confirmLeader } from "@/lib/leader-check"
 
@@ -11,9 +12,7 @@ export async function GET() {
   if (!cookie) return NextResponse.json({ authenticated: false })
 
   const check = await confirmLeader(cookie)
-  if (check.status === "unavailable") {
-    return NextResponse.json({ error: "Couldn't check your access. Please try again." }, { status: 503 })
-  }
+  if (check.status === "unavailable") return unavailable()
   if (check.status === "ended") return NextResponse.json({ authenticated: false })
 
   const { session } = check

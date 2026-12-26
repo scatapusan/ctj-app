@@ -1,14 +1,106 @@
 import { NextResponse } from "next/server"
+import type { SupabaseClient } from "@supabase/supabase-js"
 import { requireRole } from "@/lib/admin-auth"
-import type { BirthdayItem, HomeResponse } from "@/lib/api-types"
-import { consoleEvents } from "@/lib/console-events"
-import { isImported, isUntouched } from "@/lib/imported"
+import type { BirthdayItem, ConsoleEvent, HomeResponse } from "@/lib/api-types"
+import { byStart, consoleEvents, todaysEvent } from "@/lib/console-events"
+import { isWaiting } from "@/lib/follow-ups"
+import { isBubbleFile, isImported, isUntouched } from "@/lib/imported"
 import { upcomingBirthdays } from "@/lib/insights"
 import { addDays } from "@/lib/manila"
-import { birthdayWindow, briefs, careList, isWaiting, loadFollowUps } from "@/lib/people"
+import { isMissing } from "@/lib/migrated"
+import { birthdayWindow, briefs, careList, loadFollowUps } from "@/lib/people"
 import { UNSET_PIN } from "@/lib/pin"
 import { loadRoster } from "@/lib/roster"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
+
+const STEPS = "The steps are in docs/update-december-2026.md, with the app's code."
+
+/** '1 birthday is ...' or '7 birthdays are ...' */
+const oneOrMany = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
+
+/** What an admin should put right, the most serious first. */
+async function toTidyUp(
+  supabase: SupabaseClient,
+  { events, today, remembers }: { events: ConsoleEvent[]; today: string; remembers: boolean },
+): Promise<HomeResponse["checks"]> {
+  const [security, { count: unset }, { data: withBirthday }, { data: photos }] = await Promise.all([
+    // Clears a counter nobody has. All that matters is whether the function is there.
+    supabase.rpc("throttle_clear", { p_key: "nobody" }),
+    supabase.from("members").select("id", { count: "exact", head: true }).eq("pin", UNSET_PIN).eq("is_guest", false),
+    supabase
+      .from("members")
+      .select("created_at, updated_at, privacy_consent_at")
+      .not("birthdate", "is", null)
+      .limit(1000)
+      .returns<{ created_at: string; updated_at: string; privacy_consent_at: string | null }[]>(),
+    supabase.from("members").select("photo_url").like("photo_url", "http%").limit(1000).returns<{ photo_url: string }[]>(),
+  ])
+
+  const checks: HomeResponse["checks"] = []
+  if (isMissing(security.error)) {
+    checks.push({
+      id: "security",
+      text: `The security update hasn't run yet. PINs can be read, and strangers can add people. ${STEPS}`,
+    })
+  }
+  if (!remembers) {
+    checks.push({
+      id: "migration",
+      text: `The follow-ups update hasn't run yet. Follow-ups, headcounts and event times switch on once it does. ${STEPS}`,
+    })
+  }
+  // Asked for a month. If they didn't come there is nothing to mark, and later nobody remembers.
+  const unmarked = events
+    .filter((event) => event.mode === "retreat" && event.phase === "past" && event.registered > 0 && event.day >= addDays(today, -30))
+    .at(-1)
+  if (unmarked) {
+    checks.push({
+      id: "unmarked",
+      text: `${oneOrMany(
+        unmarked.registered,
+        `person signed up for ${unmarked.name} and was never marked.`,
+        `people signed up for ${unmarked.name} and were never marked.`,
+      )} Did they come?`,
+      href: `/admin/checkin?event=${unmarked.id}`,
+    })
+  }
+  if (unset) {
+    checks.push({
+      id: "pins",
+      text: oneOrMany(
+        unset,
+        "member hasn't chosen a PIN yet. Their page stays locked until they do.",
+        "members haven't chosen a PIN yet. Their pages stay locked until they do.",
+      ),
+      href: "/admin/members?show=no-pin",
+    })
+  }
+  const doubtful = (withBirthday ?? []).filter((member) => isImported(member) && isUntouched(member)).length
+  if (doubtful) {
+    checks.push({
+      id: "birthdays",
+      text: oneOrMany(
+        doubtful,
+        "birthday from the old app may be a day early. Check it before greeting them.",
+        "birthdays from the old app may be a day early. Check a few before greeting anyone.",
+      ),
+      href: "/admin/tools",
+    })
+  }
+  const oldPhotos = (photos ?? []).filter((member) => isBubbleFile(member.photo_url)).length
+  if (oldPhotos) {
+    checks.push({
+      id: "photos",
+      text: oneOrMany(
+        oldPhotos,
+        "profile photo is still on the old app, and will be lost when it closes.",
+        "profile photos are still on the old app, and will be lost when it closes.",
+      ),
+      href: "/admin/tools",
+    })
+  }
+  return checks
+}
 
 /** The first screen a leader sees: what's on, how the last one went, who to greet. */
 export async function GET() {
@@ -20,9 +112,9 @@ export async function GET() {
     const [roster, followUps] = await Promise.all([loadRoster(supabase), loadFollowUps(supabase)])
     const { today, timeline } = roster
     const events = consoleEvents(roster)
-    const byDay = [...events.values()].sort((a, b) => a.day.localeCompare(b.day))
+    const byDay = [...events.values()].sort(byStart)
 
-    const todayEvent = byDay.find((event) => event.phase === "today" && event.visible) ?? null
+    const todayEvent = todaysEvent(byDay)
     const next = byDay.find((event) => event.phase === "upcoming" && event.visible) ?? null
     // Only once a headcount can be saved. Before that it could never be closed.
     const unclosed = followUps.enabled
@@ -34,7 +126,7 @@ export async function GET() {
     const lastHeld = timeline.held.filter((event) => event.event_date < today).at(-1)
     const lastNew = lastHeld ? timeline.firstTimers(lastHeld.id).length : 0
 
-    const care = await careList(supabase, roster, followUps.rows)
+    const care = await careList(supabase, roster, followUps.rows, guard.session.memberId)
     const waiting = [...care.firstTimers, ...care.missing].filter(isWaiting)
 
     const window = birthdayWindow(roster)
@@ -48,59 +140,8 @@ export async function GET() {
     }))
 
     const yearStart = addDays(today, -365)
-    const checks: HomeResponse["checks"] = []
-    if (guard.session.role === "admin") {
-      const { count: unset } = await supabase
-        .from("members")
-        .select("id", { count: "exact", head: true })
-        .eq("pin", UNSET_PIN)
-        .eq("is_guest", false)
-      const unmarked = byDay.filter((event) => event.mode === "retreat" && event.phase === "past" && event.registered > 0).at(-1)
-      if (unmarked) {
-        checks.push({
-          id: "unmarked",
-          text: `${unmarked.registered} signed up for ${unmarked.name} and were never marked. Did they come?`,
-          href: `/admin/checkin?event=${unmarked.id}`,
-        })
-      }
-      if (unset) {
-        checks.push({
-          id: "pins",
-          text: `${unset} members haven't chosen a PIN yet. Their profiles stay shut until they do.`,
-          href: "/admin/members?show=no-pin",
-        })
-      }
-      const [{ data: withBirthday }, { count: oldPhotos }] = await Promise.all([
-        supabase
-          .from("members")
-          .select("created_at, updated_at, privacy_consent_at")
-          .not("birthdate", "is", null)
-          .limit(1000)
-          .returns<{ created_at: string; updated_at: string; privacy_consent_at: string | null }[]>(),
-        supabase.from("members").select("id", { count: "exact", head: true }).like("photo_url", "http%"),
-      ])
-      const doubtful = (withBirthday ?? []).filter((member) => isImported(member) && isUntouched(member)).length
-      if (doubtful > 0) {
-        checks.push({
-          id: "birthdays",
-          text: `${doubtful} birthdays from the old app may be a day early. Check a few before greeting anyone.`,
-          href: "/admin/tools",
-        })
-      }
-      if (oldPhotos) {
-        checks.push({
-          id: "photos",
-          text: `${oldPhotos} profile photos still live on the old app, and go when it does.`,
-          href: "/admin/tools",
-        })
-      }
-      if (!followUps.enabled) {
-        checks.push({
-          id: "migration",
-          text: "Two database updates are waiting. Follow-ups, headcounts and event times switch on once they run.",
-        })
-      }
-    }
+    const checks =
+      guard.session.role === "admin" ? await toTidyUp(supabase, { events: byDay, today, remembers: followUps.enabled }) : []
 
     const response: HomeResponse = {
       today,

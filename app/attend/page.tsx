@@ -2,14 +2,16 @@ import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 import { cache } from "react"
 import { CheckIn } from "@/components/public/check-in/check-in"
-import { JustComeNote } from "@/components/public/check-in/event-actions"
 import { EventRow } from "@/components/public/check-in/event-row"
+import { ForgetHere } from "@/components/public/check-in/forget"
+import { FreshDay } from "@/components/public/check-in/fresh-day"
 import { NoCheckIn, type NoCheckInReason } from "@/components/public/check-in/no-check-in"
 import { PickEvent } from "@/components/public/check-in/pick-event"
 import { EventHero, whereAndWhen } from "@/components/public/event-hero"
 import { Going } from "@/components/public/going"
 import { ShareAndSave } from "@/components/public/share-and-save"
 import { PublicShell } from "@/components/public/shell"
+import { SteadyTaps } from "@/components/ui/steady-taps"
 import { readSession } from "@/lib/admin-session"
 import type { KnownPerson, PassInfo } from "@/lib/api-types"
 import { passFor, toKnownPeople } from "@/lib/check-in"
@@ -62,10 +64,10 @@ async function whoWeKnow(event: PublicEvent): Promise<{ remembered: KnownPerson[
     const { data, error } = await supabase.from("members").select("id, first_name, last_name, birthdate").in("id", ids)
     if (error) throw new Error(error.message)
     const members = ids.map((id) => data.find((member) => member.id === id)).filter((member) => member !== undefined)
-    const remembered = await toKnownPeople(supabase, members, event.id)
+    const remembered = await toKnownPeople(supabase, members, event)
     const passes = await Promise.all(
       remembered.flatMap((person, i) =>
-        person.state === "attended" ? passFor(supabase, members[i], event, person.attendedAt!, true) : [],
+        person.attendedAt ? passFor(supabase, members[i], event, { at: person.attendedAt, already: true }) : [],
       ),
     )
     return { remembered, passes }
@@ -119,48 +121,67 @@ export default async function AttendPage({ searchParams }: Props) {
 
   if (!id && open.length > 1) {
     return (
-      <PublicShell action={null}>
+      <Page today={today}>
         <PickEvent events={open} isNew={isNew} />
-      </PublicShell>
+      </Page>
     )
   }
 
   if (chosen?.window === "upcoming") {
     const [{ remembered }, session, howMany] = await Promise.all([whoWeKnow(chosen), readSession(), howManyGoing(chosen.id)])
     return (
-      <PublicShell action={null}>
-        <div className="space-y-5">
-          <Going
-            key={chosen.id}
-            event={chosen}
-            today={today}
-            poster={<EventHero event={chosen} today={today} heading="h2" />}
-            howMany={howMany}
-            remembered={remembered}
-            leaderPhone={session !== null}
-            ask={one(params.going) === "1"}
-          />
-          <ShareAndSave event={chosen} />
-          <JustComeNote />
-          {onToday.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="title-lg">Happening today</h2>
-              <EventRow event={onToday[0]} today={today} />
-            </section>
-          )}
-        </div>
-      </PublicShell>
+      <Page today={today}>
+        <SteadyTaps>
+          <div className="space-y-5">
+            <Going
+              key={chosen.id}
+              event={chosen}
+              today={today}
+              poster={<EventHero event={chosen} today={today} heading="h2" />}
+              howMany={howMany}
+              remembered={remembered}
+              leaderPhone={session !== null}
+              ask={one(params.going) === "1"}
+            />
+            <ShareAndSave event={chosen} />
+            {onToday.length > 0 && (
+              <section className="space-y-3">
+                <h2 className="title-lg">Happening today</h2>
+                <EventRow event={onToday[0]} today={today} />
+              </section>
+            )}
+          </div>
+        </SteadyTaps>
+      </Page>
     )
   }
 
   let reason: NoCheckInReason
   if (chosen) reason = { why: "over", event: chosen }
-  else if (events === null) reason = { why: "not-loaded", retryHref: `/attend${id ? `?event=${encodeURIComponent(id)}` : ""}` }
+  // Not found and couldn't look aren't the same: only one of them is an old link.
+  else if (events === null || chosen === undefined) reason = { why: "not-loaded" }
   else reason = { why: id ? "unknown" : "nothing-today" }
 
   return (
-    <PublicShell action={null}>
+    <Page today={today}>
       <NoCheckIn reason={reason} today={today} current={onToday[0] ?? null} next={next} />
+      <div className="mt-6">
+        <ForgetHere ids={await rememberedIds()} />
+      </div>
+    </Page>
+  )
+}
+
+/**
+ * Every page here except the check-in form. A tab left open since last night
+ * would still say "See you tomorrow!" at the door, so these ask for the new day
+ * by themselves. The form doesn't: someone may be typing at midnight.
+ */
+function Page({ today, children }: { today: string; children: React.ReactNode }) {
+  return (
+    <PublicShell action={null}>
+      <FreshDay day={today} />
+      {children}
     </PublicShell>
   )
 }

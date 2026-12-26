@@ -12,9 +12,10 @@ import { LoadError } from "@/components/ui/load-error"
 import { PinField } from "@/components/ui/pin-field"
 import { Skeleton } from "@/components/ui/skeleton"
 import { api, ApiFailure, messageOf } from "@/lib/api-client"
+import { mobileKey } from "@/lib/mobile"
 import { newPinProblem } from "@/lib/pin"
 
-type Ask = "birthdate" | "mobile"
+type Ask = "birthdate" | "mobile" | "guardianMobile"
 
 interface PinStatus {
   needed: boolean
@@ -28,7 +29,16 @@ type OnOpen = (pin: string, profile: Profile) => void
  * Get past the PIN, whatever state it's in: type it, choose one for the first
  * time, or be sent to a leader. Shows nothing about the person until then.
  */
-export function AskPin({ memberId, onOpen }: { memberId: string; onOpen: OnOpen }) {
+export function AskPin({
+  memberId,
+  mobile = "",
+  onOpen,
+}: {
+  memberId: string
+  /** The number they've just found themselves with, if that's how they did it. */
+  mobile?: string
+  onOpen: OnOpen
+}) {
   const [status, setStatus] = useState<PinStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
   /** Said above the PIN box, when choosing one just turned into typing one. */
@@ -37,11 +47,11 @@ export function AskPin({ memberId, onOpen }: { memberId: string; onOpen: OnOpen 
   const check = useCallback(async () => {
     setError(null)
     try {
-      setStatus(await api<PinStatus>("/api/attend/pin-setup", { method: "POST", body: { memberId } }))
+      setStatus(await api<PinStatus>("/api/attend/pin-setup", { method: "POST", body: { memberId, mobile } }))
     } catch (failure) {
       setError(messageOf(failure))
     }
-  }, [memberId])
+  }, [memberId, mobile])
   useEffect(() => {
     void check()
   }, [check])
@@ -63,7 +73,8 @@ export function AskPin({ memberId, onOpen }: { memberId: string; onOpen: OnOpen 
       <div className="rounded-2xl border-2 border-dashed border-foreground px-4 py-4">
         <h2 className="title-md">You&apos;ll need a leader for this</h2>
         <p className="mt-1 text-[15px]">
-          You don&apos;t have a PIN yet, and a leader sets the first one so we&apos;re sure it&apos;s you. Once you have it, come back here.
+          You don&apos;t have a PIN yet. Tell a leader, and an admin will set your first one, so we&apos;re sure it&apos;s you. Once you
+          have it, come back here.
         </p>
       </div>
     )
@@ -71,6 +82,7 @@ export function AskPin({ memberId, onOpen }: { memberId: string; onOpen: OnOpen 
   return (
     <ChoosePin
       memberId={memberId}
+      mobile={mobile}
       asks={status.asks}
       onOpen={onOpen}
       onHasPin={(why) => {
@@ -135,18 +147,20 @@ function EnterPin({
       <Button type="submit" size="xl" className="w-full" busy={busy} busyLabel="Opening">
         Open
       </Button>
-      <p className="text-[15px] text-muted-foreground">Forgot it? Ask a leader to reset it.</p>
+      <p className="text-[15px] text-muted-foreground">Forgot it? Tell a leader. An admin will give you a new one.</p>
     </form>
   )
 }
 
 function ChoosePin({
   memberId,
+  mobile,
   asks,
   onOpen,
   onHasPin,
 }: {
   memberId: string
+  mobile: string
   asks: Ask[]
   onOpen: OnOpen
   onHasPin: (why: string) => void
@@ -159,6 +173,8 @@ function ChoosePin({
   const [busy, setBusy] = useState(false)
   const form = useRef<HTMLFormElement>(null)
   const here = useIsHere()
+  /** Not asked for when they've only just typed that very number. */
+  const asksNumber = asks.includes("mobile") || asks.includes("guardianMobile")
 
   useEffect(() => {
     form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus()
@@ -168,8 +184,8 @@ function ChoosePin({
     event.preventDefault()
     if (busy) return
     const found: typeof problems = {}
-    if (asks.includes("birthdate") && !birthdate) found.birthdate = "Add your full birthday."
-    if (asks.includes("mobile") && last4.length !== 4) found.last4 = "Add the last 4 digits."
+    if (!birthdate) found.birthdate = "Add your full birthday."
+    if (asksNumber && last4.length !== 4) found.last4 = "Add the last 4 digits."
     const weak = newPinProblem(newPin)
     if (weak) found.newPin = weak
     setProblems(found)
@@ -181,12 +197,7 @@ function ChoosePin({
       try {
         await api("/api/attend/pin-setup", {
           method: "POST",
-          body: {
-            memberId,
-            newPin,
-            ...(asks.includes("birthdate") && { birthdate }),
-            ...(asks.includes("mobile") && { mobileLast4: last4 }),
-          },
+          body: { memberId, newPin, birthdate, mobileLast4: asksNumber ? last4 : mobileKey(mobile)?.slice(-4) },
         })
       } catch (failure) {
         // "You already have a PIN" is most likely this same one: the first try
@@ -215,17 +226,19 @@ function ChoosePin({
         <h2 className="title-lg">First, choose a PIN</h2>
         <p className="mt-1 text-muted-foreground">So only you and the leaders can see your details.</p>
       </div>
-      {asks.includes("birthdate") && (
-        <BirthdayField
-          label="Your birthday"
-          value={birthdate}
-          error={problems.birthdate}
-          hint="So we're sure it's you."
-          onChange={(value) => setBirthdate(value)}
-        />
-      )}
-      {asks.includes("mobile") && (
-        <Field label="Last 4 digits of your cellphone number" error={problems.last4} hint="The number you gave us before.">
+      <BirthdayField
+        label="Your birthday"
+        value={birthdate}
+        error={problems.birthdate}
+        hint="So we're sure it's you."
+        onChange={(value) => setBirthdate(value)}
+      />
+      {asksNumber && (
+        <Field
+          label={asks.includes("mobile") ? "Last 4 digits of your cellphone number" : "Last 4 digits of your parent or guardian's number"}
+          error={problems.last4}
+          hint="The number you gave us before."
+        >
           <Input
             inputMode="numeric"
             autoComplete="off"

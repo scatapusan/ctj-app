@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { requireRole } from "@/lib/admin-auth"
 import type { PersonListItem } from "@/lib/api-types"
 import { fetchAll } from "@/lib/fetch-all"
-import { careKind, type MilestoneKey } from "@/lib/insights"
+import type { MilestoneKey } from "@/lib/insights"
 import { briefs } from "@/lib/people"
 import { UNSET_PIN } from "@/lib/pin"
 import { loadRoster } from "@/lib/roster"
@@ -12,9 +12,9 @@ type Milestones = Record<MilestoneKey, boolean>
 type MilestoneRow = Milestones & { id: string; pin: string }
 
 /**
- * Everyone, for the People list. Names, Youth or YA, and when they were last
- * seen. This used to send every member's address, birthday, phone number and
- * parents' names to the browser just to draw a list of names.
+ * Everyone, for the People list: names, Youth or YA, and when they were last
+ * seen. No address, birthday or number. A list doesn't need them, and it opens
+ * without a PIN.
  */
 export async function GET() {
   const guard = await requireRole("admin", "core")
@@ -47,7 +47,7 @@ export async function GET() {
         admin: person.is_admin,
         steps: progress.steps,
         lastSeen: progress.last ? { name: progress.last.name, day: progress.last.event_date } : null,
-        kind: careKind(progress),
+        kind: timeline.care(person.id),
         milestones,
         pinUnset: pin === UNSET_PIN && person.is_guest !== true,
       }

@@ -1,8 +1,9 @@
 import Link from "next/link"
-import { ME, whoHasIt } from "@/components/admin/follow-up/words"
+import { whoHasIt } from "@/components/admin/follow-up/words"
 import { callName, Chevron } from "@/components/admin/person-line"
 import { Sheet } from "@/components/ui/sheet"
 import type { CarePerson, FollowUpAction } from "@/lib/api-types"
+import { ME } from "@/lib/follow-ups"
 
 const ACTIONS: { action: FollowUpAction; label: string; hint?: string }[] = [
   { action: "claimed", label: "I'll do it" },

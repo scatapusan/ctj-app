@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Profiler } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -149,6 +150,18 @@ function open(role: "admin" | "core" = "admin") {
   )
 }
 
+/** One event with one person on its list, in place of the usual two. */
+function only(event: (typeof EVENTS)[number], record: typeof JUAN) {
+  const reply = (body: unknown) => new Response(JSON.stringify(body))
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.includes("/api/admin/events")) return reply({ today: "2026-12-25", events: [event], hasDetails: true })
+    if (url.includes("eventId=")) return reply({ records: [record] })
+    if (url.includes("/attendance/")) return reply({ record: { ...JUANS_RECORD, eventId: event.id, status: record.status, registeredAt: record.checked_in_at } })
+    return reply({ authenticated: true })
+  })
+  window.history.replaceState(null, "", `/admin/attendance?event=${event.id}`)
+}
+
 /** Each person is in the page twice, as a phone row and a table row. This is the phone one. */
 const rowOf = async (name: string) => (await screen.findAllByRole("button", { name: new RegExp(name) }))[0]
 
@@ -269,7 +282,7 @@ describe("what the list says", () => {
     window.history.replaceState(null, "", "/admin/attendance?event=night")
     open()
     await rowOf("Lito Ramos")
-    expect(screen.queryByRole("columnheader", { name: /Category|Photo/ })).toBeNull()
+    expect(screen.queryByRole("columnheader", { name: /Group|Photo/ })).toBeNull()
     await user.click(screen.getByRole("button", { name: "Download files" }))
     expect(screen.queryByText("Baby photos")).toBeNull()
   })
@@ -312,5 +325,70 @@ describe("the baby photo", () => {
 
     await user.click(await rowOf("Juan Dela Cruz"))
     expect(await screen.findByAltText("Juan Dela Cruz as a child")).toHaveAttribute("src", PHOTO)
+  })
+})
+
+describe("going through the records one by one", () => {
+  it("never has the last person's answers when it's the next one's turn, not even for a moment", async () => {
+    // What the sheet said after every single change, however short it was there.
+    const seen: string[] = []
+    render(
+      <Profiler id="records" onRender={() => seen.push(document.querySelector("[role=dialog]")?.textContent ?? "")}>
+        <ConsoleProvider leader={{ memberId: "me", email: "leader@example.com", role: "admin" }}>
+          <Records />
+        </ConsoleProvider>
+      </Profiler>,
+    )
+    await user.click(await rowOf("Juan Dela Cruz"))
+    await screen.findByText("12 Shoe Ave, Marikina")
+    expect(seen.at(-1)).toContain("2 of 2")
+    await user.click(screen.getByRole("button", { name: "Previous" }))
+    await screen.findByRole("dialog", { name: "Ana Reyes" })
+
+    const anasTurn = seen.filter((text) => text.includes("1 of 2"))
+    expect(anasTurn.length).toBeGreaterThan(0)
+    for (const text of anasTurn) {
+      expect(text).toMatch(/^Ana Reyes/)
+      expect(text).not.toMatch(/Juan|12 Shoe Ave|0917|0918/)
+    }
+  })
+
+  it("says whose record it is now, to someone who can't see the title change", async () => {
+    await openJuan()
+    const place = () => screen.getByText(/of 2$/).closest("[aria-live=polite]")
+    expect(place()).toHaveTextContent("Juan Dela Cruz, 2 of 2")
+    await user.click(screen.getByRole("button", { name: "Previous" }))
+    await waitFor(() => expect(place()).toHaveTextContent("Ana Reyes, 1 of 2"))
+  })
+
+  it("puts the cursor back on the list after a search that found nobody", async () => {
+    open()
+    await rowOf("Juan Dela Cruz")
+    await user.type(screen.getByRole("searchbox"), "zzzz")
+    await user.click(await screen.findByRole("button", { name: "Show everyone" }))
+    expect(screen.getByRole("region", { name: "CTJ Retreat 2026" })).toHaveFocus()
+    expect(await rowOf("Juan Dela Cruz")).toBeInTheDocument()
+  })
+})
+
+describe("someone who said they're coming in January", () => {
+  it("isn't shown as coming on the day they said so", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-25T04:00:00Z") })
+    const january = { ...event("january", "New Year Fellowship", "2027-01-25", "checkin"), phase: "upcoming" }
+    only(january, { ...JUAN, checked_in_at: "2026-12-25T02:00:00Z" })
+    open()
+    const row = await rowOf("Juan Dela Cruz")
+    expect(row).toHaveTextContent("Told us Dec 25")
+    expect(screen.getByRole("columnheader", { name: "Told us on" })).toBeInTheDocument()
+    await user.click(row)
+    expect(await screen.findByText("Told us on Dec 25")).toBeInTheDocument()
+  })
+})
+
+describe("a room that was counted", () => {
+  it("is as many as came, here as everywhere else", async () => {
+    only({ ...EVENTS[0], headcount: 30 } as never, ANA)
+    open()
+    expect(await screen.findByRole("heading", { name: "30 came, 1 of them on the list." })).toBeInTheDocument()
   })
 })

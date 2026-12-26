@@ -58,9 +58,7 @@ describe("ConfirmDialog", () => {
 
   it("cancels when the backdrop is tapped", async () => {
     render(<ConfirmDialog {...props} />)
-    // Rendered at the end of the page, not inside whatever opened it.
-    const backdrop = screen.getByRole("alertdialog").parentElement!.querySelector('[aria-hidden="true"]')!
-    await userEvent.click(backdrop)
+    await userEvent.click(document.querySelector(".scrim-in")!)
     expect(props.onCancel).toHaveBeenCalledTimes(1)
     expect(props.onConfirm).not.toHaveBeenCalled()
   })
@@ -74,7 +72,7 @@ describe("ConfirmDialog", () => {
     )
     const cancel = screen.getByRole("button", { name: "Cancel" })
     const confirmBtn = screen.getByRole("button", { name: "Delete permanently" })
-    const outside = screen.getByRole("button", { name: "Behind the dialog" })
+    const outside = screen.getByRole("button", { name: "Behind the dialog", hidden: true })
 
     await waitFor(() => expect(cancel).toHaveFocus())
     await userEvent.tab()
@@ -89,11 +87,10 @@ describe("ConfirmDialog", () => {
   })
 
   it("holds the page still while it is open and lets go afterwards", () => {
-    document.body.style.overflow = "auto"
     const { unmount } = render(<ConfirmDialog {...props} />)
-    expect(document.body.style.overflow).toBe("hidden")
+    expect(document.body).toHaveAttribute("data-scroll-locked")
     unmount()
-    expect(document.body.style.overflow).toBe("auto")
+    expect(document.body).not.toHaveAttribute("data-scroll-locked")
   })
 
   it("gives focus back to whatever opened it", async () => {
@@ -105,7 +102,7 @@ describe("ConfirmDialog", () => {
     const { unmount } = render(<ConfirmDialog {...props} />)
     await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus())
     unmount()
-    expect(opener).toHaveFocus()
+    await waitFor(() => expect(opener).toHaveFocus())
   })
 
   it("labels the confirm button with the verb, not a bare Yes/OK", () => {

@@ -20,12 +20,11 @@ interface CheckIn {
 /**
  * Rebuild the ministry's Google Sheet from the database. Admin, with a recent PIN.
  *
- * Everything is read and checked before the sheet is touched. A read that failed
- * or stopped at a thousand rows used to be written over the church's only copy
- * and reported as "Synced".
+ * Everything is read and checked before the sheet is touched, so a read that
+ * failed halfway is never written over the church's copy and called done.
  *
- * Only people who came are listed, at the time they came. Sign-ups that were
- * never marked used to be written as attendance.
+ * Only people who came are listed, at the time they came. Someone who signed up
+ * and was never marked didn't come, as far as anyone knows.
  */
 export async function POST() {
   const guard = await requireFreshPin("admin")

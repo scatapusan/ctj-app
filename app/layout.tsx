@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next"
 import localFont from "next/font/local"
+import { LostFilesBar, watchForLostFiles } from "@/components/public/lost-files"
 import { Toaster } from "@/components/ui/toaster"
 import { siteUrl } from "@/lib/site"
 import "./globals.css"
@@ -42,7 +43,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-PH">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: watchForLostFiles }} />
+      </head>
       <body className={`${gabarito.variable} font-sans`}>
+        <LostFilesBar />
         {children}
         <Toaster />
       </body>

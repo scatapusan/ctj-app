@@ -238,7 +238,8 @@ describe("GET /api/admin/attendance/[id] — the record", () => {
 
   it("reports a photo on file even when signing it fails", async () => {
     use({
-      attendance: { ...ATTENDANCE, baby_photo_url: "baby-123.jpeg" },
+      // Another photo: the one above has a link already, and it would be used again.
+      attendance: { ...ATTENDANCE, baby_photo_url: "baby-456.jpeg" },
       signError: { message: "storage down" },
     })
     const r = await record(await get())

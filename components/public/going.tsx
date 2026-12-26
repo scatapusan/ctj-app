@@ -1,14 +1,18 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { Pass } from "@/components/brand/pass"
+import { JustComeNote } from "@/components/public/check-in/event-actions"
+import { Forget } from "@/components/public/check-in/forget"
+import { TimeToRead } from "@/components/public/check-in/time-to-read"
 import { FindMe } from "@/components/public/find-me"
 import { Button } from "@/components/ui/button"
 import { CheckRow } from "@/components/ui/checkbox"
 import { FormError } from "@/components/ui/field"
 import { Sheet } from "@/components/ui/sheet"
-import { api, messageOf } from "@/lib/api-client"
+import { api, ApiFailure, messageOf } from "@/lib/api-client"
 import type { KnownPerson } from "@/lib/api-types"
 import { whenShort } from "@/lib/event-texts"
 import { daysBetween } from "@/lib/manila"
@@ -47,7 +51,10 @@ export function Going({
   /** They tapped "I'm coming" on the front page, so go straight to who they are. */
   ask?: boolean
 }) {
+  const router = useRouter()
   const [people, setPeople] = useState(remembered)
+  /** Those of them this phone will know next time. */
+  const [kept, setKept] = useState(remembered.map((person) => person.id))
   const [sending, setSending] = useState<string | null>(null)
   const [asking, setAsking] = useState(ask && remembered.length === 0)
   const going = people.filter((person) => person.state !== "none")
@@ -65,15 +72,24 @@ export function Going({
     await api("/api/attend/going", {
       method: "POST",
       body: { eventId: event.id, memberIds: [person.id], going: yes, remember },
+    }).catch((failure) => {
+      // The day has come since this page was opened. Asked for again, it's the check-in form.
+      if (failure instanceof ApiFailure && failure.code === "NOT_UPCOMING") router.refresh()
+      throw failure
     })
     const now: KnownPerson = { ...person, state: yes ? "registered" : "none" }
     goTo.current = yes ? passId(person.id) : HEADING
     // On the page right away, so there's something to go to.
-    flushSync(() =>
-      setPeople((list) =>
-        list.some((one) => one.id === person.id) ? list.map((one) => (one.id === person.id ? now : one)) : [...list, now],
-      ),
-    )
+    flushSync(() => {
+      setPeople((list) => {
+        if (list.some((one) => one.id === person.id)) return list.map((one) => (one.id === person.id ? now : one))
+        return yes ? [...list, now] : list
+      })
+      if (remember) setKept((ids) => [...new Set([...ids, person.id])])
+    })
+    if (!yes) {
+      toast.success(`Got it. ${person.firstName} isn't coming.`, { description: "If plans change, just tap I'm coming again." })
+    }
   }
 
   async function tap(person: KnownPerson, yes: boolean) {
@@ -82,12 +98,18 @@ export function Going({
     try {
       await say(person, yes)
       arrive()?.focus()
-      if (!yes) toast.success(`Okay, ${person.firstName} is off the list.`)
     } catch (failure) {
       toast.error(messageOf(failure))
     } finally {
       setSending(null)
     }
+  }
+
+  function forgotten() {
+    toast.success("Done. This phone has forgotten you.")
+    setPeople((list) => list.filter((person) => !kept.includes(person.id)))
+    setKept([])
+    document.getElementById(HEADING)?.focus()
   }
 
   const when = whenShort(event.day)
@@ -120,16 +142,18 @@ export function Going({
                 starts={event.startTime}
                 note="This gets stamped when you arrive."
               />
-              <Button
-                variant="ghost"
-                size="sm"
-                className="mt-1 w-full"
-                busy={sending === person.id}
-                busyLabel="One moment"
-                onClick={() => tap(person, false)}
-              >
-                I can&apos;t make it after all
-              </Button>
+              <TimeToRead>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="mt-1 w-full"
+                  busy={sending === person.id}
+                  busyLabel="One moment"
+                  onClick={() => tap(person, false)}
+                >
+                  I can&apos;t make it after all
+                </Button>
+              </TimeToRead>
             </li>
           ))}
         </ul>
@@ -137,31 +161,37 @@ export function Going({
 
       <div className="grid gap-3">
         {undecided.length > 0 && (
-          <h2 className="title-lg">
-            {undecided.length === 1 ? `Are you coming, ${undecided[0].firstName}?` : "Who's coming?"}
-          </h2>
+          <TimeToRead>
+            <h2 className="title-lg [overflow-wrap:anywhere]">
+              {undecided.length === 1 ? `Are you coming, ${undecided[0].firstName}?` : "Who's coming?"}
+            </h2>
+            {undecided.map((person) => (
+              <Button
+                key={person.id}
+                size="xl"
+                className="whitespace-normal [overflow-wrap:anywhere]"
+                busy={sending === person.id}
+                busyLabel="One moment"
+                onClick={() => tap(person, true)}
+              >
+                {undecided.length === 1 ? "I'm coming" : `${person.firstName} is coming`}
+              </Button>
+            ))}
+          </TimeToRead>
         )}
-        {undecided.map((person) => (
-          <Button
-            key={person.id}
-            size="xl"
-            className="whitespace-normal"
-            busy={sending === person.id}
-            busyLabel="One moment"
-            onClick={() => tap(person, true)}
-          >
-            {undecided.length === 1 ? "I'm coming" : `${person.firstName} is coming`}
-          </Button>
-        ))}
         {people.length === 0 ? (
-          <Button size="xl" onClick={() => setAsking(true)}>
-            I&apos;m coming
-          </Button>
+          <>
+            <Button size="xl" onClick={() => setAsking(true)}>
+              I&apos;m coming
+            </Button>
+            <JustComeNote />
+          </>
         ) : (
-          <Button variant="outline" size="lg" onClick={() => setAsking(true)}>
+          <Button variant="outline" size="lg" className="whitespace-normal [overflow-wrap:anywhere]" onClick={() => setAsking(true)}>
             {undecided.length === 1 && going.length === 0 ? `I'm not ${undecided[0].firstName}` : "Someone else is coming too"}
           </Button>
         )}
+        {kept.length > 0 && <Forget ids={kept} onForgotten={forgotten} />}
       </div>
 
       <Ask
@@ -169,7 +199,7 @@ export function Going({
         onClose={() => setAsking(false)}
         eventId={event.id}
         leaderPhone={leaderPhone}
-        onYes={say}
+        onSay={say}
         focusAfter={arrive}
       />
     </div>
@@ -182,20 +212,22 @@ function Ask({
   onClose,
   eventId,
   leaderPhone,
-  onYes,
+  onSay,
   focusAfter,
 }: {
   open: boolean
   onClose: () => void
   eventId: string
   leaderPhone: boolean
-  onYes: (person: KnownPerson, yes: true, remember: boolean) => Promise<void>
+  onSay: (person: KnownPerson, yes: boolean, remember: boolean) => Promise<void>
   focusAfter: () => HTMLElement | null
 }) {
   const [person, setPerson] = useState<KnownPerson | null>(null)
   const [remember, setRemember] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [sending, setSending] = useState<"yes" | "no" | null>(null)
   const [error, setError] = useState<string | null>(null)
+  /** From another phone, or a week ago on this one. */
+  const saidSo = person?.state === "registered"
 
   function close() {
     onClose()
@@ -204,47 +236,54 @@ function Ask({
     setError(null)
   }
 
-  async function yes() {
-    if (!person || busy) return
-    setBusy(true)
+  async function answer(yes: boolean) {
+    if (!person || sending) return
+    setSending(yes ? "yes" : "no")
     setError(null)
     try {
-      await onYes(person, true, remember)
+      await onSay(person, yes, yes && remember)
       close()
     } catch (failure) {
       setError(messageOf(failure))
     } finally {
-      setBusy(false)
+      setSending(null)
     }
   }
 
   return (
     <Sheet open={open} onClose={close} title={person ? "Is this you?" : "Who's coming?"} size="sm" focusAfter={focusAfter}>
       {person ? (
-        <div className="space-y-4">
-          <p className="break-words text-[2.25rem] font-black leading-none tracking-[-0.03em]">
-            {person.firstName} {person.lastInitial}
-          </p>
-          {!leaderPhone && (
-            <CheckRow checked={remember} onCheckedChange={setRemember}>
-              Remember me on this phone, so next time it&apos;s one tap
-            </CheckRow>
-          )}
-          <FormError>{error}</FormError>
-          <div className="grid gap-2.5">
-            <Button size="lg" busy={busy} busyLabel="One moment" onClick={yes}>
-              Yes, I&apos;m coming
-            </Button>
-            <Button variant="outline" disabled={busy} onClick={() => setPerson(null)}>
-              That&apos;s not me
-            </Button>
+        <TimeToRead>
+          <div className="space-y-4">
+            <div>
+              <p className="break-words text-[2.25rem] font-black leading-none tracking-[-0.03em]">
+                {person.firstName} {person.lastInitial}
+              </p>
+              {saidSo && <p className="mt-2 font-semibold">You&apos;ve already told us you&apos;re coming.</p>}
+            </div>
+            {!leaderPhone && (
+              <CheckRow checked={remember} onCheckedChange={setRemember}>
+                Remember me on this phone, so next time it&apos;s one tap
+              </CheckRow>
+            )}
+            <FormError>{error}</FormError>
+            <div className="grid gap-2.5">
+              <Button size="lg" busy={sending === "yes"} busyLabel="One moment" disabled={sending === "no"} onClick={() => answer(true)}>
+                {saidSo ? "Show my pass" : "Yes, I'm coming"}
+              </Button>
+              {saidSo && (
+                <Button variant="outline" busy={sending === "no"} busyLabel="One moment" disabled={sending === "yes"} onClick={() => answer(false)}>
+                  I can&apos;t make it after all
+                </Button>
+              )}
+              <Button variant="outline" disabled={sending !== null} onClick={() => setPerson(null)}>
+                That&apos;s not me
+              </Button>
+            </div>
           </div>
-        </div>
+        </TimeToRead>
       ) : (
-        <div className="space-y-4">
-          <FindMe eventId={eventId} onFound={setPerson} />
-          <p className="text-[15px] text-muted-foreground">First time? You don&apos;t need to sign up. Just come.</p>
-        </div>
+        <FindMe eventId={eventId} onFound={setPerson} ifNew="First time? You don't need to sign up. Just come." />
       )}
     </Sheet>
   )

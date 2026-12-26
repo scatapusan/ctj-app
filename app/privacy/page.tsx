@@ -19,11 +19,16 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
     id: "who",
     title: "Who runs this app",
     body: (
-      <p>
-        Come To Jesus Community Church of Marikina (CTJCC Marikina), for its Youth and Young Adults ministry. Church volunteers use it to know
-        who came to our events and to look after the people who did. We ask for your consent the first time you check in, and when you sign up
-        for a retreat.
-      </p>
+      <>
+        <p>
+          Come To Jesus Community Church of Marikina (CTJCC Marikina), for its Youth and Young Adults ministry. Church volunteers use it to
+          know who came to our events and to look after the people who did.
+        </p>
+        <p>
+          We ask for your consent when you fill in our form for the first time, and when you sign up for a retreat. If you were on our list
+          before this app, or a leader added you at the door, you may not have been asked yet. You can say no at any time. Email <Contact />.
+        </p>
+      </>
     ),
   },
   {
@@ -34,12 +39,12 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
         <h3>When you check in for the first time</h3>
         <p>
           Your first and last name, nickname, birthday, cellphone number, email and who invited you. If you&apos;re under 18, also a parent or
-          guardian&apos;s name and number, to call in an emergency. The form marks what you can leave out. After that we record each event you
-          come to, and the time you came in.
+          guardian&apos;s name and number, to call in an emergency. The form marks what you can leave out. If a leader adds you at the door,
+          your name is enough. After that we record each event you come to, and the time you came in.
         </p>
         <p>
-          If you tap &ldquo;I&apos;m coming&rdquo; for an event, leaders see that you plan to come. If you can&apos;t make it after all, that
-          isn&apos;t shown on your profile or in the event&apos;s records.
+          If you tap &ldquo;I&apos;m coming&rdquo; for an event, leaders see that you plan to come. If you tap that you can&apos;t make it after
+          all, that&apos;s deleted. If you just don&apos;t come, it stays in our database, but nobody sees it anymore once the event is over.
         </p>
         <h3>When you sign up for a retreat</h3>
         <p>
@@ -94,9 +99,10 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
           <strong>You</strong>, with your own PIN.
         </p>
         <p>
-          <strong>Someone who types your email or cellphone number</strong> to check in sees only your first name, the first letter of your
-          last name, and whether you&apos;re signed up or checked in for that event (for a retreat, also as Youth, YA or Core). Never your photo,
-          address or phone number.
+          <strong>Someone who types your email or cellphone number</strong> sees your first name and the first letter of your last name. For an
+          event that&apos;s on or coming up, they also see whether you&apos;re signed up or checked in, when you came in, and your group (Youth,
+          YA or Core). For a retreat, they see whether we have a childhood photo and a guardian&apos;s number for you, but never the photo or
+          the number. A parent&apos;s number finds their children the same way. Nobody gets your address, your birthday or your number like this.
         </p>
         <p>We don&apos;t sell your details or give them to advertisers.</p>
       </>
@@ -152,9 +158,9 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
     title: "Photos",
     body: (
       <ul>
-        <li>They&apos;re in private storage. There is no public page or link for them.</li>
+        <li>The photos you add are in private storage. There is no public page or link for them.</li>
         <li>
-          When a leader opens one, the app makes a link that stops working after 10 minutes. Links inside a downloaded retreat list work for 7
+          When a leader opens one, the app makes a link that stops working within an hour. Links inside a downloaded retreat list work for 7
           days.
         </li>
         <li>
@@ -173,7 +179,8 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
       <>
         <ul>
           <li>
-            <strong>For leaders:</strong> one cookie keeps them signed in.
+            <strong>For leaders:</strong> one cookie keeps them signed in. When there&apos;s no signal at the door, the check-ins they tap wait on
+            their phone until it&apos;s back.
           </li>
           <li>
             <strong>For everyone else:</strong> one cookie remembers you on this phone, so you can check in with one tap next time. It&apos;s only
@@ -198,8 +205,8 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
         <li>Your page locks itself if it&apos;s left alone for a while. The old starter PIN, 1234, no longer opens anything.</li>
         <li>When someone stops being a leader, their access ends right away.</li>
         <li>
-          The app logs when a leader downloads an event&apos;s list or photos, refreshes the whole Google Sheet, changes who has access, or deletes a
-          person, an event or a sign-up. Admins can read that log.
+          The app logs when a leader downloads an event&apos;s list or photos, copies everything to the Google Sheet, changes who has access,
+          resets a PIN, changes an email, or deletes a person, an event, a sign-up or a retreat&apos;s photos. Admins can read that log.
         </li>
       </ul>
     ),
@@ -212,8 +219,11 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
         <p>We keep your details until you ask us to delete them, or until the ministry no longer needs them. Nothing is deleted on a timer.</p>
         <p>
           To have everything deleted, email <Contact />. An admin will delete your profile, attendance, retreat answers and photos from the
-          app. The Google Sheet and any list a leader has downloaded are separate copies that the app doesn&apos;t clear by itself, so tell us
-          to take you out of those too.
+          app, and your rows in the Google Sheet. Google keeps earlier versions of that sheet, which only the people who can edit it can open.
+        </p>
+        <p>
+          A list that a leader has downloaded is a separate copy, and the app can&apos;t reach it. Tell us, and we&apos;ll ask the leaders to
+          delete those too.
         </p>
       </>
     ),

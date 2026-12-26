@@ -1,14 +1,17 @@
 /**
- * Make a photo small enough to send from a church hall.
- *
- * A phone photo is 4 to 12 MB. The upload used to refuse anything over five, so
- * the required baby photo stopped people signing up, with advice to check
- * their signal. 1600 pixels is plenty for a screen or a printed page.
+ * Make a photo small enough to send from a church hall. As phones take them
+ * they are 4 to 12 MB, and the server can't receive more than four.
  *
  * Drawing it again also leaves behind what phones hide inside a photo, such as
  * where it was taken. For pictures of minors that matters more than the size.
  */
-const LONG_SIDE = 1600
+
+/**
+ * Pixels on the long side. A profile photo is a small circle in a long list,
+ * and every leader's phone downloads the whole list. A childhood photo is for a
+ * guessing game on a big screen.
+ */
+const LONG_SIDE = { profile: 512, baby: 1600 }
 const SENDABLE = 4 * 1024 * 1024
 
 /** Carries words for whoever picked the photo. */
@@ -28,11 +31,11 @@ async function open(file: File): Promise<{ image: HTMLImageElement; done: () => 
   return { image, done: () => URL.revokeObjectURL(url) }
 }
 
-export async function shrinkPhoto(file: File): Promise<Blob> {
+export async function shrinkPhoto(file: File, kind: keyof typeof LONG_SIDE): Promise<Blob> {
   try {
     const { image, done } = await open(file)
     try {
-      const scale = Math.min(1, LONG_SIDE / Math.max(image.naturalWidth, image.naturalHeight))
+      const scale = Math.min(1, LONG_SIDE[kind] / Math.max(image.naturalWidth, image.naturalHeight))
       const canvas = document.createElement("canvas")
       canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
       canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))

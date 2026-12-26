@@ -2,8 +2,9 @@ import { NextResponse } from "next/server"
 import { requireFreshPin } from "@/lib/admin-auth"
 import { afterResponse } from "@/lib/after-response"
 import type { PersonDetail } from "@/lib/api-types"
-import { pushMemberToSheets } from "@/lib/attend-sheets"
-import { ageGroup, came, careKind, onRecord, treatAsMinor, type MilestoneKey } from "@/lib/insights"
+import { pushMemberToSheets, removeFromSheets } from "@/lib/attend-sheets"
+import { isSheetsConfigured } from "@/lib/google-sheets"
+import { ageGroup, came, onRecord, treatAsMinor, type MilestoneKey } from "@/lib/insights"
 import { logAction } from "@/lib/leader-log"
 import { addDays, ageOn } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
@@ -107,7 +108,7 @@ export async function GET(_request: Request, { params }: Params) {
         ? { name: (signUp.guardian_name as string | null) ?? null, number: signUp.guardian_contact as string }
         : null,
       steps: progress.steps,
-      kind: careKind(progress),
+      kind: roster.timeline.care(id),
       attendance: (attendance ?? []).flatMap((entry) => {
         const event = roster.eventById.get(entry.event_id as string)
         const attended = came(entry as { status?: string | null })
@@ -134,6 +135,7 @@ export async function GET(_request: Request, { params }: Params) {
         .filter((entry) => entry.member_id === id)
         .slice(0, 10)
         .map((entry) => ({ action: entry.action, by: entry.leader_name, at: entry.created_at })),
+      sheet: isSheetsConfigured(),
     }
     return NextResponse.json(detail, NO_STORE)
   } catch (error) {
@@ -262,17 +264,17 @@ export async function PATCH(request: Request, { params }: Params) {
   if (action === "toggleCore") await logAction(session, body.value === true ? "grant_core" : "remove_core", { subjectId: id })
   if (action === "resetPin") await logAction(session, "reset_pin", { subjectId: id })
   if (action === "updateDetails" && patch.email) await logAction(session, "change_email", { subjectId: id })
-  if (!saved.is_guest) afterResponse(() => pushMemberToSheets(saved))
+  if (!saved.is_guest) afterResponse(() => pushMemberToSheets(saved, member.email as string))
 
   // The one time a PIN is ever sent: to the admin who has to pass it on.
   return NextResponse.json({ ok: true, ...(newPin ? { pin: newPin } : {}) }, NO_STORE)
 }
 
 /**
- * Erase someone: their record, everything they registered for, and every photo.
- * Admin, with a recent PIN. A parent's right to have this done is in the
- * privacy policy, so it has to be complete: photos from retreats used to be
- * left in storage with nothing pointing at them.
+ * Erase someone: their record, everything they signed up for, every photo, and
+ * their rows in the Google Sheet. Admin, with a recent PIN. A parent's right to
+ * have this done is in the privacy policy, so it has to be complete, and it has
+ * to say so when it isn't: -> { ok, sheet: "none" | "removed" | "left" }
  */
 export async function DELETE(_request: Request, { params }: Params) {
   const guard = await requireFreshPin("admin")
@@ -285,7 +287,7 @@ export async function DELETE(_request: Request, { params }: Params) {
 
   const supabase = createRouteHandlerClient()
   const [{ data: member, error: readError }, { data: rows, error: rowsError }] = await Promise.all([
-    supabase.from("members").select("photo_url").eq("id", id).maybeSingle(),
+    supabase.from("members").select("email, photo_url").eq("id", id).maybeSingle(),
     supabase.from("attendance").select("baby_photo_url").eq("member_id", id).not("baby_photo_url", "is", null),
   ])
   if (readError || rowsError) {
@@ -301,5 +303,5 @@ export async function DELETE(_request: Request, { params }: Params) {
   }
   await removePhotos(supabase, [member.photo_url as string | null, ...(rows ?? []).map((row) => row.baby_photo_url as string)])
   await logAction(guard.session, "delete_member", { subjectId: id })
-  return NextResponse.json({ ok: true })
+  return NextResponse.json({ ok: true, sheet: await removeFromSheets(member.email as string) })
 }

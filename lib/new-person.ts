@@ -1,52 +1,177 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import type { MaybeSame } from "@/lib/api-types"
 import { fetchAll } from "@/lib/fetch-all"
+import { isTheirBirthday } from "@/lib/imported"
 import { came } from "@/lib/insights"
+import { daysBetween } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
-import { mobileKey } from "@/lib/mobile"
+import { numberKeys, shareNumber } from "@/lib/mobile"
 import { fold } from "@/lib/search"
 
 /**
  * Adding someone new without adding them twice.
  *
  * A visitor who came three months in a row used to become three visitors, each
- * looking like a one-time guest. That hid exactly the people worth following up.
+ * looking like a one-time guest. That hid exactly the people worth following up,
+ * and nothing in the app can join two records again.
  */
 
-interface Candidate {
+interface OnFile {
   id: string
   first_name: string
   last_name: string
   nickname: string | null
+  birthdate: string | null
   contact_number: string | null
+  emergency_contact_number: string | null
   is_guest: boolean | null
+  created_at: string
+  privacy_consent_at: string | null
 }
 
-/** People on file who share a mobile number, or a first and last name. */
-export async function findLookalikes(
-  supabase: SupabaseClient,
-  person: { firstName: string; lastName: string; contactNumber?: string | null },
-): Promise<(Candidate & { sameMobile: boolean; sameName: boolean })[]> {
-  const key = mobileKey(person.contactNumber)
-  const name = fold(`${person.firstName} ${person.lastName}`)
-  const everyone = await fetchAll<Candidate>((from, to) =>
-    supabase
-      .from("members")
-      .select("id, first_name, last_name, nickname, contact_number, is_guest")
-      .order("id")
-      .range(from, to)
-      .returns<Candidate[]>(),
+const COLUMNS =
+  "id, first_name, last_name, nickname, birthdate, contact_number, emergency_contact_number, is_guest, created_at, privacy_consent_at"
+
+/** What has been typed about someone so far. */
+export interface TypedPerson {
+  firstName: string
+  lastName: string
+  nickname?: string | null
+  birthdate?: string | null
+  contactNumber?: string | null
+  guardianNumber?: string | null
+}
+
+/** "Del Rosario", "DelRosario" and "delrosario" are one surname. */
+const tight = (text: string | null | undefined) => fold(text ?? "").replace(/ /g, "")
+
+/** "Cruz Jr." is Cruz, and a Jr. People put it in either box, or leave it out. */
+const SUFFIX = /\s(jr|sr|ii|iii|iv)$/
+const suffixOf = (...names: string[]) => names.map((name) => fold(name).match(SUFFIX)?.[1]).find(Boolean) ?? null
+const without = (name: string) => fold(name).replace(SUFFIX, "")
+
+/** How many letters to change, add or drop to get from one to the other. */
+function lettersApart(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    }
+    row = next
+  }
+  return row[b.length]
+}
+
+interface Named {
+  first: string
+  nickname?: string | null
+}
+
+const shareOne = (a: string[], b: string[]) => a.some((one) => b.includes(one))
+const goesBy = ({ first, nickname }: Named) => [tight(first), tight(nickname)].filter(Boolean)
+
+/** The same first name, or one is what the other is called: Joshua, "Josh". */
+const sameFirst = (a: Named, b: Named) => shareOne(goesBy(a), goesBy(b))
+
+/** Hannah and Hannah Grace. Not John Paul and John Mark, who are brothers. */
+function startsTheOther(a: Named, b: Named): boolean {
+  const [one, other] = [fold(a.first), fold(b.first)]
+  return one.startsWith(`${other} `) || other.startsWith(`${one} `)
+}
+
+/** Mark and John Mark, Angela and Ma. Angela. */
+function endsTheOther(a: Named, b: Named): boolean {
+  const [one, other] = [fold(a.first), fold(b.first)]
+  return one.endsWith(` ${other}`) || other.endsWith(` ${one}`)
+}
+
+/** Near enough to ask a leader about: Josh for Joshua, Jhoshua, Ana for Anna. Short names have to be closer. */
+function nearly(a: Named, b: Named): boolean {
+  const words = (named: Named) => [...goesBy(named), tight(fold(named.first).split(" ")[0])]
+  return words(a).some((one) =>
+    words(b).some((other) => {
+      const shorter = Math.min(one.length, other.length)
+      if (shorter >= 3 && (one.startsWith(other) || other.startsWith(one))) return true
+      return lettersApart(one, other) <= (shorter <= 4 ? 1 : 2)
+    }),
+  )
+}
+
+export interface Lookalike extends OnFile {
+  /** Close enough that a leader should be asked. */
+  alike: boolean
+  /** Close enough to take for the same person without asking anyone. */
+  same: boolean
+  /** How much about them agrees, to put the likeliest first. */
+  agreeing: number
+}
+
+type Known = Omit<OnFile, "id" | "is_guest">
+
+/**
+ * Compare someone on file with what was typed.
+ *
+ * `same` is for the public forms, where nobody is there to ask, so it is strict.
+ * A second record is a nuisance. Taking someone for their brother is worse: he
+ * is marked as here, and there's no way past it. Families share a phone and an
+ * email, twins share a birthday, cousins share a name, so no two of those are
+ * enough by themselves: the surname or the birthday has to fit as well.
+ */
+function compare(other: Known, typed: TypedPerson, { sameEmail = false } = {}): Pick<Lookalike, "alike" | "same" | "agreeing"> {
+  const own = numberKeys(typed.contactNumber)
+  const ownNumber = shareNumber(own, numberKeys(other.contact_number))
+  const theirs = ownNumber || sameEmail
+  // A child without a phone may give a parent's number in either box.
+  const familyNumber = shareNumber([...own, ...numberKeys(typed.guardianNumber)], numberKeys(other.emergency_contact_number))
+
+  const them = { first: without(typed.firstName), nickname: typed.nickname }
+  const onFile = { first: without(other.first_name), nickname: other.nickname }
+  const [typedSurname, surnameOnFile] = [without(typed.lastName), without(other.last_name)].map(tight)
+  const surname = typedSurname === surnameOnFile
+  // "M", or Santos for Santos-Reyes.
+  const surnameFits = surname || typedSurname.startsWith(surnameOnFile) || surnameOnFile.startsWith(typedSurname)
+  const first = sameFirst(them, onFile)
+  const partly = startsTheOther(them, onFile)
+  const half = endsTheOther(them, onFile)
+
+  const agrees = Boolean(typed.birthdate && other.birthdate) && isTheirBirthday(typed.birthdate, { ...other, birthdate: other.birthdate! })
+  // Null when one of them isn't known.
+  const daysApart = typed.birthdate && other.birthdate ? Math.abs(daysBetween(typed.birthdate, other.birthdate)) : null
+  // Too close together for brothers and sisters, so it's one birthday with a typo in it.
+  const mayAgree = daysApart === null || daysApart < 270
+  // A father and son can share a whole name and a phone.
+  const suffixes = suffixOf(typed.firstName, typed.lastName) !== suffixOf(other.first_name, other.last_name)
+  const generations = (daysApart !== null && daysApart > 12 * 365) || (suffixes && !agrees)
+  // John Paul and John Mark both write "John", and go by JP and JM.
+  const nicknames = [typed.nickname, other.nickname].map(tight)
+  const brothers = !mayAgree && nicknames.every(Boolean) && nicknames[0] !== nicknames[1]
+  const mayBe = !generations && !brothers
+
+  const same =
+    (mayBe && theirs && first && (surnameFits || agrees)) ||
+    (mayBe && surname && familyNumber && first) ||
+    (mayBe && theirs && partly && surnameFits && mayAgree) ||
+    (surname && (first || partly || half) && agrees)
+  const agreeing = Number(agrees) * 8 + Number(surname) * 4 + Number(first) * 2 + Number(theirs || familyNumber) - Number(!mayAgree) * 4
+  return { same, agreeing, alike: same || ownNumber || (surname && (half || nearly(them, onFile))) }
+}
+
+/** Whether a record with the email someone has just typed is theirs, or somebody's in the family. */
+export const isSamePerson = (other: Known, typed: TypedPerson) => compare(other, typed, { sameEmail: true }).same
+
+/** People on file who may be this person already, the surest first. */
+export async function findLookalikes(supabase: SupabaseClient, typed: TypedPerson): Promise<Lookalike[]> {
+  const everyone = await fetchAll<OnFile>((from, to) =>
+    supabase.from("members").select(COLUMNS).order("id").range(from, to).returns<OnFile[]>(),
   )
   return everyone
-    .map((other) => ({
-      ...other,
-      sameMobile: key !== null && mobileKey(other.contact_number) === key,
-      sameName: fold(`${other.first_name} ${other.last_name}`) === name,
-    }))
-    .filter((other) => other.sameMobile || other.sameName)
+    .map((other) => ({ ...other, ...compare(other, typed) }))
+    .filter((other) => other.alike)
+    .sort((a, b) => Number(b.same) - Number(a.same) || b.agreeing - a.agreeing)
 }
 
-/** The same lookalikes, with where they were last seen, for a leader to recognise. */
+/** The same lookalikes, with where they were last seen, for a leader to recognize. */
 export async function describeLookalikes(supabase: SupabaseClient, ids: string[]): Promise<Map<string, MaybeSame["lastSeen"]>> {
   const seen = new Map<string, MaybeSame["lastSeen"]>()
   if (ids.length === 0) return seen

@@ -26,9 +26,8 @@ export function SeminarSheet({ event, onClose }: { event: ConsoleEvent; onClose:
   const { confirm, confirmDialog } = useConfirm()
   const { data, error: loadError, reload } = useLeaderData<DoorResponse>(`/api/admin/checkin?eventId=${event.id}`)
   const [seminar, setSeminar] = useState<SeminarKey | null>(null)
-  // Who to leave out, not who to include: everyone on the list starts ticked.
+  // Who to leave out, not who to include: everyone on the list starts checked.
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set())
-  const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -53,15 +52,12 @@ export function SeminarSheet({ event, onClose }: { event: ConsoleEvent; onClose:
       setError("Pick which seminar it was.")
       return
     }
-    // The sheet steps aside for the question: it would pull focus back to itself.
-    setAsking(true)
     const yes = await confirm({
       title: `Record ${label} for ${people(chosen.length)}?`,
       body: "It goes on each person's own page. Anyone who already has it stays as they are.",
       confirmLabel: `Record ${label}`,
       tone: "default",
     })
-    setAsking(false)
     if (!yes) return
 
     setBusy(true)
@@ -83,7 +79,7 @@ export function SeminarSheet({ event, onClose }: { event: ConsoleEvent; onClose:
   return (
     <>
       <Sheet
-        open={!asking}
+        open
         onClose={() => !busy && onClose()}
         title="Record a seminar"
         description={`For the people who were at ${event.name}.`}
@@ -92,7 +88,7 @@ export function SeminarSheet({ event, onClose }: { event: ConsoleEvent; onClose:
             <div className="space-y-2.5">
               <FormError>{error}</FormError>
               <Button size="lg" className="w-full" onClick={record} busy={busy} busyLabel="Recording" disabled={chosen.length === 0}>
-                {chosen.length === 0 ? "Tick at least one person" : `Record for ${people(chosen.length)}`}
+                {chosen.length === 0 ? "Pick at least one person" : `Record for ${people(chosen.length)}`}
               </Button>
             </div>
           )
@@ -115,7 +111,7 @@ export function SeminarSheet({ event, onClose }: { event: ConsoleEvent; onClose:
           {present.length > 0 && (
             <fieldset>
               <legend className="text-[15px] font-bold">Who was there</legend>
-              <p className="mb-2.5 text-sm text-muted-foreground">Untick anyone who left early or didn&apos;t finish.</p>
+              <p className="mb-2.5 text-sm text-muted-foreground">Uncheck anyone who left early or didn&apos;t finish.</p>
               <ul className="space-y-2">
                 {present.map((person) => {
                   const on = !left.has(person.memberId)

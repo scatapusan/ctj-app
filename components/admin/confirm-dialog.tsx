@@ -1,29 +1,22 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { createPortal } from "react-dom"
+import * as Dialog from "@radix-ui/react-dialog"
 import { Button } from "@/components/ui/button"
+import { DIALOG_BOX, onAMessage } from "@/components/ui/sheet"
+import { useCoversThePage } from "@/lib/open-sheets"
 import { useBackToClose } from "@/lib/use-back-to-close"
+import { cn } from "@/lib/utils"
 
 /**
- * One confirmation dialog for every admin action that changes stored data.
+ * The one "are you sure", for everything that changes stored data.
  *
- * Before this, the console had three different answers to "are you sure":
- * a native window.confirm on the attendance screen, an in-place "Delete" ->
- * "Confirm Delete" button swap on members and events, and nothing at all on the
- * category dropdown, the role toggles, the PIN reset and the day-of check-in.
- * The button swap was the worst of them — the second button lands exactly where
- * the first one was, so two quick taps in the same spot destroy a record.
- *
- * The rules this encodes:
- *
- *   * The dialog names the PERSON or RECORD. "Mark Juan Dela Cruz attended?"
- *     answers the question a leader actually has at the check-in desk, which is
- *     "did I tap the right row?", so the extra tap buys something.
- *   * Cancel takes focus, not Confirm. Enter and a stray tap both do nothing.
- *   * Cancel and Confirm are far apart and full-height, because the mis-tap
- *     this exists to prevent is a thumb on a phone.
- *   * Anything irreversible says so, in the body, in plain words.
+ *   * It names the PERSON or RECORD. "Mark Juan Dela Cruz attended?" answers the
+ *     question a leader really has: did I tap the right row?
+ *   * Cancel takes focus, so Enter and a stray tap both do nothing.
+ *   * Cancel and Confirm are far apart and full height, because the slip this
+ *     prevents is a thumb on a phone.
+ *   * Anything that can't be undone says so, in plain words.
  */
 
 export type ConfirmTone = "destructive" | "default"
@@ -104,106 +97,53 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmOptions & { onConfirm: () => void; onCancel: () => void }) {
-  const panelRef = useRef<HTMLDivElement>(null)
-  const cancelRef = useRef<HTMLButtonElement>(null)
-  const previouslyFocused = useRef<Element | null>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
+  const opener = useRef<Element | null>(null)
   useBackToClose(true, { canClose: true, onClose: onCancel })
+  useCoversThePage(true)
 
-  // Escape always cancels — never confirms.
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.preventDefault()
-        e.stopPropagation()
-        onCancel()
-        return
-      }
-      if (e.key !== "Tab") return
-      const panel = panelRef.current
-      if (!panel) return
-      const focusable = panel.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
-      )
-      if (focusable.length === 0) return
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      const active = document.activeElement
-      if (e.shiftKey && (active === first || !panel.contains(active))) {
-        e.preventDefault()
-        last.focus()
-      } else if (!e.shiftKey && (active === last || !panel.contains(active))) {
-        e.preventDefault()
-        first.focus()
-      }
-    }
-    // Capture, so this runs before a sheet underneath hears the same key.
-    document.addEventListener("keydown", onKeyDown, true)
-    return () => document.removeEventListener("keydown", onKeyDown, true)
-  }, [onCancel])
-
-  // Focus CANCEL, not confirm: a reflexive Enter or Space must not destroy
-  // anything. Page scroll is held and focus restored on close.
-  useEffect(() => {
-    previouslyFocused.current = document.activeElement
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = "hidden"
-    cancelRef.current?.focus()
-    return () => {
-      document.body.style.overflow = previousOverflow
-      if (previouslyFocused.current instanceof HTMLElement) previouslyFocused.current.focus()
-    }
-  }, [])
-
-  // Escape and Tab also reach any sheet underneath, which would close itself as
-  // well. This question is on top, so it answers alone.
-  const swallow = (event: React.KeyboardEvent) => event.stopPropagation()
-
-  return createPortal(
-    <div
-      // `pointer-events-auto`: a sheet underneath switches pointer events off for
-      // the rest of the page, and this renders outside it.
-      className="pointer-events-auto fixed inset-0 z-[70] flex items-end justify-center overflow-y-auto sm:items-center sm:p-4"
-      onKeyDown={swallow}
-    >
-      <div className="scrim-in fixed inset-0 bg-foreground/60" onClick={onCancel} aria-hidden="true" />
-
-      <div
-        ref={panelRef}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="confirm-dialog-title"
-        aria-describedby={body ? "confirm-dialog-body" : undefined}
-        className="sheet-in relative w-full max-w-md space-y-5 rounded-t-2xl border-2 border-b-0 border-foreground bg-background px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-6 sm:rounded-2xl sm:border-b-2"
-      >
-        <div className="space-y-2">
-          <h2 id="confirm-dialog-title" className="title-lg">
-            {title}
-          </h2>
-          {body && (
-            <div id="confirm-dialog-body" className="text-[15px] text-muted-foreground">
-              {body}
-            </div>
+  return (
+    <Dialog.Root open onOpenChange={(open) => !open && onCancel()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="scrim-in fixed inset-0 z-[70] bg-foreground/60" />
+        <Dialog.Content
+          role="alertdialog"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault()
+            opener.current = document.activeElement
+            cancel.current?.focus()
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus()
+          }}
+          onInteractOutside={(event) => onAMessage(event) && event.preventDefault()}
+          className={cn(
+            "sheet-in fixed inset-x-0 bottom-0 z-[70] mx-auto w-full max-w-md space-y-5 overflow-y-auto rounded-t-2xl border-2 border-b-0 border-foreground bg-background px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-6 outline-none sm:rounded-2xl sm:border-b-2",
+            DIALOG_BOX,
           )}
-        </div>
+          {...(body ? {} : { "aria-describedby": undefined })}
+        >
+          <div className="space-y-2">
+            <Dialog.Title className="title-lg">{title}</Dialog.Title>
+            {body && (
+              <Dialog.Description asChild>
+                <div className="text-[15px] text-muted-foreground">{body}</div>
+              </Dialog.Description>
+            )}
+          </div>
 
-        {/* On a phone (flex-col-reverse) Cancel renders BOTTOM-most, where a
-            resting thumb naturally lands, and Confirm sits above it — so the
-            easiest button to hit by reflex is the harmless one. On a wider
-            screen it is the conventional Cancel-then-Confirm row. */}
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button ref={cancelRef} variant="outline" onClick={onCancel} className="w-full sm:w-auto">
-            {cancelLabel}
-          </Button>
-          <Button
-            variant={tone === "destructive" ? "destructive" : "default"}
-            onClick={onConfirm}
-            className="w-full sm:w-auto"
-          >
-            {confirmLabel}
-          </Button>
-        </div>
-      </div>
-    </div>,
-    document.body,
+          {/* On a phone Cancel is at the very bottom, where a resting thumb lands. */}
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <Button ref={cancel} variant="outline" onClick={onCancel} className="w-full sm:w-auto">
+              {cancelLabel}
+            </Button>
+            <Button variant={tone === "destructive" ? "destructive" : "default"} onClick={onConfirm} className="w-full sm:w-auto">
+              {confirmLabel}
+            </Button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }

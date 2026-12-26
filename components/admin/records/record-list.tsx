@@ -1,18 +1,12 @@
 import { Chevron, PersonName } from "@/components/admin/person-line"
-import {
-  arrivalLabel,
-  arrivedAt,
-  signedUpAt,
-  signUpLabel,
-  timesOf,
-  type AttendanceRecord,
-} from "@/components/admin/records/record"
+import { arrivalLabel, signUpLabel, timesOf, type AttendanceRecord } from "@/components/admin/records/record"
 import { GroupTag, Tag } from "@/components/ui/tag"
 import type { ConsoleEvent } from "@/lib/api-types"
+import { arrivedAt, signedUpAt, statusWord } from "@/lib/attendance-times"
 import { categoryLabel } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-type Column = "name" | "category" | "status" | "signedUp" | "arrived" | "photo"
+type Column = "name" | "group" | "status" | "signedUp" | "arrived" | "photo"
 
 export interface Sort {
   by: Column
@@ -23,7 +17,7 @@ function sortValue(record: AttendanceRecord, by: Column, event: ConsoleEvent): s
   switch (by) {
     case "name":
       return record.member_name
-    case "category":
+    case "group":
       return categoryLabel(record.category, record.is_core) || null
     case "status":
       return record.status
@@ -52,10 +46,9 @@ export function sortRecords(records: AttendanceRecord[], { by, down }: Sort, eve
     .map(({ record }) => record)
 }
 
-/** Solid green or a dashed outline, so it reads without the colour too. */
+/** Solid green or a dashed outline, so it reads without the color too. */
 export function StatusTag({ status, mode }: { status: AttendanceRecord["status"]; mode: ConsoleEvent["mode"] }) {
-  if (status === "attended") return <Tag tone="present">Came</Tag>
-  return <Tag tone="expected">{mode === "retreat" ? "Signed up" : "Coming"}</Tag>
+  return <Tag tone={status === "attended" ? "present" : "expected"}>{statusWord(status, mode)}</Tag>
 }
 
 interface RecordListProps {
@@ -103,7 +96,7 @@ function PhoneList({ records, event, onOpen }: RecordListProps) {
                     {arrived
                       ? `Arrived ${arrivalLabel(arrived, event.day)}`
                       : signedUp && record.status === "registered"
-                        ? `${event.mode === "retreat" ? "Signed up" : "Said so"} ${signUpLabel(signedUp)}`
+                        ? `${event.mode === "retreat" ? "Signed up" : "Told us"} ${signUpLabel(signedUp)}`
                         : ""}
                   </span>
                 </span>
@@ -124,9 +117,9 @@ function DeskTable({ records, event, sort, onSort, onOpen }: RecordListProps) {
   const showStatus = mixed(records, event)
   const columns: { by: Column; label: string }[] = [
     { by: "name", label: "Name" },
-    ...(retreat ? [{ by: "category" as const, label: "Category" }] : []),
+    ...(retreat ? [{ by: "group" as const, label: "Group" }] : []),
     ...(showStatus ? [{ by: "status" as const, label: "Status" }] : []),
-    ...(signUps ? [{ by: "signedUp" as const, label: retreat ? "Signed up on" : "Said so on" }] : []),
+    ...(signUps ? [{ by: "signedUp" as const, label: retreat ? "Signed up on" : "Told us on" }] : []),
     { by: "arrived", label: "Arrived at" },
     ...(retreat ? [{ by: "photo" as const, label: "Photo" }] : []),
   ]

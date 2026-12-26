@@ -1,4 +1,5 @@
 import { isDay, manilaDay } from "@/lib/manila"
+import { numberProblem } from "@/lib/mobile"
 
 /**
  * Server-side checks on what people type. The forms already guide them; this
@@ -20,7 +21,7 @@ const TEXT_FIELDS: Record<string, { label: string; max: number }> = {
   last_name: { label: "Last name", max: 80 },
   nickname: { label: "Nickname", max: 60 },
   gender: { label: "Gender", max: 20 },
-  contact_number: { label: "Contact number", max: 40 },
+  contact_number: { label: "Cellphone number", max: 40 },
   facebook_link: { label: "Facebook", max: 300 },
   address: { label: "Address", max: 300 },
   occupation: { label: "Occupation", max: 120 },
@@ -51,6 +52,7 @@ const BOOLEAN_FIELDS = new Set([
 ])
 
 const REQUIRED = new Set(["first_name", "last_name"])
+const PHONES = new Set(["contact_number", "emergency_contact_number"])
 
 /**
  * Keep only the allowed fields, tidied up: trimmed, blanks turned to null,
@@ -89,6 +91,9 @@ export function cleanMemberInput(
     const text = (raw ?? "").trim()
     if (text.length > rule.max) return fail(`${rule.label} is too long. Please shorten it.`)
     if (!text && REQUIRED.has(field)) return fail("First and last name are required.")
+    if (PHONES.has(field) && numberProblem(text)) {
+      return fail(`${field === "contact_number" ? "Cellphone number" : "Emergency number"}: ${numberProblem(text)}`)
+    }
     values[field] = text || null
   }
 

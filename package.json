@@ -12,7 +12,6 @@
     "demo": "node scripts/demo/start.mjs"
   },
   "dependencies": {
-    "@radix-ui/react-avatar": "^1.1.11",
     "@radix-ui/react-checkbox": "^1.3.3",
     "@radix-ui/react-dialog": "^1.3.6",
     "@radix-ui/react-slot": "^1.2.4",
@@ -27,8 +26,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sonner": "^2.0.7",
-    "tailwind-merge": "^3.5.0",
-    "tailwindcss-animate": "^1.0.7"
+    "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^7.0.1",
