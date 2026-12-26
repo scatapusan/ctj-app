@@ -8,9 +8,13 @@ let registered: object | undefined
 const register = vi.fn()
 const unregister = vi.fn()
 
+/** The worker, telling the page something. */
+let says: (event: { data: unknown }) => void
+
 function phone({ serviceWorker = true } = {}) {
-  const container = { register, ready: Promise.resolve({ active }), getRegistration: async () => registered, getRegistrations: async () => [{ unregister }], controller: null }
-  vi.stubGlobal("navigator", Object.assign(Object.create(navigator), serviceWorker ? { serviceWorker: container } : {}))
+  const container = { addEventListener: (_: string, listener: (event: { data: unknown }) => void) => void (says = listener), register, ready: Promise.resolve({ active }), getRegistration: async () => registered, getRegistrations: async () => [{ unregister }], controller: null }
+  const { userAgent } = window.navigator
+  vi.stubGlobal("navigator", { onLine: true, userAgent, ...(serviceWorker ? { serviceWorker: container } : {}) })
 }
 /** The file remembers that it has started, so each test gets a fresh one. */
 const load = async () => {
@@ -19,7 +23,9 @@ const load = async () => {
 }
 
 beforeEach(() => {
-  active = { state: "activated", postMessage: vi.fn(), addEventListener: vi.fn() }
+  // Switched on, so it knows the page for no signal.
+  const answer = ({ has }: { has?: string }, ports?: MessagePort[]) => ports?.[0].postMessage(has === "/offline")
+  active = { state: "activated", postMessage: vi.fn(answer), addEventListener: vi.fn() }
   registered = { active }
   register.mockReset().mockResolvedValue({})
   vi.stubEnv("NODE_ENV", "production")
@@ -32,13 +38,25 @@ afterEach(() => {
 })
 
 describe("starting it", () => {
+  it("lets the page know when the network goes quiet, and when it's back", async () => {
+    phone()
+    const { worker } = await load()
+    const { noSignal } = await import("@/lib/signal")
+    await worker()
+    expect(noSignal()).toBe(false)
+    says({ data: { answered: false } })
+    expect(noSignal()).toBe(true)
+    says({ data: { answered: true } })
+    expect(noSignal()).toBe(false)
+  })
+
   it("is done once for all pages, and tells it what was opened", async () => {
     phone()
     const { keepOnPhone } = await load()
     await Promise.all([keepOnPhone("/study"), keepOnPhone("/bible/john/3")])
     expect(register).toHaveBeenCalledTimes(1)
     expect(register).toHaveBeenCalledWith("/sw.js", { updateViaCache: "none" })
-    expect(active.postMessage.mock.calls).toEqual([[{ keep: "/study" }], [{ keep: "/bible/john/3" }]])
+    expect(active.postMessage.mock.calls.map(([said]) => said)).toEqual([{ has: "/offline" }, { keep: "/study" }, { keep: "/bible/john/3" }])
   })
 
   it("never happens while developing, where one from a real build goes away, or in a browser that has no such thing", async () => {
@@ -69,6 +87,19 @@ describe("starting it", () => {
     }
     phone()
     expect(await (await load()).worker()).toBeNull()
+  })
+
+  it("comes to nothing when it's still there and doesn't answer, because it's switched off", async () => {
+    vi.useFakeTimers()
+    active.postMessage.mockImplementation(() => {})
+    phone()
+    const { canKeep } = await load()
+    const can = canKeep()
+    await vi.advanceTimersByTimeAsync(10_100)
+    expect(await can).toBe("off")
+    vi.useRealTimers()
+    phone({ serviceWorker: false })
+    expect(await (await load()).canKeep()).toBe("no")
   })
 
   it("comes to nothing without signal, unless there's one from last time", async () => {

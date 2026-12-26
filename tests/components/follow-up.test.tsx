@@ -93,12 +93,12 @@ describe("a tap about someone", () => {
     replies["POST /api/admin/follow-ups"] = answer
     open()
     const card = await cardOf("Bea")
-    await userEvent.click(within(card).getByRole("button", { name: "I'll message Bea" }))
+    await userEvent.click(within(card).getByRole("button", { name: "I'll say hello to Bea" }))
     expect(card).toHaveTextContent("You're on it, today")
     await release()
     expect(card).toHaveTextContent("You're on it, today")
     expect(posts("/api/admin/follow-ups")).toEqual([
-      { key: "POST /api/admin/follow-ups", body: { memberId: "m1", action: "claimed" } },
+      { key: "POST /api/admin/follow-ups", body: { id: expect.any(String), memberId: "m1", action: "claimed" } },
     ])
   })
 
@@ -107,11 +107,11 @@ describe("a tap about someone", () => {
     replies["POST /api/admin/follow-ups"] = answer
     open()
     const card = await cardOf("Bea")
-    await userEvent.click(within(card).getByRole("button", { name: "I'll message Bea" }))
+    await userEvent.click(within(card).getByRole("button", { name: "I'll say hello to Bea" }))
     expect(card).toHaveTextContent("You're on it")
     await release()
     await waitFor(() => expect(card).not.toHaveTextContent("You're on it"))
-    expect(within(card).getByRole("button", { name: "I'll message Bea" })).toBeInTheDocument()
+    expect(within(card).getByRole("button", { name: "I'll say hello to Bea" })).toBeInTheDocument()
     expect(await screen.findByText("Not saved for Bea")).toBeInTheDocument()
   })
 
@@ -177,13 +177,13 @@ it("offers to remember nothing before the database update, but still lets leader
   replies["GET /api/admin/follow-ups"] = { json: lists({ enabled: false }) }
   open()
   expect(await screen.findByText(/can't remember who's been messaged yet/)).toBeInTheDocument()
-  expect(screen.queryByRole("button", { name: /I'll message/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole("button", { name: /I'll say hello/ })).not.toBeInTheDocument()
   expect(screen.getByRole("button", { name: "Message Bea" })).toBeInTheDocument()
 
   await userEvent.click(within(await cardOf("Ian")).getByRole("button", { name: "More about Ian" }))
   const sheet = await screen.findByRole("dialog")
   expect(within(sheet).getByRole("button", { name: "Message" })).toBeInTheDocument()
-  expect(within(sheet).queryByRole("button", { name: /Not now|They replied|I'll do it/ })).not.toBeInTheDocument()
+  expect(within(sheet).queryByRole("button", { name: /Not now|They replied|I'll say hello/ })).not.toBeInTheDocument()
 })
 
 it("never calls a failed load an empty list", async () => {
@@ -241,11 +241,11 @@ describe("two leaders with the same list open", () => {
   it("shows who the other one took, when the phone comes back", async () => {
     open()
     const card = await cardOf("Bea")
-    expect(within(card).getByRole("button", { name: "I'll message Bea" })).toBeInTheDocument()
+    expect(within(card).getByRole("button", { name: "I'll say hello to Bea" })).toBeInTheDocument()
     replies["GET /api/admin/follow-ups"] = { json: lists({ firstTimers: [person("m1", "Bea", { latest: byPaolo("claimed") }), person("m2", "Migs")] }) }
     await comeBack()
     await waitFor(() => expect(card).toHaveTextContent("Paolo is on it, today"))
-    expect(within(card).queryByRole("button", { name: "I'll message Bea" })).toBeNull()
+    expect(within(card).queryByRole("button", { name: "I'll say hello to Bea" })).toBeNull()
   })
 
   it("keeps the message someone is reading open when that person comes off the list", async () => {
@@ -282,7 +282,7 @@ describe("someone who works by keyboard or by ear", () => {
     replies["POST /api/admin/follow-ups"] = { json: { ok: true } }
     open()
     const card = await cardOf("Bea")
-    act(() => within(card).getByRole("button", { name: "I'll message Bea" }).focus())
+    act(() => within(card).getByRole("button", { name: "I'll say hello to Bea" }).focus())
     await userEvent.keyboard("{Enter}")
     expect(within(card).getByRole("button", { name: "Message Bea" })).toHaveFocus()
     expect(said()).toContain("Bea: You're on it, today")
@@ -291,7 +291,7 @@ describe("someone who works by keyboard or by ear", () => {
   it("isn't left with that when it couldn't be saved", async () => {
     replies["POST /api/admin/follow-ups"] = { status: 500, json: { error: "Couldn't save that. Please try again." } }
     open()
-    await userEvent.click(within(await cardOf("Bea")).getByRole("button", { name: "I'll message Bea" }))
+    await userEvent.click(within(await cardOf("Bea")).getByRole("button", { name: "I'll say hello to Bea" }))
     expect(await screen.findByText("Not saved for Bea")).toBeInTheDocument()
     expect(said().join()).not.toContain("You're on it")
   })

@@ -1,21 +1,21 @@
 import crypto from "node:crypto"
 import { NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { afterResponse } from "@/lib/after-response"
 import { addDays, daysBetween, manilaDay, manilaDayStart } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
-import { problemWith, soundsSerious, tidy } from "@/lib/prayer-words"
+import { problemWith, tidy } from "@/lib/prayer-words"
 import type { Audience, LeaderPrayer, MyPrayer, Place, PrayerKey, PrayerKind, PrayersWaiting, Reason, WallPrayer } from "@/lib/prayer-types"
-import { getClientIp } from "@/lib/rate-limit"
-import { throttle } from "@/lib/throttle"
+import { getClientIp, rateLimit } from "@/lib/rate-limit"
+import { soundsSerious } from "@/lib/sounds-serious"
 
 /**
  * Praying together, without names. Server only.
  *
  * Nobody may be able to find out who wrote a prayer: not the leaders, and not us.
- * People were promised that, and some of them are children. So the public routes
- * never look at a cookie, no id goes in an address where a log would keep it, and
- * nothing is stored or logged about when one came in, or from where. Only the day.
+ * People were promised that, and some of them are children. So app/api/prayers
+ * never looks at a cookie, nothing is stored or logged about when one came in, or
+ * from where, and only the day is kept. Neither our host's log nor the database's
+ * can tell writing from looking: both are one and the same request.
  */
 
 /** A prayer goes away this long after its last word. */
@@ -25,6 +25,7 @@ export const lastDayFrom = (day: string) => addDays(day, DAYS_KEPT)
 interface UpdateRow {
   id: string
   prayer_id: string
+  nth: number
   words: string
   answered: boolean
   place: Place
@@ -66,7 +67,7 @@ export function logProblem(what: string, error: unknown) {
   console.error(`prayers: couldn't ${what}:`, (error as { code?: string } | null)?.code ?? "no code")
 }
 
-const NOT_YET = "Praying together isn't switched on yet, so nothing was sent."
+export const NOT_YET = "Praying together isn't switched on yet, so nothing was sent."
 /** The answer when something couldn't be saved. `error` is the database's. */
 export function notSaved(what: string, error: { code?: string } | null): NextResponse {
   if (isMissing(error)) return NextResponse.json({ error: NOT_YET }, { status: 409 })
@@ -74,30 +75,51 @@ export function notSaved(what: string, error: { code?: string } | null): NextRes
   return NextResponse.json({ error: "That didn't work. Please try again." }, { status: 500 })
 }
 
-/** On one day nobody knows which came first, and we don't want to. That God answered is the last word. */
-const inOrder = (a: UpdateRow, b: UpdateRow) =>
-  a.written_on.localeCompare(b.written_on) || Number(a.answered) - Number(b.answered) || a.id.localeCompare(b.id)
+/** What a phone wants, for the database's one door. `last_day` is when it goes away again, and `most` is how many may wait to be read. */
+type Wish =
+  | { do: "read" }
+  | { do: "write"; id: string; key_hash: string; kind: PrayerKind; words: string; audience: Audience; last_day: string; most: number }
+  | { do: "update"; id: string; prayer: string; key_hash: string; words: string; answered: boolean; last_day: string; most: number }
+  | { do: "take down"; id: string; key_hash: string }
+  | { do: "prayed" | "not after all"; id: string }
 
-export const forgetOld = (supabase: SupabaseClient) => afterResponse(async () => supabase.from("prayers").delete().lt("last_day", manilaDay()))
+/** 'another': that id has other words already. 'gone': no such prayer, or not with that key. 'full': too many wait to be read. */
+type Said = "ok" | "another" | "gone" | "full"
 
-/** Every prayer that's still here. All of them at once, so the database's log can't show which one a phone asked for. */
-export async function loadPrayers(supabase: SupabaseClient): Promise<{ enabled: boolean; today: string; prayers: PrayerRecord[] }> {
+/** The log has the size of a request too, so every one of them is this big. */
+const SIZE = 4096
+
+interface Prayers {
+  enabled: boolean
+  today: string
+  prayers: PrayerRecord[]
+}
+
+/**
+ * Everything a phone does here, and what's there now. It's always the same one
+ * request, and it always brings all of them, so that no log can show who wrote
+ * and who only looked. public.praying in the database says what else it takes.
+ */
+export async function praying(supabase: SupabaseClient, wish: Wish): Promise<Prayers & { said: Said }> {
   const today = manilaDay()
-  const [prayers, updates] = await Promise.all([
-    supabase.from("prayers").select("*").order("written_on", { ascending: false }).limit(1000).returns<PrayerRow[]>(),
-    supabase.from("prayer_updates").select("*").order("written_on", { ascending: false }).limit(1000).returns<UpdateRow[]>(),
-  ])
-  const error = prayers.error ?? updates.error
-  if (isMissing(error)) return { enabled: false, today, prayers: [] }
+  const p = { ...wish, today, pad: "" }
+  p.pad = "x".repeat(SIZE - (Buffer.byteLength(JSON.stringify({ p })) % SIZE))
+  const { data, error } = await supabase.rpc("praying", { p })
+  if (isMissing(error)) return { enabled: false, today, prayers: [], said: "ok" }
   if (error) throw error
-  const here = prayers.data!.filter((row) => row.last_day >= today)
-  if (here.length < prayers.data!.length) forgetOld(supabase)
+  const { said, prayers, updates } = data as { said: Said; prayers: PrayerRow[]; updates: UpdateRow[] }
+  // Newest day first. Within a day it's by their random ids: any other order could say who was first.
+  const here = prayers.filter((row) => row.last_day >= today).sort((a, b) => b.written_on.localeCompare(a.written_on) || a.id.localeCompare(b.id))
   return {
     enabled: true,
     today,
-    prayers: here.map((row) => ({ ...row, updates: updates.data!.filter((one) => one.prayer_id === row.id).sort(inOrder) })),
+    said,
+    prayers: here.map((row) => ({ ...row, updates: updates.filter((one) => one.prayer_id === row.id).sort((a, b) => a.nth - b.nth) })),
   }
 }
+
+/** Every prayer that's still here. */
+export const loadPrayers = (supabase: SupabaseClient): Promise<Prayers> => praying(supabase, { do: "read" })
 
 /** One of them, for a leader who's changing it. Null when it's gone. */
 export async function findPrayer(supabase: SupabaseClient, id: string): Promise<PrayerRecord | null> {
@@ -176,34 +198,23 @@ export function countWaiting(prayers: PrayerRecord[]): PrayersWaiting {
 
 /** So that one bored kid can't bury the leaders. A whole hall shares one address. */
 const FROM_ONE_PHONE = 15
-const FROM_ONE_ADDRESS = 150
+const FROM_ONE_ADDRESS = 100
 const MOST_WAITING = 200
 
-const refuse = (error: string) => NextResponse.json({ error }, { status: 429 })
+/** Someone who needs help is never turned away because of what others sent. */
+export const mostWaiting = (words: string) => (soundsSerious(words) ? Number.MAX_SAFE_INTEGER : MOST_WAITING)
 
 /**
- * Whether there's still room for one more, and counts it.
- *
- * The counters know how many came from an address and from a phone that day, and
- * not which ones. They all end at midnight: one that began with the first prayer
- * would give away when it was written. Someone who needs help gets twice the room.
+ * Whether this phone, or this address, has sent too many today. It's only
+ * counted in this server's memory and written down nowhere: next to the
+ * check-ins, even a number could say who was writing. From one phone, someone
+ * who needs help gets twice the room. From one address nobody does, or a script
+ * would only have to say so.
  */
-export async function noRoom(supabase: SupabaseClient, request: Request, phone: string, words: string): Promise<NextResponse | null> {
-  const room = soundsSerious(words) ? 2 : 1
-  const midnight = manilaDayStart(addDays(manilaDay(), 1)).getTime()
-  const windowSeconds = Math.max(1, Math.ceil((midnight - Date.now()) / 1000))
-  const counters = [
-    { scope: "prayers-phone", id: phone, limit: FROM_ONE_PHONE },
-    { scope: "prayers-address", id: getClientIp(request), limit: FROM_ONE_ADDRESS },
-  ]
-  for (const { scope, id, limit } of counters) {
-    // "prayers" in the id as well, or its fingerprint would be the one that checking in leaves for the same address.
-    const { ok } = await throttle(supabase, { scope, id: `prayers ${id}`, limit: room * limit, windowSeconds })
-    if (!ok) return refuse("That's a lot of prayers for one day. Please send the rest tomorrow, or tell one of our leaders.")
-  }
-  const waiting = await Promise.all(
-    ["prayers", "prayer_updates"].map((table) => supabase.from(table).select("id", { count: "exact", head: true }).eq("place", "waiting")),
-  )
-  const count = waiting.reduce((sum, one) => sum + (one.count ?? 0), 0)
-  return count >= room * MOST_WAITING ? refuse("Our leaders have a lot to read right now. Please try again tomorrow, or tell one of them yourself.") : null
+export function tooManyToday(request: Request, phone: string, words: string): boolean {
+  const untilMidnight = manilaDayStart(addDays(manilaDay(), 1)).getTime() - Date.now()
+  return [
+    { from: `phone:${phone}`, limit: soundsSerious(words) ? 2 * FROM_ONE_PHONE : FROM_ONE_PHONE },
+    { from: `address:${getClientIp(request)}`, limit: FROM_ONE_ADDRESS },
+  ].some(({ from, limit }) => !rateLimit(`prayers-${from}`, limit, Math.max(1000, untilMidnight)).ok)
 }

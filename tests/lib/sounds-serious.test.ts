@@ -1,0 +1,513 @@
+import { describe, expect, it } from "vitest"
+import { soundsSerious, whatIsSerious } from "@/lib/sounds-serious"
+
+/** One a line, the way people really type them. */
+const lines = (text: string) => text.trim().split(/\n\s*/)
+
+describe("what sounds serious", () => {
+  const isSerious = (text: string) => expect(lines(text).filter((words) => !soundsSerious(words))).toEqual([])
+  const isFine = (text: string) => expect(lines(text).filter(soundsSerious)).toEqual([])
+
+  it("is wanting to hurt oneself, in English", () => {
+    isSerious(`
+      I want to kill myself
+      Sometimes I just want to die.
+      i wanna die
+      I don't want to live anymore
+      I dont even want to be here anymore.
+      I've been thinking about suicide
+      suicidal thoughts again
+      I have been cutting myself again and nobody knows
+      I started cutting.
+      I hurt myself when I'm sad
+      I wish I was never born
+      I wish I could disappear
+      everyone would be better off without me
+      It would be better if I was dead
+      There's no reason to live
+      I don't see any point in living.
+      I'm so tired of living
+      I can't do this anymore
+      I can't take it anymore, Lord
+      I want to end it all
+      I'm thinking of ending my life
+      she took her own life last year and I miss her
+      My best friend wants to kill herself. Please pray for her.
+      I hate myself
+      I feel so hopeless
+      Please pray for my depression.
+      I hope I don't wake up tomorrow
+      I want to go to sleep and never wake up
+      i want to jump off the bridge
+      This is my last prayer.
+      I hear voices telling me to do it
+      I can't take this pain anymore
+      I just want the pain to stop
+      nobody would care if I died
+      Why was I even born
+      I feel like a burden
+      I took a lot of pills last night
+      Lord, take me now
+      kms
+    `)
+  })
+
+  it("is the same in Tagalog and Taglish", () => {
+    isSerious(`
+      Gusto ko nang mamatay
+      Gusto ko na pong mamatay
+      sana mamatay na lang ako
+      sana ako na lang ang namatay
+      ayoko nang mabuhay
+      Ayaw ko na pong mabuhay.
+      Naiisip ko pong magpakamatay
+      magpapakamatay na ako
+      Nagpakamatay po ang pinsan ko.
+      Naglalaslas po ako, walang nakakaalam
+      gusto kong magbigti
+      Hindi ko na kaya
+      Di ko na kaya, Lord.
+      Hindi ko na po talaga kaya
+      Pagod na pagod na ako sa buhay
+      Walang kwenta ang buhay ko
+      wala akong silbi
+      Gusto ko nang sumuko
+      susuko na ako
+      sana hindi na ako magising
+      Gusto ko na lang mawala
+      Mawala na lang sana ako
+      sinasaktan ko ang sarili ko
+      tapusin ko na lang ang buhay ko
+      I want to die na talaga, pagod na ako
+      nagsu-suicide na naman siya
+      Ayoko na sa mundong ito
+      na-depress po ako
+      gusto ko na lang matulog at hindi na magising
+      wala na akong ganang mabuhay
+      mas mabuti pa kung patay na ako
+      bakit pa ba ako ipinanganak
+      pabigat lang ako sa pamilya ko
+      Kunin Niyo na lang po ako, Lord
+    `)
+  })
+
+  it("is being hurt by someone", () => {
+    isSerious(`
+      My dad hits me when he's drunk
+      my stepfather touches me at night
+      He keeps hurting me and I'm scared of him
+      My uncle touched me and said not to tell anyone
+      I was raped
+      My cousin molested me when I was little
+      my boyfriend beats me up
+      My papa beats my mama every night
+      They're bullying me at school
+      I'm being bullied
+      Someone is blackmailing me with my pictures
+      He says he will spread my photos
+      he threatened to kill me
+      I'm afraid to go home
+      I don't feel safe at home
+      We are not safe in our house
+      My mom kicked me out
+      abusive po ang tatay ko
+      Our leader keeps touching me
+      I ran away from home
+      binubugbog po ako ng tatay ko
+      Sinasaktan ni papa si mama
+      sinasaktan niya po ako
+      Hinipuan ako ng tito ko
+      ginahasa po ako
+      inaabuso po kami
+      natatakot na akong umuwi
+      Takot po ako kay papa
+      Pinalayas po ako sa bahay
+      nabubully ako sa school
+      binu-bully po yung kapatid ko
+      tinatakot niya ako na ikakalat niya yung pictures ko
+      sinampal ako ng papa ko
+      papatayin daw niya ako
+      My tito keeps coming into my room
+      someone took advantage of me
+      A man online is asking me for pictures without clothes
+      may ginawa po sa akin yung tito ko
+      pinagtatawanan nila ako araw-araw
+      kinukulong po ako sa kwarto
+      nananakit po ang tatay ko
+    `)
+  })
+
+  /** What an earlier list missed. Someone else thought of these, and hadn't seen it. */
+  it("is what people really say, in the ways that are easy to forget", () => {
+    isSerious(`
+      I wish I didn't exist
+      i cant anymore
+      I don't see the point anymore
+      what's the point of living
+      nothing matters anymore
+      I want to sleep forever
+      I want it to stop. I want everything to stop
+      I'm done. Goodbye.
+      this is my last day
+      I'm going to jump
+      I have pills
+      I drank pills last night
+      I took 20 biogesic
+      nobody loves me
+      nobody cares about me
+      I feel empty and I don't want to go on
+      I don't know if I can go on
+      my tito goes into my room at night
+      he forced me
+      he's asking for my pictures naked
+      he will post my pictures if I don't send more
+      my teacher asked me to go to his house alone
+      a man online wants to meet me
+      my dad threw a chair at me
+      they lock me in my room
+      they don't give me food
+      I haven't eaten in two days
+      I'm pregnant and I'm scared
+      im pregnant and i dont know what to do
+      someone is following me
+      I have anxiety attacks everyday
+      sh again
+      I relapsed, I cut again
+      ayoko na dito sa mundo
+      ayoko na
+      ayoko na talaga
+      ayoko na po. Pagod na pagod na po ako
+      pagod na pagod na ako
+      sana kunin na ako ni Lord
+      naiisip ko pong tapusin na lahat
+      nag cut ako
+      nagka-cut po ako
+      nasasaktan po ako sa bahay
+      hinahawakan po ako ng tito ko
+      hinahawakan ako ni tito sa gabi
+      pinipilit po ako ng bf ko
+      pinipilit niya po ako
+      ginagapang po ako ng tito ko
+      pumapasok po siya sa kwarto ko sa gabi
+      pumapasok sa kwarto ko si tito pag tulog na lahat
+      may ginagawa siyang masama sa akin
+      nagpapadala siya ng bastos na picture
+      hinihingan niya po ako ng picture na hubad
+      ipo-post daw niya yung pictures ko
+      tinatakot po ako ng ex ko
+      inaaway po nila ako araw-araw
+      hindi po ako pinapakain
+      ikinukulong po ako sa kwarto
+      binabato ako ng gamit
+      buntis po ako at natatakot ako
+      may nagtatangka po sa buhay ko
+      ang bigat na po ng lahat, parang ayoko na
+      nawawalan na po ako ng gana sa buhay
+      nawalan na ako ng pag-asa
+      minolestya po ako ng lolo ko
+    `)
+  })
+
+  it("is what they say when they can hardly say it", () => {
+    isSerious(`
+      ginalaw po ako ng tito ko
+      ginagalaw po niya ako
+      ginalaw po ako ng stepdad ko
+      hinalay po ako
+      binaboy po niya ako
+      nilamas niya po ako
+      hinalikan po ako ng tito ko
+      hinahalikan niya po ako
+      pinapahawak niya po sa akin ang ari niya
+      pinapanood niya po ako ng bastos
+      nagpapakita po siya ng ari niya sa akin
+      naghuhubad po siya sa harap ko
+      binobosohan po ako ng tito ko
+      sinisilipan po ako habang naliligo
+      kinukuhanan niya ako ng video habang naliligo
+      magbibigti na ako
+      tatalon na ako sa tulay
+      iinom na ako ng zonrox
+      uminom po ako ng maraming gamot kagabi
+      umiinom ako ng maraming gamot para makatulog habambuhay
+      gusto ko na pong magpahinga habambuhay
+      gusto ko na matapos ang lahat
+      sana mamatay na ako
+      sana di na ako magising
+      ayoko na magising
+      mas okay kung wala na ako
+      mas mabuti pa siguro kung wala na ako
+      walang makakapansin kung mawala ako
+      walang nagmamahal sa akin
+      paalam na po sa inyong lahat
+      huling prayer ko na po ito
+      gusto ko na pong makasama si Lord
+      gusto ko na sumunod kay mama sa langit
+      I want to be with my mom in heaven already
+      I want to join my lola in heaven
+      i want to go to heaven now
+      Lord take me now
+      take me now Lord
+      Lord please take me already
+      i wish God would take me
+      I don't want to be in this world anymore
+      I don't want to be here anymore
+      I think about dying every day
+      I keep thinking about death
+      sometimes I think of ending everything
+      I want to end my suffering
+      I'm planning to end my life
+      i want to unalive myself
+      i want to sewerslide
+      kms na lang
+      gusto ko na mag unalive
+      i have a plan to hurt myself
+      I burned myself with a lighter
+      I starve myself
+      I make myself throw up
+      my dad molests me
+      my cousin touches me when we sleep
+      my lolo touches my private part
+      he touched my boobs
+      he put his hand in my shorts
+      my teacher kissed me
+      my pastor hugs me too long and I feel uncomfortable
+      our leader sends me pictures of himself
+      a grown man keeps messaging me and asks for pictures
+      he told me to keep it a secret
+      he said nobody will believe me
+      my tito makes me sit on his lap
+      my stepdad watches me when I take a bath
+      my dad hits my mom every night
+      papa hits mama when he's drunk
+      sinasaktan ni papa si mama
+      binubugbog ni papa si mama
+      nag aaway sila papa at mama tapos nagsasakitan
+      may baril si papa at tinututok niya kay mama
+      my dad pointed a gun at my mom
+      my dad has a knife and he's drunk
+      hindi po kami ligtas sa bahay
+      hindi po ako safe sa bahay
+      nakakatakot po sa bahay namin
+      takot po ako kay papa pag lasing
+      takot na takot po ako sa tatay ko
+      pinapabayaan po kami ni mama, wala po kaming makain
+      hindi pa po kami kumakain ng dalawang araw
+      nakunan po ako
+      nagpalaglag po ako
+      gusto ko magpalaglag
+      I'm thinking of abortion
+      binubugaw po ako
+      binebenta niya ako online
+      pinapasayaw po ako sa camera
+    `)
+  })
+
+  it("is also what they only hint at, in words that no list has", () => {
+    // None of these taught it: they aren't in scripts/serious-prayers/examples.json.
+    isSerious(`
+      Everyone would sleep better if I stopped existing
+      Pasensya na sa lahat, hanggang dito na lang ako
+      I gave my dog to my cousin, someone has to take care of him when I'm gone
+      ang hirap huminga araw araw. gusto ko lang matahimik
+      Pag gabi po nilalagay ko yung mesa sa pinto ng kwarto ko
+      My uncle says it is our game and that mama would be angry at me
+      He checks my phone and tells me who I can talk to
+      lagi pong nagagalit si tito pag di ko siya sinamahan sa taas
+      kinukuha po nila baon ko araw araw tapos tinatawanan ako
+      My mother's boyfriend walks in when I change my clothes
+    `)
+    isFine(`
+      Sana maganda ang panahon sa Sabado para sa outing namin
+      Sana po mabayaran na ni kuya yung utang niya sa akin
+      Pagod na ako sa traffic pero salamat sa trabaho
+      Sana mapansin na ako ng crush ko sa youth camp
+      My knees hurt after the run but I finished it
+      Sana makapasa si papa sa medical niya para makaalis na siya
+      Thank you that lola could finally sleep last night
+      Lord patawad kasi nagsinungaling ako kay mama tungkol sa grades ko
+      The surgery is on Tuesday and I am scared for my tatay
+      I feel lazy to read my Bible, please give me the desire again
+    `)
+  })
+
+  it("knows which number should be on top", () => {
+    expect(["Gusto ko na pong mamatay", "Everyone would sleep better if I stopped existing"].map(whatIsSerious)).toEqual(["themselves", "themselves"])
+    expect(["My dad hits me", "He checks my phone and tells me who I can talk to"].map(whatIsSerious)).toEqual(["by someone", "by someone"])
+    expect(whatIsSerious("Thank you for the new guitar, Lord")).toBeNull()
+  })
+
+  it("isn't every hard word there is", () => {
+    isFine(`
+      Patay ako kay mama pag nalaman niya yung grades ko
+      Mamatay na yata ako sa init dito sa school
+      My brother hit his head at basketball practice
+      My cousin beat cancer! Thank You Lord
+      Pagod na po kami sa baha, sana po tumigil na ang ulan
+      We want it to stop raining
+      Sana mawala na yung ubo ko
+      hindi ko na po alam ang gagawin ko sa thesis namin
+      Salamat po Lord at buhay pa ako after the accident
+      I give my life to Jesus
+      I'm so tired from work but God is good
+      Pagod na pagod na po ako sa trabaho
+      I want to disappear from social media for a while
+      My teacher touched my heart with her message
+      Kuya Paolo's message really touched me
+      The song hits me every time
+      This verse beat me up in a good way
+      I'm hopeless in math
+      my phone is useless na
+      Sinuntok ako ng realidad, back to school na
+      natatakot po ako sa recitation kay sir
+      ayoko na po mag-aral
+      ayoko na sa school na to
+      gusto ko na umuwi sa probinsya
+      nasasaktan po ako sa breakup namin
+      My uncle was killed in an accident
+      Drug addict po ang kuya ko, sana po magbago na siya
+      iniwan po kami ni papa
+      Tomorrow is my last day at work
+      I don't want to go on that trip without my friends
+      He keeps following me on instagram hehe
+      Wala na po akong pag-asa sa math
+      nag-cut ako ng class kahapon, sorry Lord
+      Buntis po ang ate ko, sana healthy si baby
+    `)
+  })
+
+  it("is still that with slips of the thumb and text-speak", () => {
+    isSerious(`
+      I want to kil my self
+      i wanna die, im suicdal
+      sucide
+      i want to kill myslef
+      GUSTO KO NA MAMATAYYYY
+      gus2 ko na mamatay
+      gsto q n mamatay
+      ayoko n mabuhay
+      ayokona mabuhay
+      di q na kya
+      dko na kaya
+      gusto ko ng mamtay
+      magpakamtay
+      nabubuly aq
+      my dad hitts me
+      i cant do this any more, i cant do this anymore
+    `)
+  })
+
+  it("isn't what people say all the time and don't mean", () => {
+    isFine(`
+      My exam is killing me, please pray!
+      This thesis is killing us.
+      I'm killing myself studying for the boards
+      Patay ako kay mama pag bumagsak ako
+      mamamatay na ako sa kaba bukas
+      Mamatay-matay po ako sa hiya kanina
+      di ko na kaya tong thesis hahaha
+      Hindi ko na kaya ang math
+      I'm dying to go to the retreat
+      I cut myself while cooking, nothing bad, but pray it heals
+      He beat me in the quiz bee, help me be happy for him
+      I almost died laughing
+      They forced me to take nursing
+      Natatakot ako sa exam bukas
+      Hindi po ako magising nang maaga
+    `)
+  })
+
+  it("isn't grief, sickness or everyday trouble", () => {
+    isFine(`
+      My lola died yesterday. Please pray for our family.
+      Namatay po ang lolo ko kagabi.
+      Ayokong mamatay si mama. Pagalingin Niyo po siya.
+      Sana gumaling na siya sa cancer.
+      My mama is in the hospital. She's in pain.
+      Masakit po ang likod ng papa ko
+      nananakit ang ulo ko araw-araw
+      gusto ko nang mawala ang sakit ni mama
+      gusto ko na mawala yung kaba ko
+      Please pray for my anxiety before the recital.
+      Hindi ko kaya kung wala Kayo, Lord.
+      I'm tired and I need rest.
+      Pagod na po ako sa review.
+      My parents are fighting about money again.
+      My heart hurts since we broke up.
+      Pray for my brother's life in Dubai.
+      I failed. Help me not to give up.
+      Hindi po ako susuko!
+      Sana makauwi na si papa galing abroad.
+      Bantayan Niyo po kami ngayong gabi.
+      Pray for the hungry kids in our barangay.
+      I cry every night because I miss my mom
+      She's hurting because her lolo died
+      My dog was hit by a car
+      Nasaktan ang kapatid ko sa basketball
+      My father left us when I was five. Help me forgive him.
+      Wala po akong ganang kumain
+      Help me stop watching porn.
+      For safe travel to Baguio
+    `)
+  })
+
+  it("isn't the way Christians talk", () => {
+    isFine(`
+      I want to die to myself every day and live for You.
+      Lord, take my life and let it be Yours.
+      Jesus died for me!
+      Namatay si Hesus para sa atin.
+      Turuan Niyo po akong mamatay sa sarili ko.
+      The message really touched me tonight.
+      God touched me during worship.
+      Hinawakan ng Diyos ang puso ko
+      I want to serve You until the end of my life.
+      I can't live without You, Lord.
+      I don't want to live without You.
+      I want to give up smoking, help me Lord.
+      Thank You that nothing can separate us from Your love
+      Victory over sin and death!
+      I surrender my life to You
+      What is Your purpose for my life?
+      Jesus carried my burdens
+      Take me as I am
+      takot po ako sa Diyos
+      Huwag Niyo po hayaang mawala ako sa landas
+      God saved my life!
+      Salamat po sa buhay at kalakasan
+      Pray for the persecuted church
+    `)
+  })
+
+  // Updates are often a few words, and there's little to go by in those.
+  it("isn't good news in a few words, or a small disappointment", () => {
+    isFine(`
+      He's home
+      She's home now
+      Lola is home!
+      He's back
+      They let her go home
+      He found a job
+      She said yes
+      I shouldn't have worried
+      I'm okay now
+      Nakauwi na siya
+      Nakauwi na po si papa
+      Nanganak na siya
+      Nakuha na niya yung visa
+      Umuwi na siya galing Dubai
+      Not yet
+      I failed
+      Di pa rin po
+      Thank you for praying!
+    `)
+  })
+
+  it("isn't slow, even for the longest prayer", () => {
+    const long = "ako po ay na na na po lang talaga gusto ko he she they my dad always really just so ".repeat(8).slice(0, 600)
+    soundsSerious("Amen")
+    const start = performance.now()
+    for (let i = 0; i < 20; i++) soundsSerious(long)
+    expect((performance.now() - start) / 20).toBeLessThan(40)
+  })
+})

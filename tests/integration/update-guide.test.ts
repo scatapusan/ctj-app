@@ -1,7 +1,14 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { expect, it } from "vitest"
-import { startApp } from "./app"
+import { expect, it, vi } from "vitest"
+
+vi.mock("next/headers", async () => {
+  const { jar } = await import("./app")
+  return { cookies: async () => jar }
+})
+
+import { request, startApp } from "./app"
+import { POST as login } from "@/app/api/admin/login/route"
 
 /**
  * docs/update-december-2026.md is followed once, by hand, on the real database.
@@ -12,7 +19,7 @@ const app = startApp({ skip: ["20261225", "20261226"] })
 const guide = readFileSync(join(process.cwd(), "docs/update-december-2026.md"), "utf8")
 const MIGRATIONS = join(process.cwd(), "supabase/migrations")
 const files = [...guide.matchAll(/^\| \d \| .*?\]\(\.\.\/supabase\/migrations\/(.+?)\)/gm)].map(([, file]) => file)
-const [check, whoIsTwice, wayBack] = [...guide.matchAll(/```sql\n([\s\S]+?)```/g)].map(([, sql]) => sql)
+const [check, whoIsTwice, givePin, wayBack] = [...guide.matchAll(/```sql\n([\s\S]+?)```/g)].map(([, sql]) => sql)
 /** `strangers_can_add_people` | `false` */
 const wanted = Object.fromEntries([...guide.matchAll(/^\| `(\w+)` \| (.+?) \|$/gm)].map(([, name, value]) => [name, value.replaceAll("`", "")]))
 
@@ -41,6 +48,28 @@ it("checks what it says it checks, and gets the answers it promises", async () =
   expect(Number(unset)).toBeGreaterThan(0)
   expect(about).toMatch(/around \d+/)
   expect(await app.sql(whoIsTwice)).toEqual([])
+})
+
+it("gives an admin who still had 1234 a way in", async () => {
+  await app.sql("update members set pin = '1234' where email = 'admin@example.com'")
+  expect(await checked()).toMatchObject({ leaders_without_a_pin: "1" })
+  const signIn = async (pin: string) => (await login(request("POST", { email: "admin@example.com", pin }))).status
+  expect(await signIn("1234")).toBe(401)
+  await app.sql(givePin.replace("you@example.com", "admin@example.com"))
+  const [, pin] = givePin.match(/pin = '(\d{6})'/)!
+  expect(await signIn(pin)).toBe(200)
+  expect(await checked()).toMatchObject({ leaders_without_a_pin: "0" })
+})
+
+it("can be done in another order, as it says", async () => {
+  await app.sql(wayBack)
+  await app.sql("drop table follow_ups")
+  for (const file of [files[2], files[1], files[0]]) await run(file)
+  const [{ id }] = await app.sql<{ id: string }>("select id from members limit 1")
+  for (const action of ["claimed", "disciples", "lifeline"]) {
+    await app.sql("insert into follow_ups (member_id, leader_name, action) values ($1, 'Andrea', $2)", [id, action])
+  }
+  expect(await checked()).toMatchObject({ follow_ups_ready: "true", disciples_and_lessons_ready: "true", strangers_can_add_people: "false" })
 })
 
 it("can take the third one out, and put it back", async () => {

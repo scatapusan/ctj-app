@@ -21,6 +21,7 @@ vi.mock("next/navigation", () => ({
 import { ConsoleProvider, type Leader } from "@/components/admin/console"
 import { recordAsCsv } from "@/components/admin/people/export-record"
 import { PersonPage } from "@/components/admin/people/person-page"
+import type { Proof } from "@/lib/sign-in-code"
 
 function person(id: string, first: string, last: string, over: Partial<PersonDetail> = {}, member: Partial<PersonDetail["member"]> = {}): PersonDetail {
   return {
@@ -105,13 +106,13 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const page = (id: string, leader: Leader) => (
-  <ConsoleProvider leader={leader}>
+const page = (id: string, leader: Leader, proof?: Proof) => (
+  <ConsoleProvider leader={leader} proof={proof}>
     <PersonPage key={id} id={id} />
   </ConsoleProvider>
 )
-async function open(id: string, leader: Leader = ADMIN) {
-  const view = render(page(id, leader))
+async function open(id: string, leader: Leader = ADMIN, proof?: Proof) {
+  const view = render(page(id, leader, proof))
   await screen.findByRole("heading", { name: "Details" })
   return view
 }
@@ -248,6 +249,16 @@ describe("admin actions", () => {
     await tap("Give admin access")
     expect(await screen.findByRole("alertdialog")).toHaveTextContent(/and the PIN they have\./)
     expect(screen.getByRole("alertdialog")).not.toHaveTextContent(/stops working/)
+  })
+
+  it("shows a PIN to give them when they become a leader while no code would reach them, and says so", async () => {
+    answer = () => ({ status: 200, body: { ok: true, pin: "482913" } })
+    await open("bob", ADMIN, { codes: true, hasPin: true, mayChoosePin: false })
+    await tap("Give core access")
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("They sign in with a code we send to bob@example.com.")
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Give core access" }))
+    expect(await screen.findByRole("dialog", { name: "Bob's new PIN" })).toHaveTextContent(/482913.*Our emails aren't going out right now/)
+    expect(screen.queryByText(/we'll send you a code/)).toBeNull()
   })
 
   it("says plainly when the person is under 18", async () => {

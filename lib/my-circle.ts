@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
-import type { Lifeline, LifelineRole, Met, MyCircle, MyLifeline } from "@/lib/api-types"
+import type { Lifeline, LifelineRole, Met, MyCircle, MyLifeline, MyMeeting } from "@/lib/api-types"
 import { lastInitial } from "@/lib/check-in"
 import { coveredBy, loadDiscipling, type Discipling } from "@/lib/discipling"
 import { leads, nextStudy, whatTheyRead } from "@/lib/discipling-rules"
@@ -45,22 +45,44 @@ export async function loadEverything(supabase: SupabaseClient): Promise<Everythi
 const firstName = (person: PersonRow) => person.first_name.trim()
 /** 'Hannah P.' */
 const shortName = (person: PersonRow) => `${firstName(person)} ${lastInitial(person)}`.trim()
+const byName = (a: PersonRow, b: PersonRow) => firstName(a).localeCompare(firstName(b)) || a.last_name.localeCompare(b.last_name)
+
+/** A meeting for whoever may put it right: names, as everywhere on this page, and the ids to send back. */
+export function toMyMeeting(one: Met, memberId: string, { library, people }: Pick<Everything, "library" | "people">): MyMeeting {
+  const nameOf = (person: PersonRow) => (person.id === memberId ? "You" : shortName(person))
+  const by = people.find((person) => person.id === one.recordedBy)
+  return {
+    id: one.id,
+    day: one.day,
+    studyId: one.studyId,
+    title: library.studies.find((study) => study.id === one.studyId && study.published)?.title ?? null,
+    what: whatTheyRead(one, library.studies),
+    people: people
+      .filter((person) => one.people.includes(person.id))
+      .sort((a, b) => Number(b.id === memberId) - Number(a.id === memberId) || byName(a, b))
+      .map((person) => ({ memberId: person.id, name: nameOf(person) })),
+    recordedBy: by ? nameOf(by) : null,
+  }
+}
 
 /** One person's part in it. Null until the discipleship and Bible study update has run. */
-export function circleOf(memberId: string, { discipling, library, people }: Everything, today: string = manilaDay()): MyCircle | null {
+export function circleOf(memberId: string, everything: Everything, today: string = manilaDay()): MyCircle | null {
+  const { discipling, library, people } = everything
   const { enabled, links, lifelines, met } = discipling
   if (!enabled) return null
 
   const personOf = new Map(people.map((person) => [person.id, person]))
-  const named = (ids: string[]) =>
-    ids.flatMap((id) => personOf.get(id) ?? []).sort((a, b) => firstName(a).localeCompare(firstName(b)) || a.last_name.localeCompare(b.last_name))
+  const named = (ids: string[]) => ids.flatMap((id) => personOf.get(id) ?? []).sort(byName)
 
   const lessons = library.studies.filter((study) => study.published).map(toBrief)
   const lesson = (id: string | null) => lessons.find((study) => study.id === id) ?? null
   /** `met` has the newest first. */
-  const lastTime = (which: (meeting: Met) => boolean) => {
+  const lastTime = (which: (meeting: Met) => boolean, { mayChange = true } = {}) => {
     const latest = met.find(which)
-    return latest ? { day: latest.day, what: whatTheyRead(latest, library.studies) } : null
+    return {
+      lastMet: latest ? { day: latest.day, what: whatTheyRead(latest, library.studies) } : null,
+      onFile: latest && mayChange ? toMyMeeting(latest, memberId, everything) : null,
+    }
   }
 
   const weekday = parseDay(today)!.getUTCDay()
@@ -87,7 +109,7 @@ export function circleOf(memberId: string, { discipling, library, people }: Ever
         name: iLead || twice(person) ? shortName(person) : firstName(person),
       })),
       study: lesson(lifeline.studyId ?? library.thisWeekId),
-      lastMet: lastTime((meeting) => meeting.lifelineId === lifeline.id),
+      ...lastTime((meeting) => meeting.lifelineId === lifeline.id, { mayChange: iLead }),
     }
   }
 
@@ -107,7 +129,7 @@ export function circleOf(memberId: string, { discipling, library, people }: Ever
         memberId: person.id,
         name: shortName(person),
         minor: treatAsMinor(person.birthdate, today),
-        lastMet: lastTime(withMe),
+        ...lastTime(withMe),
         // On from what the two of them last read, leaving out what this person has read at a Lifeline or with someone else.
         next: nextStudy(lessons, [met.find(withMe)?.studyId ?? "", ...(read.get(person.id) ?? [])]),
       }

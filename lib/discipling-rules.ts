@@ -4,7 +4,7 @@ import { addDays, daysBetween, parseDay, weekday } from "@/lib/manila"
 
 /** What the screens and the server agree on about discipleship. Safe on both sides. */
 
-/** How many of a Lifeline's meetings the leaders' screens get. */
+/** How many of a Lifeline's meetings the leaders' screens get by themselves. */
 export const LATEST = 12
 
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const
@@ -23,6 +23,18 @@ export const meetsOn = (lifeline: Pick<Lifeline, "day">, day: string) =>
 /** The next day it meets, `from` included. Null when it moves around. */
 export const nextMeets = ({ day }: Pick<Lifeline, "day">, from: string): string | null =>
   day === null ? null : addDays(from, (day - parseDay(from)!.getUTCDay() + 7) % 7)
+
+/**
+ * The day "We met" begins with: the last one it usually meets, today included.
+ * With another one on file since then, it's about today. And with today on file,
+ * it's about an evening somebody forgot: the last usual one that isn't.
+ */
+export function likelyDay({ day }: Pick<Lifeline, "day">, onFile: string[], today: string): string {
+  let usual = day === null ? today : addDays(nextMeets({ day }, addDays(today, 1))!, -7)
+  if (!onFile.includes(today) && onFile.some((one) => one >= usual)) return today
+  while (onFile.includes(usual)) usual = addDays(usual, day === null ? -1 : -7)
+  return usual
+}
 
 /** From six in the evening. */
 const isEvening = (startTime: string | null) => startTime !== null && startTime >= "18:00"

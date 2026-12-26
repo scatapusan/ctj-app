@@ -92,6 +92,30 @@ $$;
 revoke all on function public.verify_pin(uuid, text) from public, anon, authenticated;
 grant execute on function public.verify_pin(uuid, text) to service_role;
 
+-- One PIN for another, in one step: it only changes while the old one still is
+-- the right one. In two steps, somebody who knew the PIN could put it back at the
+-- very moment an admin gave that person a new one. Returns what's stored now, or
+-- nothing when it wasn't changed.
+create or replace function public.change_pin(p_member_id uuid, p_current text, p_new text)
+returns text
+language sql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+  update public.members m
+     set pin = p_new
+   where m.id = p_member_id
+     and m.pin <> '1234'
+     and case
+           when m.pin ~ '^\$2[abxy]\$' then m.pin = crypt(p_current, m.pin)
+           else m.pin = p_current
+         end
+  returning m.pin;
+$$;
+
+revoke all on function public.change_pin(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.change_pin(uuid, text, text) to service_role;
+
 -- Hash what is already there. Setting pin to itself is enough to fire the trigger.
 update public.members
    set pin = pin

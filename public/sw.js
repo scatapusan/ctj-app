@@ -62,8 +62,12 @@ if (ON) {
   // Our own pages say which one was opened, and ask what would open.
   self.addEventListener("message", (event) => {
     const { keep: opened, has: wanted } = event.data
+    // It may have come from this phone, and then it doesn't know that the network is quiet.
+    if (opened && event.source) event.source.postMessage({ answered: !quiet })
     if (opened) event.waitUntil(keepOpened(new URL(opened, self.location.origin)).catch(nothing))
-    if (wanted) event.waitUntil(find(new URL(wanted, self.location.origin)).then((copy) => event.ports[0].postMessage(Boolean(copy))))
+    // The page for no signal is always here. Whoever asks for that one wants to know whether this file is at work.
+    const looked = wanted && (wanted === NOT_HERE ? caches.match(NOT_HERE) : find(new URL(wanted, self.location.origin)))
+    if (wanted) event.waitUntil(looked.then((copy) => event.ports[0].postMessage(Boolean(copy))))
   })
 
   self.addEventListener("fetch", (event) => {
@@ -74,8 +78,9 @@ if (ON) {
     if (url.pathname.startsWith("/_next/static/")) event.respondWith(file(event, url.pathname))
     // A calendar file or a picture isn't a page, and Safari is particular about downloads.
     else if (request.mode === "navigate" && !/^\/(api|calendar|og|verse)\b/.test(url.pathname)) event.respondWith(page(request, url))
-    // From one page to the next, Next only asks for what's new on it. Links it looks at ahead of time can wait.
-    else if (request.headers.has("RSC") && !request.headers.has("Next-Router-Prefetch") && mayKeep(url)) event.respondWith(part(request, url))
+    // From one page to the next, Next only asks for what's new on it. It does that ahead of
+    // time too, and a tap then waits for the answer to that. So those can't go on forever either.
+    else if (request.headers.has("RSC") && mayKeep(url)) event.respondWith(part(request, url))
   })
 }
 
@@ -99,10 +104,16 @@ async function page(request, url) {
   const copy = await find(url).catch(nothing)
   try {
     const reply = await within(answer, copy)
-    return copy && reply.status >= 500 ? copy : reply
+    return reply.status < 500 ? reply : copy || (await notWorking().catch(nothing)) || reply
   } catch {
     return copy || caches.match(CHAPTER.test(url.pathname) ? READER : NOT_HERE)
   }
+}
+
+/** Our server is down, and what it says about that is nothing anyone can use. The page for no signal knows better, and has other words for this. */
+async function notWorking() {
+  const html = await (await caches.match(NOT_HERE)).text()
+  return new Response(html.replace("<html", "<html data-server-down"), { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } })
 }
 
 async function part(request, url) {
@@ -115,26 +126,39 @@ async function part(request, url) {
 /** The Wi-Fi can be up with no internet behind it. Whoever reads on then shouldn't wait for every single page. */
 let quiet = false
 
+/** The pages that are open hear it too. A tap on what isn't here can then say so at once, instead of doing nothing. */
+function hear(answered) {
+  if (quiet === !answered) return
+  quiet = !answered
+  const tell = (pages) => pages.forEach((page) => page.postMessage({ answered }))
+  void self.clients.matchAll({ type: "window" }).then(tell).catch(nothing)
+}
+
 function ask(request) {
   const answer = fetch(request)
   answer.then(
-    () => (quiet = false),
-    () => (quiet = true),
+    () => hear(true),
+    () => hear(false),
   )
   return answer
 }
 
-/** With a copy at hand the network gets four seconds. Without one it gets twenty, where a browser can go on for minutes. */
-function within(answer, copy) {
-  let timer
-  const tooLong = new Promise((_, reject) => {
-    const giveUp = () => {
-      quiet = true
-      reject(new Error("No answer"))
-    }
-    timer = setTimeout(giveUp, !copy ? 20_000 : quiet ? 400 : 4_000)
-  })
-  return Promise.race([answer, tooLong]).finally(() => clearTimeout(timer))
+/**
+ * With a copy at hand the network gets four seconds, and hardly any when it has
+ * just been quiet. Without one it gets a minute, but only if it's really just
+ * slow: after six seconds, something tiny has to come back too.
+ */
+async function within(answer, copy) {
+  const late = (ms) => new Promise((resolve) => setTimeout(resolve, ms, "late"))
+  const first = await Promise.race([answer, late(copy ? (quiet ? 400 : 4_000) : 6_000)])
+  if (first !== "late") return first
+  const tiny = () => fetch("/icon-192.png", { method: "HEAD", cache: "no-store" }).catch(() => "late")
+  if (!copy && !quiet && (await Promise.race([tiny(), late(4_000)])) !== "late") {
+    const second = await Promise.race([answer, late(54_000)])
+    if (second !== "late") return second
+  }
+  hear(false)
+  throw new Error("No answer")
 }
 
 /** What this phone can show for an address. */

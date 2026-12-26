@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { countInRoom, peekRoom } from "@/lib/full-room"
 import { checkPin } from "@/lib/pin-server"
-import { getClientIp } from "@/lib/rate-limit"
-import { clearThrottle, peekThrottle, throttle, tooMany, type ThrottleResult } from "@/lib/throttle"
+import { clearThrottle, throttle, tooMany, type ThrottleResult } from "@/lib/throttle"
 
 /** The code the profile screens watch for to offer "choose your PIN". */
 export const PIN_NOT_SET = "PIN_NOT_SET"
@@ -43,22 +43,27 @@ export async function forgetTries(supabase: SupabaseClient, limits: Limit[]): Pr
 export const forgetAllTries = (supabase: SupabaseClient, { id, email }: { id: string; email: string }) =>
   forgetTries(supabase, [...triesAtMyPage(id), ...triesAtSignIn(email), ...triesAtDetails(id)])
 
+/** Wrong ones from one address, whoever they're about. Trying one easy PIN on everybody ends at three hundred a day. */
+export const wrongOnes = (scope: string) => ({ scope, limit: 100, windowSeconds: 15 * 60, aDay: 300 })
+
 /**
  * Whether someone has had too many goes at guessing a PIN or a birthday.
  * Returns the refusal, or null when they may try.
  *
  * Every try counts against the person before it's checked, so a hundred sent at
  * once are stopped too. Clear that count when they get it right. Against the
- * address, count only the wrong ones, afterwards: a whole room shares the
- * church Wi-Fi, and everyone getting it right must never lock out the next one.
+ * address, count only the wrong ones (`wrongOnes`), afterwards: a whole room
+ * shares the church Wi-Fi, and everyone getting it right must never lock out the
+ * next one.
  */
 export async function tooManyGuesses(
   supabase: SupabaseClient,
-  { person, address, instead }: { person: Limit[]; address: Limit; /** What to do in place of waiting all day. */ instead?: string },
+  request: Request,
+  { person, address, instead }: { person: Limit[]; address: string; /** What to do in place of waiting all day. */ instead?: string },
 ): Promise<NextResponse | null> {
   // First, so that tries from an address that's shut don't use up anybody's own.
-  const room = await peekThrottle(supabase, address)
-  if (!room.ok) return tooMany(room)
+  const refused = await peekRoom(supabase, request, wrongOnes(address))
+  if (refused) return refused
   const own = await countTry(supabase, person)
   return own.ok ? null : tooMany(own, "tries", instead)
 }
@@ -75,8 +80,7 @@ export async function pinGate(
   pin: string,
 ): Promise<NextResponse | null> {
   const person = triesAtMyPage(memberId)
-  const address = { scope: "pin-ip", id: getClientIp(request), limit: 60, windowSeconds: 15 * 60 }
-  const refused = await tooManyGuesses(supabase, { person, address, instead: "ask a leader for a new PIN" })
+  const refused = await tooManyGuesses(supabase, request, { person, address: "pin-ip", instead: "ask a leader for a new PIN" })
   if (refused) return refused
 
   const result = await checkPin(supabase, memberId, pin)
@@ -88,6 +92,6 @@ export async function pinGate(
     return NextResponse.json({ error: "You haven't chosen a PIN yet.", code: PIN_NOT_SET }, { status: 409 })
   }
   if (result === "error") return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 })
-  await throttle(supabase, address)
+  await countInRoom(supabase, request, wrongOnes("pin-ip"))
   return NextResponse.json({ error: "That's not your PIN. Try again." }, { status: 401 })
 }

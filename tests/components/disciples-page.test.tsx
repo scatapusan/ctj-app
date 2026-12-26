@@ -47,7 +47,7 @@ describe("my disciples", () => {
     expect(josh).toHaveTextContent(/Next for you two.*Coming home.*Luke 15:11-24/)
     expect(josh).toHaveTextContent("Next seminar: REACH")
     expect(within(josh).getByRole("link", { name: /Joshua/ })).toHaveAttribute("href", "/admin/members/joshua?from=disciples")
-    expect(card(/Ezekiel Tan/)).toHaveTextContent(/No record yet.*To begin with.*Who is this man/)
+    expect(card(/Ezekiel Tan/)).toHaveTextContent(/No one-on-one yet.*To begin with.*Who is this man/)
   })
 
   it("take two taps for We met, and it shows before the server has answered", async () => {
@@ -63,7 +63,7 @@ describe("my disciples", () => {
     expect(server.saved.map(said)).toEqual([["POST", "meetups", { day: "2026-12-26", lifelineId: null, people: ["ezekiel"], studyId: "who-is-this-man", passage: "Mark 4:35-41" }]])
 
     toasts[0].action!.onClick()
-    await once(() => expect(card(/Ezekiel Tan/)).toHaveTextContent("No record yet"))
+    await once(() => expect(card(/Ezekiel Tan/)).toHaveTextContent("No one-on-one yet"))
     expect(server.saved[1]).toMatchObject({ method: "DELETE", url: `/api/admin/meetups/${server.saved[0].body!.id}` })
   })
 
@@ -74,7 +74,7 @@ describe("my disciples", () => {
     await tap("Yesterday", dialog())
     await tap("Save", dialog())
     await once(() => expect(toasts).toMatchObject([{ kind: "error", message: "Not saved: You and Zeke", action: { label: "Try again" } }]))
-    expect(card(/Ezekiel Tan/)).toHaveTextContent("No record yet")
+    expect(card(/Ezekiel Tan/)).toHaveTextContent("No one-on-one yet")
     // Opened again, it still has what was chosen, and says why it's there.
     await tap("We met: Zeke")
     expect(within(dialog()).getByRole("button", { name: "Yesterday" })).toHaveAttribute("aria-pressed", "true")
@@ -104,9 +104,9 @@ describe("my disciples", () => {
     expect(toasts[0]).toMatchObject({ message: "Kyla is your disciple now", description: expect.stringMatching(/Make sure a parent knows, and meet where other people are around/) })
     expect(card(/Kyla Evangelista/)).toBeInTheDocument()
     // One request: the server takes them from Hannah in the same step.
-    expect(server.saved.map(said)).toEqual([["POST", "disciples", { disciplerId: "paolo", discipleId: "kyla", kind: "disciple" }]])
+    expect(server.saved.map(said)).toEqual([["POST", "disciples", { disciplerId: "paolo", discipleId: "kyla", kind: "disciple", insteadOf: "hannah" }]])
     toasts[0].action!.onClick()
-    await once(() => expect(server.saved.at(-1)!.body).toEqual({ disciplerId: "hannah", discipleId: "kyla", kind: "disciple" }))
+    await once(() => expect(server.saved.at(-1)!.body).toEqual({ disciplerId: "hannah", discipleId: "kyla", kind: "disciple", insteadOf: "paolo" }))
   })
 })
 
@@ -125,7 +125,7 @@ describe("who I hope to disciple", () => {
     expect(card(/Timothy Garcia-Uy/)).toBeInTheDocument()
     expect(within(list()).queryByText(/Garcia-Uy/)).not.toBeInTheDocument()
     await once(() => expect(server.saved.map(said)).toEqual([
-      ["DELETE", "disciples", { disciplerId: "paolo", discipleId: "timothy" }],
+      ["DELETE", "disciples", { disciplerId: "paolo", discipleId: "timothy", kind: "prospect" }],
       ["POST", "disciples", { disciplerId: "paolo", discipleId: "timothy", kind: "prospect" }],
       ["POST", "disciples", { disciplerId: "paolo", discipleId: "timothy", kind: "disciple" }],
     ]))
@@ -211,7 +211,7 @@ describe("names people wrote", () => {
       ["PATCH", "lifelines/concepcion", { join: [{ memberId: "elijah", role: "member" }] }],
       ["POST", "disciples", { disciplerId: "hannah", discipleId: "elijah", kind: "disciple" }],
     ]))
-    expect(screen.getByText("All connected.")).toBeInTheDocument()
+    expect(screen.getByText("All done.")).toBeInTheDocument()
     // Nobody on file fits, so there is nothing to say yes to. It's listed apart.
     expect(screen.getByRole("link", { name: /Mateo wrote "Kuya Nonoy" as their discipler/ })).toHaveAttribute("href", "/admin/members/mateo?from=names")
   })

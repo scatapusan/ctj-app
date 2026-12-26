@@ -117,7 +117,7 @@ export function ContactSheet({
           </div>
           <p className="select-text rounded-lg border-2 border-border bg-card px-3.5 py-3 text-[15px] leading-relaxed">{contact.message}</p>
           {tooSoon && <p className="text-[15px] font-bold">It&apos;s {tooSoon}. Better to send this after 8 in the morning.</p>}
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-two gap-2.5">
             {number && (
               <Button asChild className="col-span-2">
                 <a href={`sms:${number}?&body=${encodeURIComponent(contact.message)}`} onClick={() => onReached?.()}>

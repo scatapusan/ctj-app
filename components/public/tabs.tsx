@@ -1,6 +1,7 @@
 "use client"
 
-import Link from "next/link"
+import Link, { useLinkStatus } from "next/link"
+import { useEffect, useState } from "react"
 import { BookOpen, House, MessagesSquare, UserRound } from "lucide-react"
 import { PrayingHands } from "@/components/brand/praying-hands"
 import { useKeyboardUp } from "@/lib/use-keyboard-up"
@@ -25,6 +26,8 @@ const TABS: { key: PublicTab; href: string; label: string; icon: React.Component
  */
 export function PublicTabs({ current }: { current: PublicTab }) {
   const typing = useKeyboardUp()
+  /** The one that was tapped, while its page is on its way. On weak signal that takes a while, and a bar that does nothing gets tapped again. */
+  const [going, setGoing] = useState<PublicTab | null>(null)
   return (
     <nav
       aria-label="Main"
@@ -40,9 +43,11 @@ export function PublicTabs({ current }: { current: PublicTab }) {
               href={href}
               prefetch={false}
               aria-current={key === current ? "page" : undefined}
-              className="flex min-h-[60px] flex-col items-center justify-center gap-1 text-xs font-extrabold"
+              // As big as five of them can get side by side. Whoever has very big letters still sees which is which.
+              className="flex min-h-[60px] flex-col items-center justify-center gap-1 text-[min(0.75rem,15px)] font-extrabold leading-[1.35]"
             >
-              <span className={cn("rounded-full px-3.5 py-0.5", key === current && "bg-primary")}>
+              <OnItsWay is={(yes) => setGoing((now) => (yes ? key : now === key ? null : now))} />
+              <span className={cn("rounded-full px-[14px] py-0.5", key === (going ?? current) && "bg-primary", key === going && "animate-pulse")}>
                 <Icon className="size-[22px]" strokeWidth={2.4} aria-hidden="true" />
               </span>
               {label}
@@ -52,6 +57,14 @@ export function PublicTabs({ current }: { current: PublicTab }) {
       </ul>
     </nav>
   )
+}
+
+/** Goes inside a link, and says when the page it's for is on its way. */
+function OnItsWay({ is }: { is: (yes: boolean) => void }) {
+  const { pending } = useLinkStatus()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => is(pending), [pending])
+  return null
 }
 
 /** The same places, along the top on a laptop. */

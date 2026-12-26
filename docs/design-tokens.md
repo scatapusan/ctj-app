@@ -59,17 +59,19 @@ Gabarito, in one 34 KB file that comes with the app. Use `tabular-nums` for coun
 
 The font has no peso sign, check mark, cross, star, arrow or non-breaking hyphen. Draw them as small SVGs, or use a word: a missing letter falls back to another font and looks like a mistake.
 
+**When someone's letters are very big**, the letters grow and the room around them doesn't: Tailwind's steps (`p-4`, `gap-3`, `size-11`) are in px here. A label goes on to a second line, never out of its button. Two things side by side are `grid-cols-two`, which puts them under each other when there's no room for both. Letters in something that can't grow, like the tab bar or a small date plate, stop where it ends: `text-[min(0.75rem,15px)]`. To see it, set the font size of the root to 200% on a page that's 360px wide. Nothing may overlap, be cut off, or scroll sideways.
+
 **For reading**, the Bible is set at 19px, or as big as someone likes it, with lines 1.7 apart, small gray verse numbers and real paragraphs (`components/public/bible/passage.tsx`). Poetry gets a line for each verse. Lessons use the same text, so a passage looks the same wherever it's opened. **For leading** a lesson, each question fills the screen: it's read out at arm's length, by someone who is also looking at people.
 
 ## Corners
 
-`sm` 6 for tags, `md` 8, `lg` 12 for rows inside a panel, `xl` 14 for fields, `2xl` 20 for panels, `full` for buttons. A box inside another has the smaller radius.
+`sm` 6 for tags, `md` 8, `lg` 12 for rows inside a panel, `xl` 14 for fields, `2xl` 20 for panels, `full` for anything round. Buttons are 32, which is round until a label needs a second line. A box inside another has the smaller radius.
 
 ## The Marikina pieces
 
 - **Print** (`components/brand/event-print.tsx`). A tread pattern worked out from the event's id, so the same event looks the same on the home page, the pass, the poster and the link preview. A lesson has its own from its address (`the-vine`), and a Lifeline from its id. Under 1 KB, nothing to upload. Text never sits straight on it, only on a solid plate.
 - **Pass** (`pass.tsx`). What you get for showing up. Dashed and unstamped when you've only signed up; solid with PRESENT when you've arrived.
-- **A prayer that was answered** gets a print of its own. The others don't: on the wall, that's how you see the good news from across the room. White asks, cream gives thanks, ink is from the leaders.
+- **A prayer that was answered** gets a print of its own. The others don't: on the wall, that's how you see the good news from across the room. White asks, cream gives thanks, ink is from the leaders, and it's the same in the console.
 - **Lace** (`lace.tsx`). The four seminars, and steps in a form. A skipped one stays open. Nothing is locked.
 - **Year strip** (`year-strip.tsx`). For leaders, turnout at each event, with a dashed top for people who were in the room but not on the list. For a member, the events they came to, and nothing about the ones they didn't.
 
@@ -86,6 +88,10 @@ An installed app has no address bar and, on an iPhone, no Back button. So every 
 **Pictures of a phone** (`components/public/install/pictures.tsx`) show one end of it, because that says where to look. Everything is gray lines, except for the one thing to tap: that's yellow, with the shadow our own buttons have.
 
 **Without signal**, dashed lines again mean "not there": the bars on `/offline`, and the whole Bible before somebody keeps it.
+
+## On paper
+
+Any page can be printed. It has a margin of 16 mm, because a printer can't reach the edge and a page has to be held, and buttons and bars stay off it. A lesson becomes a handout with lines to write on. Only a poster goes right to the edge, and asks for that itself (`components/admin/events/poster.tsx`).
 
 ## Words
 

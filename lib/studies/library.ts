@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import type { Study, StudyBrief, StudyRow, StudyText } from "@/lib/api-types"
+import { manilaDay } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
 import { fold } from "@/lib/search"
 import { SERIES_ABOUT } from "@/lib/studies/starters"
@@ -103,6 +104,31 @@ export async function loadLibrary(supabase: SupabaseClient): Promise<Library> {
     .filter((row) => row.is_published && row.featured_at)
     .sort((a, b) => b.featured_at!.localeCompare(a.featured_at!))
   return { enabled: true, studies: data.map(toStudy).sort(bySeries), thisWeekId: thisWeek?.id ?? null }
+}
+
+/** Who would miss a lesson: the Lifelines that chose it, and the events still to come that use it. */
+export interface LessonUse {
+  lifelines: string[]
+  events: { name: string; day: string }[]
+}
+
+export async function whoUses(supabase: SupabaseClient, id: string): Promise<LessonUse> {
+  const [lifelines, events] = await Promise.all([
+    supabase.from("lifelines").select("name").eq("study_id", id).eq("is_active", true).order("name").returns<{ name: string }[]>(),
+    supabase
+      .from("events")
+      .select("name, event_date")
+      .eq("study_id", id)
+      .gte("event_date", manilaDay())
+      .order("event_date")
+      .returns<{ name: string; event_date: string }[]>(),
+  ])
+  if (lifelines.error) throw new Error(lifelines.error.message)
+  if (events.error) throw new Error(events.error.message)
+  return {
+    lifelines: lifelines.data.map(({ name }) => name),
+    events: events.data.map(({ name, event_date }) => ({ name, day: event_date })),
+  }
 }
 
 /** 'Talking with God' becomes 'talking-with-god', in the address people share. */

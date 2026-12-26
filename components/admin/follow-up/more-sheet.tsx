@@ -7,7 +7,7 @@ import type { CarePerson, FollowUpAction } from "@/lib/api-types"
 import { ME } from "@/lib/follow-ups"
 
 const ACTIONS: { action: FollowUpAction; label: string; hint?: string }[] = [
-  { action: "claimed", label: "I'll do it" },
+  { action: "claimed", label: "I'll say hello" },
   { action: "replied", label: "They replied" },
   { action: "coming", label: "They're coming" },
   { action: "wrong_number", label: "Wrong number" },
@@ -94,7 +94,7 @@ export function MoreSheet({
         ))}
         <li className="mt-1 border-t-2 border-foreground pt-1">
           <Link href={personHref(person?.memberId ?? "", "follow-ups")} className={row}>
-            Open profile
+            Open their page
             <Chevron />
           </Link>
         </li>

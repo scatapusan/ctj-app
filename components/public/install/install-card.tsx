@@ -65,12 +65,12 @@ export function InstallCard({
             {done ? "It's on its way" : "Put CTJ on your phone"}
           </h2>
           <p role="status" className="mt-0.5 text-[15px] leading-snug text-muted-foreground">
-            {done ? "Look for it on your home screen in a minute." : "It opens with one tap, and the Bible even without data."}
+            {done ? "Look for it on your home screen in a minute." : "It opens with one tap, and you can keep the whole Bible on it."}
           </p>
         </div>
       </div>
       {!done && (
-        <div className="mt-3.5 grid grid-cols-2 gap-3">
+        <div className="mt-3.5 grid grid-cols-two gap-3">
           {ask ? (
             <Button onClick={() => void ask()}>Add it</Button>
           ) : (

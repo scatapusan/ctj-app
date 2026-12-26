@@ -8,6 +8,7 @@ vi.mock("next/navigation", async () => (await import("../helpers/navigation")).n
 vi.mock("@/components/ui/steady-taps", () => ({ SteadyTaps: ({ children }: { children: React.ReactNode }) => children }))
 
 import { Pray } from "@/components/public/pray/pray"
+import { Toaster } from "@/components/ui/toaster"
 import { heardBack } from "@/lib/signal"
 import type { MyPrayer, WallPrayer } from "@/lib/prayer-types"
 
@@ -21,8 +22,8 @@ const onWall = (n: number, more: Partial<WallPrayer> = {}): WallPrayer => ({
 })
 
 interface Sent {
-  method: string
-  url: string
+  /** What it asked for. The address is always the same. */
+  what: string
   body: Record<string, unknown>
 }
 /** What a phone sent, and the server behind it. */
@@ -32,36 +33,46 @@ const server = {
   sent: [] as Sent[],
   /** "off": nothing arrives. "deaf": it arrives, and the answer gets lost. */
   signal: "on" as "on" | "off" | "deaf",
+  /** By a leader. What was read stays as it is. */
+  read: [] as string[],
 }
-const sentTo = (url: string, method = "POST") => server.sent.filter((one) => one.url === url && one.method === method).map((one) => one.body)
+const sent = (what: string) => server.sent.filter((one) => one.what === what).map((one) => one.body)
+/** "I prayed", and not after all. */
+const taps = () => server.sent.flatMap(({ what, body: { id } }) => (what === "prayed" ? { id, takeBack: false } : what === "not after all" ? { id, takeBack: true } : []))
 
-function answer({ method, url, body }: Sent): unknown {
-  if (url === "/api/prayers" && method === "GET") return { enabled: true, today: TODAY, prayers: server.wall }
-  if (url === "/api/prayers" && method === "POST") {
+function answer({ what, body }: Sent): unknown {
+  if (what === "wall") return { enabled: true, today: TODAY, prayers: server.wall }
+  if (what === "write") {
     const { id, kind, words, audience } = body as unknown as MyPrayer
     server.mine.set(id, { id, kind, words, audience, day: TODAY, place: "waiting", reason: null, prayed: 0, updates: [] })
   }
-  if (url === "/api/prayers" && method === "DELETE") server.mine.delete(body.id as string)
-  if (url === "/api/prayers/mine") {
+  if (what === "take down") server.mine.delete(body.id as string)
+  if (what === "mine") {
     return { today: TODAY, prayers: (body.keys as { id: string }[]).flatMap(({ id }) => server.mine.get(id) ?? []) }
   }
   return { ok: true }
 }
 
 beforeEach(() => {
-  Object.assign(server, { wall: [], mine: new Map(), sent: [], signal: "on" })
+  Object.assign(server, { wall: [], mine: new Map(), sent: [], signal: "on", read: [] })
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   vi.stubGlobal("fetch", async (url: string, { method = "GET", body, credentials }: RequestInit = {}) => {
     // Nobody may be told who this phone remembers.
-    expect(credentials, `${method} ${url}`).toBe("omit")
+    // And nobody who reads our host's log may be told who was writing, and who only looked.
+    expect([credentials, method, url]).toEqual(["omit", "POST", "/api/prayers"])
     if (server.signal === "off") throw new TypeError("Failed to fetch")
-    const request = { method, url, body: body ? JSON.parse(body as string) : {} }
+    const { do: what, ...rest } = JSON.parse(body as string)
+    const request = { what, body: rest }
     server.sent.push(request)
+    if (what === "write" && server.read.includes(rest.id)) {
+      return new Response(JSON.stringify({ error: "Something else was sent already.", code: "ANOTHER" }), { status: 409 })
+    }
     const json = answer(request)
     if (server.signal === "deaf") throw new TypeError("Failed to fetch")
     return new Response(JSON.stringify(json))
   })
   window.scrollTo = vi.fn()
+  Element.prototype.setPointerCapture = () => undefined
   window.history.replaceState(null, "", "/pray")
 })
 afterEach(() => {
@@ -77,9 +88,10 @@ const open = (wall: WallPrayer[] = []) => {
   return render(<Pray first={{ enabled: true, today: TODAY, prayers: wall }} verses={VERSES} />)
 }
 const press = (name: string | RegExp, inside: { getByRole: typeof screen.getByRole } = screen) => userEvent.click(inside.getByRole("button", { name }))
+const openForm = async (name: "Ask for prayer" | "Thank God") => userEvent.click(await screen.findByRole("link", { name }))
 const card = (words: string) => screen.getByText(words).closest("article")!
 async function write(words: string) {
-  await press("Ask for prayer")
+  await openForm("Ask for prayer")
   await userEvent.type(screen.getByRole("textbox"), words)
   await press("Send")
 }
@@ -129,7 +141,7 @@ describe("the wall", () => {
     await userEvent.click(prayed())
     expect(prayed()).toHaveAttribute("aria-pressed", "false")
     const { id } = onWall(1)
-    expect(sentTo("/api/prayers/prayed")).toEqual([{ id, takeBack: false }, { id, takeBack: true }])
+    expect(taps()).toEqual([{ id, takeBack: false }, { id, takeBack: true }])
   })
 
   it("tells whoever prayed that God answered, and they're still one person when they thank Him", async () => {
@@ -145,7 +157,7 @@ describe("the wall", () => {
     await userEvent.click(thank("Prayer 1"))
     expect(thank("Prayer 1")).toHaveAttribute("aria-pressed", "true")
     await userEvent.click(thank("Prayer 2"))
-    await waitFor(() => expect(sentTo("/api/prayers/prayed").map((one) => one.id)).toEqual([onWall(1).id, onWall(2).id]))
+    await waitFor(() => expect(taps().map((one) => one.id)).toEqual([onWall(1).id, onWall(2).id]))
   })
 
   it("isn't all drawn at once when there's a lot on it", async () => {
@@ -166,14 +178,14 @@ describe("the wall", () => {
     expect(server.sent).toEqual([])
     server.signal = "on"
     act(() => void window.dispatchEvent(new Event("online")))
-    await waitFor(() => expect(sentTo("/api/prayers/prayed").map((one) => one.id)).toEqual([onWall(1).id, onWall(2).id]))
+    await waitFor(() => expect(taps().map((one) => one.id)).toEqual([onWall(1).id, onWall(2).id]))
   })
 })
 
 describe("writing", () => {
   it("says who can see it before anything is sent, and sends no name", async () => {
     open()
-    await press("Ask for prayer")
+    await openForm("Ask for prayer")
     expect(screen.getByText("Nobody can see who wrote it, not even the leaders.")).toBeInTheDocument()
     expect(screen.getByText("Please leave out other people's names.")).toBeInTheDocument()
     expect(screen.getByText(/Whoever uses this phone can find it under “Yours”/)).toBeInTheDocument()
@@ -181,7 +193,7 @@ describe("writing", () => {
     await userEvent.type(screen.getByRole("textbox"), "For my exams")
     await press("Send")
     expect(await screen.findByText(/Our leaders will read it and pray. Nobody else will see it/)).toBeInTheDocument()
-    const [body] = sentTo("/api/prayers")
+    const [body] = sent("write")
     expect(Object.keys(body).sort()).toEqual(["audience", "id", "key", "kind", "phone", "words"])
     expect(body).toMatchObject({ kind: "ask", audience: "leaders", words: "For my exams" })
   })
@@ -193,27 +205,34 @@ describe("writing", () => {
       for (const words of ["One", "Two"]) {
         await write(words)
         await userEvent.click(await screen.findByRole("button", { name: "Done" }))
-        await waitFor(() => screen.getByRole("button", { name: "Ask for prayer" }))
+        await waitFor(() => screen.getByRole("link", { name: "Ask for prayer" }))
       }
       vi.setSystemTime(new Date("2026-12-27T04:00:00Z"))
       await write("Three")
       await screen.findByRole("button", { name: "Done" })
-      const [one, two, three] = sentTo("/api/prayers").map((body) => body.phone)
+      const [one, two, three] = sent("write").map((body) => body.phone)
       expect(one).toBe(two)
       expect(three).not.toBe(one)
       // And every prayer has a key of its own.
-      expect(new Set(sentTo("/api/prayers").map((body) => body.key)).size).toBe(3)
+      expect(new Set(sent("write").map((body) => body.key)).size).toBe(3)
     } finally {
       vi.useRealTimers()
     }
   })
 
+  /** The phone needed the memory: the page is gone, and nothing of ours got to run. */
+  function throwAway() {
+    const kept = { ...window.sessionStorage }
+    cleanup()
+    for (const [key, value] of Object.entries(kept)) window.sessionStorage.setItem(key, value as string)
+  }
+
   it("keeps the words through a lost page, and through no signal", async () => {
     server.signal = "off"
-    const { unmount } = open()
+    open()
     await write("For my lola")
     expect(await screen.findByRole("alert")).toHaveTextContent("No signal. Check your connection and try again. What you wrote is still here.")
-    unmount()
+    throwAway()
     server.signal = "on"
     open()
     expect(screen.getByRole("textbox")).toHaveValue("For my lola")
@@ -225,6 +244,99 @@ describe("writing", () => {
     expect(screen.getByRole("textbox")).toHaveValue("")
   })
 
+  it("leaves nothing for the next one on the same phone when they go back without sending, and can bring it back", async () => {
+    render(<Toaster />)
+    open([onWall(1)])
+    await openForm("Ask for prayer")
+    await userEvent.type(screen.getByRole("textbox"), "For my crush")
+    await press("Back")
+    expect(await screen.findByText("What you wrote isn't kept here")).toBeInTheDocument()
+    expect(JSON.stringify({ ...window.sessionStorage })).not.toContain("crush")
+    await press("Bring it back")
+    expect(screen.getByRole("textbox")).toHaveValue("For my crush")
+    await press("Back")
+    await openForm("Ask for prayer")
+    expect(screen.getByRole("textbox")).toHaveValue("")
+  })
+
+  it("goes without a word when it was something serious", async () => {
+    render(<Toaster />)
+    open([onWall(1)])
+    await write("Sinasaktan ako ng kuya ko")
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Before you send it")
+    await press("Back")
+    await userEvent.click(await screen.findByRole("link", { name: "Ask for prayer" }))
+    expect(screen.getByRole("textbox")).toHaveValue("")
+    expect(screen.queryByText(/isn't kept here/)).toBeNull()
+  })
+
+  it("isn't there for whoever comes in by the wall, after a page that was lost", async () => {
+    open([onWall(1)])
+    await openForm("Ask for prayer")
+    await userEvent.type(screen.getByRole("textbox"), "For my crush")
+    throwAway()
+    window.history.replaceState(null, "", "/pray")
+    open([onWall(1)])
+    await openForm("Ask for prayer")
+    expect(screen.getByRole("textbox")).toHaveValue("")
+  })
+
+  it("only remembers something serious on the phone when they say so again", async () => {
+    open([onWall(1)])
+    await write("My dad hits me")
+    const tick = screen.getByRole("checkbox", { name: /Remember it on this phone/ })
+    expect(tick).not.toBeChecked()
+    await press("Send it to the leaders too")
+    expect(await screen.findByText("It isn't kept on this phone.")).toBeInTheDocument()
+    expect(JSON.stringify({ ...window.localStorage, ...window.sessionStorage })).not.toContain(sent("write")[0].id)
+    await press("Done")
+    await screen.findByRole("link", { name: "Ask for prayer" })
+    expect(screen.queryByText(/Yours/)).toBeNull()
+
+    await write("My dad hits me again")
+    await userEvent.click(screen.getByRole("checkbox", { name: /Remember it on this phone/ }))
+    expect(screen.getByRole("checkbox", { name: /Whoever else uses this phone can open it too/ })).toBeChecked()
+    await press("Send it to the leaders too")
+    expect(await screen.findByText(/It's on this phone, under “Yours”/)).toBeInTheDocument()
+    await press("Done")
+    expect(await screen.findByText("Written on this phone")).toBeInTheDocument()
+  })
+
+  it("has the way to the numbers on every page, whatever they write", async () => {
+    open([onWall(1)])
+    const row = () => screen.getByRole("button", { name: /Is someone hurting you, or do you want to hurt yourself\?/ })
+    expect(row()).toBeInTheDocument()
+    await openForm("Ask for prayer")
+    await userEvent.type(screen.getByRole("textbox"), "Please pray for me tonight")
+    await userEvent.click(row())
+    const sheet = within(await screen.findByRole("dialog", { name: "Who you can call" }))
+    expect(sheet.getByRole("link", { name: "911" })).toHaveAttribute("href", "tel:911")
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    // Nothing they typed is gone.
+    expect(screen.getByRole("textbox")).toHaveValue("Please pray for me tonight")
+    await press("Send")
+    await screen.findByText("Thank you. It's sent.")
+    expect(row()).toBeInTheDocument()
+  })
+
+  it("only tells the leaders something serious, unless they want everyone to pray", async () => {
+    open()
+    await write("My dad hits me")
+    const wall = screen.getByRole("checkbox", { name: /Put it on the wall too/ })
+    expect(wall).not.toBeChecked()
+    expect(wall).toHaveAccessibleName(/Only our leaders will see it/)
+    await press("Send it to the leaders too")
+    await screen.findByText("Thank you for telling us.")
+    await press("Done")
+
+    await write("Please pray for the kids who are abused")
+    await userEvent.click(screen.getByRole("checkbox", { name: /Put it on the wall too/ }))
+    await press("Send it to the leaders too")
+    await screen.findByText("Thank you for telling us.")
+    expect(sent("write").map(({ audience }) => audience)).toEqual(["leaders", "everyone"])
+  })
+
   it("is one prayer after a lost reply and a second try", async () => {
     server.signal = "deaf"
     open()
@@ -233,9 +345,25 @@ describe("writing", () => {
     server.signal = "on"
     await press("Send")
     await screen.findByText("Thank you. It's sent.")
-    const [first, second] = sentTo("/api/prayers")
+    const [first, second] = sent("write")
     expect([second.id, second.key]).toEqual([first.id, first.key])
     expect(server.mine.size).toBe(1)
+  })
+
+  it("is another one when the first got through after all and a leader has read it, and neither is lost", async () => {
+    server.signal = "deaf"
+    open()
+    await write("For my lola")
+    await screen.findByRole("alert")
+    server.signal = "on"
+    server.read = [...server.mine.keys()]
+    await userEvent.clear(screen.getByRole("textbox"))
+    await userEvent.type(screen.getByRole("textbox"), "For my lolo")
+    await press("Send")
+    await screen.findByText("Thank you. It's sent.")
+    expect([...server.mine.values()].map((one) => one.words)).toEqual(["For my lola", "For my lolo"])
+    await press("Done")
+    expect(await screen.findByText("Written on this phone")).toBeInTheDocument()
   })
 
   it("can still be taken down by someone who gave up after a lost reply", async () => {
@@ -245,12 +373,12 @@ describe("writing", () => {
     await screen.findByRole("alert")
     server.signal = "on"
     await press("Back")
-    expect(await screen.findByText("1 written on this phone")).toBeInTheDocument()
+    expect(await screen.findByText("Written on this phone")).toBeInTheDocument()
     await press(/Yours/)
     await press("Take it down")
     await press("Take it down", within(await screen.findByRole("alertdialog")))
     await waitFor(() => expect(server.mine.size).toBe(0))
-    expect(screen.queryByText(/written on this phone/)).toBeNull()
+    expect(screen.queryByText(/Written on this phone/)).toBeNull()
   })
 
   it("says nothing about one that never arrived", async () => {
@@ -260,20 +388,19 @@ describe("writing", () => {
     await screen.findByRole("alert")
     server.signal = "on"
     await press("Back")
-    await waitFor(() => expect(sentTo("/api/prayers/mine")).toHaveLength(1))
-    expect(screen.queryByText(/written on this phone/)).toBeNull()
-    expect(window.localStorage.getItem("ctj-prayers")).toBe("[]")
+    await waitFor(() => expect(window.localStorage.getItem("ctj-prayers")).toBe("[]"))
+    expect(screen.queryByText(/Written on this phone/)).toBeNull()
   })
 
   it("leaves nothing on the phone for whoever says no to that", async () => {
     open()
-    await press("Thank God")
+    await openForm("Thank God")
     await userEvent.type(screen.getByRole("textbox"), "I passed!")
     await userEvent.click(screen.getByRole("checkbox"))
     await press("Send")
     await screen.findByText("Thank you. It's sent.")
-    expect(sentTo("/api/prayers")).toMatchObject([{ kind: "thanks" }])
-    expect(JSON.stringify({ ...window.localStorage, ...window.sessionStorage })).not.toContain(sentTo("/api/prayers")[0].id)
+    expect(sent("write")).toMatchObject([{ kind: "thanks" }])
+    expect(JSON.stringify({ ...window.localStorage, ...window.sessionStorage })).not.toContain(sent("write")[0].id)
     await press("Done")
     expect(await screen.findByRole("heading", { name: "Let's pray for each other" })).toHaveFocus()
     expect(screen.queryByText(/Yours/)).toBeNull()
@@ -284,7 +411,7 @@ describe("writing", () => {
     await write("Text me at 0917 123 4567")
     expect(screen.getByText(/Please take out the phone number/)).toBeInTheDocument()
     expect(screen.getByRole("textbox")).toHaveFocus()
-    expect(server.sent).toEqual([])
+    expect(sent("write")).toEqual([])
   })
 
   it("shows where to get help first when it sounds serious, and it can still be sent", async () => {
@@ -293,13 +420,13 @@ describe("writing", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Before you send it")
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus()
     expect(screen.getByRole("link", { name: "1553" })).toHaveAttribute("href", "tel:1553")
-    expect(sentTo("/api/prayers")).toEqual([])
+    expect(sent("write")).toEqual([])
     await press("Send it to the leaders too")
     expect(await screen.findByText("Thank you for telling us.")).toBeInTheDocument()
     // The numbers stay, and there's nothing else to do here first.
     expect(screen.getByRole("link", { name: "1383" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Pray for someone too" })).toBeNull()
-    expect(sentTo("/api/prayers")).toMatchObject([{ words: "I want to die" }])
+    expect(sent("write")).toMatchObject([{ words: "I want to die" }])
   })
 
   it("doesn't for an exam that's killing them, and goes back to the words if they'd rather", async () => {
@@ -307,7 +434,7 @@ describe("writing", () => {
     await write("My exam is killing me")
     expect(await screen.findByText("Thank you. It's sent.")).toBeInTheDocument()
     await press("Done")
-    await screen.findByRole("button", { name: "Ask for prayer" })
+    await screen.findByRole("link", { name: "Ask for prayer" })
     await write("My dad hits me")
     await press("Back to what I wrote")
     expect(screen.getByRole("textbox")).toHaveValue("My dad hits me")
@@ -319,9 +446,12 @@ describe("yours", () => {
   async function written(more: Partial<MyPrayer>, words = "For my papa") {
     open([onWall(1)])
     await write(words)
-    if (screen.queryByRole("button", { name: "Send it to the leaders too" })) await press("Send it to the leaders too")
+    if (screen.queryByRole("button", { name: "Send it to the leaders too" })) {
+      await userEvent.click(screen.getByRole("checkbox"))
+      await press("Send it to the leaders too")
+    }
     await userEvent.click(await screen.findByRole("button", { name: "Done" }))
-    await screen.findByText("1 written on this phone")
+    await screen.findByText("Written on this phone")
     cleanup()
     const [id] = server.mine.keys()
     Object.assign(server.mine.get(id)!, more)
@@ -345,7 +475,7 @@ describe("yours", () => {
     expect(screen.queryByText("News")).toBeNull()
     cleanup()
     open([onWall(1)])
-    await waitFor(() => expect(sentTo("/api/prayers/mine").length).toBeGreaterThan(1))
+    await waitFor(() => expect(sent("mine").length).toBeGreaterThan(1))
     expect(screen.queryByText("News")).toBeNull()
   })
 
@@ -377,12 +507,44 @@ describe("yours", () => {
     const box = within(await screen.findByRole("dialog")).getByRole("textbox")
     expect(box).toHaveValue("Thank you for praying!")
     await press("Send", within(screen.getByRole("dialog")))
-    await waitFor(() => expect(sentTo("/api/prayers/updates")).toMatchObject([{ prayerId: id, words: "Thank you for praying!", answered: true }]))
+    await waitFor(() => expect(sent("update")).toMatchObject([{ prayerId: id, words: "Thank you for praying!", answered: true }]))
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     await press("Add an update")
     await userEvent.type(within(await screen.findByRole("dialog")).getByRole("textbox"), "He's home")
     await press("Send", within(screen.getByRole("dialog")))
-    await waitFor(() => expect(sentTo("/api/prayers/updates")[1]).toMatchObject({ prayerId: id, words: "He's home", answered: false }))
+    await waitFor(() => expect(sent("update")[1]).toMatchObject({ prayerId: id, words: "He's home", answered: false }))
+  })
+
+  it("doesn't promise an audience for news about one that's only for the leaders, or call it news", async () => {
+    const id = await written({ place: "leaders", audience: "leaders" })
+    render(<Toaster />)
+    await userEvent.click(await screen.findByRole("button", { name: /Yours/ }))
+    await press("Add an update")
+    const sheet = await screen.findByRole("dialog")
+    expect(sheet).toHaveTextContent("Our leaders would love to know. Nobody else will see it.")
+    await userEvent.type(within(sheet).getByRole("textbox"), "He's home")
+    const mine = server.mine.get(id)!
+    server.mine.set(id, { ...mine, updates: [{ words: "He's home", answered: false, day: TODAY, place: "waiting" }] })
+    await press("Send", within(sheet))
+    expect(await screen.findByText("Our leaders will read it. Nobody else will.")).toBeInTheDocument()
+    await screen.findByText("He's home")
+    await press(/Yours/)
+    // They wrote it themselves a second ago.
+    expect(screen.queryByText("News")).toBeNull()
+  })
+
+  it("keeps the numbers up after an update that sounds serious", async () => {
+    await written({ place: "wall" })
+    await userEvent.click(await screen.findByRole("button", { name: /Yours/ }))
+    await press("Add an update")
+    await userEvent.type(within(await screen.findByRole("dialog")).getByRole("textbox"), "Gusto ko na pong mamatay")
+    await press("Send", within(screen.getByRole("dialog")))
+    await press("Send it to the leaders too", within(screen.getByRole("dialog")))
+    const sheet = await screen.findByRole("dialog", { name: "Thank you for telling us" })
+    expect(within(sheet).getByRole("link", { name: "911" })).toBeInTheDocument()
+    expect(sent("update")).toMatchObject([{ words: "Gusto ko na pong mamatay" }])
+    await press("Done", within(sheet))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
   })
 
   it("says when one isn't there anymore, and forgets all of them when asked", async () => {
@@ -395,7 +557,7 @@ describe("yours", () => {
     await press("Forget them", within(await screen.findByRole("alertdialog")))
     await waitFor(() => expect(screen.queryByText(/Yours/)).toBeNull())
     expect(window.localStorage.getItem("ctj-prayers")).toBe("[]")
-    expect(sentTo("/api/prayers", "DELETE")).toEqual([])
+    expect(sent("take down")).toEqual([])
   })
 
   it("doesn't think they're gone when it couldn't look", async () => {
@@ -414,7 +576,7 @@ describe("yours", () => {
     open([{ ...onWall(2), id, words: "For my papa" }])
     await userEvent.click(within(card("For my papa")).getByRole("button", { name: "I prayed" }))
     expect(within(card("For my papa")).getByRole("button", { name: "I prayed" })).toHaveAttribute("aria-pressed", "true")
-    expect(sentTo("/api/prayers/prayed")).toEqual([])
+    expect(taps()).toEqual([])
   })
 })
 
@@ -446,7 +608,7 @@ describe("praying through them", () => {
     expect(screen.queryByRole("button", { name: "I prayed" })).toBeNull()
     await tap("Next")
     expect(showing()).toContain("Amen.")
-    expect(sentTo("/api/prayers/prayed")).toEqual([{ id: onWall(2).id, takeBack: false }])
+    expect(taps()).toEqual([{ id: onWall(2).id, takeBack: false }])
   })
 
   it("stays where they were after a lost page, and closes back to the wall", async () => {
@@ -470,6 +632,6 @@ describe("praying through them", () => {
     await tap("I prayed")
     await press("I prayed")
     expect(showing()).toContain("Prayer 2")
-    expect(sentTo("/api/prayers/prayed")).toHaveLength(1)
+    expect(taps()).toHaveLength(1)
   })
 })

@@ -34,10 +34,11 @@ export function AddLeaderSheet({ open, onClose, onAdded }: { open: boolean; onCl
       >
         <AddLeader
           onClose={onClose}
-          onAdded={(next) => {
+          onAdded={(next, ledBefore) => {
             onClose()
-            if (proof.codes) setToTell(next)
-            else setSignIn(next)
+            // They come in with a code, and don't know it yet.
+            if (proof.codes && !next.pin && !ledBefore) setToTell(next)
+            else setSignIn({ ...next, noCodes: proof.codes && next.pin !== null })
             onAdded()
           }}
         />
@@ -48,7 +49,7 @@ export function AddLeaderSheet({ open, onClose, onAdded }: { open: boolean; onCl
   )
 }
 
-function AddLeader({ onClose, onAdded }: { onClose: () => void; onAdded: (signIn: SignIn & NewLeader) => void }) {
+function AddLeader({ onClose, onAdded }: { onClose: () => void; onAdded: (signIn: SignIn & NewLeader, ledBefore: boolean) => void }) {
   const { call } = useConsole()
   const [email, setEmail] = useState("")
   const [firstName, setFirstName] = useState("")
@@ -89,7 +90,8 @@ function AddLeader({ onClose, onAdded }: { onClose: () => void; onAdded: (signIn
         method: "POST",
         body: { email, firstName, lastName, role, ...said },
       })
-      onAdded({ name: person?.name ?? `${firstName.trim()} ${lastName.trim()}`, pin: reply.pin, email: reply.email })
+      const name = person?.name ?? `${firstName.trim()} ${lastName.trim()}`
+      onAdded({ name, pin: reply.pin, email: reply.email }, person?.leads ?? false)
       return
     } catch (failure) {
       const { code, body, offline } = failure instanceof ApiFailure ? failure : { code: undefined, body: undefined, offline: false }
@@ -175,7 +177,7 @@ function AddLeader({ onClose, onAdded }: { onClose: () => void; onAdded: (signIn
       <Field label="Email" hint="If they're already on file, type the email they check in with and skip the name.">
         <Input type="email" inputMode="email" autoComplete="off" autoCapitalize="none" autoFocus value={email} onChange={typing(setEmail)} />
       </Field>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-two gap-3">
         <Field label="First name">
           <Input autoComplete="off" value={firstName} onChange={typing(setFirstName)} />
         </Field>

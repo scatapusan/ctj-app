@@ -6,7 +6,7 @@ import { manilaDay } from "@/lib/manila"
 import { newId } from "@/lib/new-id"
 import type { LeaderPrayersResponse, Place, Reason } from "@/lib/prayer-types"
 import { problemWith, tidy } from "@/lib/prayer-words"
-import { findPrayer, fingerprint, forgetOld, forLeaders, lastDayFrom, loadPrayers, logProblem, notSaved, readWords, type PrayerRecord } from "@/lib/prayers"
+import { findPrayer, fingerprint, forLeaders, lastDayFrom, loadPrayers, logProblem, notSaved, readWords, type PrayerRecord } from "@/lib/prayers"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { isUuid } from "@/lib/validate"
 
@@ -73,7 +73,6 @@ export async function POST(request: Request) {
       await supabase.from("prayers").insert({ ...seen, ...longer, id, kind: kind === "thanks" ? "thanks" : "ask", from_leaders: true, key_hash: fingerprint(newId()) })
   // 23505: the same one again, because the first answer got lost.
   if (error && error.code !== "23505") return notSaved("save one from the leaders", error)
-  forgetOld(supabase)
   return NextResponse.json({ ok: true })
 }
 

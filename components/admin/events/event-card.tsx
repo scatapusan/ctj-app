@@ -11,7 +11,7 @@ import { howFar, startTimeLabel } from "@/lib/manila"
 /** The strip of print down the left of a card, with a plate on it. */
 export function PrintStrip({ seed, children }: { seed: string; children: React.ReactNode }) {
   return (
-    <div className="relative grid w-[5.5rem] shrink-0 place-items-center border-r-2 border-foreground">
+    <div className="relative grid w-[88px] shrink-0 place-items-center border-r-2 border-foreground">
       <EventPrint seed={seed} width={88} height={148} tile={17} pivot={0.9} className="absolute inset-0" />
       <div className="relative py-3">{children}</div>
     </div>
@@ -38,7 +38,7 @@ export function EventCard({ event, today, door }: { event: ConsoleEvent; today: 
         <h3 className="mt-0.5">
           <Link
             href={`/admin/events/${event.id}`}
-            className="title-md line-clamp-2 break-words outline-none after:absolute after:inset-0 after:rounded-[18px] focus-visible:after:outline focus-visible:after:outline-[3px] focus-visible:after:outline-offset-[-3px] focus-visible:after:outline-ring"
+            className="title-md line-clamp-3 break-words outline-none after:absolute after:inset-0 after:rounded-[18px] focus-visible:after:outline focus-visible:after:outline-[3px] focus-visible:after:outline-offset-[-3px] focus-visible:after:outline-ring"
           >
             {event.name}
           </Link>

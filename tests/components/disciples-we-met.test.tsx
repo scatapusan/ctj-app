@@ -93,18 +93,17 @@ describe("we met, at a Lifeline", () => {
     await once(() => expect(server.saved.at(-1)!.body).toMatchObject({ id: server.saved[0].body!.id, studyId: null, passage: null }))
   })
 
-  it("takes in someone on file who came for the first time", async () => {
+  it("takes in someone on file who came for the first time, together with the meeting", async () => {
     await open()
     await tap("We met")
     await tap("Someone else was there", dialog())
     await userEvent.type(within(dialog()).getByRole("searchbox"), "tim")
     await userEvent.click(await within(dialog()).findByRole("button", { name: /Timothy/ }))
     expect(inSheet(/Tim/)).toHaveAttribute("aria-pressed", "true")
+    expect(server.saved).toEqual([])
     await save()
-    await once(() => expect(server.saved.map(said)).toEqual([
-      ["PATCH", "lifelines/concepcion", { join: [{ memberId: "timothy", role: "member" }] }],
-      ["POST", "meetups", expect.objectContaining({ people: ["paolo", "timothy"] })],
-    ]))
+    await once(() => expect(server.saved.map(said)).toEqual([["POST", "meetups", expect.objectContaining({ people: ["paolo", "timothy"], join: ["timothy"] })]]))
+    expect(screen.getByRole("heading", { name: "Who's in it 5" })).toBeInTheDocument()
   })
 })
 
@@ -116,9 +115,8 @@ describe("someone new", () => {
     await tap("Add someone new", dialog())
   }
 
-  it("needs a name, starts from what was typed, and is there from then on", async () => {
+  it("needs a name, starts from what was typed, and goes on file with the meeting", async () => {
     await open()
-    server.instead = ({ url }) => (url === "/api/admin/members" ? { json: { ok: true, memberId: "dodong" } } : null)
     await add("dodong")
     expect(screen.getByLabelText("First name")).toHaveValue("Dodong")
     await tap("Add them", dialog())
@@ -127,30 +125,37 @@ describe("someone new", () => {
     await userEvent.type(screen.getByLabelText("Last name"), "Salazar")
     await tap("Add them", dialog())
     expect(await within(dialog()).findByRole("button", { name: /Dodong/ })).toHaveAttribute("aria-pressed", "true")
+    // So far it was only a question.
+    const member = { first_name: "Dodong", last_name: "Salazar", contact_number: null }
+    expect(server.saved.map(said)).toEqual([["POST", "members", { ask: true, member }]])
     await save()
-    await once(() => expect(server.saved.at(-1)!.body).toMatchObject({ people: ["paolo", "dodong"] }))
-    expect(server.saved[0].body).toMatchObject({ lifelineId: "concepcion", sure: false, member: { first_name: "Dodong", last_name: "Salazar", contact_number: "" } })
+    await once(() => expect(server.saved).toHaveLength(2))
+    const { people, join, newcomers } = server.saved[1].body as { people: string[]; join: string[]; newcomers: { id: string }[] }
+    expect(newcomers).toEqual([{ id: expect.stringMatching(/^[0-9a-f-]{36}$/), ...member }])
+    expect([people, join]).toEqual([["paolo", newcomers[0].id], [newcomers[0].id]])
+    expect(screen.getByRole("button", { name: /Dodong.*Last there today/ })).toBeInTheDocument()
   })
 
-  it("asks when they may be on file already, and is the same person however often it's sent", async () => {
+  it("asks when they may be on file already, and takes no for an answer", async () => {
     await open()
     const maybe = { status: 409, json: { error: "Someone like this is already on file.", code: "MAYBE_SAME", people: [{ memberId: "timothy", name: "Timothy Garcia-Uy", nickname: "Tim", lastSeen: null }] } }
-    server.instead = ({ url, body }) => (url !== "/api/admin/members" ? null : body!.sure ? { json: { ok: true, memberId: "another-tim" } } : maybe)
+    server.instead = ({ url }) => (url === "/api/admin/members" ? maybe : null)
     await add("Timothy Garcia")
     await tap("Add them", dialog())
     expect(await screen.findByRole("alert")).toHaveTextContent("Timothy Garcia may already be on file. Is this them?")
     await tap("No, someone new", dialog())
-    await within(dialog()).findByRole("button", { name: "Someone else was there" })
-    const [first, second] = server.saved.map(({ body }) => body!)
-    expect(second.clientId).toBe(first.clientId)
-    await tap("Close", dialog())
+    expect(await within(dialog()).findByRole("button", { name: /Timothy.*Garcia.*New here/ })).toHaveAttribute("aria-pressed", "true")
 
     // The next one really is Tim.
-    await add("Timothy Garcia")
+    await tap("Someone else was there", dialog())
+    await userEvent.type(within(dialog()).getByRole("searchbox"), "Timothy Garcia")
+    await tap("Add someone new", dialog())
     await tap("Add them", dialog())
     await userEvent.click(await screen.findByRole("button", { name: "That's them: Timothy Garcia-Uy" }))
     expect(inSheet(/Garcia-Uy/)).toHaveAttribute("aria-pressed", "true")
-    await once(() => expect(server.saved.at(-1)).toMatchObject({ method: "PATCH", body: { join: [{ memberId: "timothy", role: "member" }] } }))
+    expect(server.saved.map(({ url }) => url)).toEqual(["/api/admin/members", "/api/admin/members"])
+    await save()
+    await once(() => expect(server.saved.at(-1)!.body).toMatchObject({ people: ["paolo", expect.any(String), "timothy"], newcomers: [{ last_name: "Garcia" }] }))
   })
 })
 
@@ -184,13 +189,14 @@ describe("a meeting on file", () => {
     await once(() => expect(server.saved.map(({ method, body, url }) => [method, body?.id ?? url.split("/").pop()])).toEqual([["DELETE", "dec-19"], ["POST", "dec-19"]]))
   })
 
-  it("isn't changed by someone who neither recorded nor led it, unless they're an admin", async () => {
-    const data = withLifeline({ met: [aMeeting("m", "2026-12-19", ["paolo"], { lifelineId: "concepcion", ledBy: "joshua", recordedBy: "joshua" })] })
-    await open(data)
-    expect(screen.queryByRole("button", { name: /^Change Dec 19/ })).not.toBeInTheDocument()
-    cleanup()
-    asLeader(<LifelinePage id="concepcion" origin="https://ctj.test" />, { role: "admin" })
-    expect(await screen.findByRole("button", { name: /^Change Dec 19/ })).toBeInTheDocument()
+  it("is changed by whoever leads the Lifeline, whoever recorded it and an admin, and by nobody else", async () => {
+    aServer({ "/api/admin/disciples": withLifeline({ met: [aMeeting("m", "2026-12-19", ["paolo"], { lifelineId: "concepcion", ledBy: "joshua", recordedBy: "joshua" })] }) })
+    for (const [memberId, role, may] of [["paolo", "core", true], ["joshua", "core", true], ["hannah", "admin", true], ["hannah", "core", false], ["nathaniel", "core", false]] as const) {
+      asLeader(<LifelinePage id="concepcion" origin="https://ctj.test" />, { memberId, role })
+      expect(await screen.findByText("Sat, Dec 19")).toBeInTheDocument()
+      expect(screen.queryAllByRole("button", { name: /^Change Dec 19/ }), `${memberId}, ${role}`).toHaveLength(may ? 1 : 0)
+      cleanup()
+    }
   })
 
   it("that another leader recorded first says so, and opens again instead of trying the same thing", async () => {

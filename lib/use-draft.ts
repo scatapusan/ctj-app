@@ -2,6 +2,32 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 
+export function dropDraft(key: string): void {
+  try {
+    window.sessionStorage.removeItem(key)
+  } catch {
+    // As below.
+  }
+}
+
+/** Puts one back, for whoever left by accident. */
+export function keepDraft(key: string, value: object): void {
+  try {
+    window.sessionStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // Private mode, or storage is full. The form still works.
+  }
+}
+
+/** What was kept there, or null. */
+export function recallDraft<T extends object>(key: string): T | null {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(key) ?? "null") as T | null
+  } catch {
+    return null
+  }
+}
+
 /**
  * What someone has typed so far, kept in this tab until they send it.
  *
@@ -17,37 +43,21 @@ export function useDraft<T extends object>(key: string, blank: T) {
   // After mounting, because the server has nothing saved and the two must match.
   // A new key starts from empty: it is somebody else.
   useEffect(() => {
-    let saved: Partial<T> = {}
-    try {
-      saved = JSON.parse(window.sessionStorage.getItem(key) ?? "{}") as Partial<T>
-    } catch {
-      // Private mode, or storage is full. The form still works.
-    }
-    setValue({ ...empty.current, ...saved })
+    setValue({ ...empty.current, ...recallDraft<Partial<T>>(key) })
   }, [key])
 
   const change = useCallback(
     (patch: Partial<T>) => {
       setValue((now) => {
         const next = { ...now, ...patch }
-        try {
-          window.sessionStorage.setItem(key, JSON.stringify(next))
-        } catch {
-          // As above.
-        }
+        keepDraft(key, next)
         return next
       })
     },
     [key],
   )
 
-  const clear = useCallback(() => {
-    try {
-      window.sessionStorage.removeItem(key)
-    } catch {
-      // As above.
-    }
-  }, [key])
+  const clear = useCallback(() => dropDraft(key), [key])
 
   return { value, change, clear }
 }

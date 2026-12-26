@@ -352,7 +352,7 @@ function EventDoor({
             </div>
             <div className="relative lg:static">
               <div className="flex items-center gap-3 lg:hidden">
-                <Count value={count} className="h-14 text-[3.5rem]" />
+                <Count value={count} className="h-14 text-[56px]" />
                 <p className="min-w-0 flex-1 font-extrabold leading-tight">
                   here
                   {notYet !== null && <span className="block font-bold tabular-nums text-on-ink">{notYet} not yet</span>}
@@ -443,7 +443,7 @@ function EventDoor({
       <aside aria-label="Right now" className="hidden pt-8 lg:block">
         <div className="sticky top-8 space-y-5">
           <div className="on-ink rounded-2xl bg-foreground p-6 text-background">
-            <Count value={count} className="-ml-1.5 h-28 text-[8rem]" />
+            <Count value={count} className="-ml-1.5 h-28 text-[128px]" />
             <p className="mt-2 text-xl font-extrabold leading-tight">
               here
               {notYet !== null && <span className="ml-2 font-bold tabular-nums text-on-ink">{notYet} not yet</span>}

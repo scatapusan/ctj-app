@@ -1,6 +1,7 @@
 import { createRouteHandlerClient } from "@/lib/supabase-server"
-import { parseRefs, refHref } from "@/lib/bible/refs"
+import { lookUpHref, parseRefs } from "@/lib/bible/refs"
 import { addDays, manilaDay } from "@/lib/manila"
+import { isMissing } from "@/lib/migrated"
 import { checkInWindow, type CheckInWindow } from "@/lib/check-in-window"
 import { lessonPath } from "@/lib/studies/texts"
 import { isUuid } from "@/lib/validate"
@@ -38,18 +39,19 @@ export interface EventStudy {
 type EventRow = Record<string, unknown>
 type Lessons = Map<string, { slug: string; passage: string }>
 
-/** The published lessons these events point at. */
-async function lessonsFor(rows: EventRow[]): Promise<Lessons> {
-  const ids = rows.flatMap((row) => (typeof row.study_id === "string" ? [row.study_id] : []))
-  if (ids.length === 0) return new Map()
+/**
+ * The published lessons, for the events that point at one. All of them, there are
+ * a few dozen: that way they're asked for together with the events. One after the
+ * other would be a second wait, for a hall full of people who want to check in.
+ */
+async function publishedLessons(): Promise<Lessons> {
   const { data, error } = await createRouteHandlerClient()
     .from("studies")
     .select("id, slug, passage")
-    .in("id", ids)
     .eq("is_published", true)
     .returns<{ id: string; slug: string; passage: string }[]>()
   // The event matters more than what we'll read at it.
-  if (error) console.error("event lessons error:", error.message)
+  if (error && !isMissing(error)) console.error("event lessons error:", error.message)
   return new Map((data ?? []).map(({ id, ...lesson }) => [id, lesson]))
 }
 
@@ -58,7 +60,7 @@ function studyOf(row: EventRow, lessons: Lessons): EventStudy | null {
   if (lesson) return { ...lesson, href: lessonPath(lesson.slug) }
   // A draft's passage is no secret. Its lesson isn't ready to be opened.
   const refs = typeof row.passage === "string" ? parseRefs(row.passage) : null
-  return refs && { slug: null, passage: String(row.passage), href: refHref(refs[0]) }
+  return refs && { slug: null, passage: String(row.passage), href: lookUpHref(refs) }
 }
 
 function toPublicEvent(row: EventRow, today: string, lessons: Lessons): PublicEvent {
@@ -82,22 +84,23 @@ function toPublicEvent(row: EventRow, today: string, lessons: Lessons): PublicEv
  */
 export async function getPublicEvents(today: string = manilaDay()): Promise<PublicEvent[] | null> {
   try {
-    const { data, error } = await createRouteHandlerClient()
-      .from("events")
-      // "*" so that a column added by a newer migration is simply missing
-      // before it is applied, instead of failing the whole query.
-      .select("*")
-      .eq("is_active", true)
-      .gte("event_date", addDays(today, -1))
-      .order("event_date", { ascending: true })
-      .limit(12)
+    const [{ data, error }, lessons] = await Promise.all([
+      createRouteHandlerClient()
+        .from("events")
+        // "*" so that a column added by a newer migration is simply missing
+        // before it is applied, instead of failing the whole query.
+        .select("*")
+        .eq("is_active", true)
+        .gte("event_date", addDays(today, -1))
+        .order("event_date", { ascending: true })
+        .limit(12),
+      publishedLessons(),
+    ])
     if (error) {
       console.error("public events error:", error.message)
       return null
     }
-    const rows = data as EventRow[]
-    const lessons = await lessonsFor(rows)
-    return rows.map((row) => toPublicEvent(row, today, lessons))
+    return (data as EventRow[]).map((row) => toPublicEvent(row, today, lessons))
   } catch (error) {
     console.error("public events failed:", error)
     return null
@@ -114,17 +117,15 @@ export async function getPublicEvents(today: string = manilaDay()): Promise<Publ
 export async function getPublicEvent(id: string, today: string = manilaDay()): Promise<PublicEvent | null | undefined> {
   if (!isUuid(id)) return null
   try {
-    const { data, error } = await createRouteHandlerClient()
-      .from("events")
-      .select("*")
-      .eq("id", id)
-      .eq("is_active", true)
-      .maybeSingle()
+    const [{ data, error }, lessons] = await Promise.all([
+      createRouteHandlerClient().from("events").select("*").eq("id", id).eq("is_active", true).maybeSingle(),
+      publishedLessons(),
+    ])
     if (error) {
       console.error("public event error:", error.message)
       return undefined
     }
-    return data ? toPublicEvent(data as EventRow, today, await lessonsFor([data as EventRow])) : null
+    return data ? toPublicEvent(data as EventRow, today, lessons) : null
   } catch (error) {
     console.error("public event failed:", error)
     return undefined

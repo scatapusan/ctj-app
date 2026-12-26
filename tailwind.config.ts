@@ -1,12 +1,23 @@
 import type { Config } from "tailwindcss"
+import defaultTheme from "tailwindcss/defaultTheme"
 
 const token = (name: string) => `hsl(var(--${name}))`
 /** Phones that stopped at Chrome 107 don't know dvh, and use the first of the two. Tailwind takes a list; its types don't say so. */
 const height = (percent: number) => [`${percent}vh`, `${percent}dvh`] as unknown as string
 
+/**
+ * Tailwind's own steps, in px instead of rem. For whoever has very big letters
+ * the letters grow, and the room around them doesn't: with that twice as big as
+ * well, a phone had almost no room left for the letters.
+ */
+const spacing = Object.fromEntries(
+  Object.entries(defaultTheme.spacing).map(([step, size]) => [step, size.endsWith("rem") ? `${parseFloat(size) * 16}px` : size]),
+)
+
 const config: Config = {
   content: ["./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}"],
   theme: {
+    spacing,
     // The whole radius scale, smallest to largest. It used to run backwards
     // (lg was rounder than xl), so boxes inside a card were rounder than the
     // card. Rule of thumb: inner radius = outer radius minus the gap.
@@ -70,6 +81,10 @@ const config: Config = {
         disabled: token("disabled"),
         "on-ink": token("on-ink"),
         "ink-line": token("ink-line"),
+      },
+      gridTemplateColumns: {
+        /** Two side by side, also on a small phone. One below the other when someone's letters are too big for that. */
+        two: "repeat(auto-fit, minmax(min(100%, max(7.5rem, 50% - 8px)), 1fr))",
       },
       height: { dvh: height(100) },
       minHeight: { dvh: height(100) },

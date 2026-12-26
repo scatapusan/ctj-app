@@ -13,7 +13,7 @@ import type { PrayerKind, Verse, WallPrayer } from "@/lib/prayer-types"
 const AT_FIRST = 20
 
 /** What people wrote, once a leader has read it. */
-export function Wall({ prayers, today }: { prayers: WallPrayer[]; today: string }) {
+export function Wall({ prayers, today, yours }: { prayers: WallPrayer[]; today: string; yours: React.ReactNode }) {
   const prayed = usePrayed()
   const [shown, setShown] = useState(AT_FIRST)
   return (
@@ -33,6 +33,7 @@ export function Wall({ prayers, today }: { prayers: WallPrayer[]; today: string 
         </span>
         <Chevron />
       </button>
+      <div className="mt-4 empty:hidden">{yours}</div>
       <ul className="mt-4 space-y-4 lg:columns-2 lg:gap-4">
         {prayers.slice(0, shown).map((prayer) => (
           <li key={prayer.id}>

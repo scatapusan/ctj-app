@@ -30,6 +30,7 @@ export default async function PlanPage({ params }: Props) {
         <div className="px-4 pb-5 pt-4">
           <h1 className="title-xl">{plan.title}</h1>
           <p className="mt-2 text-[17px] font-semibold text-muted-foreground">{plan.about}</p>
+          {plan.more && <p className="mt-2">{plan.more}</p>}
         </div>
       </article>
       <PlanDays {...briefly(plan)} passages={plan.days.map((day) => day.passage)} />

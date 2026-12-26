@@ -30,29 +30,42 @@ const WANTED: [address: RegExp, why: string][] = [
   [/^\/bible\/./, "This chapter isn't on this phone yet."],
   [/^\/study\/plans\/./, "This reading isn't on this phone yet."],
   [/^\/study\/./, "This lesson isn't on this phone yet."],
-  [/^\/(\?|$)/, "What's on and checking in need signal. At church now? Go to a leader at the door."],
+  [/^\/(\?|$)/, "Checking in needs signal, and so does seeing what's on. At church now? Go to a leader at the door."],
 ]
 
 const tabFor = (address: string): PublicTab => (/^\/(study|bible|me|pray)\b/.exec(address)?.[1] as PublicTab | undefined) ?? "home"
 
+const never = () => () => {}
 /** The page stands in for another one, so its address is the one they asked for. */
 const useAddress = () =>
   useSyncExternalStore(
-    () => () => {},
+    never,
     () => window.location.pathname + window.location.search,
     () => null,
   )
 
+/** There's signal, but our own server doesn't work. public/sw.js marks the page then. */
+const isServerDown = () => "serverDown" in document.documentElement.dataset
+const useServerDown = () => useSyncExternalStore(never, isServerDown, () => false)
+
+/** Whether it's worth loading the page they asked for again. */
+async function worksAgain(waitMs?: number): Promise<boolean> {
+  if (!isServerDown()) return isBack(waitMs)
+  const answer = await fetch(window.location.href, { cache: "no-store" }).catch(() => null)
+  return answer !== null && answer.status < 500
+}
+
 /** In place of a page that isn't on this phone: what that one needs, and what opens without it. */
 export function WithoutSignal({ plans }: { plans: PlanBrief[] }) {
   const address = useAddress()
+  const down = useServerDown()
   const [here, setHere] = useState<PagesHere | null>(null)
 
   useEffect(() => {
-    heardBack(false)
+    if (!isServerDown()) heardBack(false)
     pagesHere().then(setHere, () => {})
     // Once it's back, here's what they asked for.
-    const look = async () => document.visibilityState === "visible" && (await isBack()) && window.location.reload()
+    const look = async () => document.visibilityState === "visible" && (await worksAgain()) && window.location.reload()
     const timer = setInterval(look, 10_000)
     window.addEventListener("online", look)
     return () => {
@@ -64,14 +77,16 @@ export function WithoutSignal({ plans }: { plans: PlanBrief[] }) {
   return (
     <PublicShell tab={tabFor(address ?? "/")} wide action={null} className="w-full lg:max-w-2xl">
       <div className="flex items-end justify-between gap-4 pt-2">
-        <h1 className="title-xl">No signal right now.</h1>
-        <NoBars />
+        <h1 className="title-xl">{down ? "The app isn't working right now." : "No signal right now."}</h1>
+        {!down && <NoBars />}
       </div>
       <p className="mt-3 min-h-[3.25rem] text-[17px]">
-        {address !== null && (WANTED.find(([wanted]) => wanted.test(address))?.[1] ?? "This page needs signal to open.")}
+        {down
+          ? "It's not your phone. It's on our side, and this page opens again as soon as it works."
+          : address !== null && (WANTED.find(([wanted]) => wanted.test(address))?.[1] ?? "This page needs signal to open.")}
       </p>
       <CheckInsHere />
-      <TryAgain />
+      <TryAgain down={down} />
       {here && <Opens here={here} plans={plans} />}
     </PublicShell>
   )
@@ -89,22 +104,22 @@ function NoBars() {
 }
 
 /** Looks first, so that a no doesn't take this page away and bring it back. */
-function TryAgain() {
+function TryAgain({ down }: { down: boolean }) {
   const [trying, setTrying] = useState(false)
   const [stillNo, setStillNo] = useState(false)
   async function tryAgain() {
     setTrying(true)
-    if (await isBack(6000)) return window.location.reload()
+    if (await worksAgain(6000)) return window.location.reload()
     setTrying(false)
     setStillNo(true)
   }
   return (
     <>
-      <Button size="lg" className="mt-4 w-full" busy={trying} busyLabel="Looking for signal" onClick={tryAgain}>
+      <Button size="lg" className="mt-4 w-full" busy={trying} busyLabel={down ? "Trying again" : "Looking for signal"} onClick={tryAgain}>
         Try again
       </Button>
       <p role="status" className="mt-2 min-h-6 text-center text-[15px] font-bold text-muted-foreground">
-        {stillNo && !trying && "Still no signal."}
+        {stillNo && !trying && (down ? "Still not working." : "Still no signal.")}
       </p>
     </>
   )
@@ -127,7 +142,8 @@ const print = { width: 52, height: 52, tile: 12, className: "size-[52px] shrink-
 
 /** What works now, with nothing on it that wouldn't open. */
 function Opens({ here, plans }: { here: PagesHere; plans: PlanBrief[] }) {
-  const whole = useWholeBible().books === BOOKS.length
+  const books = useWholeBible().books ?? 0
+  const whole = books === BOOKS.length
   const last = parseRef(useKept("ctj-bible") ?? "")
   const ticks = usePlanTicks()
   const chapters = whole ? [] : here.chapters.slice(0, 8)
@@ -138,7 +154,7 @@ function Opens({ here, plans }: { here: PagesHere; plans: PlanBrief[] }) {
     const href = [`${page}/${next}`, page].find((path) => here.plans.includes(path)) ?? here.plans.find((path) => path.startsWith(`${page}/`))
     return href ? [{ ...plan, href, next }] : []
   })
-  const rows = whole || here.lessons.length > 0 || started.length > 0
+  const rows = books > 0 || here.lessons.length > 0 || started.length > 0
 
   if (!rows && chapters.length === 0) {
     return (
@@ -153,13 +169,18 @@ function Opens({ here, plans }: { here: PagesHere; plans: PlanBrief[] }) {
         But you can read
       </h2>
       <ul className="panel divide-y-2 divide-muted overflow-hidden empty:hidden">
-        {whole && (
+        {books > 0 && (
           <li>
-            <Link href={here.books ? "/bible" : refHref(last ?? parseRef("John 1")!)} prefetch={false} className={row}>
+            {/* Matthew is the first one that comes. */}
+            <Link href={here.books ? "/bible" : refHref((whole && last) || parseRef("Matthew 1")!)} prefetch={false} className={row}>
               <EventPrint seed="the-word" {...print} />
               <span className="min-w-0 flex-1">
-                <span className="block text-[17px] font-extrabold leading-tight">The whole Bible</span>
-                <span className="mt-1 block text-sm text-muted-foreground">{last ? `You were at ${formatRef(last)}` : "Any book, any chapter"}</span>
+                <span className="block text-[17px] font-extrabold leading-tight">
+                  {whole ? "The whole Bible" : `${books} ${books === 1 ? "book" : "books"} of the Bible`}
+                </span>
+                <span className="mt-1 block text-sm text-muted-foreground">
+                  {!whole ? "The others come when there's signal" : last ? `You were at ${formatRef(last)}` : "Any book, any chapter"}
+                </span>
               </span>
               <Chevron />
             </Link>
@@ -167,7 +188,7 @@ function Opens({ here, plans }: { here: PagesHere; plans: PlanBrief[] }) {
         )}
         {here.lessons.map((lesson) => (
           <li key={lesson.slug}>
-            <LessonRow lesson={lesson} href={`/study/${lesson.slug}`} />
+            <LessonRow lesson={lesson} href={lesson.href} />
           </li>
         ))}
         {started.map(({ slug, title, days, href, next }) => (

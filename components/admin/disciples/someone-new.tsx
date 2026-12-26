@@ -9,28 +9,9 @@ import { Button } from "@/components/ui/button"
 import { Field, FormError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { ApiFailure, messageOf } from "@/lib/api-client"
-import type { DisciplePerson, MaybeSame } from "@/lib/api-types"
+import type { MaybeSame, Newcomer } from "@/lib/api-types"
 import { numberProblem } from "@/lib/mobile"
 import { newId } from "@/lib/new-id"
-
-/** All we know about someone who was put on file a moment ago. */
-const newlyOnFile = (memberId: string, firstName: string, lastName: string): DisciplePerson => ({
-  memberId,
-  firstName,
-  lastName,
-  nickname: null,
-  photoUrl: null,
-  group: null,
-  core: false,
-  minor: true,
-  guest: true,
-  lastSeen: null,
-  lastMet: null,
-  lastOneOnOne: null,
-  covered: [],
-  milestones: { completed_reach: false, completed_fresh_start: false, completed_freedom_day: false, completed_grand_day: false, baptized_in_water: false },
-  wrote: { discipler: null, disciples: null, prospects: null, lifelineLeader: null },
-})
 
 /** Under a search over everyone: for whoever isn't on file yet. */
 export function OrSomeoneNew({ typed, found, onNew }: { typed: string; found: number; onNew: () => void }) {
@@ -55,10 +36,11 @@ export function SomeoneNew({
   onExisting,
   onBack,
 }: {
-  lifelineId: string
+  /** Puts them on file and in this Lifeline. Null when that waits for something else: then it only asks whether they're on file. */
+  lifelineId: string | null
   /** What was in the search box. */
   typed: string
-  onAdded: (person: DisciplePerson) => void
+  onAdded: (newcomer: Newcomer) => void
   /** They were on file all along. */
   onExisting: (memberId: string) => void
   onBack: () => void
@@ -87,14 +69,17 @@ export function SomeoneNew({
   }, [refusals])
 
   async function save(sure: boolean) {
+    const member = { first_name: name.first.trim(), last_name: name.last.trim(), contact_number: mobile.trim() || null }
+    // They've been asked, and that was all.
+    if (!lifelineId && sure) return onAdded({ id: clientId, ...member })
     setSaving(true)
     setError(null)
     try {
-      const { memberId } = await call<{ memberId: string }>("/api/admin/members", {
+      const { memberId = clientId } = await call<{ memberId?: string }>("/api/admin/members", {
         method: "POST",
-        body: { lifelineId, clientId, sure, member: { first_name: name.first, last_name: name.last, contact_number: mobile } },
+        body: lifelineId ? { lifelineId, clientId, sure, member } : { ask: true, member },
       })
-      onAdded(newlyOnFile(memberId, name.first.trim(), name.last.trim()))
+      onAdded({ id: memberId, ...member })
     } catch (failure) {
       if (failure instanceof ApiFailure && failure.code === "MAYBE_SAME") setAlike(failure.body?.people as MaybeSame[])
       else setError(messageOf(failure))

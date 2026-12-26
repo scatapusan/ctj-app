@@ -1,4 +1,4 @@
-import type { DisciplePerson, DisciplesResponse, Lifeline, LifelineRole, Met, StudyBrief } from "@/lib/api-types"
+import type { DisciplePerson, DisciplesResponse, LifelineRole, LifelineWithMeetings, Met, StudyBrief } from "@/lib/api-types"
 
 /** People, lessons and Lifelines for tests of the Disciples screens. Ids are first names, so what fails can be read. */
 
@@ -32,8 +32,8 @@ export const aMeeting = (id: string, day: string, people: string[], more: Partia
 export const aLifeline = (
   id: string,
   people: [string, LifelineRole][],
-  more: Partial<Lifeline & { met: Met[] }> = {},
-): Lifeline & { met: Met[] } => ({
+  more: Partial<LifelineWithMeetings> = {},
+): LifelineWithMeetings => ({
   id,
   name: `${id[0].toUpperCase()}${id.slice(1)} Lifeline`,
   day: 5,
@@ -43,6 +43,8 @@ export const aLifeline = (
   active: true,
   people: people.map(([memberId, role]) => ({ memberId, role })),
   met: [],
+  earlier: false,
+  read: {},
   ...more,
 })
 

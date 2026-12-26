@@ -67,7 +67,7 @@ export function Details({
               </p>
             )}
             {filled.length > 0 && (
-              <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3">
+              <dl className="mt-2 grid grid-cols-two gap-x-4 gap-y-3">
                 {filled.map((row) => (
                   <div key={row.key} className={cn("min-w-0", row.wide && "col-span-2")}>
                     <dt className="text-sm font-semibold text-muted-foreground">{row.label}</dt>

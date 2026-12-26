@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import type { SupabaseClient } from "@supabase/supabase-js"
 import { requireFreshPin } from "@/lib/admin-auth"
 import { writeSession } from "@/lib/admin-session"
 import { afterResponse } from "@/lib/after-response"
@@ -11,6 +12,7 @@ import { ageGroup, came, onRecord, treatAsMinor, type MilestoneKey } from "@/lib
 import { logAction } from "@/lib/leader-log"
 import { addDays, ageOn } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
+import { hopesToShow } from "@/lib/name-match"
 import { pinForNewLeader } from "@/lib/new-leader"
 import { isGuestEmail } from "@/lib/new-person"
 import { loadFollowUps } from "@/lib/people"
@@ -18,7 +20,8 @@ import { removePhotos, signPhoto } from "@/lib/photos"
 import { UNSET_PIN } from "@/lib/pin"
 import { forgetAllTries } from "@/lib/pin-gate"
 import { randomPin } from "@/lib/pin-server"
-import { fullName, loadRoster } from "@/lib/roster"
+import { fullName, loadRoster, type PersonRow } from "@/lib/roster"
+import { loadWalks } from "@/lib/sheet-walks"
 import { loadLibrary } from "@/lib/studies/library"
 import { MEMBER_COLUMNS } from "@/lib/supabase"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
@@ -70,6 +73,8 @@ const ADMIN_FIELDS = [
   "date_joined_ctjcc",
   "spiritual_birthday",
 ] as const
+
+const named = ({ first_name: firstName, last_name: lastName, nickname }: PersonRow) => ({ firstName, lastName, nickname })
 
 /** One person's whole record. Needs a recent PIN: it has their address and their parents' numbers. */
 export async function GET(_request: Request, { params }: Params) {
@@ -152,8 +157,11 @@ export async function GET(_request: Request, { params }: Params) {
         : null,
       sheet: isSheetsConfigured(),
     }
-    // Nobody is told that someone hopes to disciple them, and leaders are somebody's hope too.
+    // Nobody is told that someone hopes to disciple them, and leaders are somebody's hope too. Nor when it's only typed.
     const { memberId } = guard.session
+    if (id !== memberId) {
+      detail.member.prospect_disciples = hopesToShow(member.prospect_disciples, named(roster.personById.get(memberId)!), roster.people.map(named))
+    }
     if (detail.discipling) {
       if (id === memberId) detail.discipling.hopedBy = []
       detail.discipling.hopesFor = detail.discipling.hopesFor.filter((one) => one.memberId !== memberId)
@@ -172,7 +180,7 @@ export async function GET(_request: Request, { params }: Params) {
  *   updateDetails  { fields }             core and admin (names and email: admin)
  *   makeMember     { email }              core and admin; a guest becomes a member
  *   toggleAdmin / toggleCore { value }    admin; a new leader starts with a new PIN,
- *                                         or with none where codes go out by email
+ *                                         or with none when codes get through by email
  *   resetPin                              admin; returns the new PIN, once
  *
  * A leader signs in with a code sent to their email, so whoever sets that email
@@ -261,7 +269,7 @@ export async function PATCH(request: Request, { params }: Params) {
       }
       patch = { [action === "toggleAdmin" ? "is_admin" : "is_youth_ya_core"]: value }
       if (value && !leads) {
-        const start = pinForNewLeader()
+        const start = await pinForNewLeader()
         patch.pin = start.pin
         newPin = start.toPassOn
       }
@@ -323,12 +331,14 @@ export async function DELETE(_request: Request, { params }: Params) {
   }
 
   const supabase = createRouteHandlerClient()
-  const [{ data: member, error: readError }, { data: rows, error: rowsError }] = await Promise.all([
+  const [{ data: member, error: readError }, { data: rows, error: rowsError }, { others, error: othersError }] = await Promise.all([
     supabase.from("members").select("email, photo_url").eq("id", id).maybeSingle(),
     supabase.from("attendance").select("baby_photo_url").eq("member_id", id).not("baby_photo_url", "is", null),
+    whoNamesThemInTheSheet(supabase, id),
   ])
-  if (readError || rowsError) {
-    console.error("person delete read error:", (readError ?? rowsError)!.message)
+  const failed = readError ?? rowsError ?? othersError
+  if (failed) {
+    console.error("person delete read error:", failed.message)
     return NextResponse.json({ error: "Couldn't delete them. Nothing was changed." }, { status: 500 })
   }
   if (!member) return GONE()
@@ -340,5 +350,15 @@ export async function DELETE(_request: Request, { params }: Params) {
   }
   await removePhotos(supabase, [member.photo_url as string | null, ...(rows ?? []).map((row) => row.baby_photo_url as string)])
   await logAction(guard.session, "delete_member", { subjectId: id })
-  return NextResponse.json({ ok: true, sheet: await removeFromSheets(member.email as string) })
+  return NextResponse.json({ ok: true, sheet: await removeFromSheets(member.email as string, others) })
+}
+
+/** In the Google Sheet their name is in the rows of the people they walk with. Once they're gone, nothing says whose those are. */
+async function whoNamesThemInTheSheet(supabase: SupabaseClient, id: string): Promise<{ others: string[]; error?: Error }> {
+  if (!isSheetsConfigured()) return { others: [] }
+  try {
+    return { others: (await loadWalks(supabase)).around(id) }
+  } catch (error) {
+    return { others: [], error: error as Error }
+  }
 }

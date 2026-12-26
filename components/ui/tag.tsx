@@ -18,7 +18,7 @@ export function Tag({ tone = "plain", className, children }: { tone?: TagTone; c
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center whitespace-nowrap rounded-sm px-1.5 py-0.5 text-xs font-extrabold leading-4",
+        "inline-flex max-w-full shrink-0 items-center rounded-sm px-1.5 py-0.5 text-xs font-extrabold leading-4",
         TONES[tone],
         className,
       )}

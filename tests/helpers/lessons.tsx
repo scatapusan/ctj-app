@@ -3,7 +3,7 @@ import { render } from "@testing-library/react"
 import { ConsoleProvider } from "@/components/admin/console"
 import { Toaster } from "@/components/ui/toaster"
 import type { StudiesResponse, Study } from "@/lib/api-types"
-import { toRow } from "@/lib/studies/library"
+import { toRow, type LessonUse } from "@/lib/studies/library"
 import { readLesson } from "@/lib/studies/reading"
 import { readTyped } from "@/lib/studies/study-input"
 
@@ -39,6 +39,7 @@ type Answer = { status?: number; json: unknown }
 export const server = {
   studies: [] as Study[],
   thisWeekId: null as string | null,
+  usedBy: { lifelines: [], events: [] } as LessonUse,
   enabled: true,
   /** Changes that were sent, in order. */
   sent: [] as Sent[],
@@ -47,7 +48,7 @@ export const server = {
 }
 
 export function aLibrary(...studies: Study[]) {
-  Object.assign(server, { studies, thisWeekId: null, enabled: true, sent: [], instead: () => null })
+  Object.assign(server, { studies, thisWeekId: null, usedBy: { lifelines: [], events: [] }, enabled: true, sent: [], instead: () => null })
   // jsdom has none of these. The switches, the forms and the messages use them.
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   Object.assign(window.HTMLElement.prototype, { scrollIntoView: vi.fn(), setPointerCapture: vi.fn() })
@@ -81,7 +82,7 @@ async function usual({ method, url, body }: Sent): Promise<Answer> {
   const id = path.split("/").at(-1)
   const study = server.studies.find((one) => one.id === id)
   if (!study) return { status: 404, json: { error: "That lesson was deleted." } }
-  if (method === "GET") return { json: { study, thisWeek: id === server.thisWeekId, reading: await readLesson(study) } }
+  if (method === "GET") return { json: { study, thisWeek: id === server.thisWeekId, reading: await readLesson(study), usedBy: server.usedBy } }
   if (method === "DELETE") {
     server.studies = server.studies.filter((one) => one !== study)
     return { json: { ok: true } }

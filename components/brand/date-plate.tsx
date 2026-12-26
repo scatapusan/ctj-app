@@ -1,7 +1,10 @@
 import { monthName, parseDay, weekday } from "@/lib/manila"
 import { cn } from "@/lib/utils"
 
-/** Weekday, big number, month. A screen reader gets it as one date, in words. */
+/**
+ * Weekday, big number, month. A screen reader gets it as one date, in words. The
+ * small one sits in a strip or a row, so its letters only grow as far as it goes.
+ */
 export function DatePlate({ day, size = "md", className }: { day: string; size?: "sm" | "md"; className?: string }) {
   const date = parseDay(day)
   if (!date) return null
@@ -11,7 +14,7 @@ export function DatePlate({ day, size = "md", className }: { day: string; size?:
       dateTime={day}
       className={cn(
         "relative inline-block border-2 border-foreground bg-background font-extrabold leading-none text-foreground",
-        size === "md" ? "rounded-lg px-3 pb-2 pt-1.5 text-[13px]" : "rounded-md px-2 pb-1.5 pt-1 text-xs",
+        size === "md" ? "rounded-lg px-3 pb-2 pt-1.5 text-[13px]" : "rounded-md px-2 pb-1.5 pt-1 text-[min(0.75rem,15px)]",
         className,
       )}
     >
@@ -23,7 +26,7 @@ export function DatePlate({ day, size = "md", className }: { day: string; size?:
         aria-hidden="true"
         className={cn(
           "block font-black tabular-nums tracking-[-0.03em]",
-          size === "md" ? "mt-0.5 text-[2.75rem]" : "my-px text-2xl",
+          size === "md" ? "mt-0.5 text-[2.75rem]" : "my-px text-[min(1.5rem,30px)]",
         )}
       >
         {date.getUTCDate()}

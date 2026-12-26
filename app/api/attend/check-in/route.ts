@@ -4,10 +4,9 @@ import type { PassInfo } from "@/lib/api-types"
 import { arrive } from "@/lib/arrive"
 import { pushAttendanceToSheets } from "@/lib/attend-sheets"
 import { openForCheckIn, passFor } from "@/lib/check-in"
+import { moreThanARoom } from "@/lib/full-room"
 import { rememberPeople } from "@/lib/people-cookie"
-import { getClientIp, rateLimit } from "@/lib/rate-limit"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
-import { tooMany } from "@/lib/throttle"
 import { isUuid } from "@/lib/validate"
 
 interface MemberRow {
@@ -27,8 +26,8 @@ interface MemberRow {
  * POST { eventId, memberIds, remember? } -> { event, passes }
  */
 export async function POST(request: Request) {
-  const limited = rateLimit(`check-in:${getClientIp(request)}`, 150, 60_000)
-  if (!limited.ok) return tooMany(limited)
+  const refused = moreThanARoom(request, "check-in")
+  if (refused) return refused
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   const ids = [...new Set(Array.isArray(body.memberIds) ? body.memberIds : [])].filter(isUuid).slice(0, 4)

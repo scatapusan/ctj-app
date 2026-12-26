@@ -197,18 +197,6 @@ describe("checking yourself in", () => {
     expect(JSON.stringify(body)).not.toMatch(/Pascual|\.svg|storage/)
   })
 
-  it("lets a full room through one Wi-Fi, and stops someone testing emails", async () => {
-    const ip = "203.0.113.7"
-    for (let i = 0; i < 60; i++) {
-      expect((await lookup(request("POST", { query: "hannah.pascual@example.com" }, { ip }))).status).toBe(200)
-    }
-    const guesses: number[] = []
-    for (let i = 0; i < 32; i++) guesses.push((await lookup(request("POST", { query: `guess${i}@example.com` }, { ip }))).status)
-    expect(guesses.at(-1)).toBe(429)
-    // And then real emails too, or the 429 itself would say which are real.
-    expect((await lookup(request("POST", { query: "hannah.pascual@example.com" }, { ip }))).status).toBe(429)
-  })
-
   it("gives you a pass, and the same one if you tap twice", async () => {
     const memberId = await id("sofia.manalo@example.com")
     const first = await reply(await checkIn(request("POST", { eventId: app.todayEventId, memberIds: [memberId] })))

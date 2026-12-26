@@ -31,6 +31,13 @@ export interface Filed {
 }
 
 /**
+ * Cards from one address. Anyone can say that they're new, and then they're on
+ * file. So a room full of first-timers who all tap twice gets through, and a
+ * script that makes people up is stopped the same day.
+ */
+export const CARDS = { scope: "register", limit: 300, windowSeconds: 10 * 60, aDay: 500 }
+
+/**
  * Find whoever filled in this card, or put them on file.
  *
  * The card at the door and the retreat's form both come through here, so nobody

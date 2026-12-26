@@ -51,7 +51,7 @@ function Fields({ draft, set, id, nameError }: { draft: Draft; set: (patch: Part
       <Field label="Name" error={nameError}>
         <Input id={`${id}-name`} value={draft.name} onChange={(event) => set({ name: event.target.value })} maxLength={80} autoComplete="off" />
       </Field>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-two gap-3">
         <Field label="Day">
           <NativeSelect value={draft.day} onChange={(event) => set({ day: event.target.value })}>
             <option value="">No set day</option>

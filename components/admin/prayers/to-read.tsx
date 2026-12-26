@@ -5,13 +5,14 @@ import Link from "next/link"
 import { useActions } from "@/components/admin/prayers/actions"
 import { ClearMany } from "@/components/admin/prayers/clear-many"
 import { unreadIn, type Prayers } from "@/components/admin/prayers/use-prayers"
-import { AnsweredPlate, sizeOf } from "@/components/public/pray/prayer-card"
+import { AnsweredPlate, colorsOf, sizeOf } from "@/components/public/pray/prayer-card"
 import { Button } from "@/components/ui/button"
 import { Empty } from "@/components/ui/empty"
 import { Tag } from "@/components/ui/tag"
 import { howFar } from "@/lib/manila"
 import type { LeaderPrayer } from "@/lib/prayer-types"
 import { useCoversThePage } from "@/lib/open-sheets"
+import { cn } from "@/lib/utils"
 
 const READING = "reading"
 
@@ -93,9 +94,10 @@ function Reading({ prayer, today, prayers, onLater }: { prayer: LeaderPrayer; to
 
   return (
     <article>
-      <div id={READING} tabIndex={-1} className="rounded-2xl border-2 border-foreground bg-card px-4 pb-4 pt-3.5 outline-none">
+      <div id={READING} tabIndex={-1} className={cn("rounded-2xl border-2 border-foreground px-4 pb-4 pt-3.5 outline-none", colorsOf(prayer))}>
         <p className="flex flex-wrap items-center gap-2">
           {prayer.serious && <Tag tone="new">May be serious</Tag>}
+          {prayer.kind === "thanks" && <span className="text-[15px] font-bold text-accent">Thanking God</span>}
           <Tag tone={prayer.audience === "leaders" ? "core" : "plain"}>{prayer.audience === "leaders" ? "Only for the leaders" : "For everyone"}</Tag>
           <span className="text-[15px] font-semibold text-muted-foreground">{howFar(unread[0].day, today)}</span>
         </p>

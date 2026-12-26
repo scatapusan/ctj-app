@@ -490,11 +490,11 @@ async function seedPrayers(client, { members, today }) {
         place === "waiting" ? null : reader, ymd(daysAgo(ago)), ymd(addDays(lastWord, 30)),
       ],
     )
-    for (const update of updates) {
+    for (const [n, update] of updates.entries()) {
       const read = update.place === "wall"
       await client.query(
-        "insert into public.prayer_updates (prayer_id, words, answered, place, read_by, written_on) values ($1, $2, $3, $4, $5, $6)",
-        [id, update.words, update.answered ?? false, update.place ?? "waiting", read ? reader : null, ymd(daysAgo(update.ago))],
+        "insert into public.prayer_updates (prayer_id, nth, words, answered, place, read_by, written_on) values ($1, $2, $3, $4, $5, $6, $7)",
+        [id, n + 1, update.words, update.answered ?? false, update.place ?? "waiting", read ? reader : null, ymd(daysAgo(update.ago))],
       )
     }
   }

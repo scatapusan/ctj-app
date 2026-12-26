@@ -8,6 +8,9 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { print, saveFile } from "@/lib/save-file"
 import { toast } from "@/lib/toast"
 
+/** Only the poster goes on paper, right up to its edges. */
+const ON_PAPER = "@media print{@page{margin:0}header{display:none!important}main{padding:0!important}}"
+
 const INK = "#1F2B4D"
 const LINE = 1.6
 const CORNER = 7
@@ -139,6 +142,7 @@ export function Poster({ content, children }: { content: PosterContent; children
 
   return (
     <div className="grid gap-5 print:block lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-10">
+      <style>{ON_PAPER}</style>
       <div className="grid grid-cols-2 gap-3 print:hidden lg:col-start-2 lg:grid-cols-1 lg:justify-items-start">
         <Button size="lg" className="px-3 lg:px-8" disabled={!layout} onClick={print}>
           Print

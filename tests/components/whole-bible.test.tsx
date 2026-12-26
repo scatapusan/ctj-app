@@ -2,13 +2,15 @@
 import { createHash } from "node:crypto"
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { FakeCaches, ORIGIN, startWorker } from "../helpers/worker"
 
-const registration = vi.hoisted(() => ({ now: {} as object | null }))
-vi.mock("@/components/public/offline/worker", () => ({ worker: async () => registration.now, keepOnPhone: async () => {}, opensWithoutSignal: async () => false }))
+// Every tap here comes right after the last one, in the same spot. whole-bible-double-tap.test.tsx has the real thing.
+vi.mock("@/components/ui/steady-taps", () => ({ SteadyTaps: ({ children }: { children: React.ReactNode }) => children }))
+const keeping = vi.hoisted(() => ({ can: "yes" as "yes" | "no" | "off" }))
+vi.mock("@/components/public/offline/worker", () => ({ canKeep: async () => keeping.can, keepOnPhone: async () => {}, opensWithoutSignal: async () => false }))
 
 import { generateStaticParams, GET } from "@/app/bible/data/[version]/[book]/route"
 import { WholeBibleCard } from "@/components/public/offline/whole-bible-card"
@@ -24,7 +26,7 @@ let asked: string[]
 
 beforeEach(async () => {
   phone = new FakeCaches()
-  registration.now = {}
+  keeping.can = "yes"
   network = () => "comes"
   asked = []
   vi.stubGlobal("caches", phone)
@@ -101,6 +103,19 @@ describe("the whole Bible on a phone", () => {
     expect(asked).toHaveLength(26)
   })
 
+  it("waits for another tab that's fetching it, instead of fetching it a second time", async () => {
+    let otherTabIsDone = () => {}
+    const turn = new Promise<void>((resolve) => (otherTabIsDone = resolve))
+    Object.defineProperty(navigator, "locks", { value: { request: (_name: string, _how: object, job: () => Promise<void>) => turn.then(job) }, configurable: true })
+    render(<WholeBibleCard />)
+    await keep()
+    for (const { slug } of BOOKS) await (await phone.open("ctj-bible")).put(`/bible/data/${BIBLE_VERSION}/${slug}`, new Response("{}"))
+    otherTabIsDone()
+    await screen.findByRole("heading", { name: "The whole Bible is on this phone" })
+    expect(asked).toEqual([])
+    Reflect.deleteProperty(navigator, "locks")
+  })
+
   it("lets go of an older version once the new one is here", async () => {
     await (await phone.open("ctj-bible")).put("/bible/data/an-older-one/john", new Response("{}"))
     render(<WholeBibleCard />)
@@ -114,7 +129,13 @@ describe("the whole Bible on a phone", () => {
     await keep()
     await waitFor(() => expect(text()).toContain("9 of 66 books"))
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }))
-    expect(await here()).toEqual([])
+    const question = within(await screen.findByRole("alertdialog"))
+    expect(question.getByText("The 9 books that are on this phone already go away too.")).toBeInTheDocument()
+    await userEvent.click(question.getByRole("button", { name: "Go on" }))
+    expect(await here()).toHaveLength(9)
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Stop and remove" }))
+    await waitFor(async () => expect(await here()).toEqual([]))
     expect(text()).toContain("About 1.3 MB")
 
     network = () => "comes"
@@ -124,6 +145,20 @@ describe("the whole Bible on a phone", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Remove it" }))
     await waitFor(async () => expect(await here()).toEqual([]))
     expect(heading()).toBe("Keep the whole Bible on this phone")
+  })
+
+  it("stops waiting on Wi-Fi with no internet behind it, and goes on by itself when there is", async () => {
+    network = (nth) => (nth <= 9 ? "comes" : "never")
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true })
+    render(<WholeBibleCard />)
+    fireEvent.click(screen.getByRole("button", { name: "Keep it" }))
+    await waitFor(() => expect(text()).toContain("9 of 66 books"))
+    await act(() => vi.advanceTimersByTimeAsync(26_000))
+    expect(text()).toContain("9 of 66 books. The rest waits for signal.")
+    network = () => "comes"
+    await act(() => vi.advanceTimersByTimeAsync(16_000))
+    vi.useRealTimers()
+    await screen.findByRole("heading", { name: "The whole Bible is on this phone" }, { timeout: 10_000 })
   })
 
   it("says so when the phone is full, and doesn't blame the signal", async () => {
@@ -145,13 +180,19 @@ describe("the whole Bible on a phone", () => {
   })
 
   it("isn't offered where a browser can't keep anything, but the app is", async () => {
-    registration.now = null
+    keeping.can = "no"
     render(<WholeBibleCard />)
     expect(await screen.findByRole("link", { name: "Show me" })).toHaveAttribute("href", "/install")
     expect(screen.queryByRole("button")).toBeNull()
     cleanup()
     // Nothing to put on the phone first, so nothing to say.
     vi.stubGlobal("matchMedia", () => ({ matches: true }))
+    render(<WholeBibleCard />)
+    await waitFor(() => expect(document.querySelector("section")).toBeNull())
+  })
+
+  it("isn't offered at all when we've switched it off for everyone", async () => {
+    keeping.can = "off"
     render(<WholeBibleCard />)
     await waitFor(() => expect(document.querySelector("section")).toBeNull())
   })

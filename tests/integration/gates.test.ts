@@ -65,6 +65,7 @@ const NAMES_ONLY = new Set([
   "POST admin/members/route.ts",
   "GET admin/follow-ups/route.ts",
   "POST admin/follow-ups/route.ts",
+  "DELETE admin/follow-ups/route.ts",
   // How a leader gives their PIN, or a code sent to their own email instead.
   "POST admin/confirm-pin/route.ts",
   "POST admin/confirm-pin/code/route.ts",
@@ -72,8 +73,11 @@ const NAMES_ONLY = new Set([
   "GET admin/disciples/route.ts",
   "POST admin/disciples/route.ts",
   "DELETE admin/disciples/route.ts",
+  "PATCH admin/disciples/names/route.ts",
   "POST admin/lifelines/route.ts",
   "PATCH admin/lifelines/[id]/route.ts",
+  // When it met and who was there, by id: more of what comes with admin/disciples (meetings.test.ts says exactly what).
+  "GET admin/lifelines/[id]/route.ts",
   "POST admin/meetups/route.ts",
   "DELETE admin/meetups/[id]/route.ts",
   "GET admin/studies/route.ts",

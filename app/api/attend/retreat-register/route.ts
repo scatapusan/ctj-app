@@ -3,19 +3,19 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { requireRole } from "@/lib/admin-auth"
 import { afterResponse } from "@/lib/after-response"
 import { arrive, type Arrival } from "@/lib/arrive"
-import { pushAttendanceToSheets, pushMemberToSheets } from "@/lib/attend-sheets"
-import { fileCard, findMember, type Filed } from "@/lib/file-card"
+import { pushAttendanceToSheets, pushMemberToSheets, pushNewcomerToSheets } from "@/lib/attend-sheets"
+import { CARDS, fileCard, findMember, type Filed } from "@/lib/file-card"
+import { countInRoom, moreThanARoom } from "@/lib/full-room"
 import { isTheirBirthday } from "@/lib/imported"
 import { ageOn, arrivalStamp, longDay, manilaDay } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
 import { numberProblem } from "@/lib/mobile"
 import { isGuestEmail } from "@/lib/new-person"
 import { removePhotos, toUploadedPhotoPath } from "@/lib/photos"
-import { tooManyGuesses } from "@/lib/pin-gate"
+import { tooManyGuesses, wrongOnes } from "@/lib/pin-gate"
 import { getPublicEvent, type PublicEvent } from "@/lib/public-events"
-import { getClientIp, rateLimit } from "@/lib/rate-limit"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
-import { clearThrottle, throttle, tooMany } from "@/lib/throttle"
+import { clearThrottle } from "@/lib/throttle"
 import type { Member, RetreatCategory } from "@/lib/types"
 import { cleanMemberInput, isEmail, isUuid } from "@/lib/validate"
 
@@ -38,9 +38,6 @@ import { cleanMemberInput, isEmail, isUuid } from "@/lib/validate"
 
 /** What someone new may tell us about themselves. The form is short on purpose. */
 const FIELDS = ["first_name", "last_name", "nickname", "birthdate", "address", "contact_number"] as const
-
-/** From one address. "Sign up now!" from the stage sends a whole hall here on one Wi-Fi. */
-const PER_MINUTE = 60
 
 const TRY_AGAIN = "That didn't go through. Your answers are still here, so please try again."
 const START_AGAIN = "Something's missing. Please start again."
@@ -72,9 +69,8 @@ function answersIn(body: Body): Input {
 }
 
 export async function POST(request: Request) {
-  const ip = getClientIp(request)
-  const limited = rateLimit(`retreat:${ip}`, PER_MINUTE, 60_000)
-  if (!limited.ok) return tooMany(limited)
+  const tooMany = moreThanARoom(request, "retreat")
+  if (tooMany) return tooMany
 
   const body = (await request.json().catch(() => ({}))) as Body
   const walkIn = body.walkIn === true
@@ -109,20 +105,22 @@ export async function POST(request: Request) {
       if (!member) return refuse("We couldn't find you. Please start again.", 404)
       filed = { member, how: "known" }
     } else {
-      filed = await fileNewcomer(supabase, event, body, input, walkIn)
+      filed = await fileNewcomer(supabase, request, event, body, input, walkIn)
     }
     if (filed instanceof NextResponse) return filed
 
     const { member, how } = filed
     if (how !== "new") {
-      const refused = await putOnList(supabase, ip, event, member, input, walkIn)
+      const refused = await putOnList(supabase, request, event, member, input, walkIn)
       if (refused) return refused
       if (!member.privacy_consent_at) await saveConsent(supabase, member.id)
     }
     const arrival = walkIn ? await markHere(supabase, event, member.id) : null
 
     afterResponse(async () => {
-      if (how !== "known") await pushMemberToSheets(member)
+      if (how === "new") await pushNewcomerToSheets(member)
+      // Since they sent it the first time, a leader may have connected them.
+      if (how === "again") await pushMemberToSheets(member)
       if (arrival && !arrival.already) await pushAttendanceToSheets(supabase, member, event.id, arrival.at)
     })
     return NextResponse.json({
@@ -140,9 +138,8 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const ip = getClientIp(request)
-  const limited = rateLimit(`retreat:${ip}`, PER_MINUTE, 60_000)
-  if (!limited.ok) return tooMany(limited)
+  const tooMany = moreThanARoom(request, "retreat")
+  if (tooMany) return tooMany
 
   const body = (await request.json().catch(() => ({}))) as Body
   if (!body.eventId || !body.memberId) return refuse(START_AGAIN)
@@ -154,7 +151,7 @@ export async function PATCH(request: Request) {
     const memberId = String(body.memberId)
     const [member, signUp] = await Promise.all([findMember(supabase, "id", memberId), findSignUp(supabase, event.id, memberId)])
     if (!member || !signUp) return refuse("You're not signed up for this retreat anymore. Sign up again, or ask a leader.", 404)
-    const refused = await changeSignUp(supabase, ip, event, member, signUp, answersIn(body), false)
+    const refused = await changeSignUp(supabase, request, event, member, signUp, answersIn(body), false)
     return refused ?? NextResponse.json({ ok: true })
   } catch (error) {
     console.error("retreat change error:", error)
@@ -213,6 +210,7 @@ function readAnswers(input: Input, event: PublicEvent, walkIn: boolean, onFile: 
 /** Someone the form couldn't find. They may be on file all the same. */
 async function fileNewcomer(
   supabase: SupabaseClient,
+  request: Request,
   event: PublicEvent,
   body: Body,
   input: Input,
@@ -226,6 +224,9 @@ async function fileNewcomer(
   if (!values.first_name || !values.last_name) return refuse("First and last name, please.")
   const answers = readAnswers(input, event, walkIn, null)
   if (answers instanceof NextResponse) return answers
+
+  const tooMany = await countInRoom(supabase, request, CARDS)
+  if (tooMany) return tooMany
 
   // With no number and no email of their own, their parent's number is all we
   // can find them by next time, so then it goes on their record as well.
@@ -270,14 +271,14 @@ async function findSignUp(supabase: SupabaseClient, eventId: string, memberId: s
 /** Sign up someone on file, or change their answers if they were signed up already. Returns a refusal, or null. */
 async function putOnList(
   supabase: SupabaseClient,
-  ip: string,
+  request: Request,
   event: PublicEvent,
   member: Member,
   input: Input,
   walkIn: boolean,
 ): Promise<NextResponse | null> {
   const signUp = await findSignUp(supabase, event.id, member.id)
-  if (signUp) return changeSignUp(supabase, ip, event, member, signUp, input, walkIn)
+  if (signUp) return changeSignUp(supabase, request, event, member, signUp, input, walkIn)
 
   const answers = readAnswers(input, event, walkIn, null)
   if (answers instanceof NextResponse) return answers
@@ -287,7 +288,7 @@ async function putOnList(
   if (error?.code === "23505") {
     // Signed up from another phone in this same moment, so now there's something to change.
     const theirs = await findSignUp(supabase, event.id, member.id)
-    if (theirs) return changeSignUp(supabase, ip, event, member, theirs, input, walkIn)
+    if (theirs) return changeSignUp(supabase, request, event, member, theirs, input, walkIn)
   }
   if (error) throw new Error(error.message)
 
@@ -298,7 +299,7 @@ async function putOnList(
 /** Change what's on a sign-up. Never whether they came. Returns a refusal, or null. */
 async function changeSignUp(
   supabase: SupabaseClient,
-  ip: string,
+  request: Request,
   event: PublicEvent,
   member: Member,
   signUp: SignUp,
@@ -308,7 +309,7 @@ async function changeSignUp(
   const answers = readAnswers(input, event, walkIn, signUp)
   if (answers instanceof NextResponse) return answers
   // A leader with them at the door is who they'd be told to ask.
-  const refused = walkIn ? null : await checkBirthday(supabase, ip, member, signUp, input.birthdate)
+  const refused = walkIn ? null : await checkBirthday(supabase, request, member, signUp, input.birthdate)
   if (refused) return refused
 
   const { error } = await supabase.from("attendance").update(answers).eq("id", signUp.id)
@@ -341,14 +342,14 @@ async function changeSignUp(
  */
 async function checkBirthday(
   supabase: SupabaseClient,
-  ip: string,
+  request: Request,
   member: Member,
   signUp: SignUp,
   typed: string,
 ): Promise<NextResponse | null> {
   const person = { scope: "retreat-birthday", id: member.id, limit: 6, windowSeconds: 60 * 60 }
-  const address = { scope: "retreat-birthday-ip", id: ip, limit: 30, windowSeconds: 15 * 60 }
-  const refused = await tooManyGuesses(supabase, { person: [person], address })
+  const address = "retreat-birthday-ip"
+  const refused = await tooManyGuesses(supabase, request, { person: [person], address })
   if (refused) return refused
 
   const signedUpWith = signUp.birthdate?.slice(0, 10)
@@ -359,7 +360,7 @@ async function checkBirthday(
     await clearThrottle(supabase, person)
     return null
   }
-  await throttle(supabase, address)
+  await countInRoom(supabase, request, wrongOnes(address))
   return refuse("That birthday doesn't match what we have. Check it, or ask a leader to change this for you.", 403, "birthdate")
 }
 

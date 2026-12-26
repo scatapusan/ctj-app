@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { requireRole } from "@/lib/admin-auth"
 import { afterResponse } from "@/lib/after-response"
 import { arrive } from "@/lib/arrive"
-import { pushAttendanceToSheets, pushMemberToSheets } from "@/lib/attend-sheets"
+import { pushAttendanceToSheets, pushNewcomerToSheets } from "@/lib/attend-sheets"
 import { arrivalStamp, manilaDay } from "@/lib/manila"
 import { guestEmail, maybeSame, saveInvitedBy } from "@/lib/new-person"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
@@ -119,7 +119,7 @@ async function addNewFace(
   if (made) {
     const member = made
     afterResponse(async () => {
-      await pushMemberToSheets(member)
+      await pushNewcomerToSheets(member)
       await pushAttendanceToSheets(supabase, member, eventId, attendedAt)
     })
   }

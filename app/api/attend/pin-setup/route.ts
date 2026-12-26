@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server"
 import { readSession } from "@/lib/admin-session"
+import { countInRoom, moreThanARoom } from "@/lib/full-room"
 import { isTheirBirthday } from "@/lib/imported"
 import { mobileKey, mobileKeys } from "@/lib/mobile"
 import { newPinProblem, UNSET_PIN } from "@/lib/pin"
-import { tooManyGuesses } from "@/lib/pin-gate"
-import { getClientIp, rateLimit } from "@/lib/rate-limit"
+import { tooManyGuesses, wrongOnes } from "@/lib/pin-gate"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
-import { clearThrottle, throttle, tooMany } from "@/lib/throttle"
+import { clearThrottle } from "@/lib/throttle"
 import { isUuid } from "@/lib/validate"
 
 /**
@@ -54,10 +54,9 @@ function proofOf(member: MemberRow) {
 }
 
 export async function POST(request: Request) {
-  const ip = getClientIp(request)
-  // Plenty for a full hall on one Wi-Fi, and too few to find out a number by trying them all.
-  const busy = rateLimit(`pin-setup:${ip}`, 150, 60_000)
-  if (!busy.ok) return tooMany(busy)
+  // Also too few to find out a number by trying them all.
+  const tooMany = moreThanARoom(request, "pin-setup")
+  if (tooMany) return tooMany
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   if (!isUuid(body.memberId)) return NextResponse.json({ error: "Please start again." }, { status: 400 })
@@ -91,16 +90,17 @@ export async function POST(request: Request) {
   if (problem) return NextResponse.json({ error: problem, field: "newPin" }, { status: 400 })
 
   const person = { scope: "pin-setup", id: member.id, limit: 5, windowSeconds: 60 * 60 }
-  const address = { scope: "pin-setup-ip", id: ip, limit: 30, windowSeconds: 15 * 60 }
-  const refused = await tooManyGuesses(supabase, { person: [person], address })
+  const address = "pin-setup-ip"
+  const refused = await tooManyGuesses(supabase, request, { person: [person], address })
   if (refused) return refused
 
   if (!isTheirBirthday(body.birthdate, proof.birthday) || !proof.numbers.some((number) => number.slice(-4) === body.mobileLast4)) {
-    await throttle(supabase, address)
+    await countInRoom(supabase, request, wrongOnes(address))
     return NextResponse.json({ error: NO_MATCH }, { status: 403 })
   }
 
-  // Only if it's still unset: two people can't both claim it.
+  // Only if it's still unset: two people can't both claim it. And not for someone
+  // who was made a leader this very second: theirs opens the console.
   const { data: saved, error: saveError } = await supabase
     .from("members")
     .update({
@@ -112,6 +112,8 @@ export async function POST(request: Request) {
     })
     .eq("id", member.id)
     .eq("pin", UNSET_PIN)
+    .eq("is_admin", false)
+    .eq("is_youth_ya_core", false)
     .select("id")
     .maybeSingle()
   if (saveError) {

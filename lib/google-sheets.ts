@@ -1,5 +1,6 @@
 import { spreadsheet, type Tab } from "@/lib/google-api"
 import { ageOn, clockTime, manilaDay } from "@/lib/manila"
+import { fullName, type Walk } from "@/lib/sheet-walks"
 import type { Member } from "./types"
 
 const sheet = () => spreadsheet(process.env.GOOGLE_SHEET_ID!)
@@ -52,12 +53,8 @@ function boolToYesNo(val: boolean): string {
   return val ? "Yes" : "No"
 }
 
-function fullName(m: Member): string {
-  const middle = m.middle_name ? ` ${m.middle_name.charAt(0)}.` : ""
-  return `${m.first_name}${middle} ${m.last_name}`
-}
-
-function memberToRow(m: Member): string[] {
+/** Who they walk with comes from the app once they're connected. Until then, it's what they typed. */
+function memberToRow(m: Member, walk?: Walk): string[] {
   return [
     fullName(m),
     m.nickname || "",
@@ -69,12 +66,13 @@ function memberToRow(m: Member): string[] {
     m.address || "",
     m.contact_number || "",
     m.facebook_link || "",
-    m.discipler_name || "",
-    m.disciples || "",
-    m.prospect_disciples || "",
-    m.lifeline_leader || "",
-    m.lifeline_co_leaders || "",
-    m.lifeline_members || "",
+    walk?.discipler || m.discipler_name || "",
+    walk?.disciples || m.disciples || "",
+    // Always empty. Leaders share this sheet, and nobody is told that someone hopes to disciple them.
+    "",
+    walk?.lifelineLeaders || m.lifeline_leader || "",
+    walk?.lifelineCoLeaders || m.lifeline_co_leaders || "",
+    walk?.lifelineMembers || m.lifeline_members || "",
     m.ministry_involvements || "",
     boolToYesNo(m.is_youth_ya_core),
     boolToStatus(m.completed_reach),
@@ -128,25 +126,32 @@ async function ensureTab(title: AppTab, headers: string[]) {
   await sheet().write(`'${title}'!A1`, [headers])
 }
 
+/** Update people's rows in the Members tab, or add them. However many there are, it's one question and one answer. */
+export async function syncMembersToSheet(members: Member[], walkOf?: (memberId: string) => Walk) {
+  await ensureTab("Members", MEMBERS_HEADERS)
+  const emails = await emailsIn("Members")
+  const rows = members.map((member) => ({ at: emails.indexOf(tidy(member.email)), values: [memberToRow(member, walkOf?.(member.id))] }))
+  // Row 0 is the headings, and sheets count from 1.
+  const known = rows.filter(({ at }) => at > 0).map(({ at, values }) => ({ range: `'Members'!A${at + 1}`, values }))
+  const added = rows.filter(({ at }) => at <= 0).flatMap(({ values }) => values)
+  if (known.length > 0) await sheet().writeAll(known)
+  if (added.length > 0) await sheet().append("'Members'!A:AE", added)
+}
+
 /**
- * Update someone's row in the Members tab, or add one.
+ * The same for one person, and for the `others` whose rows have their name in them.
  *
  * `emailBefore` is the one they were filed under, when it has just been
  * corrected. It changes in both tabs first. Otherwise they'd be in Members
  * twice, and their check-ins would be under an address nobody has.
  */
-export async function syncMemberToSheet(member: Member, emailBefore = member.email) {
-  await ensureTab("Members", MEMBERS_HEADERS)
+export async function syncMemberToSheet(member: Member, emailBefore = member.email, others: Member[] = [], walkOf?: (memberId: string) => Walk) {
   if (tidy(emailBefore) !== tidy(member.email)) {
+    await ensureTab("Members", MEMBERS_HEADERS)
     const correct = { find: emailBefore, replacement: member.email, matchEntireCell: true }
     await sheet().change((await appTabs()).map(({ id }) => ({ findReplace: { ...correct, sheetId: id } })))
   }
-
-  const index = (await emailsIn("Members")).indexOf(tidy(member.email))
-  const row = memberToRow(member)
-  // Row 0 is the headings, and sheets count from 1.
-  if (index > 0) await sheet().write(`'Members'!A${index + 1}`, [row])
-  else await sheet().append("'Members'!A:AE", [row])
+  await syncMembersToSheet([member, ...others], walkOf)
 }
 
 /** Add one line to the Attendance tab. */
@@ -197,9 +202,10 @@ async function replaceTab(title: AppTab, headers: string[], rows: string[][]) {
 /** Full export: rewrite both tabs from the database. */
 export async function exportAllToSheet(
   members: Member[],
-  attendanceRecords: { memberName: string; email: string; eventName: string; checkedInAt: string }[]
+  attendanceRecords: { memberName: string; email: string; eventName: string; checkedInAt: string }[],
+  walkOf?: (memberId: string) => Walk,
 ) {
-  await replaceTab("Members", MEMBERS_HEADERS, members.map(memberToRow))
+  await replaceTab("Members", MEMBERS_HEADERS, members.map((member) => memberToRow(member, walkOf?.(member.id))))
   await replaceTab(
     "Attendance",
     ATTENDANCE_HEADERS,

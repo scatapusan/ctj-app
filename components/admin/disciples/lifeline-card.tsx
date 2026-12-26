@@ -2,7 +2,7 @@ import Link from "next/link"
 import { onDay, whoLeads } from "@/components/admin/disciples/words"
 import { PrintStrip } from "@/components/admin/events/event-card"
 import { Tag } from "@/components/ui/tag"
-import type { DisciplesResponse, Lifeline, Met } from "@/lib/api-types"
+import type { DisciplesResponse, Lifeline, LifelineWithMeetings } from "@/lib/api-types"
 import { laterToday, meetsOn, meetsWhen, WEEKDAYS } from "@/lib/discipling-rules"
 import { timeShort } from "@/lib/event-texts"
 
@@ -14,8 +14,8 @@ function MeetsPlate({ day, startTime }: Pick<Lifeline, "day" | "startTime">) {
   if (day === null && !time) return null
   return (
     <span aria-hidden="true" className="block min-w-14 rounded-md border-2 border-foreground bg-background px-1.5 py-1.5 text-center font-extrabold leading-none">
-      {day !== null && <span className="block text-xl font-black tracking-[-0.02em]">{WEEKDAYS[day].slice(0, 3)}</span>}
-      {time && <span className="mt-1 block text-xs tabular-nums">{time}</span>}
+      {day !== null && <span className="block text-[min(1.25rem,28px)] font-black tracking-[-0.02em]">{WEEKDAYS[day].slice(0, 3)}</span>}
+      {time && <span className="mt-1 block text-[min(0.75rem,15px)] tabular-nums">{time}</span>}
     </span>
   )
 }
@@ -38,7 +38,7 @@ export function LifelineCard({
   data,
   children,
 }: {
-  lifeline: Lifeline & { met: Met[] }
+  lifeline: LifelineWithMeetings
   data: DisciplesResponse
   children?: React.ReactNode
 }) {
@@ -58,7 +58,7 @@ export function LifelineCard({
         <h3 className="mt-0.5">
           <Link
             href={lifelineHref(lifeline.id)}
-            className="title-md line-clamp-2 break-words outline-none after:absolute after:inset-0 after:rounded-[18px] focus-visible:after:outline focus-visible:after:outline-[3px] focus-visible:after:outline-offset-[-3px] focus-visible:after:outline-ring"
+            className="title-md line-clamp-3 break-words outline-none after:absolute after:inset-0 after:rounded-[18px] focus-visible:after:outline focus-visible:after:outline-[3px] focus-visible:after:outline-offset-[-3px] focus-visible:after:outline-ring"
           >
             {lifeline.name}
           </Link>

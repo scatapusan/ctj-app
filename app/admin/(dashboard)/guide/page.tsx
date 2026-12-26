@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { OpenByLink } from "@/components/admin/open-by-link"
+import { OpenOnPaper } from "@/components/admin/open-on-paper"
 import { PageHeader } from "@/components/admin/shell"
 import { Disclosure } from "@/components/ui/disclosure"
 import { type Block, readGuide, type Words } from "@/lib/guide"
@@ -13,11 +14,12 @@ export default async function GuidePage() {
     <div className="mx-auto max-w-2xl">
       <PageHeader title={title} />
       <OpenByLink />
+      <OpenOnPaper />
       <Blocks blocks={intro} />
       <div className="mt-6 divide-y-2 divide-foreground border-y-2 border-foreground">
         {sections.map((section) => (
-          <Disclosure key={section.id} title={section.title} className="py-2">
-            <div id={section.id} className="pb-4">
+          <Disclosure key={section.id} id={section.id} title={section.title} className="py-2">
+            <div className="pb-4">
               <Blocks blocks={section.blocks} />
             </div>
           </Disclosure>
@@ -33,7 +35,7 @@ function Blocks({ blocks }: { blocks: Block[] }) {
       {blocks.map((block, i) => {
         if (block.kind === "heading")
           return (
-            <h3 key={i} id={block.id} className="title-md pt-4">
+            <h3 key={i} id={block.id} className="title-md pt-4 print:break-after-avoid">
               {block.text}
             </h3>
           )

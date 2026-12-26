@@ -103,18 +103,29 @@ create table if not exists public.meetup_people (
 );
 create index if not exists meetup_people_member_idx on public.meetup_people (member_id);
 
--- Two steps that must both happen or neither, and are safe to send twice.
-create or replace function public.set_discipler(p_disciple uuid, p_discipler uuid, p_by uuid default null)
-returns void
+-- Two steps that must both happen or neither, and are safe to send twice. `p_before` is who disciples them
+-- now as far as the leader knows, or null for nobody. If it's somebody else, because another leader was
+-- quicker, nothing changes: nobody loses a disciple without being asked. Gives back who disciples them now.
+create or replace function public.set_discipler(p_disciple uuid, p_discipler uuid, p_by uuid default null, p_before uuid default null)
+returns uuid
 language plpgsql
 set search_path = ''
 as $$
+declare
+  v_now uuid;
 begin
-  delete from public.disciples
-   where disciple_id = p_disciple
-     and (kind = 'disciple' or discipler_id = p_discipler);
-  insert into public.disciples (discipler_id, disciple_id, kind, created_by)
-  values (p_discipler, p_disciple, 'disciple', p_by);
+  -- Of two leaders in the same second, the later one waits here, and then sees what the first one did.
+  perform 1 from public.members where id = p_disciple for no key update;
+  select discipler_id into v_now from public.disciples where disciple_id = p_disciple and kind = 'disciple';
+  if v_now is null or v_now = p_before then
+    delete from public.disciples
+     where disciple_id = p_disciple
+       and (kind = 'disciple' or discipler_id = p_discipler);
+    insert into public.disciples (discipler_id, disciple_id, kind, created_by)
+    values (p_discipler, p_disciple, 'disciple', p_by);
+    v_now := p_discipler;
+  end if;
+  return v_now;
 end $$;
 
 create or replace function public.save_meetup(
@@ -141,6 +152,20 @@ begin
   select p_id, person from unnest(p_people) as person
   on conflict do nothing;
 end $$;
+
+-- Everyone who has met with their discipler or Lifeline since a day. One question where the app would
+-- need two, on pages that are opened while people wait at the door.
+create or replace function public.met_since(day date)
+returns setof uuid
+language sql
+stable
+set search_path = ''
+as $$
+  select distinct there.member_id
+    from public.meetup_people there
+    join public.meetups meetup on meetup.id = there.meetup_id
+   where meetup.met_on >= day
+$$;
 
 -- 5. What we're studying at an event ------------------------------------------------------------
 alter table public.events
@@ -193,6 +218,8 @@ create index if not exists prayers_place_idx on public.prayers (place, written_o
 create table if not exists public.prayer_updates (
   id uuid primary key default gen_random_uuid(),
   prayer_id uuid not null references public.prayers (id) on delete cascade,
+  -- Whether it's this prayer's first, second or third. Two on one day would be in any order otherwise.
+  nth int not null default 1,
   words text not null check (char_length(words) between 1 and 600),
   -- "God answered."
   answered boolean not null default false,
@@ -202,16 +229,92 @@ create table if not exists public.prayer_updates (
 );
 create index if not exists prayer_updates_prayer_idx on public.prayer_updates (prayer_id);
 
--- Counted in one step, so two people praying at the same moment are two.
-create or replace function public.pray_for(p_id uuid, p_take_back boolean default false)
-returns void
-language sql
+-- For a database where an earlier version of this file has run.
+alter table public.prayer_updates add column if not exists nth int not null default 1;
+drop function if exists public.pray_for(uuid, boolean);
+drop function if exists public.set_discipler(uuid, uuid, uuid);
+
+-- The one door for whatever a phone does here, reading included. The log of the database keeps the
+-- address, the size and the time of every request. This way it only ever says "praying", and when.
+--
+-- Postgres itself also notes on each row which transaction wrote it last, and those numbers run in step
+-- with the check-ins, which do have times. One question in the SQL editor would tell who had just come
+-- in when a prayer was written. So every time, all of the prayers are written again, in an order that
+-- means nothing.
+--
+-- `p` says what to do, and with what: see lib/prayers.ts. A second try never changes the words. A leader
+-- may be reading them right now, and would put something on the wall that they haven't read.
+create or replace function public.praying(p jsonb)
+returns jsonb
+language plpgsql
 set search_path = ''
 as $$
-  update public.prayers
-     set prayed = greatest(prayed + case when p_take_back then -1 else 1 end, 0)
-   where id = p_id and place = 'wall';
-$$;
+declare
+  v_do text := p ->> 'do';
+  v_id uuid := (p ->> 'id')::uuid;
+  v_today date := (p ->> 'today')::date;
+  v_said text := 'ok';
+  v_one uuid;
+begin
+  -- One at a time, or two of them would wait for each other's rows. Whoever only reads doesn't wait.
+  if v_do <> 'read' then
+    perform pg_advisory_xact_lock(hashtext('prayers'));
+  elsif not pg_try_advisory_xact_lock(hashtext('prayers')) then
+    v_do := 'nothing';
+  end if;
+
+  if v_do in ('write', 'update') and (p ->> 'most')::bigint <=
+     (select count(*) from public.prayers where place = 'waiting') + (select count(*) from public.prayer_updates where place = 'waiting') then
+    v_said := 'full';
+
+  elsif v_do = 'write' then
+    insert into public.prayers (id, key_hash, kind, words, audience, written_on, last_day)
+    values (v_id, p ->> 'key_hash', p ->> 'kind', p ->> 'words', p ->> 'audience', v_today, (p ->> 'last_day')::date)
+    on conflict (id) do nothing;
+    if not found and exists (select from public.prayers where id = v_id and key_hash = p ->> 'key_hash' and words <> p ->> 'words') then
+      v_said := 'another';
+    end if;
+
+  elsif v_do = 'update' then
+    update public.prayers set last_day = (p ->> 'last_day')::date
+     where id = (p ->> 'prayer')::uuid and key_hash = p ->> 'key_hash' and last_day >= v_today;
+    if not found then
+      v_said := 'gone';
+    else
+      insert into public.prayer_updates (id, prayer_id, nth, words, answered, written_on)
+      values (v_id, (p ->> 'prayer')::uuid,
+              (select coalesce(max(nth), 0) + 1 from public.prayer_updates where prayer_id = (p ->> 'prayer')::uuid),
+              p ->> 'words', (p ->> 'answered')::boolean, v_today)
+      on conflict (id) do nothing;
+      if not found and exists (select from public.prayer_updates where id = v_id and prayer_id = (p ->> 'prayer')::uuid and words <> p ->> 'words') then
+        v_said := 'another';
+      end if;
+    end if;
+
+  elsif v_do = 'take down' then
+    delete from public.prayers where id = v_id and key_hash = p ->> 'key_hash';
+
+  elsif v_do in ('prayed', 'not after all') then
+    update public.prayers set prayed = greatest(prayed + case when v_do = 'prayed' then 1 else -1 end, 0)
+     where id = v_id and place = 'wall';
+  end if;
+
+  if v_do <> 'nothing' then
+    delete from public.prayers where last_day < v_today;
+    for v_one in select id from public.prayers order by random() loop
+      update public.prayers set place = place where id = v_one;
+    end loop;
+    for v_one in select id from public.prayer_updates order by random() loop
+      update public.prayer_updates set place = place where id = v_one;
+    end loop;
+  end if;
+
+  return jsonb_build_object(
+    'said', v_said,
+    'prayers', (select coalesce(jsonb_agg(prayer), '[]') from public.prayers prayer),
+    'updates', (select coalesce(jsonb_agg(one), '[]') from public.prayer_updates one)
+  );
+end $$;
 
 -- 8. Server only ---------------------------------------------------------------------------------
 -- Supabase gives new tables to anon by default. Published lessons and the prayer wall are
@@ -227,9 +330,11 @@ begin
   end loop;
 end $$;
 
-revoke all on function public.set_discipler(uuid, uuid, uuid) from public, anon, authenticated;
+revoke all on function public.set_discipler(uuid, uuid, uuid, uuid) from public, anon, authenticated;
 revoke all on function public.save_meetup(uuid, date, uuid[], uuid, uuid, uuid, text, uuid) from public, anon, authenticated;
-grant execute on function public.set_discipler(uuid, uuid, uuid) to service_role;
+grant execute on function public.set_discipler(uuid, uuid, uuid, uuid) to service_role;
 grant execute on function public.save_meetup(uuid, date, uuid[], uuid, uuid, uuid, text, uuid) to service_role;
-revoke all on function public.pray_for(uuid, boolean) from public, anon, authenticated;
-grant execute on function public.pray_for(uuid, boolean) to service_role;
+revoke all on function public.met_since(date) from public, anon, authenticated;
+grant execute on function public.met_since(date) to service_role;
+revoke all on function public.praying(jsonb) from public, anon, authenticated;
+grant execute on function public.praying(jsonb) to service_role;

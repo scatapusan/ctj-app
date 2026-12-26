@@ -94,9 +94,10 @@ export function Details({ id, detail, onChange }: { id: string; detail: PersonDe
 
 function Line({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-3">
-      <dt className="text-sm leading-snug text-muted-foreground">{label}</dt>
-      <dd className="whitespace-pre-line break-words font-bold leading-snug">{children}</dd>
+    // With very big letters there's no room for both side by side, and the words go under their label.
+    <div className="flex flex-wrap items-baseline gap-x-3">
+      <dt className="w-[5.5rem] text-sm leading-snug text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 flex-1 basis-[7rem] whitespace-pre-line break-words font-bold leading-snug">{children}</dd>
     </div>
   )
 }

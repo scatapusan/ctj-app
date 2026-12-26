@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server"
-import type { SupabaseClient } from "@supabase/supabase-js"
-import { type Discipling, NEEDS_UPDATE, readMeeting, saveMeeting } from "@/lib/discipling"
+import type { Met } from "@/lib/api-types"
+import { type Discipling, eveningOnFile, NEEDS_UPDATE, onTopOf, readMeeting, saveMeeting } from "@/lib/discipling"
 import { leads } from "@/lib/discipling-rules"
-import { circleOf, loadEverything } from "@/lib/my-circle"
+import { circleOf, loadEverything, toMyMeeting } from "@/lib/my-circle"
 import { pinGate } from "@/lib/pin-gate"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
+import { throttle, tooMany } from "@/lib/throttle"
 import { isUuid } from "@/lib/validate"
 
 /**
@@ -16,6 +17,11 @@ import { isUuid } from "@/lib/validate"
  * DELETE { memberId, pin, id }                                            -> { circle }
  *
  * Both can be sent again after a lost reply, and leave things as one would have.
+ * With { was }, how it was when they began, only what they changed is saved.
+ *
+ * A Lifeline's evening is one meeting, for everyone who leads or helps lead it to
+ * put right. When one of them was first, theirs comes back: 409, ON_FILE,
+ * { meeting }.
  */
 
 const refuse = (error: string, status: number) => NextResponse.json({ error }, { status })
@@ -35,12 +41,17 @@ function theirPeople({ links, lifelines }: Discipling, memberId: string, lifelin
   return new Set(theyLead ? people.map((one) => one.memberId) : [])
 }
 
-/** Whether somebody else recorded this meeting. */
-async function isSomeoneElses(supabase: SupabaseClient, meetupId: string, memberId: string): Promise<boolean> {
-  const { data, error } = await supabase.from("meetups").select("created_by").eq("id", meetupId).maybeSingle()
-  if (error) throw new Error(error.message)
-  return data !== null && data.created_by !== memberId
+/**
+ * Why they may not touch what's on file, or null. One on one, it's for whoever
+ * recorded it. A Lifeline's evening is for whoever leads it now, or helps to.
+ */
+function notTheirs(onFile: Met, memberId: string, discipling: Discipling): string | null {
+  if (!onFile.lifelineId) return onFile.recordedBy === memberId ? null : "Only the person who saved this can change it."
+  return theirPeople(discipling, memberId, onFile.lifelineId).has(memberId) ? null : "You don't lead this Lifeline anymore. A leader can change this for you."
 }
+
+/** Nobody meets this often. A script could fill what everyone's page has to read. */
+const A_DAY = 40
 
 export async function POST(request: Request) {
   const { body, memberId, pin } = await read(request)
@@ -56,17 +67,28 @@ export async function POST(request: Request) {
     const everything = await loadEverything(supabase)
     const { discipling } = everything
     if (!discipling.enabled) return refuse(NEEDS_UPDATE, 409)
-    if (await isSomeoneElses(supabase, meeting.id, memberId)) return refuse("Only the person who saved this can change it.", 403)
-    const theirs = theirPeople(discipling, memberId, meeting.lifelineId)
+    const enough = await throttle(supabase, { scope: "met", id: memberId, limit: A_DAY, windowSeconds: 24 * 60 * 60 })
+    if (!enough.ok) return tooMany(enough, "meetings")
+    const before = discipling.met.find((one) => one.id === meeting.id)
+    const denied = before && (before.lifelineId === meeting.lifelineId ? notTheirs(before, memberId, discipling) : "Close this and open it again.")
+    if (denied) return refuse(denied, 403)
+    // Whoever is on file for it stays welcome: they may have visited that evening, or left since.
+    const theirs = new Set([...theirPeople(discipling, memberId, meeting.lifelineId), ...(before?.people ?? [])])
     if (!meeting.people.every((person) => theirs.has(person))) {
       return refuse("Your group has changed since you opened this page. Lock it, open it again, and then save this.", 403)
     }
 
-    const failed = await saveMeeting(supabase, meeting, { ledBy: memberId, by: memberId })
-    if (failed) return refuse(failed.error, failed.status)
+    const now = before ? onTopOf(before, meeting) : meeting
+    const failed = await saveMeeting(supabase, now, { ledBy: memberId, by: memberId })
+    if (failed) {
+      const onFile = failed.taken ? await eveningOnFile(supabase, now) : null
+      const theirs = onFile && { code: "ON_FILE", meeting: toMyMeeting(onFile, memberId, everything) }
+      return NextResponse.json({ error: failed.error, ...theirs }, { status: failed.status })
+    }
     // It's saved. From here nothing can fail and make it look as if it weren't.
-    const { id, day, people, lifelineId, studyId, passage } = meeting
-    const mine = { id, day, people, lifelineId, studyId, passage, ledBy: memberId, recordedBy: memberId }
+    const { id, day, people, lifelineId, studyId, passage } = now
+    const { ledBy, recordedBy } = before ?? { ledBy: memberId, recordedBy: memberId }
+    const mine = { id, day, people, lifelineId, studyId, passage, ledBy, recordedBy }
     const met = [mine, ...discipling.met.filter((one) => one.id !== id)]
     met.sort((a, b) => b.day.localeCompare(a.day))
     return NextResponse.json({ ok: true, circle: circleOf(memberId, { ...everything, discipling: { ...discipling, met } }) })
@@ -90,10 +112,14 @@ export async function DELETE(request: Request) {
     const everything = await loadEverything(supabase)
     const { discipling } = everything
     if (!discipling.enabled) return refuse(NEEDS_UPDATE, 409)
-    if (await isSomeoneElses(supabase, id, memberId)) return refuse("Only the person who saved this can take it back.", 403)
-
-    const { error } = await supabase.from("meetups").delete().eq("id", id).eq("created_by", memberId)
-    if (error) throw new Error(error.message)
+    const onFile = discipling.met.find((one) => one.id === id)
+    // Not there means that it's done already, and only the reply got lost.
+    if (onFile) {
+      const denied = notTheirs(onFile, memberId, discipling)
+      if (denied) return refuse(denied, 403)
+      const { error } = await supabase.from("meetups").delete().eq("id", id)
+      if (error) throw new Error(error.message)
+    }
     const met = discipling.met.filter((one) => one.id !== id)
     return NextResponse.json({ ok: true, circle: circleOf(memberId, { ...everything, discipling: { ...discipling, met } }) })
   } catch (error) {

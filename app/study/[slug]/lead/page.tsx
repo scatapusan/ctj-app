@@ -13,7 +13,7 @@ type Props = { params: Promise<{ slug: string }> }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = await findLesson((await params).slug)
-  return { title: found ? `Leading ${found.lesson.title}` : "Study", robots: { index: false } }
+  return { title: found ? `Leading ${found.lesson.title}` : "Study", description: found?.lesson.passage, robots: { index: false } }
 }
 
 /** A lesson, one step at a time, for whoever is leading it. */

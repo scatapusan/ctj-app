@@ -26,7 +26,7 @@ export function Jump({ here }: { here: Ref }) {
           type="button"
           aria-haspopup="dialog"
           onClick={show}
-          className="-mx-2 flex min-h-14 items-center gap-2 rounded-lg px-2 text-left text-[1.75rem] font-black leading-none tracking-[-0.025em] !-outline-offset-4"
+          className="-mx-2 flex min-h-14 items-center gap-2 rounded-lg px-2 text-left text-[min(1.75rem,9vw)] font-black leading-none tracking-[-0.025em] !-outline-offset-4 [overflow-wrap:anywhere]"
         >
           {formatRef(here)}
           <svg viewBox="0 0 16 16" aria-hidden="true" className="mt-1 size-5 shrink-0 print:hidden">

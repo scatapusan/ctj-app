@@ -5,6 +5,7 @@ import * as Dialog from "@radix-ui/react-dialog"
 
 import { useCoversThePage } from "@/lib/open-sheets"
 import { useBackToClose } from "@/lib/use-back-to-close"
+import { useCursorBack } from "@/lib/use-cursor-back"
 import { cn } from "@/lib/utils"
 
 interface SheetProps {
@@ -52,14 +53,21 @@ export function Sheet({
   children,
 }: SheetProps) {
   // Radix only knows how to go back to its own trigger button, and there isn't one.
-  const opener = React.useRef<Element | null>(null)
+  const giveCursorBack = useCursorBack(open)
   const openedAt = React.useRef(0)
+  React.useEffect(() => {
+    if (open) openedAt.current = performance.now()
+  }, [open])
   useBackToClose(open, { canClose: dismissible, onClose })
   useCoversThePage(open)
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="scrim-in fixed inset-0 z-50 bg-foreground/60" />
+        <Dialog.Overlay
+          // A tap beside a sheet that stays open leaves the cursor in its box, and the keyboard up.
+          onMouseDown={(event) => event.preventDefault()}
+          className="scrim-in fixed inset-0 z-50 bg-foreground/60"
+        />
         <Dialog.Content
           className={cn(
             "sheet-in fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-2xl border-2 border-b-0 border-foreground bg-background outline-none",
@@ -75,17 +83,18 @@ export function Sheet({
             if (!dismissible || tooSoon || onAMessage(event)) event.preventDefault()
           }}
           onEscapeKeyDown={(event) => !dismissible && event.preventDefault()}
-          onOpenAutoFocus={() => {
-            opener.current = document.activeElement
-            openedAt.current = performance.now()
+          onOpenAutoFocus={(event) => {
+            // Only asked when nothing in here has the cursor yet. A box with autoFocus has, unless there's a sheet
+            // under this one, as when saving something takes a PIN: that one takes the cursor back. React leaves
+            // no trace of autoFocus in the page, so our boxes do.
+            const box = (event.currentTarget as HTMLElement).querySelector<HTMLElement>("[data-autofocus]")
+            if (!box) return
+            event.preventDefault()
+            box.focus()
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            // Another one opened in its place, and has the cursor by now.
-            if (document.querySelector("[role=dialog][data-state=open], [role=alertdialog][data-state=open]")) return
-            const next = focusAfter?.()
-            if (next) next.focus()
-            else if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus({ preventScroll: true })
+            giveCursorBack(focusAfter?.())
           }}
           {...(description ? {} : { "aria-describedby": undefined })}
         >
@@ -115,14 +124,14 @@ export function Sheet({
           <div
             className={cn(
               "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5",
-              footer ? "pb-5" : "pb-[max(1.25rem,env(safe-area-inset-bottom))]",
+              footer ? "pb-5" : "pb-[max(20px,env(safe-area-inset-bottom))]",
               hideTitle && "pt-5",
             )}
           >
             {children}
           </div>
           {footer && (
-            <div className="border-t-2 border-foreground px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">{footer}</div>
+            <div className="border-t-2 border-foreground px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-4">{footer}</div>
           )}
         </Dialog.Content>
       </Dialog.Portal>

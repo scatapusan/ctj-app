@@ -181,7 +181,8 @@ function Steps({ way, apple, link }: { way: Way; apple: boolean; link: string })
     <div className="max-w-md space-y-4 print:hidden">
       <ol className="space-y-4">
         {way.steps.map(({ picture, words, or }, i) => (
-          <li key={i} className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] items-center gap-4">
+          // The picture stays as it is for someone with very big letters: they need the room for the words.
+          <li key={i} className="grid grid-cols-[minmax(0,160px)_minmax(0,1fr)] items-center gap-4">
             <div className="relative">
               {picture}
               {way.steps.length > 1 && (
@@ -190,7 +191,7 @@ function Steps({ way, apple, link }: { way: Way; apple: boolean; link: string })
                 </span>
               )}
             </div>
-            <div>
+            <div className="break-words">
               <p className="text-[1.1875rem] font-semibold leading-snug">{words}</p>
               {or && <p className="mt-1.5 text-[15px] leading-snug text-muted-foreground">{or}</p>}
             </div>
@@ -200,7 +201,8 @@ function Steps({ way, apple, link }: { way: Way; apple: boolean; link: string })
       {way.elsewhere ? (
         <div className="rounded-2xl bg-secondary px-4 py-4">
           <p>
-            This page opens again in {browser}, and shows you the rest. Can&apos;t find it? Copy the address, and paste it in {browser}.
+            {way.elsewhere === "opens there" && `This page opens again in ${browser}, and shows you the rest. Can't find it? `}
+            Copy the address, and paste it in {browser}.{way.elsewhere === "copy the address" && " This page shows you the rest there."}
           </p>
           <Button variant="outline" size="sm" className="mt-3" onClick={copy}>
             Copy the address

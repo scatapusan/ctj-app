@@ -40,6 +40,25 @@ describe("asking the mail server whether it works", () => {
     await expect(checkMail()).rejects.toMatchObject({ trouble: "silent" })
     vi.useRealTimers()
   })
+
+  it("never goes by how a send went, or the next stranger's wait would say that somebody was a leader", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.useFakeTimers({ toFake: ["Date"] })
+    const mailbox = await startMailbox()
+    set({ MAIL_URL: mailbox.url, MAIL_FROM: "ctj@example.com" })
+    const code = { to: "paolo@example.com", subject: "Hi", text: "Hi", html: "Hi" }
+    await checkMail()
+    const start = Date.now()
+    vi.setSystemTime(start + 45_000)
+    await sendMail(code)
+    await mailbox.close()
+    // One that fails doesn't make the next one wait, either.
+    await expect(sendMail(code)).rejects.toMatchObject({ trouble: "silent" })
+    await checkMail()
+    vi.setSystemTime(start + 61_000)
+    await expect(checkMail()).rejects.toMatchObject({ trouble: "silent" })
+    vi.useRealTimers()
+  })
 })
 
 describe("what went wrong", () => {

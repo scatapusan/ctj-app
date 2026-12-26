@@ -40,7 +40,10 @@ describe("what we're studying at an event", () => {
   it("can be only a passage, written our way however it's typed, and opens the chapter", async () => {
     const { event } = (await post({ passage: " ps 100 " })).body as { event: ConsoleEvent }
     expect(event).toMatchObject({ studyId: null, passage: "Psalm 100" })
-    expect(await publicStudy(event.id)).toEqual({ slug: null, passage: "Psalm 100", href: "/bible/psalms/100" })
+    expect(await publicStudy(event.id)).toEqual({ slug: null, passage: "Psalm 100", href: "/bible/psalms/100?v=all" })
+    // Several from here and there are listed first, so that each can be opened.
+    await patch(event.id, { passage: "John 3:16; Romans 5:8" })
+    expect(await publicStudy(event.id)).toMatchObject({ href: "/bible?q=John+3%3A16%3B+Romans+5%3A8" })
     await patch(event.id, { passage: "jn 15:1-11" })
     expect(await publicStudy(event.id)).toEqual({ slug: null, passage: "John 15:1-11", href: "/bible/john/15?v=1-11" })
   })

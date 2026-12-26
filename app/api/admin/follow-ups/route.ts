@@ -45,12 +45,14 @@ export async function GET() {
   }
 }
 
-/** Record a tap: { memberId, action }. There is nothing to type, on purpose. */
+const NOT_YET = () => NextResponse.json({ error: "Follow-ups need the database update first. Ask an admin." }, { status: 409 })
+
+/** Record a tap: { id, memberId, action }. The phone makes the id, to take it back with. There is nothing to type, on purpose. */
 export async function POST(request: Request) {
   const guard = await requireRole("admin", "core")
   if (!guard.ok) return guard.response
 
-  const { memberId, action } = (await request.json().catch(() => ({}))) as { memberId?: unknown; action?: unknown }
+  const { id, memberId, action } = (await request.json().catch(() => ({}))) as Record<string, unknown>
   if (!isUuid(memberId) || !ACTIONS.includes(action as FollowUpAction)) {
     return NextResponse.json({ error: "Couldn't save that." }, { status: 400 })
   }
@@ -60,14 +62,28 @@ export async function POST(request: Request) {
   const by = leader?.first_name ?? "A leader"
   const { error } = await supabase
     .from("follow_ups")
-    .insert({ member_id: memberId, leader_id: guard.session.memberId, leader_name: by, action })
-  if (isMissing(error)) {
-    return NextResponse.json({ error: "Follow-ups need the database update first. Ask an admin." }, { status: 409 })
-  }
+    .insert({ id: isUuid(id) ? id : undefined, member_id: memberId, leader_id: guard.session.memberId, leader_name: by, action })
+  if (isMissing(error)) return NOT_YET()
   if (error?.code === "23503") return NextResponse.json({ error: "That person is no longer on file." }, { status: 404 })
   if (error) {
     console.error("follow-up save error:", error.message)
     return NextResponse.json({ error: "Couldn't save that. Please try again." }, { status: 500 })
   }
   return NextResponse.json({ ok: true, latest: { action, by, at: new Date().toISOString() } })
+}
+
+/** Take back a tap of one's own: { id }. What was there before it counts again, whoever's that was. */
+export async function DELETE(request: Request) {
+  const guard = await requireRole("admin", "core")
+  if (!guard.ok) return guard.response
+  const { id } = (await request.json().catch(() => ({}))) as Record<string, unknown>
+  if (!isUuid(id)) return NextResponse.json({ error: "Couldn't undo that." }, { status: 400 })
+
+  const { error } = await createRouteHandlerClient().from("follow_ups").delete().eq("id", id).eq("leader_id", guard.session.memberId)
+  if (isMissing(error)) return NOT_YET()
+  if (error) {
+    console.error("follow-up undo error:", error.message)
+    return NextResponse.json({ error: "Couldn't undo that. Please try again." }, { status: 500 })
+  }
+  return NextResponse.json({ ok: true })
 }

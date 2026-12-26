@@ -61,6 +61,8 @@
     /* A phone on its side has its notch at one end. Not on the body: an open sheet resets that. */
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
+    /* For whoever goes from link to link with a keyboard or a switch: the next one stops short of the tab bar. */
+    scroll-padding-bottom: 5.5rem;
   }
 
   body {
@@ -103,9 +105,9 @@
     @apply font-bold text-accent underline underline-offset-[3px] hover:text-foreground;
   }
 
-  /* The question each step opens with. */
+  /* The question each step opens with. For very big letters it stops where a word like "Concepcion" still fits on a phone. */
   .title-xl {
-    @apply text-[2rem] font-black leading-[1.03] tracking-[-0.025em];
+    @apply text-[min(2rem,13.5vw)] font-black leading-[1.03] tracking-[-0.025em];
   }
   .title-lg {
     @apply text-[1.375rem] font-extrabold leading-[1.18] tracking-[-0.01em];
@@ -157,6 +159,9 @@
   .above-the-tabs {
     position: sticky;
     bottom: 0.5rem;
+  }
+  html {
+    scroll-padding-bottom: 1rem;
   }
   .at-the-door {
     scroll-padding: 0 0 6rem;
@@ -271,14 +276,22 @@
 }
 
 @media print {
+  /* Printers can't reach the edge of the paper, and a page has to be held. Only a poster asks for none of this (poster.tsx). */
   @page {
     size: A4;
-    margin: 0;
+    margin: 16mm;
   }
   body {
     background: #fff;
   }
-  /* A message that happens to be on screen isn't part of the poster. */
+  /* The name of a part stays with what's in it, and a number to call needs no room for a thumb. */
+  summary {
+    break-after: avoid;
+  }
+  a[href^="tel:"] {
+    min-height: 0;
+  }
+  /* A message that happens to be on screen isn't part of the page. */
   [data-sonner-toaster] {
     display: none;
   }

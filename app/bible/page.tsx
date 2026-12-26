@@ -4,11 +4,12 @@ import { BackLink } from "@/components/public/bible/back-link"
 import { Bookshelf } from "@/components/public/bible/bookshelf"
 import { CarryOn } from "@/components/public/bible/carry-on"
 import { Find } from "@/components/public/bible/find"
-import { BookFound, SearchResults } from "@/components/public/bible/results"
+import { BookFound, Places, SearchResults } from "@/components/public/bible/results"
 import { WholeBibleCard } from "@/components/public/offline/whole-bible-card"
 import { PublicShell } from "@/components/public/shell"
-import { findBook } from "@/lib/bible/books"
-import { parseRefs, refsHref } from "@/lib/bible/refs"
+import { findBook, nearestBook, type Book } from "@/lib/bible/books"
+import { lookUp } from "@/lib/bible/look-up"
+import { isOnePage, lookUpHref } from "@/lib/bible/refs"
 import { searchBible } from "@/lib/bible/search"
 
 interface Props {
@@ -55,18 +56,34 @@ export default async function BiblePage(props: Props) {
 
   // 'Mark' may be the book or just a word, so that one gets both. 'Jude' has one chapter to open.
   const named = findBook(q)
-  const refs = named && named.chapters > 1 ? null : parseRefs(q)
-  if (refs) redirect(refsHref(refs))
-  const beyond = named ? null : findBook(q.replace(/[\d\s:.,;–-]+$/, ""))
+  const places = named && named.chapters > 1 ? null : await lookUp(q)
+  const refs = places?.map(({ ref }) => ref)
+  if (refs && isOnePage(refs) && places!.every(({ begins }) => begins)) redirect(lookUpHref(refs))
 
   return (
     <PublicShell tab="bible" wide back={<BackLink href="/bible">All the books</BackLink>}>
       <h1 className="sr-only">Find a verse</h1>
       <div className="space-y-7 lg:max-w-2xl">
         <Find key={q} q={q} longest={LONGEST} />
-        {named && <BookFound book={named} />}
-        {beyond ? <BookFound book={beyond} beyond /> : <SearchResults q={q} part={part} results={await searchBible(q, part)} />}
+        {places ? <Places places={places} /> : await findWords(q, part, named)}
       </div>
     </PublicShell>
+  )
+}
+
+/** Not a place in the Bible, so it's a book, or words to look for. */
+async function findWords(q: string, part: Book["part"] | undefined, named: Book | null) {
+  // They want a chapter that the book doesn't have.
+  const beyond = named ? null : nearestBook(q.replace(/[\d\s:.,;–-]+$/, ""))
+  if (beyond && /\d/.test(q)) return <BookFound book={beyond} beyond />
+  const results = await searchBible(q, part)
+  const nothing = results.total.old + results.total.new === 0
+  // A slip in a book's name, and there's no verse with that in it.
+  const book = named ?? (nothing ? beyond : null)
+  return (
+    <>
+      {book && <BookFound book={book} />}
+      {!(nothing && book) && <SearchResults q={q} part={part} results={results} />}
+    </>
   )
 }

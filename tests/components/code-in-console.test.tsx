@@ -193,14 +193,38 @@ it("My page shows a leader without a PIN where to choose one", async () => {
 })
 
 describe("adding a leader", () => {
-  it("gives the admin a message to send, with no PIN in it", async () => {
+  async function addTala() {
     Element.prototype.scrollIntoView = () => {}
-    answer = () => ({ body: { ok: true, email: "tala@example.com", role: "core", pin: null } })
     inConsole({}, <AddLeaderSheet open onClose={() => {}} onAdded={() => {}} />, "admin")
     await userEvent.type(screen.getByLabelText("Email"), "tala@example.com")
     await userEvent.type(screen.getByLabelText("First name"), "Tala")
     await userEvent.type(screen.getByLabelText("Last name"), "Reyes")
     await tap("Add leader")
+  }
+
+  it("shows the PIN to give them when no email goes out right now, and says why there is one", async () => {
+    answer = () => ({ body: { ok: true, email: "tala@example.com", role: "core", pin: "482913" } })
+    await addTala()
+    const sheet = await screen.findByRole("dialog", { name: "Tala Reyes's new PIN" })
+    expect(sheet).toHaveTextContent(/482913.*no code would reach them.*Admin tools.*with tala@example.com\. There they tap Use my PIN instead\./)
+    expect(screen.queryByText(/we'll send you a code/)).toBeNull()
+  })
+
+  it("doesn't tell someone who led already that their PIN is over", async () => {
+    const tala = { memberId: "tala", name: "Tala Reyes", age: 30, email: "tala@example.com", leads: true }
+    answer = ({ body }) =>
+      (body as { confirm?: true }).confirm
+        ? { body: { ok: true, email: "tala@example.com", role: "admin", pin: null } }
+        : { status: 409, body: { error: "Someone's already using it.", code: "EXISTS", person: tala } }
+    await addTala()
+    await tap("Give them access")
+    expect(await screen.findByRole("dialog", { name: "Tala Reyes can sign in now" })).toHaveTextContent("They keep the PIN they already have.")
+    expect(screen.queryByText(/it doesn't work anymore/)).toBeNull()
+  })
+
+  it("gives the admin a message to send, with no PIN in it", async () => {
+    answer = () => ({ body: { ok: true, email: "tala@example.com", role: "core", pin: null } })
+    await addTala()
     const sheet = await screen.findByRole("dialog", { name: "Tala Reyes can sign in now" })
     expect(sheet).toHaveTextContent(
       `Open this, type your email (tala@example.com), and we'll send you a code: ${window.location.origin}/admin/login`,

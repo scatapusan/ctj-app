@@ -10,7 +10,7 @@ import { MyPage } from "@/components/public/me/my-page"
 import { openProfile, type Profile } from "@/components/public/me/profile"
 import { topicsFor, type TopicKey } from "@/components/public/me/topics"
 import { useAutoLock } from "@/components/public/me/use-auto-lock"
-import { groupFor, WeMet, type MeetingDraft } from "@/components/public/me/we-met"
+import { groupFor, WeMet, type MeetingDraft, type SentMeeting } from "@/components/public/me/we-met"
 import { BackButton, PublicShell } from "@/components/public/shell"
 import { Step } from "@/components/public/step"
 import { Button } from "@/components/ui/button"
@@ -22,8 +22,11 @@ import { useSteps } from "@/lib/use-steps"
 interface PageStep {
   at: "page"
   person: KnownPerson
-  /** A sheet is a step too, so the phone's Back button closes it instead of leaving. "We met" has the id of whom with. */
-  sheet?: TopicKey | "change-pin" | `met-${string}`
+  /**
+   * A sheet is a step too, so the phone's Back button closes it instead of leaving. "We met" has the id of whom with,
+   * and so has putting the last time right.
+   */
+  sheet?: TopicKey | "change-pin" | `met-${string}` | `last-${string}`
   /** To carry on with. */
   typed?: Typing
   meeting?: MeetingDraft
@@ -50,7 +53,7 @@ const begin = (known: KnownPerson[]): MeStep => (known.length === 1 ? { at: "pin
  * after their PIN, and gone as soon as somebody else is looked up.
  */
 export function MyWalk({
-  today,
+  today: whenItLoaded,
   remembered = [],
 }: {
   today: string
@@ -63,12 +66,17 @@ export function MyWalk({
   /** The sheet they were in, with what they'd typed. */
   const unsaved = useRef<PageStep | null>(null)
 
-  // Back to the button that opened the sheet. Phones don't focus a button when
-  // it's tapped, so the sheet itself can't tell where it was opened from.
+  // Back to the button that opens the sheet. The sheet only knows what was tapped,
+  // and nothing was when it came up again after the page had locked.
   const sheet = step.at === "page" ? step.sheet : undefined
   const lastSheet = useRef(sheet)
   useEffect(() => {
-    if (!sheet && lastSheet.current) document.getElementById(`open-${lastSheet.current}`)?.focus({ preventScroll: true })
+    if (!sheet && lastSheet.current) {
+      // Once today is on file, "We met" has become "Change who was there", and the other way around.
+      const whom = lastSheet.current.replace(/^(met|last)-/, "")
+      const opener = [lastSheet.current, `last-${whom}`, `met-${whom}`].map((one) => document.getElementById(`open-${one}`)).find(Boolean)
+      opener?.focus({ preventScroll: true })
+    }
     // Closed or saved, not locked.
     if (!sheet && step.at === "page") unsaved.current = null
     lastSheet.current = sheet
@@ -88,17 +96,33 @@ export function MyWalk({
     setOpened((now) => (now?.profile.member.id === memberId ? { ...now, profile: { ...now.profile, ...patch } } : now))
   }
 
-  /** Undo, for a meeting they've just saved. */
-  async function takeBack(memberId: string, pin: string, id: string) {
+  /** The PIN it's open with now. That can be another one than when they saved: changed on another phone, and typed since. */
+  const pinNow = useRef("")
+  useEffect(() => {
+    pinNow.current = opened?.pin ?? ""
+  }, [opened])
+  /** Undo: a meeting is on file as it was before, or not at all. */
+  async function takeBack(memberId: string, id: string, before: SentMeeting | null) {
+    const pin = pinNow.current
     try {
-      const { circle } = await api<{ circle: MyCircle }>("/api/attend/met", { method: "DELETE", body: { memberId, pin, id } })
+      const { circle } = await api<{ circle: MyCircle }>("/api/attend/met", { method: before ? "POST" : "DELETE", body: { memberId, pin, id, ...before } })
       update(memberId, { circle })
       toast.success("Undone")
     } catch (failure) {
       toast.error("Couldn't undo that", {
         description: messageOf(failure),
-        action: { label: "Try again", onClick: () => void takeBack(memberId, pin, id) },
+        action: { label: "Try again", onClick: () => void takeBack(memberId, id, before) },
       })
+    }
+  }
+  /** It never happened. */
+  async function remove(memberId: string, meeting: SentMeeting) {
+    try {
+      const { circle } = await api<{ circle: MyCircle }>("/api/attend/met", { method: "DELETE", body: { memberId, pin: pinNow.current, id: meeting.id } })
+      update(memberId, { circle })
+      toast.success("Meeting removed", { action: { label: "Undo", onClick: () => void takeBack(memberId, meeting.id, meeting) } })
+    } catch (failure) {
+      toast.error("It's still on file", { description: messageOf(failure), action: { label: "Try again", onClick: () => void remove(memberId, meeting) } })
     }
   }
 
@@ -114,8 +138,11 @@ export function MyWalk({
     const { pin, profile } = opened
     const { person } = step
     const { member, circle } = profile
+    // A tab can stay open for days. Every PIN brings the day it is.
+    const today = profile.today ?? whenItLoaded
     const topic = topicsFor(circle).find((one) => one.key === sheet)
-    const metWith = circle && sheet?.startsWith("met-") ? groupFor(circle, sheet.slice("met-".length), member.id, today) : null
+    const [, about, whom] = sheet?.match(/^(met|last)-(.+)$/) ?? []
+    const metWith = circle && whom ? groupFor(circle, whom, member.id, today) : null
 
     return (
       <PublicShell
@@ -131,11 +158,12 @@ export function MyWalk({
           profile={profile}
           today={today}
           onReloadCircle={async () => {
-            const { circle, circleFailed } = await openProfile(member.id, pin)
-            update(member.id, { circle, circleFailed })
+            const { today, circle, circleFailed } = await openProfile(member.id, pin)
+            update(member.id, { today, circle, circleFailed })
           }}
           onEdit={(key) => go({ at: "page", person, sheet: key })}
           onMet={(id) => go({ at: "page", person, sheet: `met-${id}` })}
+          onChangeLast={(id) => go({ at: "page", person, sheet: `last-${id}` })}
           onChangePin={() => go({ at: "page", person, sheet: "change-pin" })}
           remembered={known.some((one) => one.id === member.id)}
           onRemembered={() => setKnown([person, ...known])}
@@ -160,11 +188,11 @@ export function MyWalk({
             }}
           />
         )}
-        {metWith && circle && (
+        {metWith && (
           <WeMet
             key={sheet}
-            circle={circle}
             group={metWith}
+            changing={about === "last"}
             memberId={member.id}
             pin={pin}
             today={today}
@@ -174,11 +202,15 @@ export function MyWalk({
             }}
             onClose={back}
             onPin={(newPin, fresh) => setOpened({ pin: newPin, profile: fresh })}
-            onSaved={(id, saved) => {
+            onSaved={(id, saved, before) => {
               update(member.id, { circle: saved })
               closeSheet(step)
               const locked = current.current.at !== "page"
-              toast.success("Saved", locked ? undefined : { action: { label: "Undo", onClick: () => void takeBack(member.id, pin, id) } })
+              toast.success("Saved", locked ? undefined : { action: { label: "Undo", onClick: () => void takeBack(member.id, id, before) } })
+            }}
+            onRemove={(meeting) => {
+              closeSheet(step)
+              void remove(member.id, meeting)
             }}
           />
         )}

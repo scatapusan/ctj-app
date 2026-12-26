@@ -160,7 +160,7 @@ function BackToPeople() {
       href={`/admin/members${filters ?? ""}`}
       // The list scrolls itself back to where it was.
       scroll={filters === null}
-      className="-ml-1 mb-2 inline-flex min-h-11 items-center gap-1.5 px-1 text-[15px] font-bold text-muted-foreground hover:text-foreground"
+      className="-ml-1 mb-2 inline-flex min-h-11 items-center gap-1.5 px-1 text-[15px] font-bold text-muted-foreground hover:text-foreground print:hidden"
     >
       <Chevron className="rotate-180" />
       People

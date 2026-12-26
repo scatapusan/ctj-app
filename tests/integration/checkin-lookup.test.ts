@@ -159,9 +159,14 @@ describe("what someone who only knows an email is told", () => {
       [ligaya, retreat],
     )
     const answer = await ask(email, retreat)
-    expect(answer.people[0]).toMatchObject({ state: "registered", attendedAt: null, core: true })
+    expect(answer.people[0]).toMatchObject({ state: "registered", attendedAt: null, core: false })
     expect(answer.registration).toEqual({ category: "youth", is_core: true, has_baby_photo: true, has_guardian: true })
     expect(JSON.stringify(answer)).not.toMatch(/Nora|1111|baby\.jpg/)
+
+    // Nor that she's a leader, unless whoever asks is one.
+    expect((await login(request("POST", { email: "core@example.com", pin: "1357" }))).status).toBe(200)
+    expect((await ask(email, retreat)).people[0].core).toBe(true)
+    clearCookies()
   })
 })
 

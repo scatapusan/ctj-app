@@ -60,7 +60,7 @@ export function FollowUp() {
 
   function tap(person: CarePerson, action: FollowUpAction) {
     setTapped(person.memberId)
-    record(person, action)
+    return record(person, action)
   }
 
   /** 'Hannah disciples them, and they're in Parang Lifeline.' */
@@ -75,12 +75,11 @@ export function FollowUp() {
     return parts.length > 0 ? `${parts.join(", and ")}.` : undefined
   }
 
-  /** Taken back, they have nobody again, and this leader is still on it. */
-  const takenBack = (person: CarePerson) => () => tap({ ...person, latest: null }, "claimed")
-
-  async function disciple(person: CarePerson) {
+  /** Someone to walk with is the best end to a hello. Undo takes both back, so they wait for whoever they waited for before. */
+  async function endWith(person: CarePerson, action: FollowUpAction, save: (onUndone: () => void) => Promise<boolean>) {
     setOpen(null)
-    if (await links.give(personIn(everyone!, me)!, personIn(everyone!, person.memberId)!, { onUndone: takenBack(person) })) tap(person, "disciples")
+    let untap = () => {}
+    if (await save(() => untap())) untap = tap(person, action)
   }
 
   // The card they answered on has gone, so the keyboard would be left nowhere.
@@ -172,7 +171,7 @@ export function FollowUp() {
   const known = chosen && everyone && personIn(everyone, chosen.memberId)
 
   return (
-    // "Not now", tapped twice, must not also say "I'll do it" on the card under the sheet.
+    // "Not now", tapped twice, must not also say "I'll say hello" on the card under the sheet.
     <SteadyTaps>
       <PageHeader title="Follow-ups" />
       <p role="status" className="sr-only">
@@ -266,7 +265,11 @@ export function FollowUp() {
         today={today}
         remembers={enabled}
         onMessage={chosen?.kind === "unsure" ? () => setOpen({ sheet: "message", person: chosen }) : undefined}
-        onDisciple={known && !disciplerOf(everyone, known.memberId) ? () => void disciple(chosen) : undefined}
+        onDisciple={
+          known && !disciplerOf(everyone, known.memberId)
+            ? () => void endWith(chosen, "disciples", (onUndone) => links.give(personIn(everyone, me)!, known, { onUndone }))
+            : undefined
+        }
         onLifeline={known && lifelinesOf(everyone.lifelines, known.memberId).length === 0 ? () => setOpen({ sheet: "lifeline", person: chosen }) : undefined}
         onRecord={(action) => chosen && tap(chosen, action)}
         onClose={() => setOpen(null)}
@@ -277,11 +280,10 @@ export function FollowUp() {
           person={known}
           onClose={() => setOpen(null)}
           onStart={() => router.push("/admin/disciples?view=lifelines")}
-          onPick={async (lifeline) => {
-            setOpen(null)
+          onPick={(lifeline) => {
             const joining = { join: [{ memberId: known.memberId, role: "member" as const }] }
             const said = `${callName(known)} is in ${lifeline.name} now`
-            if (await changeLifeline(lifeline, joining, said, takenBack(putting))) tap(putting, "lifeline")
+            void endWith(putting, "lifeline", (onUndone) => changeLifeline(lifeline, joining, said, onUndone))
           }}
         />
       )}

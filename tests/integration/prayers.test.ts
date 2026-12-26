@@ -12,7 +12,7 @@ vi.mock("next/headers", async () => {
 })
 
 import { clearCookies, reply, request, startApp } from "./app"
-import { addDays, manilaDay, manilaDayStart } from "@/lib/manila"
+import { addDays, manilaDay } from "@/lib/manila"
 import { newId } from "@/lib/new-id"
 import type { LeaderPrayer, LeaderPrayersResponse, MyPrayersResponse, Place, PrayerKey, Reason, WallResponse } from "@/lib/prayer-types"
 import { __resetRateLimit } from "@/lib/rate-limit"
@@ -20,10 +20,17 @@ import { POST as login } from "@/app/api/admin/login/route"
 import { GET as log } from "@/app/api/admin/log/route"
 import { DELETE as deleteThem, GET as toRead, PATCH as put, POST as fromLeaders } from "@/app/api/admin/prayers/route"
 import { GET as waiting } from "@/app/api/admin/prayers/waiting/route"
-import { POST as mine } from "@/app/api/prayers/mine/route"
-import { POST as prayed } from "@/app/api/prayers/prayed/route"
-import { DELETE as takeDown, GET as wall, POST as write } from "@/app/api/prayers/route"
-import { POST as addUpdate } from "@/app/api/prayers/updates/route"
+import { POST } from "@/app/api/prayers/route"
+
+/** Each is the same address, with what to do in the body. */
+const does = (what: string) => async (asked: Request) =>
+  POST(new Request(asked.url, { method: "POST", headers: asked.headers, body: JSON.stringify({ ...(await asked.json().catch(() => null)), do: what }) }))
+const mine = does("mine")
+const write = does("write")
+const addUpdate = does("update")
+const takeDown = does("take down")
+const wall = () => does("wall")(request("POST", {}))
+const prayed = async (asked: Request) => does((await asked.clone().json().catch(() => null))?.takeBack ? "not after all" : "prayed")(asked)
 
 const app = startApp()
 const today = manilaDay()
@@ -103,17 +110,52 @@ describe("a prayer without a name", () => {
     const stored = JSON.stringify([await app.sql("select * from prayers"), await app.sql("select * from prayer_updates"), await app.sql("select * from auth_throttle")])
     for (const secret of [ip, phone, key.key]) expect(stored).not.toContain(secret)
 
-    // The counters only know the day too: they end at midnight, not an hour after the first one.
-    const midnight = manilaDayStart(addDays(manilaDay(), 1)).getTime()
-    const counters = await app.sql<{ key: string; window_ends_at: Date }>("select key, window_ends_at from auth_throttle")
-    expect(counters.map((one) => one.key.split(":")[0]).sort()).toEqual(["prayers-address", "prayers-phone"])
-    for (const one of counters) expect(Math.abs(one.window_ends_at.getTime() - midnight)).toBeLessThan(2000)
-    // And nobody can match them with the counter that checking in leaves for the same address.
-    const { throttle } = await import("@/lib/throttle")
-    const { createRouteHandlerClient } = await import("@/lib/supabase-server")
-    await throttle(createRouteHandlerClient(), { scope: "lookup", id: ip, limit: 5, windowSeconds: 60 })
-    const hashes = (await app.sql<{ key: string }>("select key from auth_throttle")).map((one) => one.key.split(":")[1])
-    expect(new Set(hashes).size).toBe(3)
+    // Not even a number: next to a check-in it could say who was writing.
+    expect(await app.sql("select key from auth_throttle where key not like 'login%'")).toEqual([])
+  })
+
+  it("can't be dated by what Postgres notes on every row", async () => {
+    const lastWritten = async (table: string) => new Set((await app.sql<{ xmin: string }>(`select xmin::text from ${table}`)).map((one) => one.xmin))
+    const checksIn = () => app.sql("update attendance set status = status where id = (select id from attendance limit 1) returning xmin::text")
+    const keys = []
+    for (let i = 0; i < 4; i++) {
+      await checksIn()
+      keys.push(await writes(`Number ${i}`))
+      await adds(keys[i], `More about ${i}`)
+    }
+    // They all look as if they had been written this very moment, and again whenever somebody looks.
+    const now = await lastWritten("prayers")
+    expect(now.size).toBe(1)
+    expect(await lastWritten("prayer_updates")).toEqual(now)
+    await onTheWall()
+    const later = await lastWritten("prayers")
+    expect(later.size).toBe(1)
+    expect(later).not.toEqual(now)
+
+    // Nor by the order they lie in.
+    const orders = new Set<string>()
+    for (let i = 0; i < 12; i++) {
+      await onTheWall()
+      orders.add((await app.sql<{ words: string }>("select words from prayers order by ctid")).map((one) => one.words).join())
+    }
+    expect(orders.size).toBeGreaterThan(3)
+  })
+
+  it("looks the same as reading in the log of the database, address, method and size", async () => {
+    const real = globalThis.fetch
+    const seen = new Set<string>()
+    const watching = vi.spyOn(globalThis, "fetch").mockImplementation((url, options) => {
+      seen.add(`${options?.method} ${url} ${Buffer.byteLength(String(options?.body ?? ""))}`)
+      return real(url, options)
+    })
+    const key = await writes("Something nobody else knows, and it's a long one. ".repeat(10))
+    await adds(key, "News")
+    await onTheWall()
+    await onThePhone(key)
+    await prayed(request("POST", { id: key.id }))
+    await takeDown(request("DELETE", key))
+    watching.mockRestore()
+    expect([...seen]).toEqual([expect.stringMatching(/^POST http\S+\/rest\/v1\/rpc\/praying 4096$/)])
   })
 
   it("never gets into a log, not even when the database refuses it", async () => {
@@ -134,15 +176,17 @@ describe("a prayer without a name", () => {
   it("is still one when the reply got lost and it's sent again", async () => {
     const form = { id: newId(), key: newId(), phone: newId(), kind: "ask", audience: "everyone", words: "For my papa" }
     await write(request("POST", form))
-    // They changed a word before they tried again.
-    expect((await write(request("POST", { ...form, words: "For my papa's job", audience: "leaders" }))).status).toBe(200)
-    expect(await onThePhone(form)).toMatchObject([{ words: "For my papa's job", audience: "leaders" }])
-
-    // Once a leader has read it, what they read is what stays.
+    expect((await write(request("POST", form))).status).toBe(200)
+    expect(await app.sql("select id from prayers")).toHaveLength(1)
+    // Other words are another prayer. A leader may be reading the first this very minute, and what they
+    // read is what they put on the wall. The phone sends these as a new one.
+    const another = async () => reply(await write(request("POST", { ...form, words: "Something nobody read" })))
+    expect(await another()).toMatchObject({ status: 409, body: { code: "ANOTHER" } })
     await asCore()
-    await decide(await asLeadersSee(form.id), "leaders")
-    await write(request("POST", { ...form, words: "Something nobody read" }))
-    expect(await onThePhone(form)).toMatchObject([{ words: "For my papa's job", place: "leaders" }])
+    await putOnTheWall(form)
+    expect(await another()).toMatchObject({ status: 409, body: { code: "ANOTHER" } })
+    expect((await write(request("POST", form))).status).toBe(200)
+    expect(await onTheWall()).toMatchObject([{ words: "For my papa" }])
   })
 
   it("can't be read, changed or taken down with another key, and nobody is told that it's there", async () => {
@@ -214,16 +258,27 @@ describe("rough limits", () => {
     await app.sql("insert into prayers (words, key_hash, written_on, last_day) select 'junk', 'x', $1, $2 from generate_series(1, 199)", [today, addDays(today, 30)])
     expect(await status({}, "10.8.8.8")).toBe(200)
     expect(await status({}, "10.8.8.8")).toBe(429)
+    // Never someone who needs help, however much junk there is.
+    await app.sql("insert into prayers (words, key_hash, written_on, last_day) select 'junk', 'x', $1, $2 from generate_series(1, 400)", [today, addDays(today, 30)])
     expect(await status({ words: "Binubugbog po ako" }, "10.8.8.8")).toBe(200)
 
     await app.sql("delete from prayers")
-    for (const i of times(147)) expect(await status({}, "10.8.8.8"), `${i}`).toBe(200)
+    for (const i of times(97)) expect(await status({}, "10.8.8.8"), `${i}`).toBe(200)
     expect(await status({}, "10.8.8.8")).toBe(429)
+    // Saying so doesn't make room for a script.
+    expect(await status({ words: "Binubugbog po ako" }, "10.8.8.8")).toBe(429)
     expect(await status({}, "10.8.8.7")).toBe(200)
   })
 })
 
 describe("updates", () => {
+  it("stay in the order they were written in, also on one day", async () => {
+    const prayer = await writes("My lola's operation")
+    const said = ["She's going in now", "It went well", "She's awake", "She ate something", "She's home"]
+    for (const words of said) await adds(prayer, words)
+    expect((await onThePhone(prayer))[0].updates.map(({ words }: { words: string }) => words)).toEqual(said)
+  })
+
   it("are read first too, and then bring the prayer back to the top", async () => {
     await asCore()
     const [first, second] = [await writes("For my lola"), await writes("For my dog")]
@@ -246,12 +301,23 @@ describe("updates", () => {
     const prayer = await writes("For my exam")
     const form = { id: newId(), prayerId: prayer.id, key: prayer.key, phone: newId(), words: "I pased", answered: false }
     await addUpdate(request("POST", form))
-    await addUpdate(request("POST", { ...form, words: "I passed!", answered: true }))
-    expect(await onThePhone(prayer)).toMatchObject([{ updates: [{ words: "I passed!", answered: true }] }])
+    expect((await addUpdate(request("POST", form))).status).toBe(200)
+    expect(await onThePhone(prayer)).toMatchObject([{ updates: [{ words: "I pased", answered: false }] }])
+    await asCore()
+    await putOnTheWall(prayer)
+    expect((await addUpdate(request("POST", form))).status).toBe(200)
+    expect(await reply(await addUpdate(request("POST", { ...form, words: "And my sister too" })))).toMatchObject({ status: 409, body: { code: "ANOTHER" } })
   })
 })
 
 describe("for leaders", () => {
+  it("doesn't come in the order they were written, because that would say who was first", async () => {
+    for (let i = 0; i < 6; i++) await writes(`Number ${i}`)
+    await asCore()
+    const ids = (await forLeaders()).map((one) => one.id)
+    expect(ids).toEqual([...ids].sort())
+  })
+
   it("comes without the count and the fingerprint, and only after a PIN", async () => {
     await writes("Only for you", { audience: "leaders" })
     expect((await toRead()).status).toBe(403)

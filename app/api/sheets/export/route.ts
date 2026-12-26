@@ -4,6 +4,7 @@ import { fetchAll } from "@/lib/fetch-all"
 import { exportAllToSheet, isSheetsConfigured } from "@/lib/google-sheets"
 import { came } from "@/lib/insights"
 import { logAction } from "@/lib/leader-log"
+import { loadWalks, type Walks } from "@/lib/sheet-walks"
 import { MEMBER_COLUMNS } from "@/lib/supabase"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import type { Member } from "@/lib/types"
@@ -36,8 +37,9 @@ export async function POST() {
   const supabase = createRouteHandlerClient()
   let members: Member[]
   let records: { memberName: string; email: string; eventName: string; checkedInAt: string }[]
+  let walks: Walks
   try {
-    const [people, checkIns, { data: events, error: eventsError }] = await Promise.all([
+    const [people, checkIns, { data: events, error: eventsError }, connected] = await Promise.all([
       fetchAll<Member>((from, to) =>
         supabase.from("members").select(MEMBER_COLUMNS).order("last_name").order("id").range(from, to).returns<Member[]>(),
       ),
@@ -50,10 +52,12 @@ export async function POST() {
           .returns<CheckIn[]>(),
       ),
       supabase.from("events").select("id, name"),
+      loadWalks(supabase),
     ])
     if (eventsError) throw new Error(eventsError.message)
 
     members = people
+    walks = connected
     const memberById = new Map(people.map((member) => [member.id, member]))
     const eventName = new Map((events ?? []).map((event) => [event.id as string, event.name as string]))
     records = checkIns
@@ -74,7 +78,7 @@ export async function POST() {
   }
 
   try {
-    const exported = await exportAllToSheet(members, records)
+    const exported = await exportAllToSheet(members, records, walks.of)
     await logAction(guard.session, "sync_sheet")
     return NextResponse.json({ ok: true, exported })
   } catch (error) {

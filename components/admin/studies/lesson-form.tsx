@@ -187,7 +187,7 @@ export function LessonForm({ study, studies, seriesNames, onClose, onSaved }: Le
         open
         onClose={close}
         size="lg"
-        title={study ? "Change this lesson" : "Write a lesson"}
+        title={study ? "Edit the lesson" : "Write a lesson"}
         footer={
           <div className="space-y-2.5">
             <FormError>{error}</FormError>

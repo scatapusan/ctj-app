@@ -14,9 +14,9 @@ export function stillOnlyWritten(
 ) {
   const inOne = lifelines.some((lifeline) => lifeline.active)
   const theyLead = lifelines.some((lifeline) => lifeline.active && lifeline.role !== "member")
-  const typed = (text: string | null | undefined, connected: boolean) => (connected ? null : text?.trim() || null)
-  // Four names typed and three connected still leaves one to find.
-  const names = (text: string | null | undefined, found: number) => typed(text, splitNames(text ?? "").length <= found)
+  // Four names typed and three connected still leaves one to find. "None" and "wala pa po" leave nobody.
+  const names = (text: string | null | undefined, found: number) => (splitNames(text ?? "").length > found ? text!.trim() : null)
+  const typed = (text: string | null | undefined, connected: boolean) => (connected ? null : names(text, 0))
   return {
     discipler: typed(member.discipler_name, discipler !== null),
     lifelineLeader: typed(member.lifeline_leader, inOne),

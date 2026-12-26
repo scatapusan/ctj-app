@@ -8,7 +8,7 @@ import { Empty } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tag } from "@/components/ui/tag"
 import type { ConsoleEvent, StudiesResponse } from "@/lib/api-types"
-import { parseRefs, refHref } from "@/lib/bible/refs"
+import { lookUpHref, parseRefs } from "@/lib/bible/refs"
 import { weAreIn } from "@/lib/event-texts"
 
 /** What we're studying that day: the lesson, to get ready and to lead it, or else the passage. */
@@ -54,7 +54,7 @@ export function EventStudy({ event, today, onChoose }: { event: ConsoleEvent; to
       ) : (
         refs && (
           <EventReading
-            study={{ slug: null, passage: passage!, href: refHref(refs[0]) }}
+            study={{ slug: null, passage: passage!, href: lookUpHref(refs) }}
             when={phase === "past" ? "We were in" : weAreIn(event.day, today)}
           />
         )

@@ -110,18 +110,17 @@ describe("choosing a first PIN", () => {
 describe("guessing at first PINs from one address", () => {
   const ip = "203.0.113.90"
 
-  it("stops after thirty wrong answers, however many people they're spread over", async () => {
-    const people = await Promise.all(Array.from({ length: 11 }, (_, i) => add(`Guessed${i}`)))
+  it("stops after a hundred wrong answers, however many people they're spread over", async () => {
+    const people = await Promise.all(Array.from({ length: 21 }, (_, i) => add(`Guessed${i}`)))
     const statuses: number[] = []
-    for (let i = 0; i < 31; i++) {
+    for (let i = 0; i < 100; i++) {
       __resetRateLimit() // a different server each time: only the database remembers
-      statuses.push((await choose(people[i % 10], { birthdate: "2009-01-01" }, ip)).status)
+      statuses.push((await choose(people[i % 20], { birthdate: "2009-01-01" }, ip)).status)
     }
-    expect(statuses.slice(0, 30)).toEqual(Array(30).fill(403))
-    expect(statuses[30]).toBe(429)
+    expect(statuses).toEqual(Array(100).fill(403))
     // Even the right answers now, from there. Somebody at home isn't affected.
-    expect((await choose(people[10], {}, ip)).status).toBe(429)
-    expect((await choose(people[10])).status).toBe(200)
+    expect((await choose(people[20], {}, ip)).status).toBe(429)
+    expect((await choose(people[20])).status).toBe(200)
   })
 
   it("never counts a right answer against the room", async () => {
@@ -151,12 +150,12 @@ describe("everyone opening their own page on the church Wi-Fi", () => {
     const ip = "203.0.113.51"
     const people = await Promise.all(Array.from({ length: 12 }, (_, i) => add(`Target${i}`, { pin: "7351" })))
     const statuses: number[] = []
-    for (let i = 0; i < 61; i++) {
+    for (let i = 0; i < 101; i++) {
       __resetRateLimit()
       statuses.push((await open(people[i % 12], "0101", ip)).status)
     }
-    expect(statuses.slice(0, 60)).toEqual(Array(60).fill(401))
-    expect(statuses[60]).toBe(429)
+    expect(statuses.slice(0, 100)).toEqual(Array(100).fill(401))
+    expect(statuses[100]).toBe(429)
 
     // Twelve more tries from there don't use up anybody's own ten.
     const last = people[11]

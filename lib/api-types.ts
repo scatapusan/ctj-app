@@ -409,11 +409,28 @@ export interface Met {
   lifelineId: string | null
   /** Null when they're no longer on file. */
   ledBy: string | null
-  /** Who typed it in. They may change it, and so may whoever led it. */
+  /** Who typed it in. They may change it, and so may whoever leads. */
   recordedBy: string | null
   studyId: string | null
   passage: string | null
   people: string[]
+}
+
+export interface LifelineWithMeetings extends Lifeline {
+  /** The latest times it met, newest first. */
+  met: Met[]
+  /** There are more on file than those. */
+  earlier: boolean
+  /** The last day it read each lesson, however long ago, by the lesson's id. */
+  read: Record<string, string>
+}
+
+/** Someone who was at a Lifeline and isn't on file yet. The form makes their id, and they keep it. */
+export interface Newcomer {
+  id: string
+  first_name: string
+  last_name: string
+  contact_number: string | null
 }
 
 export interface DisciplePerson extends PersonBrief {
@@ -439,8 +456,7 @@ export interface DisciplesResponse {
   /** Whoever was put on file last comes first. */
   people: DisciplePerson[]
   links: DiscipleLink[]
-  /** With their latest meetings, newest first. */
-  lifelines: (Lifeline & { met: Met[] })[]
+  lifelines: LifelineWithMeetings[]
   /** Published lessons, in the library's order. */
   studies: StudyBrief[]
   thisWeekId: string | null
@@ -513,6 +529,8 @@ export interface MyLifeline {
   people: InMyLifeline[]
   study: StudyBrief | null
   lastMet: { day: string; what: string | null } | null
+  /** That same time, for whoever leads it to put right. Null for everyone else. */
+  onFile: MyMeeting | null
 }
 
 export interface MyDisciple {
@@ -521,5 +539,21 @@ export interface MyDisciple {
   minor: boolean
   /** One on one. What they did at a Lifeline is that Lifeline's. */
   lastMet: { day: string; what: string | null } | null
+  onFile: MyMeeting | null
   next: StudyBrief | null
+}
+
+/** A time they met, for whoever may put it right. */
+export interface MyMeeting {
+  id: string
+  day: string
+  /** The lesson they read, if it was one. */
+  studyId: string | null
+  title: string | null
+  /** 'John 15:1-8' */
+  what: string | null
+  /** Who was there: 'You', then the others. */
+  people: { memberId: string; name: string }[]
+  /** 'You' or 'Paolo M.' Null when they're no longer on file. */
+  recordedBy: string | null
 }

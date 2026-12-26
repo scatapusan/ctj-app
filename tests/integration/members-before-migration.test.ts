@@ -78,12 +78,11 @@ it("still wants two things before a first PIN, and stops guesses from one addres
   const [grace] = await app.sql<{ id: string }>("select id from members where email = 'grace.atienza@example.com'")
   expect(await choose(grace.id, "2006-01-01")).toBe(403)
 
-  const others = await app.sql<{ id: string }>("select id from members where pin = '1234' and birthdate is not null and contact_number is not null and id <> $1 limit 10", [who.id])
+  const others = await app.sql<{ id: string }>("select id from members where pin = '1234' and birthdate is not null and contact_number is not null and id <> $1 limit 20", [who.id])
   const ip = "203.0.113.200"
   const statuses: number[] = []
-  for (let i = 0; i < 31; i++) statuses.push(await choose(others[i % 10].id, "1999-09-09", ip))
-  expect(statuses[29]).toBe(403)
-  expect(statuses[30]).toBe(429)
+  for (let i = 0; i < 100; i++) statuses.push(await choose(others[i % 20].id, "1999-09-09", ip))
+  expect(statuses).toEqual(Array(100).fill(403))
   expect(await choose(who.id, who.birthdate, ip)).toBe(429)
   expect(await choose(who.id, who.birthdate)).toBe(200)
 })

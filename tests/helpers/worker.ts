@@ -68,6 +68,8 @@ export function startWorker({ network, caches = new FakeCaches(), change = (code
   const handlers = new Map<string, Handler>()
   const asked: { path: string; init: RequestInit }[] = []
   const did = { claimed: false, unregistered: false }
+  /** What it told the pages that are open. */
+  const heard: unknown[] = []
   const online = { network }
 
   const fetch = async (request: string | { url: string }, init: RequestInit = {}) => {
@@ -81,7 +83,7 @@ export function startWorker({ network, caches = new FakeCaches(), change = (code
     location: new URL("/sw.js", ORIGIN),
     addEventListener: (type: string, handler: Handler) => handlers.set(type, handler),
     skipWaiting: () => {},
-    clients: { claim: async () => void (did.claimed = true) },
+    clients: { claim: async () => void (did.claimed = true), matchAll: async () => [{ postMessage: (said: unknown) => void heard.push(said) }] },
     registration: { unregister: async () => void (did.unregistered = true) },
   }
   const code = change(readFileSync(join(process.cwd(), "public/sw.js"), "utf8"))
@@ -112,6 +114,7 @@ export function startWorker({ network, caches = new FakeCaches(), change = (code
     caches,
     asked,
     did,
+    heard,
     handles: (type: string) => handlers.has(type),
     /** From now on, the network says this. */
     now: (next: Network) => void (online.network = next),

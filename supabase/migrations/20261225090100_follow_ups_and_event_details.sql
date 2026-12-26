@@ -26,7 +26,8 @@ create table if not exists public.follow_ups (
   leader_name text not null,
   action text not null
     constraint follow_ups_action_check
-    check (action in ('claimed', 'messaged', 'replied', 'coming', 'not_now', 'moved', 'wrong_number')),
+    -- The last two come with the update after this one. They're here too, for whoever runs that one first.
+    check (action in ('claimed', 'messaged', 'replied', 'coming', 'not_now', 'moved', 'wrong_number', 'disciples', 'lifeline')),
   created_at timestamptz not null default now()
 );
 

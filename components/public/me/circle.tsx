@@ -14,7 +14,7 @@ import { addDays } from "@/lib/manila"
 import { tellTheGroup } from "@/lib/tell-the-group"
 
 /** 'Bea S. and Kyla E.', with each initial on the same line as its name. */
-const list = (people: { name: string }[], type: "conjunction" | "disjunction" = "conjunction") =>
+export const list = (people: { name: string }[], type: "conjunction" | "disjunction" = "conjunction") =>
   new Intl.ListFormat("en", { type }).format(people.map((one) => one.name.replace(/ (?=\S+$)/, "\u00a0")))
 /** 'Bea S.' at the end of a sentence has its period already. */
 const sentence = (text: string) => text.replace(/\.?$/, ".")
@@ -34,6 +34,7 @@ export function Circle({
   today,
   leader,
   onMet,
+  onChangeLast,
 }: {
   circle: MyCircle
   today: string
@@ -41,12 +42,21 @@ export function Circle({
   leader: boolean
   /** With whom: the id of a Lifeline, or of someone they disciple. */
   onMet: (id: string) => void
+  /** The last time a Lifeline met wasn't recorded right. */
+  onChangeLast: (id: string) => void
 }) {
   if (!discipler && lifelines.length === 0 && disciples.length === 0) return <NobodyYet />
   return (
     <>
       {lifelines.map((lifeline) => (
-        <LifelineCard key={lifeline.id} lifeline={lifeline} isThisWeeks={lifeline.study?.id === thisWeek?.id} today={today} onMet={onMet} />
+        <LifelineCard
+          key={lifeline.id}
+          lifeline={lifeline}
+          isThisWeeks={lifeline.study?.id === thisWeek?.id}
+          today={today}
+          onMet={() => onMet(lifeline.id)}
+          onChangeLast={() => onChangeLast(lifeline.id)}
+        />
       ))}
       {discipler && (
         <section aria-label="My discipler" className="panel flex items-center gap-3.5 px-4 py-3.5">
@@ -119,18 +129,22 @@ function LifelineCard({
   isThisWeeks,
   today,
   onMet,
+  onChangeLast,
 }: {
   lifeline: MyLifeline
   /** They're reading what everyone is reading this week. */
   isThisWeeks: boolean
   today: string
-  onMet: (id: string) => void
+  onMet: () => void
+  onChangeLast: () => void
 }) {
-  const { id, name, place, leads, leaders, people, study, lastMet } = lifeline
+  const { id, name, place, leads, leaders, people, study, lastMet, onFile } = lifeline
+  const metToday = lastMet?.day === today
+  const count = onFile?.people.length
   /** For the group chat, about the next time. */
   const invite = () =>
     lifelineInvite(lifeline, {
-      day: nextMeets(lifeline, lastMet?.day === today ? addDays(today, 1) : today),
+      day: nextMeets(lifeline, metToday ? addDays(today, 1) : today),
       today,
       reading: study && { passage: study.passage, link: `${window.location.origin}/study/${study.slug}` },
     })
@@ -163,18 +177,39 @@ function LifelineCard({
             <Chevron />
           </Link>
         )}
+        {leads && metToday && (
+          <p className="mt-3 text-[17px] font-bold">
+            {sentence(`You met today. ${count} ${count === 1 ? "was" : "were"} there${lastMet.what ? `, and you read ${together(lastMet.what)}` : ""}`)}
+          </p>
+        )}
         {leads && (
           <div className="mt-3 flex flex-wrap gap-3">
-            <Button id={`open-met-${id}`} size="lg" className="flex-1 px-4" aria-haspopup="dialog" onClick={() => onMet(id)}>
-              We met
-            </Button>
+            {metToday ? (
+              <Button id={`open-last-${id}`} size="lg" variant="outline" className="flex-1 px-4" aria-haspopup="dialog" onClick={onChangeLast}>
+                Change who was there
+              </Button>
+            ) : (
+              <Button id={`open-met-${id}`} size="lg" className="flex-1 px-4" aria-haspopup="dialog" onClick={onMet}>
+                We met
+              </Button>
+            )}
             <Button size="lg" variant="outline" className="flex-1 px-4" onClick={() => void tellTheGroup(invite(), "Try again in Chrome or Safari.")}>
               Tell the group
             </Button>
           </div>
         )}
         <div className="mt-3.5 space-y-1 text-[15px]">
-          {lastMet && <p>{sentence(`Last met ${lastTime(lastMet, today)}`)}</p>}
+          {lastMet && !(leads && metToday) && <p>{sentence(`Last met ${lastTime(lastMet, today)}`)}</p>}
+          {leads && lastMet && !metToday && (
+            <Button id={`open-last-${id}`} variant="link" size="sm" className="-my-1 px-0" aria-haspopup="dialog" onClick={onChangeLast}>
+              Change who was there
+            </Button>
+          )}
+          {leads && metToday && (
+            <Button id={`open-met-${id}`} variant="link" size="sm" className="-my-1 px-0" aria-haspopup="dialog" onClick={onMet}>
+              Record another day
+            </Button>
+          )}
           {!leads && lifeline.day === null && <p>The day changes. Ask {leaders.length > 0 ? leaders[0].name : "a leader"} when it meets next.</p>}
           {leads && <p>{sentence(leaders.length > 0 ? `You lead it with ${list(leaders)}` : "You lead it")}</p>}
           {!leads && leaders.length > 0 && (
@@ -216,7 +251,7 @@ function Disciples({
                 We met
               </Button>
             </div>
-            <p className="pl-14 text-[15px] text-muted-foreground">{lastMet ? `Met ${lastTime(lastMet, today)}` : "No record yet"}</p>
+            <p className="pl-14 text-[15px] text-muted-foreground">{lastMet ? `Met ${lastTime(lastMet, today)}` : "No one-on-one yet"}</p>
             {next && (
               <Link
                 href={`/study/${next.slug}`}

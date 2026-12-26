@@ -36,12 +36,14 @@ export interface ApiOptions {
   timeoutMs?: number
   /** "omit" when the server mustn't even be told who this phone remembers. */
   credentials?: "omit"
+  /** It still arrives when the page goes away in the middle of it. */
+  keepalive?: boolean
 }
 
 const NO_SIGNAL = "No signal. Check your connection and try again."
 
 export async function api<T = Record<string, unknown>>(url: string, options: ApiOptions = {}): Promise<T> {
-  const { method = "GET", body, signal, timeoutMs = 15_000, credentials = "same-origin" } = options
+  const { method = "GET", body, signal, timeoutMs = 15_000, credentials = "same-origin", keepalive } = options
   const attempts = method === "GET" ? 2 : 1
 
   for (let attempt = 1; ; attempt++) {
@@ -57,6 +59,7 @@ export async function api<T = Record<string, unknown>>(url: string, options: Api
         headers: body !== undefined && !form ? { "Content-Type": "application/json" } : undefined,
         body: body === undefined ? undefined : form ? (body as FormData) : JSON.stringify(body),
         signal: timer.signal,
+        keepalive,
       })
       heardBack(true)
       const data = (await response.json().catch(() => null)) as Record<string, unknown> | null

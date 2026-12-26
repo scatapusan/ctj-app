@@ -1,8 +1,10 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
 import { GetHelp } from "@/components/public/pray/get-help"
-import { forget, justWritten, numberFor, remember, withoutName } from "@/components/public/pray/on-this-phone"
+import { HelpRow } from "@/components/public/pray/help-row"
+import { forget, justWritten, numberFor, remember, sendOnce, withoutName } from "@/components/public/pray/on-this-phone"
 import { sizeOf } from "@/components/public/pray/prayer-card"
 import { WordsForm } from "@/components/public/pray/words-form"
 import { BackButton, PublicShell } from "@/components/public/shell"
@@ -13,7 +15,9 @@ import { ApiFailure } from "@/lib/api-client"
 import { manilaDay } from "@/lib/manila"
 import { newId } from "@/lib/new-id"
 import type { Audience, PrayerKind } from "@/lib/prayer-types"
-import { useDraft } from "@/lib/use-draft"
+import { soundsSerious } from "@/lib/sounds-serious"
+import { toast } from "@/lib/toast"
+import { dropDraft, keepDraft, useDraft } from "@/lib/use-draft"
 import { cn } from "@/lib/utils"
 
 const ASKS: Record<PrayerKind, { title: string; example: string }> = {
@@ -28,35 +32,84 @@ interface Draft {
   words: string
   audience: Audience
   remembered: boolean
+  /** The same for one that sounds serious. Asked again, and not ticked: the one they're afraid of may use this phone too. */
+  rememberedAnyway: boolean
+  /** Whether a serious one is for everyone too. Not unless they say so again: they're telling the leaders. */
+  everyoneAnyway: boolean
+}
+
+const draftOf = (kind: PrayerKind) => `ctj-pray-${kind}`
+
+/** For whoever comes in by the wall. They may not be the one who was writing. */
+export const forgetDrafts = () => (["ask", "thanks"] as const).forEach((kind) => dropDraft(draftOf(kind)))
+
+/**
+ * Leaving takes the words along: the next one who opens this may be a sister, or
+ * whoever it's about. Only a page that the phone threw away still has them.
+ */
+function useLeavesNothing(kind: PrayerKind, draft: Draft, clear: () => void) {
+  const router = useRouter()
+  const typed = useRef(draft)
+  useEffect(() => {
+    typed.current = draft
+  }, [draft])
+  useEffect(
+    () => () => {
+      const left = typed.current
+      clear()
+      // Nor does it say that there was something serious.
+      if (!left.words.trim() || soundsSerious(left.words)) return
+      const again = `/pray?write=${kind}`
+      toast.info("What you wrote isn't kept here", {
+        action: {
+          label: "Bring it back",
+          onClick: () => {
+            keepDraft(draftOf(kind), left)
+            if (window.location.pathname === "/pray") window.history.pushState({ opened: "write" }, "", again)
+            else router.push(again)
+          },
+        },
+      })
+    },
+    [kind, clear, router],
+  )
 }
 
 /** Something to pray for, or to thank God for. No name, no sign-in. */
 export function Write({ kind, onClose, onPray }: { kind: PrayerKind; onClose: () => void; /** To pray for what others wrote. Null when there's nothing. */ onPray: (() => void) | null }) {
-  const [blank] = useState<Draft>(() => ({ id: newId(), key: newId(), words: "", audience: "everyone", remembered: true }))
-  const { value: draft, change, clear } = useDraft(`ctj-pray-${kind}`, blank)
-  const [sent, setSent] = useState<{ words: string; serious: boolean } | null>(null)
+  const [blank] = useState<Draft>(() => ({ id: newId(), key: newId(), words: "", audience: "everyone", remembered: true, rememberedAnyway: false, everyoneAnyway: false }))
+  const { value: draft, change, clear } = useDraft(draftOf(kind), blank)
+  const [sent, setSent] = useState<{ words: string; serious: boolean; audience: Audience; remembered: boolean } | null>(null)
+  useLeavesNothing(kind, sent ? blank : draft, clear)
 
   async function send(words: string, serious: boolean) {
-    const { id, key, audience, remembered } = draft
-    const written = justWritten({ id, key }, manilaDay())
-    // Before we know that it arrived: if the answer gets lost, they can still take it down.
-    if (remembered) remember(written)
-    else forget(id)
-    try {
-      await withoutName("/api/prayers", { method: "POST", body: { id, key, phone: numberFor(written.day), kind, words, audience } })
-    } catch (failure) {
-      if (failure instanceof ApiFailure && failure.status >= 400 && failure.status < 500) forget(id)
-      throw failure
-    }
-    if (remembered) remember({ ...written, arrived: true })
+    const audience = serious && !draft.everyoneAnyway ? "leaders" : draft.audience
+    const remembered = serious ? draft.rememberedAnyway : draft.remembered
+    await sendOnce(
+      draft,
+      async ({ id, key }) => {
+        const written = justWritten({ id, key }, manilaDay())
+        // Before we know that it arrived: if the answer gets lost, they can still take it down.
+        if (remembered) remember(written)
+        else forget(id)
+        try {
+          await withoutName("write", { id, key, phone: numberFor(written.day), kind, words, audience })
+        } catch (failure) {
+          if (failure instanceof ApiFailure && failure.status >= 400 && failure.status < 500 && failure.code !== "ANOTHER") forget(id)
+          throw failure
+        }
+        if (remembered) remember({ ...written, arrived: true })
+      },
+      change,
+    )
     clear()
-    setSent({ words, serious })
+    setSent({ words, serious, audience, remembered })
   }
 
   return (
     <PublicShell back={<BackButton onClick={onClose} />} action={null}>
       {sent ? (
-        <Sent {...sent} audience={draft.audience} remembered={draft.remembered} onClose={onClose} onPray={onPray} />
+        <Sent {...sent} kind={kind} onClose={onClose} onPray={onPray} />
       ) : (
         <WordsForm
           title={
@@ -70,13 +123,34 @@ export function Write({ kind, onClose, onPray }: { kind: PrayerKind; onClose: ()
           words={draft.words}
           onWords={(words) => change({ words })}
           onSend={send}
+          after={kind === "ask" && <HelpRow />}
+          beforeSerious={
+            <>
+              {draft.audience === "everyone" && (
+                <CheckRow checked={draft.everyoneAnyway} onCheckedChange={(everyoneAnyway) => change({ everyoneAnyway })}>
+                  <span className="block font-extrabold">Put it on the wall too</span>
+                  <span className="mt-0.5 block font-medium">
+                    {draft.everyoneAnyway ? "Everyone can see it, once a leader has read it." : "Only our leaders will see it."}
+                  </span>
+                </CheckRow>
+              )}
+              <CheckRow checked={draft.rememberedAnyway} onCheckedChange={(rememberedAnyway) => change({ rememberedAnyway })}>
+                <span className="block font-extrabold">Remember it on this phone</span>
+                <span className="mt-0.5 block font-medium">
+                  {draft.rememberedAnyway
+                    ? "You can see under “Yours” when our leaders have read it. Whoever else uses this phone can open it too."
+                    : "Nobody will find it on this phone. You won't see when our leaders have read it."}
+                </span>
+              </CheckRow>
+            </>
+          }
         >
           <ChoiceGroup
             legend="Who can see it?"
             value={draft.audience}
             onChange={(audience) => change({ audience })}
             options={[
-              { value: "everyone", label: "Everyone", hint: "On the wall, once a leader has read it" },
+              { value: "everyone", label: "Everyone", hint: "On the wall, once a leader has read it. Anyone can open the wall, even people who know you." },
               { value: "leaders", label: "Only the leaders", hint: kind === "ask" ? "They'll read it and pray for you" : "They'll read it and thank God with you" },
             ]}
           />
@@ -95,6 +169,7 @@ export function Write({ kind, onClose, onPray }: { kind: PrayerKind; onClose: ()
 }
 
 function Sent({
+  kind,
   words,
   serious,
   audience,
@@ -102,6 +177,7 @@ function Sent({
   onClose,
   onPray,
 }: {
+  kind: PrayerKind
   words: string
   serious: boolean
   audience: Audience
@@ -128,8 +204,9 @@ function Sent({
         )}
       </div>
       {serious ? (
-        <GetHelp>
+        <GetHelp words={words}>
           <p>Our leaders will read it and pray for you. But they can&apos;t see who you are, so they can&apos;t come to you.</p>
+          <p>{remembered ? "It's on this phone, under “Yours”. You can take it down there." : "It isn't kept on this phone."}</p>
         </GetHelp>
       ) : (
         // Dashed, because it isn't there yet.
@@ -145,6 +222,7 @@ function Sent({
           Done
         </Button>
       </div>
+      {kind === "ask" && !serious && <HelpRow />}
     </div>
   )
 }

@@ -11,26 +11,29 @@ const VERSIONS: [LinkedVersion, string][] = [
  */
 export function Elsewhere({ refs }: { refs: Ref[] }) {
   return (
-    <p className="text-sm text-muted-foreground">
-      Berean Bible (BSB).{" "}
-      <span className="print:hidden">
-        Read it on YouVersion:{" "}
-        {refs.map((ref, i) => (
-          <span key={formatRef(ref)}>
-            {i > 0 && "; "}
-            {refs.length > 1 && `${formatRef(ref)} in `}
-            {VERSIONS.map(([version, name], n) => (
-              <span key={version}>
-                {n > 0 && " or "}
-                <a href={bibleAppHref(ref, version)} target="_blank" rel="noopener noreferrer" className="link inline-block py-1">
-                  {name}
-                  <span className="sr-only"> (opens another site)</span>
-                </a>
-              </span>
+    <div className="text-sm text-muted-foreground">
+      <p>
+        These words are from the Berean Bible (BSB).<span className="print:hidden"> You can also read it on YouVersion:</span>
+      </p>
+      <ul className="mt-2 space-y-2 print:hidden">
+        {refs.map((ref) => (
+          <li key={formatRef(ref)} className="flex flex-wrap items-center gap-2">
+            {refs.length > 1 && <span className="mr-1 font-bold">{formatRef(ref)}</span>}
+            {VERSIONS.map(([version, name]) => (
+              <a
+                key={version}
+                href={bibleAppHref(ref, version)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center rounded-full border-2 border-foreground bg-card px-4 text-[15px] font-extrabold text-foreground hover:bg-secondary active:bg-secondary"
+              >
+                {name}
+                <span className="sr-only"> (opens another site)</span>
+              </a>
             ))}
-          </span>
+          </li>
         ))}
-      </span>
-    </p>
+      </ul>
+    </div>
   )
 }

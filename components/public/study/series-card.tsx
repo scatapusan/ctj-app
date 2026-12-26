@@ -36,10 +36,10 @@ export function SeriesCard({
       className="panel group overflow-hidden"
     >
       <summary className="flex cursor-pointer list-none items-stretch -outline-offset-4 hover:bg-secondary [&::-webkit-details-marker]:hidden">
-        <span className="relative grid w-[5.5rem] shrink-0 place-items-center border-r-2 border-foreground">
+        <span className="relative grid w-[88px] shrink-0 place-items-center border-r-2 border-foreground">
           <EventPrint seed={seed} width={88} height={112} tile={17} pivot={0.9} className="absolute inset-0" />
-          <span className="relative my-4 min-w-14 rounded-md border-2 border-foreground bg-background px-1.5 pb-1.5 pt-1 text-center text-xs font-extrabold leading-none">
-            <span className="block text-2xl font-black tabular-nums leading-none tracking-[-0.03em]">{count}</span>
+          <span className="relative my-4 min-w-14 rounded-md border-2 border-foreground bg-background px-1.5 pb-1.5 pt-1 text-center text-[min(0.75rem,15px)] font-extrabold leading-none">
+            <span className="block text-[min(1.5rem,30px)] font-black tabular-nums leading-none tracking-[-0.03em]">{count}</span>
             {count === 1 ? "lesson" : "lessons"}
           </span>
         </span>

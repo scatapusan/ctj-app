@@ -99,7 +99,7 @@ export function GroupMaker({ event, room }: { event: ConsoleEvent; room: RoomPer
 
       {made ? (
         <section aria-label="The groups" className="space-y-4">
-          <div className="grid grid-cols-2 gap-2.5 sm:flex">
+          <div className="grid grid-cols-two gap-2.5 sm:flex">
             <Button onClick={() => big.open("groups")}>Show big</Button>
             <Button variant="outline" onClick={copy} className="px-3 sm:px-5">
               Copy for chat
@@ -118,7 +118,7 @@ export function GroupMaker({ event, room }: { event: ConsoleEvent; room: RoomPer
               </div>
             )}
           </div>
-          <ul className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-3">
+          <ul className="grid grid-cols-two gap-2.5 sm:gap-4 xl:grid-cols-3">
             {named.map((group) => (
               <GroupCard key={group.name} group={group} added={added} />
             ))}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useConsole, useLeaderData } from "@/components/admin/console"
-import { ApiFailure, messageOf } from "@/lib/api-client"
+import { api, ApiFailure, messageOf } from "@/lib/api-client"
 import type { LeaderPrayer, LeaderPrayersResponse, Place, Reason } from "@/lib/prayer-types"
 import { toast } from "@/lib/toast"
 
@@ -34,6 +34,8 @@ function undoing(before: LeaderPrayer, { parts, words }: Decision): Decision {
   return { parts, place: were[0].place, reason: before.reason, words: words && Object.fromEntries(were.map((part) => [part.id, part.words])) }
 }
 
+const PRAYERS = "/api/admin/prayers"
+
 /** Time enough to take a delete back. Until then, nothing has been deleted. */
 const BEFORE_DELETING_MS = 10_000
 
@@ -50,7 +52,8 @@ interface Leaving {
  */
 export function usePrayers() {
   const { call } = useConsole()
-  const { data, error, reload, setData } = useLeaderData<LeaderPrayersResponse>("/api/admin/prayers", { refreshMs: 60_000 })
+  // Not by itself while they look at it: a prayer that comes up tells a leader in the same room who has just been writing.
+  const { data, error, reload, setData } = useLeaderData<LeaderPrayersResponse>(PRAYERS, { refreshMs: Infinity })
 
   const change = useCallback(
     (id: string, to: LeaderPrayer | null) =>
@@ -64,7 +67,7 @@ export function usePrayers() {
     change(before.id, after)
     const were = new Map(partsOf(before).map((part) => [part.id, part.place]))
     try {
-      await call("/api/admin/prayers", {
+      await call(PRAYERS, {
         method: "PATCH",
         body: { id: before.id, saw: before.reason, reason, parts: parts.map((id) => ({ id, was: were.get(id), place, words: words?.[id] })) },
       })
@@ -93,45 +96,65 @@ export function usePrayers() {
   // ---- Deleting ----------------------------------------------------------------------
 
   const [hidden, setHidden] = useState<string[]>([])
-  const leaving = useRef<{ now: () => void; timer: ReturnType<typeof setTimeout> } | null>(null)
+  /** Send the one that can still be taken back. */
+  const send = useRef<(() => void) | null>(null)
 
   function remove(what: Leaving, said: string) {
-    leaving.current?.now()
+    send.current?.()
     const ids = [...what.prayers, ...what.updates]
     const show = () => setHidden((now) => now.filter((id) => !ids.includes(id)))
     setHidden((now) => [...now, ...ids])
 
-    async function now() {
+    send.current = async () => {
       clearTimeout(timer)
-      leaving.current = null
+      send.current = null
+      // From here on there's nothing to take back.
+      toast.dismiss(message)
       try {
-        const { left } = await call<{ left: number }>("/api/admin/prayers", { method: "DELETE", body: what })
+        const { left } = await call<{ left: number }>(PRAYERS, { method: "DELETE", body: what, keepalive: true })
         if (left > 0) {
           show()
           toast.info(left === 1 ? "One of them stays" : `${left} of them stay`, { description: "Another leader has read them in the meantime." })
+          void reload()
         }
-        void reload()
       } catch (failure) {
+        // A phone that was put away in the middle of this may have missed the answer. The list knows if it went through.
+        const list = await api<LeaderPrayersResponse>(PRAYERS).catch(() => null)
+        const isThere = list?.prayers.flatMap(partsOf).some((part) => ids.includes(part.id)) ?? true
+        if (list) setData(list)
         show()
-        toast.error("Not deleted", { description: messageOf(failure) })
+        if (isThere) toast.error("Not deleted", { description: messageOf(failure) })
       }
     }
-    const timer = setTimeout(now, BEFORE_DELETING_MS)
-    leaving.current = { now, timer }
-    toast.success(said, {
+    const timer = setTimeout(send.current, BEFORE_DELETING_MS)
+    const message = toast.success(said, {
       duration: BEFORE_DELETING_MS,
       action: {
         label: "Undo",
         onClick: () => {
           clearTimeout(timer)
-          leaving.current = null
+          send.current = null
           show()
         },
       },
     })
   }
-  // Going to another page is a yes.
-  useEffect(() => () => leaving.current?.now(), [])
+  // Going to another page is a yes. So is putting the phone away: it may close the app without another word.
+  useEffect(() => {
+    const now = () => send.current?.()
+    const putAway = () => document.visibilityState === "hidden" && now()
+    // Requests go through the service worker, and it loses most of those from a page that's on its way out. So this
+    // begins when leaving begins. iPhones don't say so, and have the second.
+    window.addEventListener("beforeunload", now)
+    window.addEventListener("pagehide", now)
+    document.addEventListener("visibilitychange", putAway)
+    return () => {
+      window.removeEventListener("beforeunload", now)
+      window.removeEventListener("pagehide", now)
+      document.removeEventListener("visibilitychange", putAway)
+      now()
+    }
+  }, [])
 
   const shown = useMemo(
     () =>

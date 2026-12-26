@@ -4,6 +4,8 @@ import type { Member } from "@/lib/types"
 
 /** What the PIN opens. Lives in memory only, and goes when the page locks. */
 export interface Profile {
+  /** The day it was opened. */
+  today?: string
   member: Member
   /** Events they came to, oldest first. */
   events: { id: string; name: string; day: string }[]

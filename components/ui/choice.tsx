@@ -31,7 +31,7 @@ export function ChoiceGroup<T extends string>({
   return (
     <fieldset className={cn("min-w-0", className)} aria-describedby={error ? `${name}-error` : undefined}>
       <legend className={cn("mb-1.5 text-[15px] font-bold", hideLegend && "sr-only")}>{legend}</legend>
-      <div className={cn("grid gap-2.5", columns === 2 && "grid-cols-2", columns === 3 && "grid-cols-3")}>
+      <div className={cn("grid gap-2.5", columns === 2 && "grid-cols-two", columns === 3 && "grid-cols-3")}>
         {options.map((option) => {
           const chosen = option.value === value
           return (
@@ -97,7 +97,7 @@ export function FilterChips<T extends string>({
   className?: string
 }) {
   return (
-    <div role="group" aria-label={label} className={cn("scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 py-1", className)}>
+    <div role="group" aria-label={label} className={cn("scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 py-1 print:hidden", className)}>
       {options.map((option) => {
         const on = option.value === value
         return (

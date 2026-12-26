@@ -279,7 +279,7 @@ function RecordDetails({ record, event, onCategory, onCancelled }: { record: Ful
           href={`/admin/members/${record.memberId}`}
           className="flex min-h-12 items-center justify-between gap-3 rounded-lg font-extrabold hover:underline"
         >
-          Open {firstName}&apos;s profile
+          Open their page
           <Chevron />
         </Link>
         <p className="mt-1 text-sm text-muted-foreground">

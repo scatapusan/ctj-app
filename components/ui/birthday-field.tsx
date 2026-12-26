@@ -89,7 +89,8 @@ export function BirthdayField({ label = "Birthday", optional, hint, error, value
         {label}
         {optional && <span className="font-semibold text-muted-foreground"> (optional)</span>}
       </legend>
-      <div className="grid grid-cols-[3.5rem_minmax(0,1fr)_4.5rem] gap-1.5 min-[360px]:grid-cols-[4.25rem_minmax(0,1fr)_5.5rem] min-[360px]:gap-2">
+      {/* On one line, except for whoever has very big letters. */}
+      <div className="flex flex-wrap gap-1.5 min-[360px]:gap-2">
         <input
           aria-label="Day"
           placeholder="Day"
@@ -97,24 +98,26 @@ export function BirthdayField({ label = "Birthday", optional, hint, error, value
           autoComplete="bday-day"
           value={parts.day}
           onChange={(event) => change({ day: digits(event.target.value, 2) })}
-          className={cn(fieldClass, "h-[52px] px-2 text-center tabular-nums")}
+          className={cn(fieldClass, "h-[52px] w-[3.5rem] px-2 text-center tabular-nums min-[360px]:w-[4.25rem]")}
           {...common}
         />
-        <NativeSelect
-          aria-label="Month"
-          autoComplete="bday-month"
-          value={parts.month}
-          onChange={(event) => change({ month: event.target.value })}
-          className={cn("pl-3 pr-8", !parts.month && "font-medium text-muted-foreground")}
-          {...common}
-        >
-          <option value="">Month</option>
-          {MONTHS.map((month, i) => (
-            <option key={month} value={String(i + 1)}>
-              {month}
-            </option>
-          ))}
-        </NativeSelect>
+        <div className="min-w-0 flex-1 basis-[7rem]">
+          <NativeSelect
+            aria-label="Month"
+            autoComplete="bday-month"
+            value={parts.month}
+            onChange={(event) => change({ month: event.target.value })}
+            className={cn("pl-3 pr-8", !parts.month && "font-medium text-muted-foreground")}
+            {...common}
+          >
+            <option value="">Month</option>
+            {MONTHS.map((month, i) => (
+              <option key={month} value={String(i + 1)}>
+                {month}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
         <input
           aria-label="Year"
           placeholder="Year"
@@ -122,7 +125,7 @@ export function BirthdayField({ label = "Birthday", optional, hint, error, value
           autoComplete="bday-year"
           value={parts.year}
           onChange={(event) => change({ year: digits(event.target.value, 4) })}
-          className={cn(fieldClass, "h-[52px] px-2 text-center tabular-nums")}
+          className={cn(fieldClass, "h-[52px] w-[4.5rem] px-2 text-center tabular-nums min-[360px]:w-[5.5rem]")}
           {...common}
         />
       </div>

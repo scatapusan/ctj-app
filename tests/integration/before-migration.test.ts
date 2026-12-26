@@ -16,7 +16,7 @@ import { POST as newFace } from "@/app/api/admin/checkin/new/route"
 import { GET as events, POST as createEvent } from "@/app/api/admin/events/route"
 import { POST as closeDoor } from "@/app/api/admin/events/[id]/door/route"
 import { GET as recap } from "@/app/api/admin/events/[id]/recap/route"
-import { GET as followUps, POST as logFollowUp } from "@/app/api/admin/follow-ups/route"
+import { DELETE as takeBack, GET as followUps, POST as logFollowUp } from "@/app/api/admin/follow-ups/route"
 import { DELETE as deletePerson, GET as person } from "@/app/api/admin/members/[id]/route"
 import { POST as openProfile } from "@/app/api/attend/profile/route"
 import { POST as setupPin } from "@/app/api/attend/pin-setup/route"
@@ -100,6 +100,7 @@ describe("before the database updates are applied", () => {
     const tap = await reply(await logFollowUp(request("POST", { memberId: body.firstTimers[0].memberId, action: "messaged" })))
     expect(tap.status).toBe(409)
     expect(tap.body.error).toMatch(/database update/)
+    expect((await takeBack(request("DELETE", { id: randomUUID() }))).status).toBe(409)
   })
 
   it("tells an admin what's waiting, on the home screen", async () => {

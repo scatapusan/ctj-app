@@ -65,11 +65,15 @@ export function Discipleship({
   const now = person ? disciplingOf(id, { ...data!, met: [] }, nameIn(data!)) : discipling
   const { discipler, hopedBy } = now
   const lifelines = now.lifelines.filter((one) => one.active)
-  const wrote = stillOnlyWritten(detail.member, now)
+  // With everyone comes what they typed, without what a leader has just said is nobody.
+  const typed = person && { discipler_name: person.wrote.discipler, lifeline_leader: person.wrote.lifelineLeader }
+  const wrote = stillOnlyWritten({ ...detail.member, ...typed }, now)
   const isMe = id === me
   // Nobody is told that someone hopes to disciple them, and leaders are somebody's hope too.
   const hoping = isMe ? [] : [...hopedBy].sort((a, b) => Number(b.memberId === me) - Number(a.memberId === me))
   const you = (one: { memberId: string; name: string }) => (one.memberId === me ? "You" : one.name)
+  /** For a name that's nobody, or not anymore. */
+  const remove = (as: "discipler" | "lifeline leader") => (person ? (typed: string) => void links.forget([{ writer: person, as, typed }]) : undefined)
 
   return (
     <section aria-labelledby="discipleship" className="panel p-4 sm:p-5">
@@ -85,7 +89,7 @@ export function Discipleship({
           <GoTo href={personHref(discipler.memberId)}>{you(discipler)}</GoTo>
         ) : (
           <>
-            <Wrote isMe={isMe}>{wrote.discipler}</Wrote>
+            <Wrote isMe={isMe} onRemove={remove("discipler")}>{wrote.discipler}</Wrote>
             <div className="mt-2.5 flex flex-wrap gap-2.5">
               {!isMe && (
                 <Button
@@ -121,7 +125,7 @@ export function Discipleship({
           ))
         ) : (
           <>
-            <Wrote isMe={isMe} what={`as ${isMe ? "your" : "their"} Lifeline leader`}>{wrote.lifelineLeader}</Wrote>
+            <Wrote isMe={isMe} what={`as ${isMe ? "your" : "their"} Lifeline leader`} onRemove={remove("lifeline leader")}>{wrote.lifelineLeader}</Wrote>
             <Button size="sm" variant="outline" className="mt-2.5" onClick={() => setChoosing("lifeline")} aria-haspopup="dialog">
               Add to a Lifeline
             </Button>
@@ -229,11 +233,16 @@ function GoTo({ href, children }: { href: string; children: React.ReactNode }) {
 }
 
 /** Their own words, marked as theirs. */
-function Wrote({ children, isMe, what }: { children: string | null; isMe: boolean; what?: string }) {
+function Wrote({ children, isMe, what, onRemove }: { children: string | null; isMe: boolean; what?: string; onRemove?: (typed: string) => void }) {
   if (!children) return null
   return (
     <p className="break-words text-[15px]">
       {isMe ? "You" : "They"} wrote: &quot;{children.split(/\s*\n\s*/).join(", ")}&quot;{what && ` ${what}`}
+      {onRemove && (
+        <Button variant="link" size="sm" className="-my-2 ml-3 px-0" onClick={() => onRemove(children)} aria-label={`Remove "${children}"`}>
+          Remove
+        </Button>
+      )}
     </p>
   )
 }

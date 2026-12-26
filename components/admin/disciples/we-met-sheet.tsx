@@ -2,69 +2,60 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useConsole } from "@/components/admin/console"
-import { lifelinesOf, personIn, walkingWith } from "@/components/admin/disciples/changes"
+import { asPerson, lifelinesOf, mayChange, personIn } from "@/components/admin/disciples/changes"
 import { Chosen, LessonLine, PickLesson } from "@/components/admin/disciples/lesson"
+import type { MeetingDraft } from "@/components/admin/disciples/meeting-draft"
+import { OnFileAlready } from "@/components/admin/disciples/on-file-already"
 import { PickPerson } from "@/components/admin/disciples/pick-person"
 import { OrSomeoneNew, SomeoneNew } from "@/components/admin/disciples/someone-new"
-import { byName, howManyThere, youAnd } from "@/components/admin/disciples/words"
-import { Tick } from "@/components/admin/door/door-row"
-import { dayWithWeekday } from "@/components/admin/events/planning"
-import { callName, lastHere } from "@/components/admin/person-line"
-import { PersonAvatar } from "@/components/ui/avatar"
+import { WhichDay } from "@/components/admin/disciples/which-day"
+import { likelyStays, whoComes, WhoWasThere, withThem } from "@/components/admin/disciples/who-was-there"
+import { howManyThere, whenRead, whoRecorded, youAnd, youOrThey } from "@/components/admin/disciples/words"
+import { lastHere } from "@/components/admin/person-line"
 import { Button } from "@/components/ui/button"
-import { FilterChips } from "@/components/ui/choice"
 import { Field, FormError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Sheet } from "@/components/ui/sheet"
-import type { DisciplePerson, DisciplesResponse, Lifeline, Met } from "@/lib/api-types"
+import type { DisciplePerson, DisciplesResponse, LifelineWithMeetings, Met, Newcomer } from "@/lib/api-types"
 import { formatRefs, parseRefs } from "@/lib/bible/refs"
-import { leads, nextMeets } from "@/lib/discipling-rules"
-import { addDays, daysBetween, isDay, shortDay, weekday } from "@/lib/manila"
-import { cn } from "@/lib/utils"
-
-/** What the form holds, and what is sent. */
-export type MeetingDraft = Pick<Met, "id" | "day" | "lifelineId" | "people" | "studyId" | "passage">
+import { isDay } from "@/lib/manila"
 
 type Step = "main" | "who" | "new" | "reading"
-
-const TITLES: Record<Exclude<Step, "main">, string> = {
-  who: "Who else was there?",
-  new: "Someone new",
-  reading: "What did you read?",
-}
 
 /**
  * "We met": which day, who was there, what you read. For the usual case it's all
  * filled in. There's nowhere to write what was said, and it says so.
+ *
+ * Nothing is saved before Save. Not about whoever else was there, either.
  */
 export function WeMetSheet({
   data,
   begin,
-  correcting,
+  earlier,
   problem,
+  onDraft,
   onSave,
+  onInstead,
   onRemove,
-  onJoined,
-  onAdded,
   onClose,
 }: {
   data: DisciplesResponse
   /** Asked once, as it opens. A refresh behind the sheet doesn't touch what's been tapped. */
   begin: () => MeetingDraft
-  /** It's on file already, and something about it was wrong. */
-  correcting: boolean
+  /** It's on file already, and something about it was wrong. As it was until now. */
+  earlier: Met | null
   /** Why it couldn't be saved a moment ago. */
   problem: string | null
+  /** Every time something changes, to be kept until it's saved. */
+  onDraft: (draft: MeetingDraft) => void
   onSave: (draft: MeetingDraft) => void
+  /** Change the one that's on file for that day, with whoever was tapped here as well. */
+  onInstead: (onFile: Met, tapped: MeetingDraft | null) => void
   onRemove: () => void
-  /** Someone on file came to this Lifeline for the first time. */
-  onJoined: (lifeline: Lifeline, person: DisciplePerson) => void
-  /** Someone new, who is on file and in the Lifeline since a moment ago. */
-  onAdded: (lifeline: Lifeline, person: DisciplePerson) => void
-  /** With what they had filled in, if they changed anything. */
-  onClose: (draft: MeetingDraft | null) => void
+  onClose: () => void
 }) {
-  const { memberId: me } = useConsole()
+  const leader = useConsole()
+  const { memberId: me } = leader
   const [start] = useState(begin)
   const [draft, setDraft] = useState(start)
   const [step, setStep] = useState<Step>("main")
@@ -74,16 +65,32 @@ export function WeMetSheet({
   const [seen, setSeen] = useState(start.people)
 
   const { today, studies } = data
+  const { newcomers = [], join = [] } = draft
   const lifeline = data.lifelines.find((one) => one.id === draft.lifelineId) ?? null
-  const there = new Set(draft.people)
-  const listed = lifeline ? whoComes(data, lifeline, seen, me) : withThem(data, me, seen)
+  const everyone = [...newcomers.map(asPerson), ...data.people]
+  const listed = lifeline ? whoComes(everyone, { lifeline, earlier, there: seen, me }) : withThem(data, me, seen)
+  const others = everyone.filter((person) => !listed.includes(person))
   const count = draft.people.length
 
+  /** The day they say they met this person a second time. */
+  const [twiceOn, setTwiceOn] = useState<string | null>(null)
+  const onThatDay = alreadyOn(draft.day, lifeline, personIn(data, start.people[0]), me)
+  const onFile = earlier || twiceOn === draft.day ? null : onThatDay
+  const by = earlier && whoRecorded(earlier, data, me)
+  const who = youOrThey(lifeline, me)
+  const titles: Record<Step, string> = {
+    main: earlier ? "Change this meeting" : "We met",
+    who: "Who else was there?",
+    new: "Someone new",
+    reading: `What did ${who} read?`,
+  }
+
   function set(patch: Partial<MeetingDraft>) {
-    setDraft((now) => ({ ...now, ...patch }))
+    const next = { ...draft, ...patch }
+    setDraft(next)
+    onDraft(next)
     setError(null)
   }
-  const toggle = (memberId: string) => set({ people: there.has(memberId) ? draft.people.filter((id) => id !== memberId) : [...draft.people, memberId] })
 
   // Another step starts at its top. Coming back, the cursor goes to the button it left from.
   const top = useRef<HTMLDivElement>(null)
@@ -98,33 +105,53 @@ export function WeMetSheet({
   }
   const back = () => setStep("main")
 
-  function comeIn(person: DisciplePerson, tell: typeof onJoined) {
-    tell(lifeline!, person)
-    setSeen([...seen, person.memberId])
-    set({ people: [...draft.people, person.memberId] })
+  /** Someone else was there, on file or not yet. They're ticked, and nothing else has happened. */
+  function comeIn(person: DisciplePerson, newcomer?: Newcomer) {
+    const { memberId } = person
+    setSeen([...seen, memberId])
+    set({
+      people: [...draft.people, memberId],
+      ...(likelyStays(person, data) && { join: [...join, memberId] }),
+      ...(newcomer && { newcomers: [...newcomers, newcomer] }),
+    })
     back()
   }
 
   function save() {
-    if (!isDay(draft.day) || draft.day > today) return setError("Pick the day you met.")
-    onSave(draft)
+    if (!isDay(draft.day) || draft.day > today) return setError(`Pick the day ${who} met.`)
+    // A Lifeline's evening is one meeting, so this one can't move to a day that has its own.
+    if (earlier && lifeline && onThatDay && onThatDay.id !== draft.id) return setError("That day is on file already. Pick another one.")
+    // Whoever was tapped off again wasn't there, and is left alone.
+    const wasThere = (memberId: string) => draft.people.includes(memberId)
+    onSave({ ...draft, join: draft.join?.filter(wasThere), newcomers: draft.newcomers?.filter(({ id }) => wasThere(id)) })
   }
 
   const reading = studies.find((study) => study.id === draft.studyId)
   return (
     <Sheet
       open
-      onClose={() => (step === "main" ? onClose(draft === start ? null : draft) : back())}
-      title={step === "main" ? (correcting ? "Change this meeting" : "We met") : TITLES[step]}
+      onClose={step === "main" ? onClose : back}
+      title={titles[step]}
       description={
         step === "main"
-          ? (lifeline?.name ?? youAnd(listed.filter((person) => there.has(person.memberId))))
-          : step === "who" || step === "new"
-            ? `They'll be in ${lifeline!.name} from now on.`
-            : undefined
+          ? `${lifeline?.name ?? youAnd(listed.filter((person) => draft.people.includes(person.memberId)))}${by && by !== "You" ? `. ${by} recorded this.` : ""}`
+          : undefined
       }
       footer={
-        step === "main" && (
+        step !== "main" ? null : onFile ? (
+          mayChange(onFile, leader, lifeline) && (
+            <div className="space-y-3">
+              <Button size="lg" className="w-full" onClick={() => onInstead(onFile, draft.people === start.people ? null : draft)}>
+                {lifeline ? "Change who was there" : "Change that one"}
+              </Button>
+              {!lifeline && (
+                <Button variant="outline" size="lg" className="w-full" onClick={() => setTwiceOn(draft.day)}>
+                  We met twice that day
+                </Button>
+              )}
+            </div>
+          )
+        ) : (
           <div className="space-y-2.5">
             <FormError>{error}</FormError>
             <Button size="lg" className="w-full" disabled={count === 0} onClick={save}>
@@ -137,42 +164,20 @@ export function WeMetSheet({
       <div ref={top} />
       {step === "main" && (
         <div className="space-y-6 pt-1">
-          <WhichDay value={draft.day} days={likelyDays(lifeline, today)} today={today} onChange={(day) => set({ day })} />
-
+          <WhichDay value={draft.day} lifeline={lifeline} who={who} today={today} onChange={(day) => set({ day })} />
+          {onFile && <OnFileAlready met={onFile} data={data} me={me} />}
+          {onFile && !mayChange(onFile, leader, lifeline) && <p className="text-[15px] text-muted-foreground">Whoever leads this Lifeline can change it.</p>}
+        </div>
+      )}
+      {step === "main" && !onFile && (
+        <div className="space-y-6 pt-6">
           {(lifeline || listed.length > 1) && (
-            <section aria-labelledby="who-was-there">
-              <div className="mb-2 flex min-h-11 items-center justify-between gap-3">
-                <h3 id="who-was-there" className="text-[15px] font-bold">
-                  Who was there?
-                </h3>
-                {lifeline && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => set({ people: [...new Set([...draft.people, ...listed.map((person) => person.memberId)])] })}
-                  >
-                    Everyone was there
-                  </Button>
-                )}
-              </div>
-              <ul className="grid grid-cols-2 gap-2">
-                {listed.map((person) => (
-                  <li key={person.memberId} className="min-w-0">
-                    <Tile person={person} here={there.has(person.memberId)} isMe={person.memberId === me} onTap={() => toggle(person.memberId)} />
-                  </li>
-                ))}
-              </ul>
-              {lifeline && (
-                <Button id="someone-else" variant="outline" className="mt-2 w-full border-dashed" onClick={() => go("who", "someone-else")}>
-                  Someone else was there
-                </Button>
-              )}
-            </section>
+            <WhoWasThere listed={listed} draft={draft} lifeline={lifeline} earlier={earlier} me={me} onChange={set} onSomeoneElse={(from) => go("who", from)} />
           )}
 
           <section aria-labelledby="what-you-read">
             <h3 id="what-you-read" className="mb-2 text-[15px] font-bold">
-              What did you read?
+              {titles.reading}
             </h3>
             <Chosen id="change-reading" onChange={() => go("reading", "change-reading")}>
               {reading ? <LessonLine study={reading} /> : <p className="px-1 font-extrabold">{draft.passage ?? "Nothing this time"}</p>}
@@ -180,9 +185,9 @@ export function WeMetSheet({
           </section>
 
           <p className="text-[15px] text-muted-foreground">
-            There&apos;s nowhere to write what you talked about, on purpose. That stays between you.
+            There&apos;s nowhere to write what {who} talked about, on purpose. That stays between {who === "you" ? "you" : "them"}.
           </p>
-          {correcting && (
+          {earlier && (
             <Button variant="link" size="sm" className="px-0 text-destructive" onClick={onRemove}>
               This didn&apos;t happen, remove it
             </Button>
@@ -190,12 +195,12 @@ export function WeMetSheet({
         </div>
       )}
 
-      {step === "who" && lifeline && (
+      {step === "who" && (
         <PickPerson
-          people={data.people.filter((person) => !listed.includes(person))}
-          suggested={data.people.filter((person) => !listed.includes(person) && lifelinesOf(data.lifelines, person.memberId).length === 0)}
+          people={others}
+          suggested={others.filter((person) => lifelinesOf(data.lifelines, person.memberId).length === 0)}
           detail={(person) => lifelinesOf(data.lifelines, person.memberId)[0]?.name ?? lastHere(person.lastSeen, today)}
-          onPick={(person) => comeIn(person, onJoined)}
+          onPick={(person) => comeIn(person)}
           otherwise={(typedSoFar, found) => (
             <OrSomeoneNew
               typed={typedSoFar}
@@ -208,18 +213,17 @@ export function WeMetSheet({
           )}
         />
       )}
-      {step === "new" && lifeline && (
+      {step === "new" && (
         <SomeoneNew
-          lifelineId={lifeline.id}
+          lifelineId={null}
           typed={typed}
-          onAdded={(person) => comeIn(person, onAdded)}
+          onAdded={(newcomer) => comeIn(asPerson(newcomer), newcomer)}
           onExisting={(memberId) => {
-            const person = personIn(data, memberId)
-            if (!person || listed.includes(person)) {
-              // In it already, only spelled another way.
-              set({ people: [...new Set([...draft.people, memberId])] })
-              back()
-            } else comeIn(person, onJoined)
+            const person = others.find((one) => one.memberId === memberId)
+            if (person) return comeIn(person)
+            // In the list already, only spelled another way.
+            set({ people: [...new Set([...draft.people, memberId])] })
+            back()
           }}
           onBack={() => setStep("who")}
         />
@@ -246,7 +250,7 @@ export function WeMetSheet({
           <PickLesson
             studies={studies}
             current={draft.studyId}
-            note={(study) => readBefore(study.id, lifeline, listed, today)}
+            note={(study) => (lifeline ? whenRead(study.id, lifeline, { today, me }) : listed.some((person) => person.covered.includes(study.id)) ? "Read already" : null)}
             onPick={(study) => {
               set({ studyId: study.id, passage: study.passage })
               back()
@@ -258,92 +262,11 @@ export function WeMetSheet({
   )
 }
 
-/** Who is in it, and anyone else who was there that time. Whoever is holding the phone comes first, then who leads. */
-function whoComes(data: DisciplesResponse, lifeline: Lifeline, there: string[], me: string): DisciplePerson[] {
-  const roleOf = new Map(lifeline.people.map((person) => [person.memberId, person.role]))
-  const place = ({ memberId }: DisciplePerson) => (memberId === me ? 0 : leads(roleOf.get(memberId) ?? "member") ? 1 : 2)
-  return data.people
-    .filter((person) => roleOf.has(person.memberId) || there.includes(person.memberId))
-    .sort((a, b) => place(a) - place(b) || byName(a, b))
-}
-
-/** One on one it's already them. Some disciplers meet with two or three together, so the others are there to tap. */
-function withThem(data: DisciplesResponse, me: string, people: string[]): DisciplePerson[] {
-  const mine = walkingWith(data, me)
-  const them = data.people.filter((person) => people.includes(person.memberId))
-  return them.every((person) => mine.includes(person)) ? mine.sort(byName) : them
-}
-
-/** 'You read this on Dec 12', so nobody goes through the same lesson twice without meaning to. */
-export function readBefore(studyId: string, lifeline: (Lifeline & { met: Met[] }) | null, people: DisciplePerson[], today: string): string | null {
-  if (!lifeline) return people.some((person) => person.covered.includes(studyId)) ? "Read already" : null
-  const met = lifeline.met.find((one) => one.studyId === studyId)
-  return met ? `You read this on ${shortDay(met.day, today)}` : null
-}
-
-/** Today, and the last time they should have met. One on one that can be any day, so it's yesterday. */
-function likelyDays(lifeline: Lifeline | null, today: string): string[] {
-  const usual = lifeline && nextMeets(lifeline, today)
-  return [today, addDays(usual ?? today, usual ? -7 : -1)]
-}
-
-function dayName(day: string, today: string): string {
-  const ago = daysBetween(day, today)
-  return ago === 0 ? "Today" : ago === 1 ? "Yesterday" : `${weekday(day, "short")}, ${shortDay(day, today)}`
-}
-
-function WhichDay({ value, days, today, onChange }: { value: string; days: string[]; today: string; onChange: (day: string) => void }) {
-  const [other, setOther] = useState(!days.includes(value))
-  return (
-    <section aria-labelledby="which-day">
-      <h3 id="which-day" className="mb-1 text-[15px] font-bold">
-        Which day?
-      </h3>
-      <FilterChips
-        label="Which day?"
-        className="flex-wrap"
-        value={other ? "other" : value}
-        onChange={(next) => {
-          setOther(next === "other")
-          if (next !== "other") onChange(next)
-        }}
-        options={[...days.map((day) => ({ value: day, label: dayName(day, today) })), { value: "other", label: "Other day" }]}
-      />
-      {other && (
-        <Field label="The day you met" className="mt-3" hint={isDay(value) ? dayWithWeekday(value) : undefined}>
-          <Input type="date" max={today} value={value} onChange={(event) => onChange(event.target.value)} className="tabular-nums" />
-        </Field>
-      )}
-    </section>
-  )
-}
-
-/** Someone who may have been there. As at the door: dashed until they're tapped, then solid and green. */
-function Tile({ person, here, isMe, onTap }: { person: DisciplePerson; here: boolean; isMe: boolean; onTap: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={here}
-      onClick={onTap}
-      className={cn(
-        "flex min-h-16 w-full touch-manipulation items-center gap-2.5 rounded-xl border-2 border-foreground px-2.5 py-2 text-left",
-        here ? "bg-leaf" : "border-dashed bg-card",
-      )}
-    >
-      <span className="relative shrink-0">
-        <PersonAvatar name={`${callName(person)} ${person.lastName}`} photoUrl={person.photoUrl} seed={person.memberId} className="size-10" />
-        {here && (
-          <span className="absolute inset-0 grid place-items-center rounded-full bg-foreground text-primary">
-            <Tick className="size-5" />
-          </span>
-        )}
-      </span>
-      <span className="min-w-0 leading-tight">
-        <span className="line-clamp-2 break-words font-extrabold">{isMe ? "You" : callName(person)}</span>
-        <span className={cn("block truncate text-sm", !here && "text-muted-foreground")}>{isMe ? callName(person) : person.lastName}</span>
-      </span>
-    </button>
-  )
+/** What's on file for that day: the Lifeline's evening, or this leader's own time with that person. */
+function alreadyOn(day: string, lifeline: LifelineWithMeetings | null, person: DisciplePerson | null, me: string): Met | null {
+  if (lifeline) return lifeline.met.find((one) => one.day === day) ?? null
+  const last = person?.lastOneOnOne
+  return last && last.day === day && (last.ledBy === me || last.recordedBy === me) ? last : null
 }
 
 function PassageField({ onUse }: { onUse: (passage: string) => void }) {

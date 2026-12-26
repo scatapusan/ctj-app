@@ -1,5 +1,6 @@
-import type { DiscipleLink, DisciplePerson, DisciplesResponse, Lifeline, Met } from "@/lib/api-types"
+import type { DiscipleLink, DisciplePerson, DisciplesResponse, Lifeline, Met, Newcomer } from "@/lib/api-types"
 import { leads, nextMeets } from "@/lib/discipling-rules"
+import { retyped, type NameBox } from "@/lib/name-match"
 
 /** What a tap does to what's on the screen, ahead of the server: takes what's there, gives back what it becomes. */
 export type Change = (data: DisciplesResponse) => DisciplesResponse
@@ -35,6 +36,8 @@ export const walkingWith = ({ people, links }: Known, memberId: string, kind: Di
 export const lifelinesOf = <T extends Lifeline>(lifelines: T[], memberId: string, { leading = false } = {}) =>
   lifelines.filter((one) => one.active && one.people.some((person) => person.memberId === memberId && (!leading || leads(person.role))))
 
+export const isIn = ({ people }: Pick<Lifeline, "people">, memberId: string) => people.some((person) => person.memberId === memberId)
+
 /** For sorting: whichever meets next comes first, today's included, and the ones that move around come last. */
 export const soonestFirst =
   (today: string) =>
@@ -47,18 +50,28 @@ export function readingOf({ studyId }: Pick<Lifeline, "studyId">, { studies, thi
   return { study: own ?? studies.find((study) => study.id === thisWeekId) ?? null, own: own !== undefined }
 }
 
-/** The server has the same rule: whoever recorded or led it, or an admin. */
-export const mayChange = ({ ledBy, recordedBy }: Met, { memberId, isAdmin }: { memberId: string; isAdmin: boolean }) =>
-  isAdmin || ledBy === memberId || recordedBy === memberId
+/** The server has the same rule: whoever recorded or led it, whoever leads or helps lead its Lifeline, or an admin. */
+export const mayChange = ({ ledBy, recordedBy }: Met, { memberId, isAdmin }: { memberId: string; isAdmin: boolean }, lifeline?: Lifeline | null) =>
+  isAdmin || ledBy === memberId || recordedBy === memberId || (lifeline?.people ?? []).some((person) => person.memberId === memberId && leads(person.role))
 
 // ---- Changing them -----------------------------------------------------------------
+
+/** A name comes off the profile it was typed on, or goes back on it. */
+export const withTyped =
+  (memberId: string, box: NameBox, name: string, there: boolean): Change =>
+  (data) => ({
+    ...data,
+    people: data.people.map((person) =>
+      person.memberId === memberId ? { ...person, wrote: { ...person.wrote, [box]: retyped(box, person.wrote[box], name, there) } } : person,
+    ),
+  })
 
 /** Who disciples this person, or hopes to, is now exactly this. */
 export const withLinks =
   (discipleId: string, links: DiscipleLink[]): Change =>
   (data) => ({ ...data, links: [...data.links.filter((link) => link.discipleId !== discipleId), ...links] })
 
-const newestFirst = (a: Met, b: Met) => b.day.localeCompare(a.day)
+export const newestFirst = (a: Met, b: Met) => b.day.localeCompare(a.day)
 const later = (a: Met | null, b: Met) => (a && a.day > b.day ? a : b)
 
 /** A meeting as it is now: with everyone who was there, and with its Lifeline. */
@@ -97,7 +110,7 @@ export const withoutMeeting =
     return { ...data, people, lifelines }
   }
 
-/** Taken back: the people and the Lifeline it was about, just as they were before. */
+/** Taken back: it's as it was on file, or not there at all, and so are the people it was about. */
 export const withMeetingUndone =
   (before: DisciplesResponse, met: Met, earlier: Met | null): Change =>
   (data) => {
@@ -105,11 +118,13 @@ export const withMeetingUndone =
     return {
       ...data,
       people: data.people.map((person) => {
-        const was = about.has(person.memberId) && personIn(before, person.memberId)
-        return was ? { ...person, lastMet: was.lastMet, lastOneOnOne: was.lastOneOnOne, covered: was.covered } : person
+        if (!about.has(person.memberId)) return person
+        // Whoever went on file with it hasn't met with anyone else.
+        const { lastMet = null, lastOneOnOne = null, covered = [] } = personIn(before, person.memberId) ?? {}
+        return { ...person, lastMet, lastOneOnOne, covered }
       }),
       lifelines: data.lifelines.map((one) =>
-        one.id === met.lifelineId ? { ...one, met: before.lifelines.find(({ id }) => id === one.id)?.met ?? one.met } : one,
+        one.id === met.lifelineId ? { ...one, met: [...one.met.filter(({ id }) => id !== met.id), ...(earlier ? [earlier] : [])].sort(newestFirst) } : one,
       ),
     }
   }
@@ -126,8 +141,31 @@ export const withLifeline =
 /** One that was started a moment ago. */
 export const withNewLifeline =
   (lifeline: Lifeline): Change =>
-  (data) => ({ ...data, lifelines: [...data.lifelines.filter((one) => one.id !== lifeline.id), { ...lifeline, met: [] }] })
+  (data) => ({ ...data, lifelines: [...data.lifelines.filter((one) => one.id !== lifeline.id), { ...lifeline, met: [], earlier: false, read: {} }] })
 
 export const withPerson =
   (person: DisciplePerson): Change =>
   (data) => (personIn(data, person.memberId) ? data : { ...data, people: [person, ...data.people] })
+
+export const withoutPeople =
+  (gone: DisciplePerson[]): Change =>
+  (data) => ({ ...data, people: data.people.filter((person) => !gone.some((one) => one.memberId === person.memberId)) })
+
+/** All we know about someone who is new: what a leader has just typed. */
+export const asPerson = ({ id, first_name, last_name }: Newcomer): DisciplePerson => ({
+  memberId: id,
+  firstName: first_name,
+  lastName: last_name,
+  nickname: null,
+  photoUrl: null,
+  group: null,
+  core: false,
+  minor: true,
+  guest: true,
+  lastSeen: null,
+  lastMet: null,
+  lastOneOnOne: null,
+  covered: [],
+  milestones: { completed_reach: false, completed_fresh_start: false, completed_freedom_day: false, completed_grand_day: false, baptized_in_water: false },
+  wrote: { discipler: null, disciples: null, prospects: null, lifelineLeader: null },
+})

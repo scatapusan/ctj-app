@@ -23,8 +23,8 @@ export interface Way {
   /** How people would say what they're holding, to choose it from a list. */
   name: string
   steps: Step[]
-  /** It can't be done in this browser. The first step is to leave it, and the address helps. */
-  elsewhere?: boolean
+  /** It can't be done in this browser, or not for sure, and the address helps to get to another one. */
+  elsewhere?: "opens there" | "copy the address"
 }
 
 const B = ({ children }: { children: string }) => <strong className="font-black">{children}</strong>
@@ -45,6 +45,8 @@ const ADD_ON_AN_IPHONE: Step[] = [
         Tap <B>Add</B>, at the top.
       </>
     ),
+    // Since iOS 26. Without it, the icon only opens Safari.
+    or: "Do you see Open as Web App? Leave it on.",
   },
 ]
 
@@ -140,7 +142,7 @@ export const waysFor = (address: string): Record<Exclude<Phone, "laptop">, Way> 
   },
   "android-inside": {
     name: "Android phone, in Messenger, Facebook or Instagram",
-    elsewhere: true,
+    elsewhere: "opens there",
     steps: [
       {
         picture: <OpenElsewhere words="Open in Chrome" />,
@@ -155,7 +157,7 @@ export const waysFor = (address: string): Record<Exclude<Phone, "laptop">, Way> 
   },
   "iphone-inside": {
     name: "iPhone, in Messenger, Facebook or Instagram",
-    elsewhere: true,
+    elsewhere: "opens there",
     steps: [
       {
         picture: <OpenElsewhere words="Open in Safari" apple />,
@@ -170,7 +172,7 @@ export const waysFor = (address: string): Record<Exclude<Phone, "laptop">, Way> 
   },
   "iphone-old": {
     name: "iPhone, in Chrome (iOS 16.3 or older)",
-    elsewhere: true,
+    elsewhere: "copy the address",
     steps: [{ picture: <TypeIt address={address} />, words: "On this iPhone only Safari can do it. Open Safari, and go to this same address there." }],
   },
   ipad: {
@@ -201,9 +203,9 @@ export const waysFor = (address: string): Record<Exclude<Phone, "laptop">, Way> 
   },
   "android-other": {
     name: "Android phone, in another browser",
-    elsewhere: true,
+    elsewhere: "copy the address",
     steps: [
-      { ...inTheMenu("Add to Home screen"), words: "Open the menu of this browser, and look for Add to Home screen.", or: "Can't find it? Use Chrome instead." },
+      { ...inTheMenu("Add to Home screen"), words: "Open the menu of this browser, and look for Add to Home screen.", or: "Can't find it? Open this page in Chrome instead." },
     ],
   },
 })

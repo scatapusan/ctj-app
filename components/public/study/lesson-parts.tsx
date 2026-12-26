@@ -40,6 +40,7 @@ export function LessonHead({
   lesson: StudyText
   /** A line over the title: where it belongs. */
   above?: React.ReactNode
+  /** What can be done with it. Not on paper. */
   children?: React.ReactNode
 }) {
   return (
@@ -55,7 +56,7 @@ export function LessonHead({
           <PassageName passage={lesson.passage} />
         </p>
         {lesson.bigIdea && <p className="title-lg mt-4 break-words [text-wrap:pretty] print:mt-2">{lesson.bigIdea}</p>}
-        {children && <div className="mt-5">{children}</div>}
+        {children && <div className="mt-5 print:hidden">{children}</div>}
       </div>
     </header>
   )

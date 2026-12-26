@@ -59,7 +59,7 @@ async function whoItMightBe(supabase: SupabaseClient, firstName: string, lastNam
  *        confirm: true                          yes, whoever has that email
  *        confirm: true, memberId, changeEmail   yes, this person; use the typed email from now on?
  *        sure: true                             no, someone new
- *   -> { ok, email, role, pin }                 pin is null when this server can email them a code,
+ *   -> { ok, email, role, pin }                 pin is null when a code gets through to them by email,
  *                                               and for a core leader made an admin, who keeps theirs
  */
 export async function POST(request: Request) {
@@ -105,7 +105,7 @@ export async function POST(request: Request) {
     }
     const patch: Record<string, unknown> = { ...flags, is_guest: false }
     if (!leaderToBe(existing).leads) {
-      const start = pinForNewLeader()
+      const start = await pinForNewLeader()
       patch.pin = start.pin
       pin = start.toPassOn
     }
@@ -147,7 +147,7 @@ export async function POST(request: Request) {
         return COULDNT()
       }
     }
-    const start = pinForNewLeader()
+    const start = await pinForNewLeader()
     pin = start.toPassOn
     const { data, error } = await supabase
       .from("members")

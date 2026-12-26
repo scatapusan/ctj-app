@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { lifelinesOf, personIn, withLifeline, withPerson, type Change } from "@/components/admin/disciples/changes"
+import { asPerson, lifelinesOf, personIn, withLifeline, withPerson, type Change } from "@/components/admin/disciples/changes"
 import { PickPersonSheet } from "@/components/admin/disciples/pick-person"
 import { OrSomeoneNew, SomeoneNew } from "@/components/admin/disciples/someone-new"
 import type { useLifelines } from "@/components/admin/disciples/use-lifelines"
@@ -51,7 +51,8 @@ export function AddPeople({
           lifelineId={lifeline.id}
           typed={typed}
           // On file and in the Lifeline since a moment ago, so there is nothing left to save.
-          onAdded={(person) => {
+          onAdded={(newcomer) => {
+            const person = asPerson(newcomer)
             setTyped(null)
             setAdded([person, ...added])
             change(withPerson(person))
@@ -101,13 +102,15 @@ export function AddPeople({
   )
 }
 
-const DOES: Record<LifelineRole, { label: string; said: (name: string) => string }> = {
-  leader: { label: "Leads it", said: (name) => `${name} leads it now` },
-  co_leader: { label: "Helps lead it", said: (name) => `${name} helps lead it now` },
-  member: { label: "Comes to it", said: (name) => `${name} doesn't lead it any more` },
+/** What someone does there, what the button says that makes them do it, and what's said once they do. */
+const ROLES: Record<LifelineRole, { now: string; make: (name: string) => string; done: (name: string) => string }> = {
+  leader: { now: "Leads it", make: (name) => `Make ${name} the leader`, done: (name) => `${name} leads it now` },
+  co_leader: { now: "Helps lead it", make: (name) => `Make ${name} a co-leader`, done: (name) => `${name} helps lead it now` },
+  member: { now: "Comes to it", make: (name) => `${name} just comes`, done: (name) => `${name} doesn't lead it any more` },
 }
 
-const row = "flex min-h-14 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left font-extrabold hover:bg-muted"
+/** With somebody's name in it, which can be long. */
+const wide = "w-full whitespace-normal [overflow-wrap:anywhere]"
 
 /** One person in it: what they do there, or that they've left. */
 export function PersonInLifeline({
@@ -125,47 +128,45 @@ export function PersonInLifeline({
 }) {
   const name = callName(person)
   const role = lifeline.people.find((one) => one.memberId === person.memberId)?.role ?? "member"
+  const led = lifeline.people.some((one) => one.role === "leader" && one.memberId !== person.memberId)
   return (
-    <Sheet open onClose={onClose} title={name} description={`${DOES[role].label}. ${lastThere}.`} size="sm">
-      <ul className="-mx-3">
-        {(Object.keys(DOES) as LifelineRole[])
+    <Sheet open onClose={onClose} title={name} description={`${ROLES[role].now}. ${lastThere}.`} size="sm">
+      <div className="space-y-2.5">
+        {(Object.keys(ROLES) as LifelineRole[])
           .filter((other) => other !== role)
           .map((other) => (
-            <li key={other}>
-              <button
-                type="button"
-                className={row}
-                onClick={() => {
-                  onClose()
-                  void save(lifeline, { join: [{ memberId: person.memberId, role: other }] }, DOES[other].said(name))
-                }}
-              >
-                {DOES[other].label}
-              </button>
-            </li>
+            <Button
+              key={other}
+              variant="outline"
+              className={wide}
+              onClick={() => {
+                onClose()
+                void save(lifeline, { join: [{ memberId: person.memberId, role: other }] }, ROLES[other].done(name))
+              }}
+            >
+              {/* Whoever leads it now goes on leading it. */}
+              {other === "leader" && led ? `Make ${name} a leader too` : ROLES[other].make(name)}
+            </Button>
           ))}
-        <li>
-          <button
-            type="button"
-            className={row}
-            onClick={() => {
-              onClose()
-              void save(lifeline, { leave: [person.memberId] }, `${name} is out of ${lifeline.name}`)
-            }}
-          >
-            <span>
-              Take them out
-              <span className="block text-sm font-medium text-muted-foreground">The times they came stay on file</span>
-            </span>
-          </button>
-        </li>
-        <li className="mt-1 border-t-2 border-foreground pt-1">
-          <Link href={personHref(person.memberId, `lifeline-${lifeline.id}`)} className={row}>
-            Open their page
-            <Chevron />
-          </Link>
-        </li>
-      </ul>
+        <Button
+          variant="outline"
+          className={wide}
+          onClick={() => {
+            onClose()
+            void save(lifeline, { leave: [person.memberId] }, `${name} is out of ${lifeline.name}`)
+          }}
+        >
+          Take {name} out
+        </Button>
+        <p className="text-center text-sm text-muted-foreground">The times they came stay on file.</p>
+      </div>
+      <Link
+        href={personHref(person.memberId, `lifeline-${lifeline.id}`)}
+        className="-mx-3 mt-4 flex min-h-14 items-center justify-between gap-3 border-t-2 border-foreground px-3 py-2 font-extrabold hover:bg-muted"
+      >
+        Open their page
+        <Chevron />
+      </Link>
     </Sheet>
   )
 }

@@ -1,6 +1,6 @@
 import type { DisciplePerson, DisciplesResponse, Lifeline } from "@/lib/api-types"
 import { lifelinesOf } from "@/components/admin/disciples/changes"
-import { matchName, splitNames, type NameMatch } from "@/lib/name-match"
+import { matchName, splitNames, type NameBox, type NameMatch } from "@/lib/name-match"
 
 /**
  * The names people typed on their profiles, and who on file they may mean. A
@@ -14,6 +14,9 @@ export interface WrittenName extends NameMatch<DisciplePerson> {
   /** What they wrote this person is to them. */
   as: "discipler" | "disciple" | "prospect" | "lifeline leader"
 }
+
+/** The box on their profile that each of them was typed in. */
+export const BOXES: Record<WrittenName["as"], NameBox> = { discipler: "discipler", disciple: "disciples", prospect: "prospects", "lifeline leader": "lifelineLeader" }
 
 /** For a box that asks for one name. "Ate Hannah / Kuya Pao" is two, and the first who fits is taken. */
 function matchOne(typed: string, people: DisciplePerson[]): NameMatch<DisciplePerson> {
@@ -76,6 +79,8 @@ export interface WrittenLifeline {
   leader: DisciplePerson
   /** Who wrote their name, and isn't in a Lifeline yet. */
   people: DisciplePerson[]
+  /** What they wrote, and the leader too if they wrote their own name. */
+  names: WrittenName[]
   /** The open Lifelines they lead or help lead already. */
   leading: Lifeline[]
 }
@@ -83,9 +88,11 @@ export interface WrittenLifeline {
 /** The Lifelines people wrote about, by who leads them. The biggest first. */
 export function writtenLifelines(names: WrittenName[], lifelines: Lifeline[]): WrittenLifeline[] {
   const groups = new Map<string, WrittenLifeline>()
-  for (const { writer, as, sure, people: [leader] } of names) {
+  for (const name of names) {
+    const { writer, as, sure, people: [leader] } = name
     if (as !== "lifeline leader" || !sure) continue
-    const group = groups.get(leader.memberId) ?? { leader, people: [], leading: lifelinesOf(lifelines, leader.memberId, { leading: true }) }
+    const group = groups.get(leader.memberId) ?? { leader, people: [], names: [], leading: lifelinesOf(lifelines, leader.memberId, { leading: true }) }
+    group.names.push(name)
     if (writer !== leader) group.people.push(writer)
     groups.set(leader.memberId, group)
   }

@@ -56,7 +56,7 @@ export function ClearMany({ waiting, today, prayers, onDone }: { waiting: Leader
         ))}
       </ul>
       {/* Above the tab bar, so forty of them don't have to be scrolled past. */}
-      <div className="scrolls-when-short sticky bottom-[calc(3.875rem+env(safe-area-inset-bottom,0px))] -mx-4 grid grid-cols-2 gap-2.5 border-t-2 border-foreground bg-background px-4 pb-4 pt-3 lg:bottom-0 lg:mx-0 lg:px-0">
+      <div className="scrolls-when-short sticky bottom-[calc(62px+env(safe-area-inset-bottom,0px))] -mx-4 grid grid-cols-2 gap-2.5 border-t-2 border-foreground bg-background px-4 pb-4 pt-3 lg:bottom-0 lg:mx-0 lg:px-0">
         <Button variant="outline" size="lg" onClick={onDone}>
           Back
         </Button>

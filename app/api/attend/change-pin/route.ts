@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { pinMark, readSession, writeSession } from "@/lib/admin-session"
 import { newPinProblem } from "@/lib/pin"
 import { pinGate } from "@/lib/pin-gate"
+import { changePin } from "@/lib/pin-server"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { isUuid } from "@/lib/validate"
 
@@ -25,16 +26,16 @@ export async function POST(request: Request) {
   const refused = await pinGate(supabase, request, body.memberId, currentPin)
   if (refused) return refused
 
-  const { data: saved, error } = await supabase
-    .from("members")
-    .update({ pin: body.newPin })
-    .eq("id", body.memberId)
-    // Read it back: once PINs are hashed, what's stored isn't what was sent.
-    .select("id, pin")
-    .single()
-  if (error) {
-    console.error("change pin error:", error.message)
+  // What's stored now. Once PINs are hashed, that isn't what was sent.
+  let stored: string | null
+  try {
+    stored = await changePin(supabase, body.memberId, currentPin, body.newPin as string)
+  } catch (error) {
+    console.error("change pin error:", (error as Error).message)
     return NextResponse.json({ error: "Couldn't change your PIN. Please try again." }, { status: 500 })
+  }
+  if (stored === null) {
+    return NextResponse.json({ error: "Your PIN was changed a moment ago, maybe by an admin. Try again with the new one." }, { status: 409 })
   }
 
   const session = await readSession()
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
     await writeSession({
       ...session,
       pinAt: Math.floor(Date.now() / 1000),
-      pinMark: pinMark(saved.id as string, saved.pin as string),
+      pinMark: pinMark(body.memberId, stored),
     })
   }
   return NextResponse.json({ ok: true })

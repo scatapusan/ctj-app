@@ -12,10 +12,16 @@ import { GET as home } from "@/app/api/admin/home/route"
 import { POST as login } from "@/app/api/admin/login/route"
 import { GET as toRead } from "@/app/api/admin/prayers/route"
 import { GET as waiting } from "@/app/api/admin/prayers/waiting/route"
-import { POST as mine } from "@/app/api/prayers/mine/route"
-import { GET as wall, POST as write } from "@/app/api/prayers/route"
-import { POST as addUpdate } from "@/app/api/prayers/updates/route"
+import { POST } from "@/app/api/prayers/route"
 import PrayPage from "@/app/pray/page"
+
+/** Each is the same address, with what to do in the body. */
+const does = (what: string) => async (asked: Request) =>
+  POST(new Request(asked.url, { method: "POST", headers: asked.headers, body: JSON.stringify({ ...(await asked.json().catch(() => null)), do: what }) }))
+const mine = does("mine")
+const write = does("write")
+const addUpdate = does("update")
+const wall = () => does("wall")(request("POST", {}))
 
 startApp({ skip: ["20261226"] })
 

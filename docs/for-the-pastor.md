@@ -1,8 +1,8 @@
-# For the pastor: before the lessons go out
+# For the pastor: before everyone uses the app
 
 The app has 30 ready-made Bible lessons for Lifelines and for discipling one on one, and seven reading plans. They were **drafted with AI**. Every passage and every quoted phrase was checked against the Bible text in the app (the Berean Bible). Then AI read all of it twice more: once for what it teaches, and once as a 19-year-old leading for the first time. That helped a lot, and it doesn't replace you.
 
-Nobody sees a lesson until a leader opens it under **Lessons** and adds it. Please read each one before that, with your Bible open. A leader can change any word with **Change it first**, or leave a lesson out. The reading plans are there from the start. To change something in those, tell whoever looks after the app.
+Nobody sees a lesson until a leader opens it under **Lessons** and adds it. Please read each one before that, with your Bible open. You don't need to sign in: a leader can print all 30 for you, or send them as a PDF, with room under each one for what should change. A leader can change any word with **Change it first**, or leave a lesson out. The reading plans are there from the start. To change something in those, tell whoever looks after the app.
 
 These are the things that only you can decide.
 
@@ -18,6 +18,14 @@ These are the things that only you can decide.
 - Many homes use a belt or a stick, and Proverbs speaks of the rod. The app says that this never makes it okay for anyone to hurt you. What should a leader say when a young person asks, and when do you report it?
 - When someone wants to trust Jesus: which words should a leader use, and does your church have a set prayer? For someone under 18, who talks with the parents, and when? And what if the parents don't want them in the group?
 - Demons and illness come up in Mark. What may leaders say and do, and what must they never do without you and the parents?
+
+## Prayers without a name
+
+On **Pray**, anyone can write what we can pray for, children too, and nobody can find out who wrote it. A core leader reads each one before everyone else can see it.
+
+- **Who reads them, every day?** Two or three leaders who can keep things to themselves. Some prayers are written only to the leaders.
+- **What happens when one sounds serious?** The page shows that person who to call, and asks them to go to a leader or another grown-up they trust. The leaders tell you the same day, and say from the front that anyone can come to them. Is that what you want? To see what it says, open **Pray** on your own phone, write something serious and tap **Send**. The help comes up before anything is sent.
+- **What belongs on the wall?** Somebody will write about a breakup, a debt, or their parents fighting. Tell the leaders which ones they should keep to themselves and pray for.
 
 ## Where churches teach different things
 

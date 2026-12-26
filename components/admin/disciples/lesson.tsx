@@ -34,7 +34,7 @@ export function LessonLine({
       </span>
       <span className="min-w-0 flex-1">
         {label && <span className="block text-sm font-bold text-muted-foreground">{label}</span>}
-        <span className="line-clamp-2 break-words font-extrabold leading-tight">{study.title}</span>
+        <span className="line-clamp-3 break-words font-extrabold leading-tight">{study.title}</span>
         <span className="block text-sm leading-snug text-muted-foreground">
           <PassageName passage={study.passage} />
         </span>
@@ -101,8 +101,8 @@ export function PickLesson<T extends StudyBrief>({
 /** What was chosen, with a way to choose something else. */
 export function Chosen({ children, onChange, id }: { children: React.ReactNode; onChange: () => void; id?: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border-2 border-foreground bg-card p-2.5">
-      <div className="min-w-0 flex-1">{children}</div>
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border-2 border-foreground bg-card p-2.5">
+      <div className="min-w-0 flex-1 basis-[9rem]">{children}</div>
       <Button id={id} variant="outline" size="sm" className="shrink-0" onClick={onChange}>
         Change
       </Button>

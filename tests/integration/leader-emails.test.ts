@@ -13,9 +13,11 @@ import { SESSION_COOKIE } from "@/lib/admin-session"
 import { addDays, manilaDay } from "@/lib/manila"
 import { __resetRateLimit } from "@/lib/rate-limit"
 import { POST as newFace } from "@/app/api/admin/checkin/new/route"
+import { PATCH as changeNames } from "@/app/api/admin/disciples/names/route"
 import { POST as invite } from "@/app/api/admin/invite/route"
 import { GET as readLog } from "@/app/api/admin/log/route"
 import { POST as login } from "@/app/api/admin/login/route"
+import { POST as weMet } from "@/app/api/admin/meetups/route"
 import { GET as people, POST as addToLifeline } from "@/app/api/admin/members/route"
 import { PATCH as changePerson } from "@/app/api/admin/members/[id]/route"
 import { PUT as saveProfile } from "@/app/api/attend/profile/route"
@@ -100,6 +102,39 @@ describe("a core leader", () => {
     const [{ id: lifelineId }] = await app.sql<{ id: string }>("select id from lifelines limit 1")
     expect((await addToLifeline(request("POST", { lifelineId, clientId, email: ATTACKER, member }))).status).toBe(200)
     expect(await rowOf(id)).toEqual(before)
+  })
+
+  it("can't slip one in with somebody new who was at a meeting, or with somebody who only says they're new", async () => {
+    await asBea()
+    const [{ id: lifelineId }] = await app.sql<{ id: string }>("select lifeline_id as id from lifeline_people where member_id = $1 and role = 'leader'", [await idOf("bea.santiago@example.com")])
+    await app.sql("delete from meetups where lifeline_id = $1", [lifelineId])
+    const meeting = { id: randomUUID(), day: manilaDay(), lifelineId }
+    const were = async (who: string, more: object = {}) =>
+      weMet(request("POST", { ...meeting, ...more, people: [who], newcomers: [{ id: who, first_name: "Luningning", last_name: "Ligaya", email: ATTACKER, is_admin: true }] }))
+    const { id, clientId } = await guestLeader("Luningning", (clientId) => were(clientId))
+    expect(await rowOf(id)).toEqual({ email: `guest-${clientId}@guest.local`, is_guest: true, nickname: null })
+    expect(await app.sql("select is_admin from members where id = $1", [id])).toEqual([{ is_admin: false }])
+
+    // An admin gives her the email she signs in with. The meeting is sent once more, because its reply got lost.
+    await app.sql("update members set email = 'luningning@example.com', is_guest = false where id = $1", [id])
+    const paolo = await idOf(PAOLO)
+    const before = [await rowOf(id), await rowOf(paolo)]
+    expect((await were(clientId)).status).toBe(200)
+    expect((await were(paolo, { id: randomUUID(), day: addDays(manilaDay(), -1) })).status).toBe(200)
+    expect([await rowOf(id), await rowOf(paolo)]).toEqual(before)
+    expect(await app.sql("select 1 from members where email = $1", [ATTACKER])).toEqual([])
+  })
+
+  it("can't put one where a name was typed", async () => {
+    await asBea()
+    const paolo = await idOf(PAOLO)
+    const before = await rowOf(paolo)
+    const put = async (name: object) => (await changeNames(request("PATCH", { names: [{ memberId: paolo, name: ATTACKER, ...name }], there: true }))).status
+    for (const box of ["email", "is_admin", "constructor", undefined]) expect([box, await put({ box })]).toEqual([box, 400])
+    await app.sql("update members set discipler_name = null where id = $1", [paolo])
+    expect(await put({ box: "discipler", email: ATTACKER, column: "email" })).toBe(200)
+    expect(await rowOf(paolo)).toEqual(before)
+    expect(await app.sql("select discipler_name from members where id = $1", [paolo])).toEqual([{ discipler_name: ATTACKER }])
   })
 })
 
@@ -223,18 +258,19 @@ it("there's no other place that writes to members", () => {
   })
   expect(writes.sort()).toEqual([
     "app/api/admin/checkin/new/route.ts",
+    "app/api/admin/disciples/names/route.ts", // the names people typed, and nothing else
     "app/api/admin/events/[id]/seminar/route.ts", // the seminars, and nothing else
     "app/api/admin/invite/route.ts",
     "app/api/admin/members/[id]/route.ts",
     "app/api/admin/members/route.ts",
     "app/api/admin/new-pin/route.ts", // their own PIN
     "app/api/admin/repairs/route.ts", // birthdays and photos from the old app
-    "app/api/attend/change-pin/route.ts", // their own PIN
     "app/api/attend/pin-setup/route.ts", // their own PIN, and never a leader's
     "app/api/attend/profile/route.ts",
     "app/api/attend/register/route.ts",
     "app/api/attend/retreat-register/route.ts",
     "lib/file-card.ts",
-    "lib/new-person.ts", // who invited them
+    "lib/new-person.ts", // who invited them, and somebody new who was at a meeting: a guest, whose address is made from their id
+    "lib/pin-server.ts", // their own PIN
   ])
 })

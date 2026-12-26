@@ -108,7 +108,7 @@ export function PrayThrough({
         aria-label="Steps"
         className="sticky bottom-0 border-t-2 border-ink-line bg-foreground px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5"
       >
-        <div className="mx-auto flex max-w-5xl gap-2.5 lg:px-8">
+        <div className="mx-auto flex max-w-5xl flex-wrap gap-2.5 lg:px-8">
           {at > 1 && (
             <Button variant="ink" size="icon" aria-label="Back" onClick={back} className="h-auto min-h-[4.5rem] w-14 [@media(max-height:480px)]:min-h-14">
               <svg viewBox="0 0 16 16" className="size-5" aria-hidden="true">
@@ -117,11 +117,11 @@ export function PrayThrough({
             </Button>
           )}
           {canTell && (
-            <Button variant="ink" size="xl" onClick={next} className="min-h-[4.5rem] flex-1 px-3 [@media(max-height:480px)]:min-h-14">
+            <Button variant="ink" size="xl" onClick={next} className="min-h-[4.5rem] min-w-fit flex-1 px-3 [@media(max-height:480px)]:min-h-14">
               Next
             </Button>
           )}
-          <Button size="xl" onClick={prayer ? amen : close} className="min-h-[4.5rem] flex-[2] whitespace-normal px-3 [@media(max-height:480px)]:min-h-14">
+          <Button size="xl" onClick={prayer ? amen : close} className="min-h-[4.5rem] min-w-fit flex-[2] whitespace-normal px-3 [@media(max-height:480px)]:min-h-14">
             {!prayer ? "Close" : canTell ? whatIDid(prayer) : "Next"}
           </Button>
         </div>

@@ -81,7 +81,8 @@ npx tsc --noEmit && npm run lint && npm run build
 | `lib/my-circle.ts` | What a member sees of that on My page, and nothing more |
 | `lib/sign-in-code.ts`, `lib/mail.ts` | The codes leaders sign in with, why a stranger learns nothing by trying, and how they're sent |
 | `lib/bible`, `lib/studies` | The Bible text and how references are read, the church's library, the ready-made lessons and the reading plans |
-| `lib/prayers.ts`, `lib/prayer-words.ts` | Prayers without names: what the server keeps and never keeps, what may be in one, and which words bring up where to get help |
+| `lib/prayers.ts`, `lib/prayer-words.ts` | Prayers without names: what the server keeps and never keeps, and what may be in one |
+| `lib/sounds-serious.ts` | Which prayers bring up where to get help, and are read first: by what people say (`lib/serious-phrases.ts`), and by how much it's like hundreds of made-up ones (`scripts/serious-prayers`). It misses some, so the way to the numbers is always there |
 | `content` | The words themselves: the Bible and the ready-made lessons. See [`content/README.md`](content/README.md) |
 | `lib/manila.ts` | Every date and time. The server's clock is in UTC, eight hours behind Marikina, so nothing else should work out what day it is |
 | `components/ui`, `components/brand` | The shared pieces. See `docs/design-tokens.md` |
@@ -107,7 +108,7 @@ If you change the words in `content/bible`, give `BIBLE_VERSION` in `lib/bible/c
 - **No free-text notes about a young person.** Anything sensitive belongs in a conversation with the pastor, not in a database. The app keeps that two people met, on which day and what they read. There is nowhere to write what they said.
 - **A hope stays with the leaders.** Who hopes to disciple whom is never sent to a member's page.
 - **What someone reads is theirs.** Reading plans, the last chapter opened and the pages that open without signal are kept on the phone, and never sent anywhere.
-- **Nobody can find out who wrote a prayer.** Not the leaders, and not us. The routes under `app/api/prayers` never look at a cookie, and nothing is stored or logged about who sent one, from where, or at what time. If a feature needs any of that, it doesn't get built.
+- **Nobody can find out who wrote a prayer.** Not the leaders, and not us. Reading the wall and writing on it are one and the same request, to one route (`app/api/prayers`) that never looks at a cookie, and to one function in the database (`praying`). So neither our host's log nor Supabase's can tell who wrote and who only looked, and nothing is stored about who sent one, from where, or at what time. If a feature needs any of that, it doesn't get built.
 - **A leader reads every prayer first.** The page is open to the whole internet, and to children.
 - **Nothing drafted with AI is public until a leader adds it.** Ready-made lessons become lessons of the church only after somebody has read them.
 - **NIV and Tagalog are links.** The Berean Bible (BSB) is in the public domain, so the app holds its text. Those two belong to their publishers, so the app opens them on YouVersion and never keeps a copy.

@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/admin-auth"
 import { NEEDS_UPDATE } from "@/lib/discipling"
 import { logAction } from "@/lib/leader-log"
 import { isMissing } from "@/lib/migrated"
-import { loadLibrary, toColumns, toStudy, type StudyRecord } from "@/lib/studies/library"
+import { loadLibrary, toColumns, toStudy, whoUses, type StudyRecord } from "@/lib/studies/library"
 import { readLesson } from "@/lib/studies/reading"
 import { cleanStudyInput } from "@/lib/studies/study-input"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
@@ -19,17 +19,19 @@ const failed = (what: string, error: unknown) => {
   return NextResponse.json({ error: `Couldn't ${what} the lesson. Please try again.` }, { status: 500 })
 }
 
-/** One lesson with the words of its passage, a draft or not. */
+/** One lesson with the words of its passage, a draft or not, and who uses it. */
 export async function GET(_request: Request, { params }: Params) {
   const guard = await requireRole("admin", "core")
   if (!guard.ok) return guard.response
   const { id } = await params
 
   try {
-    const { studies, thisWeekId } = await loadLibrary(createRouteHandlerClient())
+    const supabase = createRouteHandlerClient()
+    const { studies, thisWeekId } = await loadLibrary(supabase)
     const study = studies.find((one) => one.id === id)
     if (!study) return gone()
-    return NextResponse.json({ study, thisWeek: study.id === thisWeekId, reading: await readLesson(study) })
+    const [reading, usedBy] = await Promise.all([readLesson(study), whoUses(supabase, id)])
+    return NextResponse.json({ study, thisWeek: study.id === thisWeekId, reading, usedBy })
   } catch (error) {
     return failed("load", error)
   }

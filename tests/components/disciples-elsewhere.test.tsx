@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, screen, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 
 type Said = { kind: string; message: string; description?: string; action?: { label: string; onClick: () => void } }
 const toasts = vi.hoisted(() => [] as Said[])
@@ -12,6 +14,7 @@ vi.mock("next/navigation", async () => (await import("../helpers/navigation")).n
 // Nothing has a place on the screen in here, so every tap would be a second tap on the same spot.
 vi.mock("@/components/ui/steady-taps", () => ({ SteadyTaps: ({ children }: { children: React.ReactNode }) => children }))
 
+import { dropMeeting } from "@/components/admin/disciples/meeting-draft"
 import { FollowUp } from "@/components/admin/follow-up/follow-up"
 import { Home } from "@/components/admin/home/home"
 import { recordAsCsv } from "@/components/admin/people/export-record"
@@ -58,9 +61,9 @@ function detailOf(id: string, member: Partial<PersonDetail["member"]> = {}, disc
 }
 
 describe("a person's page", () => {
-  async function open(detail: PersonDetail, data: DisciplesResponse = DATA) {
+  async function open(detail: PersonDetail, data: DisciplesResponse = DATA, leader?: Parameters<typeof asLeader>[1]) {
     aServer({ [`/api/admin/members/${detail.member.id}`]: detail, "/api/admin/disciples": data })
-    asLeader(<PersonPage id={detail.member.id} />)
+    asLeader(<PersonPage id={detail.member.id} />, leader)
     await screen.findByRole("heading", { name: "Details" })
   }
   const part = () => screen.getByRole("heading", { name: "Discipleship" }).closest("section")!
@@ -75,6 +78,14 @@ describe("a person's page", () => {
     // The evening of a Lifeline is put right on its own page, where everyone who was there is.
     expect(within(last).queryByRole("button")).not.toBeInTheDocument()
     expect(within(before).getByRole("button", { name: /^Change Dec\s16$/ })).toBeInTheDocument()
+  })
+
+  it("has a one on one to put right, where the guide says it is", async () => {
+    const answer = readFileSync("docs/leaders-guide.md", "utf8").match(/^\*\*I recorded the wrong day.*$/m)![0]
+    const [, heading] = answer.match(/If it was one on one, open their page in \*\*People\*\*, and do the same under \*\*(.+?)\*\*/)!
+    await open(detailOf("joshua"))
+    const met = within(part()).getByRole("heading", { name: heading }).parentElement!.parentElement!
+    expect(within(met).getByRole("button", { name: /^Change Dec\s16$/ })).toHaveTextContent("Change")
   })
 
   it("is where a leader takes someone on, with what they wrote until then", async () => {
@@ -92,6 +103,22 @@ describe("a person's page", () => {
       ["POST", "disciples", { disciplerId: "paolo", discipleId: "elijah", kind: "disciple" }],
       ["PATCH", "lifelines/concepcion", { join: [{ memberId: "elijah", role: "member" }] }],
     ]))
+  })
+
+  it("lets a leader say that what they wrote is nobody, or not anymore", async () => {
+    await open(detailOf("elijah", { discipler_name: "kuya pao", lifeline_leader: "Kuya Paolo" }))
+    await userEvent.click(await within(part()).findByRole("button", { name: 'Remove "kuya pao"' }))
+    expect(part()).not.toHaveTextContent("kuya pao")
+    await tap('Remove "Kuya Paolo"')
+    expect(part()).not.toHaveTextContent("Kuya Paolo")
+    await once(() => expect(toasts).toMatchObject([{ message: "Name removed" }, { message: "Name removed" }]))
+    toasts[0].action!.onClick()
+    await once(() => expect(part()).toHaveTextContent('No discipler yetThey wrote: "kuya pao"Remove'))
+    await once(() => expect(server.saved.map(said)).toEqual(
+      [["discipler", "kuya pao", false], ["lifelineLeader", "Kuya Paolo", false], ["discipler", "kuya pao", true]].map(([box, name, there]) => [
+        "PATCH", "disciples/names", { names: [{ memberId: "elijah", box, name }], there },
+      ]),
+    ))
   })
 
   it("says who hopes to disciple them, but not to a leader on their own page", async () => {
@@ -122,6 +149,22 @@ describe("a person's page", () => {
     await once(() => expect(within(part()).queryByRole("listitem")).not.toBeInTheDocument())
   })
 
+  it("keeps no name on the phone while a meeting is being put right, and sends none", async () => {
+    window.sessionStorage.clear()
+    await open(detailOf("joshua"))
+    server.instead = ({ method }) => (method === "POST" ? "no signal" : null)
+    await tap(/^Change Dec\s16$/)
+    await tap("Yesterday", dialog())
+    await tap("Save", dialog())
+    await once(() => expect(toasts).toMatchObject([{ kind: "error", message: "Not saved: You and Josh" }]))
+    const [kept, sent] = [window.sessionStorage, server.saved].map((one) => JSON.stringify(one))
+    for (const text of [kept, sent]) {
+      expect(text).toContain("dec-16")
+      expect(text).not.toMatch(/Marasigan|Who is this man/)
+    }
+    dropMeeting("paolo", { personId: "dec-16" })
+  })
+
   it("keeps the loose text in Details only until there's a place for the real thing", async () => {
     const wrote = { discipler_name: "kuya pao", disciples: "Carl D.\nRaf" }
     await open(detailOf("elijah", wrote, null))
@@ -133,6 +176,28 @@ describe("a person's page", () => {
     expect(details()).not.toHaveTextContent("kuya pao")
     expect(details()).toHaveTextContent("Music")
     expect(part()).toHaveTextContent('They wrote: "Carl D., Raf"')
+  })
+
+  it("says who is left without someone, before anyone is deleted for good", async () => {
+    const asked = async (detail: PersonDetail) => {
+      await open(detail, DATA, { role: "admin" })
+      const { firstName, lastName } = PEOPLE.find((one) => one.memberId === detail.member.id)!
+      await tap(`Delete ${firstName} ${lastName}`)
+      const question = (await screen.findByRole("alertdialog")).textContent
+      await tap("Keep them")
+      cleanup()
+      return question
+    }
+    const hannah = { ...theirs("hannah"), disciples: [{ memberId: "kyla", name: "Kyla Evangelista" }, { memberId: "faith", name: "Faith Macaraeg" }] }
+    expect(await asked(detailOf("hannah", {}, hannah))).toMatch(
+      /who they walk with, and when they met.*Kyla Evangelista and Faith Macaraeg will have no discipler\. Parang Lifeline will lose a leader\. Find someone for them first, if you can\./,
+    )
+    expect(await asked(detailOf("joshua"))).toMatch(/Concepcion Lifeline will lose a co-leader\. Find someone/)
+    // A Lifeline that closed loses nobody, and neither does one they only come to.
+    const closed = { ...theirs("joshua"), lifelines: theirs("joshua").lifelines.map((one) => ({ ...one, active: false })) }
+    for (const nobodys of [detailOf("nathaniel"), detailOf("joshua", {}, closed)]) expect(await asked(nobodys)).not.toMatch(/will lose|no discipler|Find someone/)
+    expect(await asked(detailOf("hannah", {}, null))).not.toMatch(/walk with|will lose|no discipler/)
+    expect(server.saved).toEqual([])
   })
 
   it("still says it all when everyone can't be loaded, and the sheet says why", async () => {
@@ -168,8 +233,8 @@ describe("following up", () => {
     ...PEOPLE.find((one) => one.memberId === id)!, kind: "first-timer", steps: 1, last: { eventId: "e", name: "Worship Night", day: "2026-11-28" }, invitedBy: null, latest: null, ...more,
   })
   const lists: FollowUpsResponse = { enabled: true, firstTimers: [care("chloe")], missing: [care("kyla", { kind: "missing" })], unsure: [], recentEvents: [], completeLists: 2 }
-  async function open(data = DATA) {
-    aServer({ "/api/admin/follow-ups": lists, "/api/admin/disciples": data })
+  async function open(data = DATA, chloe = care("chloe")) {
+    aServer({ "/api/admin/follow-ups": { ...lists, firstTimers: [chloe] }, "/api/admin/disciples": data })
     asLeader(<FollowUp />)
     await screen.findByRole("heading", { name: "New faces" })
   }
@@ -187,11 +252,39 @@ describe("following up", () => {
       ["POST", "follow-ups", { memberId: "chloe", action: "disciples" }],
     ]))
     toasts[0].action!.onClick()
-    await once(() => expect(card("Chloe")).toHaveTextContent("You're on it, today"))
+    // Nobody had her before, so she waits for anyone again, and not for this leader.
+    await once(() => expect(within(card("Chloe")).getByRole("button", { name: "I'll say hello to Chloe" })).toBeInTheDocument())
+    expect(card("Chloe")).not.toHaveTextContent(/today/)
+    expect(screen.getByText("2 people to say hello to.")).toBeInTheDocument()
     await once(() => expect(server.saved.slice(2).map(said)).toEqual([
-      ["DELETE", "disciples", { disciplerId: "paolo", discipleId: "chloe" }],
-      ["POST", "follow-ups", { memberId: "chloe", action: "claimed" }],
+      ["DELETE", "disciples", { disciplerId: "paolo", discipleId: "chloe", kind: "disciple" }],
+      ["DELETE", "follow-ups", {}],
     ]))
+    // The very tap that was recorded.
+    expect(server.saved[3].body!.id).toBe(server.saved[1].body!.id)
+  })
+
+  it("goes back to whoever was on it before", async () => {
+    await open(DATA, care("chloe", { latest: { action: "claimed", by: "Hannah", at: "2026-12-25T10:00:00+08:00" } }))
+    await tap("More about Chloe")
+    await tap("Add to a Lifeline", dialog())
+    await tap(/^Parang/, dialog())
+    await once(() => expect(card("Chloe")).toHaveTextContent("You added them to a Lifeline, today"))
+    toasts[0].action!.onClick()
+    await once(() => expect(card("Chloe")).toHaveTextContent("Hannah is on it, yesterday"))
+    expect(card("Chloe")).not.toHaveTextContent("Parang")
+    await once(() => expect(server.saved.slice(2).map(said)).toEqual([["PATCH", "lifelines/parang", { join: [], leave: ["chloe"] }], ["DELETE", "follow-ups", {}]]))
+  })
+
+  it("stays as it is when the Undo didn't get through", async () => {
+    await open()
+    await tap("More about Chloe")
+    await tap("I'll disciple them", dialog())
+    await once(() => expect(server.saved).toHaveLength(2))
+    server.instead = ({ method, url }) => (method === "DELETE" && url.endsWith("follow-ups") ? "no signal" : null)
+    toasts[0].action!.onClick()
+    await once(() => expect(toasts.at(-1)).toMatchObject({ kind: "error", message: "Not saved for Chloe" }))
+    expect(card("Chloe")).toHaveTextContent("You disciple them now, today")
   })
 
   it("can end in a Lifeline", async () => {
@@ -200,14 +293,14 @@ describe("following up", () => {
     await tap("Add to a Lifeline", dialog())
     await tap(/^Parang/, dialog())
     await once(() => expect(card("Chloe")).toHaveTextContent(/They're in Parang Lifeline\..*You added them to a Lifeline, today/))
-    await once(() => expect(server.saved.at(-1)!.body).toEqual({ memberId: "chloe", action: "lifeline" }))
+    await once(() => expect(said(server.saved.at(-1)!)).toEqual(["POST", "follow-ups", { memberId: "chloe", action: "lifeline" }]))
   })
 
   it("says who walks with them already, and doesn't offer what they have", async () => {
     await open()
     await once(() => expect(card("Kyla")).toHaveTextContent("Hannah Pascual disciples them, and they're in Parang Lifeline."))
     await tap("More about Kyla")
-    expect(within(dialog()).getByRole("button", { name: "I'll do it" })).toBeInTheDocument()
+    expect(within(dialog()).getByRole("button", { name: "I'll say hello" })).toBeInTheDocument()
     expect(within(dialog()).queryByRole("button", { name: "I'll disciple them" })).not.toBeInTheDocument()
     expect(within(dialog()).queryByRole("button", { name: "Add to a Lifeline" })).not.toBeInTheDocument()
   })

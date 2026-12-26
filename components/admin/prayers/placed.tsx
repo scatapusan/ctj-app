@@ -6,7 +6,7 @@ import { ChangeSheet, WhatYouCanDo } from "@/components/admin/prayers/actions"
 import { FromLeadersSheet, type Writing } from "@/components/admin/prayers/from-leaders-sheet"
 import type { Part, Prayers } from "@/components/admin/prayers/use-prayers"
 import { isAnswered } from "@/components/public/pray/glad"
-import { AnsweredPlate, sizeOf } from "@/components/public/pray/prayer-card"
+import { AnsweredPlate, colorsOf, sizeOf } from "@/components/public/pray/prayer-card"
 import { Button } from "@/components/ui/button"
 import { Disclosure } from "@/components/ui/disclosure"
 import { Empty } from "@/components/ui/empty"
@@ -111,13 +111,19 @@ function Placed({
   onChange: (part: Part) => void
   onUpdate?: (prayer: LeaderPrayer, answered: boolean) => void
 }) {
-  const { words, day, place, reason, audience, fromLeaders, readBy, updates } = prayer
+  const { kind, words, day, place, reason, audience, fromLeaders, readBy, updates } = prayer
   const isSerious = reason === "help"
+  const quiet = fromLeaders ? "text-on-ink" : "text-muted-foreground"
+  const button = fromLeaders ? "ink" : "outline"
   return (
-    <article className={cn("rounded-2xl border-2 border-foreground px-4 pb-3 pt-3.5", fromLeaders ? "bg-secondary" : "bg-card")}>
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[15px] font-semibold text-muted-foreground">
+    <article className={cn("rounded-2xl border-2 border-foreground px-4 pb-3 pt-3.5", colorsOf(prayer))}>
+      <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[15px] font-semibold", quiet)}>
         {isSerious && <Tag tone="new">Serious</Tag>}
-        {fromLeaders && <Tag tone="core">From the leaders</Tag>}
+        {fromLeaders ? (
+          <span className="font-bold text-primary">From the leaders</span>
+        ) : (
+          kind === "thanks" && <span className="font-bold text-accent">Thanking God</span>
+        )}
         {place === "leaders" && audience === "leaders" && <Tag>They chose only us</Tag>}
         {place === "leaders" && reason === "names" && <Tag>It names someone</Tag>}
         <span>
@@ -129,13 +135,13 @@ function Placed({
       {updates
         .filter((update) => update.place !== "waiting")
         .map((update) => (
-          <div key={update.id} className="mt-3.5 border-l-4 border-border pl-3">
+          <div key={update.id} className={cn("mt-3.5 border-l-4 pl-3", fromLeaders ? "border-ink-line" : "border-border")}>
             {update.answered && <AnsweredPlate className="mb-1.5 inline-block text-base" />}
             <p className="whitespace-pre-line break-words font-semibold">{update.words}</p>
-            <p className="flex flex-wrap items-center gap-x-3 text-[15px] text-muted-foreground">
+            <p className={cn("flex flex-wrap items-center gap-x-3 text-[15px]", quiet)}>
               {howFar(update.day, today)}
               {place === "wall" && update.place === "leaders" && <span className="font-bold">Only we see this one</span>}
-              <button type="button" onClick={() => onChange(update)} className="link min-h-11 text-muted-foreground">
+              <button type="button" onClick={() => onChange(update)} className={cn("link min-h-11", quiet, fromLeaders && "hover:text-background")}>
                 Change
               </button>
             </p>
@@ -149,17 +155,17 @@ function Placed({
       <div className="mt-3 flex flex-wrap gap-2">
         {fromLeaders && onUpdate && (
           <>
-            <Button variant="outline" size="sm" onClick={() => onUpdate(prayer, false)}>
+            <Button variant={button} size="sm" onClick={() => onUpdate(prayer, false)}>
               Add an update
             </Button>
-            {!isAnswered(prayer) && prayer.kind === "ask" && (
-              <Button variant="outline" size="sm" onClick={() => onUpdate(prayer, true)}>
+            {!isAnswered(prayer) && kind === "ask" && (
+              <Button variant={button} size="sm" onClick={() => onUpdate(prayer, true)}>
                 God answered
               </Button>
             )}
           </>
         )}
-        <Button variant="outline" size="sm" onClick={() => onChange(prayer)}>
+        <Button variant={button} size="sm" onClick={() => onChange(prayer)}>
           Change
         </Button>
       </div>

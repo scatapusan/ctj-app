@@ -109,7 +109,7 @@ export function ReachOut({
               setMessaging(true)
             }}
           >
-            {minor ? "Message parent or guardian" : <span className="truncate">Message {name}</span>}
+            {minor ? "Message parent or guardian" : <span className="min-w-0 break-words">Message {name}</span>}
           </Button>
         )}
 

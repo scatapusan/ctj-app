@@ -91,10 +91,10 @@ describe("a Lifeline's page", () => {
   it("lets someone help lead, takes them out, and puts them back as they were", async () => {
     await open()
     await tap(/Nathaniel/)
-    await tap("Helps lead it", dialog())
+    await tap("Make Nate a co-leader", dialog())
     expect(screen.getByText("Pao leads, Josh and Nate help")).toBeInTheDocument()
     await tap(/Nathaniel/)
-    await tap(/^Take them out/, dialog())
+    await tap("Take Nate out", dialog())
     await once(() => expect(screen.getByRole("heading", { name: "Who's in it 3" })).toHaveFocus())
     await once(() => expect(toasts.at(-1)!.message).toBe("Nate is out of Concepcion Lifeline"))
     toasts.at(-1)!.action!.onClick()

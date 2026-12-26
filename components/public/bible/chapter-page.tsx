@@ -12,8 +12,8 @@ import { bookByCode } from "@/lib/bible/books"
 import type { ChapterText } from "@/lib/bible/chapter"
 import { chapterBeside, formatRef, refHref, type Ref } from "@/lib/bible/refs"
 
-/** On paper there's only the chapter, as wide as the paper allows. The posters set their own margins, to none. */
-const ON_PAPER = "@media print{@page{margin:18mm}header{display:none!important}.max-w-md{max-width:none!important;padding:0!important}}"
+/** On paper there's only the chapter. */
+const ON_PAPER = "@media print{header{display:none!important}}"
 
 /** A chapter to read. The server makes it, or without signal the phone itself, from the whole Bible it keeps. */
 export function ChapterPage({ here, text }: { here: Ref; text: ChapterText }) {
@@ -34,6 +34,13 @@ export function ChapterPage({ here, text }: { here: Ref; text: ChapterText }) {
       <div className="scrolls-when-short sticky top-0 z-20 -mx-4 mb-5 border-b-2 border-foreground bg-background px-4 lg:mx-0 lg:px-0 print:static print:mx-0 print:px-0">
         <Jump here={here} />
       </div>
+      {/* Every verse is a button. In Psalm 119 that's a long way to the next chapter for whoever can't tap. */}
+      <a
+        href="#chapters"
+        className="sr-only focus:not-sr-only focus:mb-4 focus:inline-block focus:rounded-lg focus:bg-primary focus:px-4 focus:py-3 focus:font-extrabold"
+      >
+        Skip the verses
+      </a>
       <Chapter here={here} text={text} />
       {missing.length > 0 && (
         <p className="mt-6 text-sm text-muted-foreground">
@@ -50,7 +57,7 @@ export function ChapterPage({ here, text }: { here: Ref; text: ChapterText }) {
         pivotAt={[0.5, 0.5]}
         className="mt-9 h-10 rounded-lg border-2 border-foreground print:hidden"
       />
-      <nav aria-label="Chapters" className="mt-5 grid gap-3 print:hidden">
+      <nav id="chapters" tabIndex={-1} aria-label="Chapters" className="mt-5 grid gap-3 outline-none print:hidden">
         {after && (
           <Button size="lg" asChild>
             <Link href={refHref(after)} prefetch={false}>

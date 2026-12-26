@@ -24,7 +24,8 @@ const howItWent = ({ event, firstTimers }: NonNullable<HomeResponse["last"]>) =>
 
 /** What needs doing now, most pressing first. A part with nothing in it isn't shown. */
 export function Home({ origin }: { origin: string }) {
-  const { data, error, reload, setData } = useLeaderData<HomeResponse>("/api/admin/home", { refreshMs: 5 * 60_000 })
+  // How many prayers wait doesn't go up by itself: a leader in the same room would know who has just been writing.
+  const { data, error, reload, setData } = useLeaderData<HomeResponse>("/api/admin/home", { refreshMs: 5 * 60_000, onReturnOnly: "prayers" })
   const [messaging, setMessaging] = useState<{ person: PersonBrief; about: ContactReason } | null>(null)
 
   const show = useCallback(

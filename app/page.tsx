@@ -5,7 +5,7 @@ import { EventActions } from "@/components/public/check-in/event-actions"
 import { Chevron, EventRow } from "@/components/public/check-in/event-row"
 import { FreshDay } from "@/components/public/check-in/fresh-day"
 import { NoEvent } from "@/components/public/check-in/no-event"
-import { EventHero } from "@/components/public/event-hero"
+import { EventHero, WhatWeRead } from "@/components/public/event-hero"
 import { InstallCard } from "@/components/public/install/install-card"
 import { KeepForLater } from "@/components/public/offline/keep-for-later"
 import { CanWePray } from "@/components/public/pray/way-in"
@@ -57,12 +57,12 @@ export default async function Home() {
       <FreshDay day={today} />
       <div
         className={cn(
-          "grid gap-6 lg:items-start lg:pt-4",
+          "grid grid-cols-[minmax(0,1fr)] gap-6 lg:items-start lg:pt-4",
           nothingOn ? "lg:max-w-xl" : "lg:grid-cols-[1.2fr_1fr] lg:gap-12",
         )}
       >
         {main ? (
-          <EventHero event={main} today={today}>
+          <EventHero event={main} today={today} short={main.window === "open" && main.mode !== "retreat"}>
             {howMany && <p className="mt-2 font-bold">{howMany} {main.mode === "retreat" ? "people have signed up" : "people are coming"}</p>}
           </EventHero>
         ) : (
@@ -79,7 +79,10 @@ export default async function Home() {
             ) : main?.window === "upcoming" ? (
               <EventActions event={main} />
             ) : (
-              <ArriveButtons event={main ?? null} today={today} />
+              <div className="space-y-3">
+                <ArriveButtons event={main ?? null} today={today} />
+                {main && <WhatWeRead event={main} today={today} />}
+              </div>
             )}
 
             {lists.map(({ title, events }) => (
@@ -98,17 +101,29 @@ export default async function Home() {
         )}
       </div>
 
-      <div className="mt-10 grid gap-8 lg:grid-cols-2 lg:items-start lg:gap-12">
+      <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[1.2fr_1fr] lg:items-start lg:gap-12">
         <Suspense fallback={null}>
           <ThisWeek chosen={lesson} keep={!onToday} />
         </Suspense>
         <DailyVerse verse={verse} />
         <CanWePray className="lg:col-span-2" />
+        <WhoWeAre />
       </div>
       {offer && <InstallCard remembered={remembered.length > 0} busy={onToday} />}
     </PublicShell>
   )
 }
+
+/** For whoever got a link from a friend, and has never met us. */
+const WhoWeAre = () => (
+  <section className="lg:col-span-2">
+    <h2 className="title-lg">New to us?</h2>
+    <p className="mt-1.5 max-w-prose">
+      We&apos;re the youth (12 to 22) and young adults (23 and up) of Come To Jesus Community Church of Marikina. Come to the next event, even if you
+      don&apos;t know anyone yet, or have never been to a church. It&apos;s always at the top of this page.
+    </p>
+  </section>
+)
 
 /** The lesson the leaders chose for this week, once they've chosen one. */
 function ThisWeek({ chosen, keep }: { chosen: Promise<StudyBrief | null>; /** Have it here for when there's no signal. */ keep: boolean }) {

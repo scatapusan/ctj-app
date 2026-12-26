@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
-import type { MaybeSame } from "@/lib/api-types"
+import type { MaybeSame, Newcomer } from "@/lib/api-types"
 import { fetchAll } from "@/lib/fetch-all"
 import { isTheirBirthday } from "@/lib/imported"
 import { came } from "@/lib/insights"
@@ -7,6 +7,7 @@ import { isMissing } from "@/lib/migrated"
 import { numberKeys, shareNumber } from "@/lib/mobile"
 import { fullName } from "@/lib/roster"
 import { fold } from "@/lib/search"
+import { cleanMemberInput, isUuid } from "@/lib/validate"
 
 /**
  * Adding someone new without adding them twice.
@@ -220,6 +221,36 @@ export async function maybeSame(supabase: SupabaseClient, values: Record<string,
  */
 export const guestEmail = (clientId: string) => `guest-${clientId}@guest.local`
 export const isGuestEmail = (email: string) => email.endsWith("@guest.local")
+
+/** Check who a leader typed in at a Lifeline. As at the door, a name is enough. */
+export function readNewcomers(value: unknown): { newcomers: Newcomer[]; problem: string | null } {
+  const newcomers: Newcomer[] = []
+  for (const one of (Array.isArray(value) ? value : []) as Record<string, unknown>[]) {
+    const { values, problem } = cleanMemberInput(one ?? {}, ["first_name", "last_name", "contact_number"])
+    if (problem) return { newcomers, problem }
+    if (!isUuid(one?.id) || !values.first_name || !values.last_name) return { newcomers, problem: "First and last name, please." }
+    newcomers.push({ ...(values as Omit<Newcomer, "id">), id: one.id })
+  }
+  return { newcomers, problem: null }
+}
+
+/**
+ * Put them on file, as guests. Their id comes from the form, so a second try
+ * after a lost reply adds nobody, and whoever is on file under it stays as they
+ * are. Gives back the ids of whoever is new.
+ */
+export async function putOnFile(supabase: SupabaseClient, newcomers: Newcomer[]): Promise<string[]> {
+  if (newcomers.length === 0) return []
+  const { data, error } = await supabase
+    .from("members")
+    .upsert(
+      newcomers.map((one) => ({ ...one, email: guestEmail(one.id), is_guest: true })),
+      { onConflict: "id", ignoreDuplicates: true },
+    )
+    .select("id")
+  if (error) throw new Error(error.message)
+  return data.map((one) => one.id as string)
+}
 
 /** Who brought them, if the column is there yet. */
 export async function saveInvitedBy(supabase: SupabaseClient, memberId: string, invitedBy: string | null): Promise<void> {

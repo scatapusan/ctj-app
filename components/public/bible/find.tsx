@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation"
 import { useTransition } from "react"
 import { opensWithoutSignal } from "@/components/public/offline/worker"
 import { fieldClass } from "@/components/ui/input"
-import { parseRefs, refsHref } from "@/lib/bible/refs"
+import { lookUpHref } from "@/lib/bible/refs"
+import { understand } from "@/lib/bible/understand"
 import { isBack, noSignal } from "@/lib/signal"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
@@ -21,8 +22,8 @@ export function Find({ q, longest }: { q: string; longest: number }) {
     field.blur()
     if (noSignal()) {
       // Only the server can search, but a passage may be on this phone.
-      const refs = parseRefs(field.value)
-      if (refs && (await opensWithoutSignal(refsHref(refs)))) return window.location.assign(refsHref(refs))
+      const refs = understand(field.value)
+      if (refs && (await opensWithoutSignal(lookUpHref(refs)))) return window.location.assign(lookUpHref(refs))
       if (!(await isBack())) return toast.info("No signal", { description: "You can search when it's back." })
     }
     startLooking(() => router.push(`/bible?${new URLSearchParams({ q: field.value })}`))

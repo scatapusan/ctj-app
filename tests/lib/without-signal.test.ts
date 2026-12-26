@@ -196,12 +196,11 @@ describe("with signal", () => {
     for (const address of ["/api/admin/members", "/manifest.webmanifest", "/icon-192.png", "/calendar?event=1"]) {
       expect(await worker.get(address), address).toBeNull()
     }
-    // A form that's sent, a download, somebody else's address, and a link Next looks at ahead of time.
+    // A form that's sent, a download, and somebody else's address.
     expect(await worker.get("/api/attend/check-in", { method: "POST" })).toBeNull()
     expect(await worker.open("/api/admin/attendance/export?eventId=1")).toBeNull()
     expect(await worker.open("/calendar?event=1")).toBeNull()
     expect(await worker.get("https://example.com/photo.png")).toBeNull()
-    expect(await worker.part("/bible/john/3", { "Next-Router-Prefetch": "1" })).toBeNull()
     expect(await worker.part("/me")).toBeNull()
   })
 
@@ -221,7 +220,16 @@ describe("with signal", () => {
     await worker.opened("/study")
     worker.now((path) => new Response(`${path} is down`, { status: 503 }))
     expect(await words(await worker.open("/study"))).toBe("/study")
-    expect((await worker.open("/me"))!.status).toBe(503)
+  })
+
+  it("shows a page of our own when it's down and there's no copy, and that page knows why", async () => {
+    const worker = await ready()
+    worker.now((path) => new Response(`${path} is down`, { status: 503 }))
+    const shown = (await worker.open("/me"))!
+    expect(shown.status).toBe(503)
+    const html = await shown.text()
+    expect(html).toMatch(/^<html data-server-down>/)
+    expect(html).toContain("/offline")
   })
 })
 
@@ -244,6 +252,8 @@ describe("without signal", () => {
     // 1 John ends the same way, and isn't John.
     expect(await worker.has("/bible/1-john/1")).toBe(false)
     expect(await worker.has("/bible?q=john")).toBe(false)
+    // This one says that the worker is at work.
+    expect(await worker.has("/offline")).toBe(true)
   })
 
   it("doesn't keep chapters one by one on a phone that has them all", async () => {
@@ -302,15 +312,56 @@ describe("on Wi-Fi with no internet behind it", () => {
     expect(shown).toBeUndefined()
   })
 
-  it("gives a page we don't have twenty seconds, and then says so", async () => {
+  it("says so within ten seconds when a page isn't here and nothing comes at all, and the next time within six", async () => {
     const worker = await ready()
     worker.now(() => "silence")
     let shown: string | undefined
     void worker.open("/").then(async (response) => (shown = await words(response)))
-    await vi.advanceTimersByTimeAsync(19_000)
+    await vi.advanceTimersByTimeAsync(9_500)
     expect(shown).toBeUndefined()
-    await vi.advanceTimersByTimeAsync(1_500)
+    await vi.advanceTimersByTimeAsync(1_000)
     expect(shown).toBe("/offline")
+
+    shown = undefined
+    void worker.open("/me").then(async (response) => (shown = await words(response)))
+    await vi.advanceTimersByTimeAsync(5_500)
+    expect(shown).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(shown).toBe("/offline")
+  })
+
+  it("gives it a minute when it's only slow, because something tiny does come back", async () => {
+    const worker = await ready()
+    worker.now((path) => (path === "/icon-192.png" ? new Response() : "silence"))
+    let shown: string | undefined
+    void worker.open("/").then(async (response) => (shown = await words(response)))
+    await vi.advanceTimersByTimeAsync(59_500)
+    expect(shown).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(shown).toBe("/offline")
+  })
+
+  it("tells the pages that are open, so that a tap on what isn't here can say so at once", async () => {
+    const worker = await ready()
+    await worker.opened("/study")
+    worker.now(() => "silence")
+    void worker.open("/study")
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(worker.heard).toEqual([{ answered: false }])
+    worker.now(site)
+    await worker.open("/study")
+    expect(worker.heard).toEqual([{ answered: false }, { answered: true }])
+  })
+
+  it("doesn't leave a tap waiting for a link that Next was looking at ahead of time", async () => {
+    const worker = await ready()
+    await worker.opened("/study/the-vine/lead")
+    worker.now(() => "silence")
+    let answer: Response | null = null
+    void worker.part("/study/the-vine/lead", { "Next-Router-Prefetch": "1" }).then((response) => (answer = response))
+    await vi.advanceTimersByTimeAsync(4_100)
+    // Next then asks for the whole page, and that's here.
+    expect(answer!.type).toBe("error")
   })
 })
 

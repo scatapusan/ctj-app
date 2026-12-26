@@ -9,7 +9,7 @@ import { ImageResponse } from "next/og"
  */
 export const runtime = "nodejs"
 
-/** The smallest iPhone and the largest iPad. Nobody gets to order a picture as big as a wall. */
+/** From the smallest iPhone to a little more than the largest. Nobody gets to order a picture as big as a wall. */
 const between = (typed: string | null, least: number, most: number) => {
   const size = Number(typed)
   return Number.isInteger(size) && size >= least && size <= most ? size : null
@@ -18,7 +18,7 @@ const between = (typed: string | null, least: number, most: number) => {
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const width = between(searchParams.get("w"), 640, 2064)
-  const height = between(searchParams.get("h"), 1136, 2796)
+  const height = between(searchParams.get("h"), 1136, 3000)
   if (!width || !height) return new Response("No screen has that size.", { status: 404 })
 
   const disc = Math.round(width * 0.32)

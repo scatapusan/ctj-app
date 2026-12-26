@@ -19,7 +19,7 @@ export function PlanCards({ plans }: { plans: PlanBrief[] }) {
       {[...plans]
         .sort((a, b) => Number(next(b) !== null) - Number(next(a) !== null))
         .map((plan) => (
-          <li key={plan.slug} className="w-[14.5rem] shrink-0 lg:w-auto">
+          <li key={plan.slug} className="w-[min(14.5rem,80vw)] shrink-0 lg:w-auto">
             <PlanCard plan={plan} next={next(plan)} />
           </li>
         ))}

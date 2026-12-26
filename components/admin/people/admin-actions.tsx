@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { useConfirm, type ConfirmOptions } from "@/components/admin/confirm-dialog"
 import { PinDeclined, useConsole } from "@/components/admin/console"
+import { andList } from "@/components/admin/disciples/words"
 import { ADMIN_CAN, CORE_CAN, MinorWarning } from "@/components/admin/people/add-leader-sheet"
 import type { MemberPatch } from "@/components/admin/people/fields"
 import { NewPinSheet, type SignIn } from "@/components/admin/people/new-pin-sheet"
@@ -11,6 +12,7 @@ import { TellLeaderSheet, type NewLeader } from "@/components/admin/people/tell-
 import { Button } from "@/components/ui/button"
 import { ApiFailure, messageOf } from "@/lib/api-client"
 import type { PersonDetail, SheetCopy } from "@/lib/api-types"
+import { leads, ROLES } from "@/lib/discipling-rules"
 import { toast } from "@/lib/toast"
 
 type Doing = "core" | "admin" | "pin" | "delete"
@@ -115,7 +117,7 @@ export function AdminActions({
         // Changing your own access changes this whole console, so start it again.
         if (myself) return window.location.assign("/admin")
         onChange(role === "admin" ? { is_admin: value } : { is_youth_ya_core: value })
-        if (pin) setSignIn({ name, pin, email: member.email })
+        if (pin) setSignIn({ name, pin, email: member.email, noCodes: proof.codes })
         else if (value && proof.codes && !keeps) setToTell({ name, email: member.email })
         else toast.success(value ? `${name} has ${label} access` : `${name}'s ${label} access is removed`)
       },
@@ -141,6 +143,9 @@ export function AdminActions({
 
   function remove() {
     const events = detail.attendance.length
+    // Who is left without someone.
+    const { disciples = [], lifelines = [] } = detail.discipling ?? {}
+    const led = lifelines.filter((one) => one.active && leads(one.role))
     void run(
       "delete",
       {
@@ -151,10 +156,22 @@ export function AdminActions({
             <ul className="list-disc space-y-0.5 pl-5">
               <li>their record: name, birthday, numbers, address and seminars</li>
               <li>{events === 0 ? "their attendance (nothing yet)" : `their place at ${events} ${events === 1 ? "event" : "events"}, sign-ups included`}</li>
+              {detail.discipling && <li>who they walk with, and when they met</li>}
               <li>their photos, retreat photos included</li>
               {(admin || core) && <li>their leader sign-in</li>}
               {detail.sheet && <li>their rows in the Google Sheet, and anything typed beside them</li>}
             </ul>
+            {disciples.length + led.length > 0 && (
+              <p className="font-bold text-foreground">
+                {disciples.length > 0 && `${andList(disciples.map((one) => one.name))} will have no discipler. `}
+                {led.map((one) => (
+                  <span key={one.id}>
+                    {one.name} will lose a <span className="whitespace-nowrap">{ROLES[one.role].toLowerCase()}</span>.{" "}
+                  </span>
+                ))}
+                Find someone for them first, if you can.
+              </p>
+            )}
             <Button variant="outline" size="sm" onClick={onExport}>
               Export their record first
             </Button>

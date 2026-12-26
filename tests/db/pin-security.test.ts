@@ -1,3 +1,4 @@
+import { Client } from "pg"
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import {
   allMigrations,
@@ -76,10 +77,10 @@ describe("after the migration", () => {
               has_function_privilege('service_role', p.oid, 'execute') as service
          from pg_proc p join pg_namespace n on n.oid = p.pronamespace
         where n.nspname = 'public'
-          and p.proname in ('register_and_checkin', 'verify_pin', 'throttle_hit', 'throttle_clear')
+          and p.proname in ('register_and_checkin', 'verify_pin', 'change_pin', 'throttle_hit', 'throttle_clear')
         order by 1`,
     )
-    expect(rows).toHaveLength(4)
+    expect(rows).toHaveLength(5)
     for (const row of rows) {
       expect(row, row.proname).toMatchObject({ anon: false, authenticated: false, service: true })
     }
@@ -91,6 +92,31 @@ describe("after the migration", () => {
         ),
       ),
     ).rejects.toThrow(/permission denied/)
+  })
+
+  it("changes a PIN only while the old one is still the right one, even at the very same moment", async () => {
+    const change = async (from: string, to: string) => (await service<{ stored: string | null }>("select change_pin($1::uuid, $2::text, $3::text) as stored", [CHOSEN, from, to]))[0].stored
+    const before = await storedPin(CHOSEN)
+    expect(await change("0000", "8642")).toBeNull()
+    expect(await storedPin(CHOSEN)).toBe(before)
+    await service("update members set pin = '7351' where id = $1", [CHOSEN])
+    expect(await change("7351", "8642")).toBe(await storedPin(CHOSEN))
+    expect(await verify(CHOSEN, "8642")).toBe(true)
+
+    // An admin makes them a leader, and that takes the PIN away. Whoever else knew it is changing it just then.
+    const admin = new Client({ host: "127.0.0.1", port: db.port, user: "postgres", password: "postgres", database: "ctjtest" })
+    await admin.connect()
+    await admin.query("begin")
+    await admin.query("update members set pin = '1234', is_youth_ya_core = true where id = $1", [CHOSEN])
+    const late = change("8642", "9753")
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    await admin.query("commit")
+    expect(await late).toBeNull()
+    expect(await storedPin(CHOSEN)).toBe("1234")
+    await admin.end()
+    // "Not chosen yet" isn't one that can be changed.
+    expect(await change("1234", "9753")).toBeNull()
+    await db.client.query("update members set pin = $2, is_youth_ya_core = false where id = $1", [CHOSEN, before])
   })
 
   it("no longer stores any chosen PIN as typed", async () => {

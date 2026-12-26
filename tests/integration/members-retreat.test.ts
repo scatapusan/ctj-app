@@ -325,10 +325,10 @@ describe("a form whose reply got lost", () => {
 })
 
 describe("guessing at birthdays", () => {
-  it("is stopped after thirty from one address, however many sign-ups they're spread over", async () => {
+  it("is stopped after a hundred from one address, however many sign-ups they're spread over", async () => {
     const ip = "203.0.113.120"
     const ids: string[] = []
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < 21; i++) {
       const id = await add({ email: `guess${i}@example.com`, first_name: `Guess${i}`, last_name: "Birthday", birthdate: "2010-05-05" })
       await app.sql("insert into attendance (member_id, event_id, status, category) values ($1, $2, 'registered', 'youth')", [id, camp])
       ids.push(id)
@@ -336,14 +336,13 @@ describe("guessing at birthdays", () => {
     const guess = async (id: string, birthdate: string, from?: string) =>
       (await fix({ eventId: camp, memberId: id, retreat: { birthdate, category: "youth", ...MOTHER } }, from)).status
     const statuses: number[] = []
-    for (let i = 0; i < 31; i++) {
+    for (let i = 0; i < 100; i++) {
       __resetRateLimit()
-      statuses.push(await guess(ids[i % 10], "2010-06-06", ip))
+      statuses.push(await guess(ids[i % 20], "2010-06-06", ip))
     }
-    expect(statuses.slice(0, 30)).toEqual(Array(30).fill(403))
-    expect(statuses[30]).toBe(429)
-    expect(await guess(ids[10], "2010-05-05", ip)).toBe(429)
-    expect(await guess(ids[10], "2010-05-05")).toBe(200)
+    expect(statuses).toEqual(Array(100).fill(403))
+    expect(await guess(ids[20], "2010-05-05", ip)).toBe(429)
+    expect(await guess(ids[20], "2010-05-05")).toBe(200)
   })
 })
 

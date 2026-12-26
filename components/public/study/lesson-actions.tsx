@@ -18,7 +18,7 @@ export function LessonActions({ lesson }: { lesson: Pick<StudyBrief, "slug" | "t
     if (result === "failed") toast.error("Couldn't share it here", { description: "Copy the link at the top of your browser instead." })
   }
   return (
-    <div className="flex flex-wrap gap-2.5 print:hidden">
+    <div className="flex flex-wrap gap-2.5">
       {/* Whoever leads may be somewhere without signal by then. */}
       <KeepForLater path={`${lessonPath(lesson.slug)}/lead`} />
       <Button variant="outline" size="sm" asChild>

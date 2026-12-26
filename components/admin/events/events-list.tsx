@@ -114,7 +114,7 @@ function DoorPosterCard() {
       className="panel flex items-stretch overflow-hidden hover:bg-secondary lg:mt-10"
     >
       <PrintStrip seed="ctj-marikina">
-        <span className="block w-14 rounded-md border-2 border-foreground bg-background py-1.5 text-center text-lg font-black leading-none">
+        <span className="block w-14 rounded-md border-2 border-foreground bg-background py-1.5 text-center text-[min(1.125rem,30px)] font-black leading-none">
           QR
         </span>
       </PrintStrip>
@@ -135,7 +135,7 @@ function CardsLoading() {
       <span className="sr-only">Loading events</span>
       {[0, 1, 2].map((i) => (
         <div key={i} aria-hidden="true" className="flex h-32 overflow-hidden rounded-2xl border-2 border-disabled bg-card">
-          <Skeleton className="w-[5.5rem] rounded-none" />
+          <Skeleton className="w-[88px] rounded-none" />
           <div className="flex-1 space-y-2.5 p-4">
             <Skeleton className="h-3.5 w-1/4" />
             <Skeleton className="h-5 w-3/4" />

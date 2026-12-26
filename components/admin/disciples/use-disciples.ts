@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect } from "react"
+import { useEffect } from "react"
 import { useConsole, useLeaderData } from "@/components/admin/console"
 import type { Change } from "@/components/admin/disciples/changes"
 import type { DisciplesResponse } from "@/lib/api-types"
@@ -27,16 +27,34 @@ export interface Disciples {
   change: (apply: Change) => void
 }
 
+/**
+ * Whatever shows this right now. A message stays up when its page is left, so
+ * its Undo has to change the page that's on by then, not the one it came from.
+ */
+const showing = new Set<Pick<Disciples, "change" | "reload">>()
+
+function change(apply: Change) {
+  if (last) last = { ...last, data: apply(last.data) }
+  showing.forEach((page) => page.change(apply))
+}
+async function reload() {
+  await Promise.all([...showing].map((page) => page.reload()))
+}
+
 /** Everyone, who walks with whom, and the Lifelines: one request behind all of these screens. */
 export function useDisciples(): Disciples {
   const { memberId } = useConsole()
-  const { data, error, reload, setData } = useLeaderData<DisciplesResponse>("/api/admin/disciples", {
+  const { data, error, reload: load, setData } = useLeaderData<DisciplesResponse>("/api/admin/disciples", {
     refreshMs: REFRESH_MS,
     start: last?.leaderId === memberId ? last.data : null,
   })
   useEffect(() => {
     if (data) rememberDisciples(memberId, data)
   }, [data, memberId])
-  const change = useCallback((apply: Change) => setData((now) => now && apply(now)), [setData])
+  useEffect(() => {
+    const page = { change: (apply: Change) => setData((now) => now && apply(now)), reload: load }
+    showing.add(page)
+    return () => void showing.delete(page)
+  }, [load, setData])
   return { data, error, reload, change }
 }

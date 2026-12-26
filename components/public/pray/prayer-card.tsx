@@ -20,10 +20,13 @@ export const AnsweredPlate = ({ className }: { className?: string }) => (
   </span>
 )
 
+/** White asks, cream gives thanks, ink is from the leaders. The same on the wall and where leaders read them. */
+export const colorsOf = ({ fromLeaders, kind }: Pick<WallPrayer, "fromLeaders" | "kind">) =>
+  fromLeaders ? "on-ink bg-foreground text-background print:bg-card print:text-foreground" : kind === "thanks" ? "bg-secondary" : "bg-card"
+
 /**
- * A prayer on the wall, the way somebody would say it. White asks, cream gives
- * thanks, ink is from the leaders. The only ones with a print are the answered
- * ones, and each has its own.
+ * A prayer on the wall, the way somebody would say it. The only ones with a
+ * print are the answered ones, and each has its own.
  */
 export function PrayerCard({ prayer, prayed, today }: { prayer: WallPrayer; prayed: Prayed; today: string }) {
   const { id, kind, words, day, fromLeaders, updates } = prayer
@@ -31,10 +34,7 @@ export function PrayerCard({ prayer, prayed, today }: { prayer: WallPrayer; pray
   const quiet = fromLeaders ? "text-on-ink" : "text-muted-foreground"
   return (
     <article
-      className={cn(
-        "break-inside-avoid overflow-hidden rounded-2xl border-2 border-foreground",
-        fromLeaders ? "on-ink bg-foreground text-background" : kind === "thanks" ? "bg-secondary" : "bg-card",
-      )}
+      className={cn("break-inside-avoid overflow-hidden rounded-2xl border-2 border-foreground", colorsOf(prayer))}
     >
       {answered && (
         <div className="relative border-b-2 border-foreground">

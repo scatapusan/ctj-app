@@ -23,13 +23,14 @@ export const PinField = React.forwardRef<
 >(({ value, onValueChange, className, maxLength = PIN_MAX, ...props }, ref) => (
   <input
     ref={ref}
+    data-autofocus={props.autoFocus || undefined}
     type="password"
     inputMode="numeric"
     pattern="[0-9]*"
     value={value}
     maxLength={maxLength}
     onChange={(event) => onValueChange(event.target.value.replace(/\D/g, "").slice(0, maxLength))}
-    className={cn(fieldClass, "h-14 text-center text-2xl font-black tabular-nums tracking-[0.35em] placeholder:tracking-normal", className)}
+    className={cn(fieldClass, "h-14 text-center text-[min(1.5rem,8.5vw)] font-black tabular-nums tracking-[0.35em] placeholder:tracking-normal", className)}
     {...props}
   />
 ))

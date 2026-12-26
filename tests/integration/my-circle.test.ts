@@ -225,15 +225,49 @@ describe("recording a meeting without being a leader", () => {
     expect((await undo("Hannah", meetup)).status).toBe(200)
   })
 
-  it("leaves a meeting somebody else recorded alone", async () => {
+  it("leaves what somebody else recorded one on one alone, and a Lifeline's to those who lead it", async () => {
+    const parang = await lifeline("Parang Lifeline")
+    const [alone, together] = [newId(), newId()]
+    expect((await met("Hannah", { id: alone, people: [id("Kyla")] })).status).toBe(200)
+    expect((await met("Paolo", { id: alone, people: [id("Joshua")] })).status).toBe(403)
+    expect((await undo("Paolo", alone)).status).toBe(403)
+    expect((await met("Bea", { id: together, lifelineId: parang, people: [id("Bea"), id("Kyla")] })).status).toBe(200)
+    const before = [await meeting(alone), await meeting(together)]
+    // She was there. That isn't leading it.
+    expect((await met("Kyla", { id: together, lifelineId: parang, people: [id("Kyla")] })).status).toBe(403)
+    expect((await undo("Kyla", together)).status).toBe(403)
+    expect([await meeting(alone), await meeting(together)]).toEqual(before)
+    expect((await undo("Hannah", alone)).status).toBe(200)
+    expect((await undo("Bea", together)).status).toBe(200)
+  })
+
+  it("keeps a Lifeline's meeting with the Lifeline, and with those who still lead it", async () => {
     const parang = await lifeline("Parang Lifeline")
     const meetup = newId()
-    expect((await met("Bea", { id: meetup, lifelineId: parang, people: [id("Bea"), id("Kyla")] })).status).toBe(200)
+    expect((await met("Hannah", { id: meetup, lifelineId: parang, people: [id("Hannah"), id("Kyla")] })).status).toBe(200)
     const [before] = await meeting(meetup)
-    expect((await met("Hannah", { id: meetup, lifelineId: parang, people: [id("Faith")] })).status).toBe(403)
-    expect((await undo("Hannah", meetup)).status).toBe(403)
+    // As if it had been one on one, with someone who isn't in it.
+    expect((await met("Hannah", { id: meetup, lifelineId: null, people: [id("Kyla")] })).status).toBe(403)
+
+    await app.sql("delete from lifeline_people where lifeline_id = $1 and member_id = $2", [parang, id("Hannah")])
+    const gone = { status: 403, body: { error: "You don't lead this Lifeline anymore. A leader can change this for you." } }
+    expect(await reply(await met("Hannah", { id: meetup, lifelineId: parang, people: [id("Kyla")] }))).toEqual(gone)
+    expect(await reply(await undo("Hannah", meetup))).toEqual(gone)
     expect(await meeting(meetup)).toEqual([before])
-    expect((await undo("Bea", meetup)).status).toBe(200)
+    await app.sql("insert into lifeline_people (lifeline_id, member_id, role) values ($1, $2, 'co_leader')", [parang, id("Hannah")])
+    expect((await undo("Hannah", meetup)).status).toBe(200)
+  })
+
+  it("can't be used to fill what everybody's page has to read", async () => {
+    const statuses: number[] = []
+    for (let i = 0; i < 41; i++) {
+      __resetRateLimit()
+      statuses.push((await met("Hannah", { id: newId(), people: [id("Kyla")] })).status)
+    }
+    expect(statuses.at(-1)).toBe(429)
+    expect(statuses.filter((status) => status === 200).length).toBeGreaterThan(20)
+    await app.sql("delete from meetups where created_by = $1 and met_on = $2 and lifeline_id is null", [id("Hannah"), today])
+    await app.sql("delete from auth_throttle")
   })
 
   it("asks for a day that has been, somebody who was there, and a passage that exists", async () => {

@@ -99,7 +99,7 @@ function EventLine({ entry, today }: { entry: Entry; today: string }) {
           {attended && <EventPrint seed={entry.eventId} width={40} height={40} tile={11} pivot={0.62} className="h-full" />}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 font-extrabold leading-tight">{entry.eventName}</span>
+          <span className="line-clamp-3 font-extrabold leading-tight">{entry.eventName}</span>
           <span className="block text-sm text-muted-foreground">
             {shortDay(entry.day, today)}
             {!attended && entry.day < today && ", not marked as here"}

@@ -13,7 +13,8 @@ export function onAPlate(passage: string): { book: string; chapter?: string; ver
 
 /**
  * Where to look in the Bible, the way a date plate says when. It goes on the
- * lesson's print. A decoration: the passage is always written beside it too.
+ * lesson's print. A decoration: the passage is always written beside it too. So
+ * the small one, in a narrow strip, stays as it is for whoever has big letters.
  */
 export function PassagePlate({ passage, size = "md", className }: { passage: string; size?: "sm" | "md"; className?: string }) {
   const plate = onAPlate(passage)
@@ -24,7 +25,7 @@ export function PassagePlate({ passage, size = "md", className }: { passage: str
       aria-hidden="true"
       className={cn(
         "inline-block border-2 border-foreground bg-background text-center font-extrabold leading-none text-foreground",
-        size === "md" ? "rounded-lg px-3 pb-2 pt-1.5 text-[13px]" : "rounded-md px-1 pb-1.5 pt-1 text-xs tracking-tight",
+        size === "md" ? "rounded-lg px-3 pb-2 pt-1.5 text-[13px]" : "rounded-md px-1 pb-1.5 pt-1 text-[12px] tracking-tight",
         className,
       )}
     >
@@ -33,7 +34,7 @@ export function PassagePlate({ passage, size = "md", className }: { passage: str
         <span
           className={cn(
             "block font-black tabular-nums tracking-[-0.03em]",
-            size === "md" ? "mt-0.5 text-[2.75rem] leading-none" : "my-px text-2xl leading-none",
+            size === "md" ? "mt-0.5 text-[2.75rem] leading-none" : "my-px text-[24px] leading-none",
           )}
         >
           {chapter}

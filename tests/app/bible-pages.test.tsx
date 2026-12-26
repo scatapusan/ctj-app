@@ -43,11 +43,63 @@ describe("finding something in the Bible", () => {
       ["  jn 3 16 ", "/bible/john/3?v=16"],
       ["Juan 3:16-18", "/bible/john/3?v=16-18"],
       ["Psalm 139:1-6, 13-16", "/bible/psalms/139?v=1-6,13-16"],
-      ["1 Cor 13", "/bible/1-corinthians/13"],
-      ["Jude", "/bible/jude/1"],
+      ["1 Cor 13", "/bible/1-corinthians/13?v=all"],
+      ["Jude", "/bible/jude/1?v=all"],
+      ["john 3:16 NIV", "/bible/john/3?v=16"],
+      ["John chapter 3 verse 16", "/bible/john/3?v=16"],
+      ["john 3 vs 16 to 18", "/bible/john/3?v=16-18"],
+      ["1 ch 3:4", "/bible/1-chronicles/3?v=4"],
     ]) {
       await expect(search({ q }), q).rejects.toThrow(`redirected to ${to}`)
     }
+  })
+
+  it("forgives a slip in a book's name, and a colon that was left out", async () => {
+    for (const [q, to] of [
+      ["Phillipians 4:13", "/bible/philippians/4?v=13"],
+      ["Isaih 40:31", "/bible/isaiah/40?v=31"],
+      ["Jeremaih 29:11", "/bible/jeremiah/29?v=11"],
+      ["Eclesiastes 3", "/bible/ecclesiastes/3?v=all"],
+      ["Deutoronomy 6", "/bible/deuteronomy/6?v=all"],
+      ["Jonh 3:16", "/bible/john/3?v=16"],
+      ["Mathew 5 verse 3", "/bible/matthew/5?v=3"],
+      ["1 Corinthans 13", "/bible/1-corinthians/13?v=all"],
+      ["Judge 4:4", "/bible/judges/4?v=4"],
+      ["john 316", "/bible/john/3?v=16"],
+      ["psalm 231", "/bible/psalms/23?v=1"],
+    ]) {
+      await expect(search({ q }), q).rejects.toThrow(`redirected to ${to}`)
+    }
+    await search({ q: "Phillipians" })
+    expect(screen.getByRole("list", { name: "Chapters of Philippians" })).toBeInTheDocument()
+  })
+
+  it("doesn't take a word for a book because it looks like one", async () => {
+    for (const q of ["love 1", "peace", "12 disciples", "3 days", "hope and joy"]) {
+      await search({ q })
+      expect(screen.queryByRole("list", { name: /Chapters of/ }), q).toBeNull()
+      cleanup()
+    }
+  })
+
+  it("lists them when it's several places, or could be, with how each begins", async () => {
+    await search({ q: "John 3:16; Romans 5:8" })
+    const links = within(screen.getByRole("heading", { name: "Which one first?" }).parentElement!).getAllByRole("link")
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/bible/john/3?v=16", "/bible/romans/5?v=8"])
+    expect(links[1]).toHaveTextContent("Romans 5:8But God proves His love for us in this: While we were still sinners, Christ died for us.")
+    cleanup()
+    // 1:11, or 11:1.
+    await search({ q: "john 111" })
+    expect(within(screen.getByRole("heading", { name: "Which one first?" }).parentElement!).getAllByRole("link")).toHaveLength(2)
+  })
+
+  it("says so when a chapter ends before the verse they typed", async () => {
+    await search({ q: "John 3:99" })
+    expect(screen.getByRole("heading", { name: "There's no such verse" })).toBeInTheDocument()
+    const chapter = screen.getByRole("link", { name: /It ends at verse 36/ })
+    expect(chapter).toHaveAttribute("href", "/bible/john/3?v=all")
+    // This one is left out, and the chapter itself says why.
+    await expect(search({ q: "Matthew 17:21" })).rejects.toThrow("redirected to /bible/matthew/17?v=21")
   })
 
   it("shows the chapters of a book that was only named, and the verses with that word", async () => {

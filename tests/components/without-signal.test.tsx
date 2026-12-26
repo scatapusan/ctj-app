@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import Link from "next/link"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -66,6 +66,56 @@ const keepBook = async (code: string) => {
 }
 const links = () => within(screen.getByRole("main")).queryAllByRole("link").map((link) => link.getAttribute("href"))
 
+describe("a tap that gets no answer", () => {
+  const tapTab = (name: string) => {
+    document.addEventListener("click", (event) => event.preventDefault(), { once: true })
+    // Along the bottom, or along the top on a laptop.
+    fireEvent.click(screen.getAllByRole("link", { name })[0])
+  }
+
+  it("says so after a while on Wi-Fi with no internet behind it, instead of nothing at all", async () => {
+    vi.useFakeTimers()
+    render(<><PublicShell tab="study">A lesson</PublicShell><Toaster /></>)
+    // Connected, as far as the phone knows, and nothing ever comes.
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(true)
+    vi.stubGlobal("fetch", () => new Promise(() => {}))
+    tapTab("Pray")
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+    expect(screen.queryByText("No signal")).toBeNull()
+    await act(() => vi.advanceTimersByTimeAsync(6000))
+    expect(screen.getByText("No signal")).toBeInTheDocument()
+  })
+
+  it("loads the page in full when they tap it again, because Next would go on waiting for the first answer", async () => {
+    vi.useFakeTimers()
+    online = true
+    render(<PublicShell tab="study">A lesson</PublicShell>)
+    tapTab("Bible")
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    // Twice, to be sure. The first one may still come.
+    tapTab("Bible")
+    expect(went).toEqual([])
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    tapTab("Bible")
+    expect(went).toEqual([expect.stringMatching(/\/bible$/)])
+  })
+
+  it("says nothing when it's only slow, or when the page has come", async () => {
+    vi.useFakeTimers()
+    online = true
+    const { unmount } = render(<><PublicShell tab="study">A lesson</PublicShell><Toaster /></>)
+    tapTab("Pray")
+    await act(() => vi.advanceTimersByTimeAsync(9000))
+    expect(screen.queryByText("No signal")).toBeNull()
+    const fetch = vi.fn(() => new Promise(() => {}))
+    vi.stubGlobal("fetch", fetch)
+    tapTab("Pray")
+    unmount()
+    await act(() => vi.advanceTimersByTimeAsync(9000))
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
 describe("a tap without signal", () => {
   /** Whether the tap got through to the browser. */
   async function tap(name: string) {
@@ -127,10 +177,10 @@ describe("a tap without signal", () => {
   it("asks once more when the phone is connected, and goes on by itself if there's an answer", async () => {
     online = true
     heardBack(false)
-    const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
     render(page)
     expect(await tap("My details")).toBe(false)
-    await waitFor(() => expect(clicked).toHaveBeenCalledTimes(1))
+    // In full: Next may still be waiting for an answer from before that never comes.
+    await waitFor(() => expect(went).toEqual([expect.stringMatching(/\/me$/)]))
     // Back to normal: the next one isn't held up.
     expect(await tap("My details")).toBe(true)
   })
@@ -215,6 +265,29 @@ describe("the page in place of one that isn't here", () => {
     // Its page with all the books may not be here, but every chapter is.
     expect(await screen.findByRole("link", { name: /The whole Bible\s*You were at Mark 5/ })).toHaveAttribute("href", "/bible/mark/5")
     expect(screen.queryByRole("link", { name: "John 3" })).toBeNull()
+  })
+
+  it("has the part of the Bible that has come so far", async () => {
+    for (const { slug } of BOOKS.filter(({ part }) => part === "new")) await (await caches.open("ctj-bible")).put(`/bible/data/${BIBLE_VERSION}/${slug}`, new Response("{}"))
+    await open("/")
+    expect(await screen.findByRole("link", { name: /27 books of the Bible\s*The others come when there's signal/ })).toHaveAttribute("href", "/bible/matthew/1")
+    expect(screen.queryByText(/There's nothing to read/)).toBeNull()
+  })
+
+  it("says that it's us, and not their signal, when our server is down", async () => {
+    document.documentElement.dataset.serverDown = ""
+    online = true
+    vi.mocked(fetch).mockResolvedValue(new Response("", { status: 503 }))
+    await open("/me")
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("The app isn't working right now.")
+    expect(screen.getByRole("main")).toHaveTextContent("It's not your phone.")
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }))
+    expect(await screen.findByText("Still not working.")).toBeInTheDocument()
+    expect(went).toEqual([])
+    vi.mocked(fetch).mockResolvedValue(new Response("", { status: 200 }))
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }))
+    await waitFor(() => expect(went).toEqual(["again"]))
+    delete document.documentElement.dataset.serverDown
   })
 
   it("tells a leader that check-ins from the door are safe", async () => {

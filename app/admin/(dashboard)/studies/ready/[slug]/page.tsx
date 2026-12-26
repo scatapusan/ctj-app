@@ -28,7 +28,7 @@ export default async function ReadyLessonPage({ params }: { params: Promise<{ sl
   return (
     <>
       <BackLink {...BACK} />
-      <article className="space-y-9">
+      <article className="space-y-9 print:space-y-5">
         <LessonHead slug={slug} lesson={lesson} above={placeInSeries(lesson)}>
           <p className="rounded-xl border-2 border-dashed border-foreground px-3.5 py-3">
             This was drafted with AI. Please read all of it, with your Bible open, before you add it.
@@ -36,7 +36,9 @@ export default async function ReadyLessonPage({ params }: { params: Promise<{ sl
         </LessonHead>
         <LessonParts lesson={lesson} reading={await readLesson(lesson)} />
         <ForLeading notes={lesson.leaderNotes} />
-        <AddReady key={slug} lesson={series.find((one) => one.slug === slug)!} series={series} />
+        <div className="print:hidden">
+          <AddReady key={slug} lesson={series.find((one) => one.slug === slug)!} series={series} />
+        </div>
       </article>
       <StillLoading />
     </>

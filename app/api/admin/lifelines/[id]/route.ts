@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server"
 import { requireRole } from "@/lib/admin-auth"
-import { NEEDS_UPDATE } from "@/lib/discipling"
+import { afterResponse } from "@/lib/after-response"
+import { pushLifelineToSheets } from "@/lib/attend-sheets"
+import { loadDiscipling, NEEDS_UPDATE } from "@/lib/discipling"
 import { cleanLifelineInput } from "@/lib/lifeline-input"
 import { savePeople } from "@/lib/lifeline-people"
 import { isMissing } from "@/lib/migrated"
@@ -10,6 +12,20 @@ import { isUuid } from "@/lib/validate"
 type Params = { params: Promise<{ id: string }> }
 
 const gone = () => NextResponse.json({ error: "That Lifeline no longer exists." }, { status: 404 })
+
+/** Every time it met, newest first. The Lifeline itself comes with everything else, and with only the latest of these. */
+export async function GET(_request: Request, { params }: Params) {
+  const guard = await requireRole("admin", "core")
+  if (!guard.ok) return guard.response
+  const { id } = await params
+  try {
+    const { met } = await loadDiscipling(createRouteHandlerClient())
+    return NextResponse.json({ met: met.filter((one) => one.lifelineId === id) })
+  } catch (error) {
+    console.error("lifeline meetings error:", error)
+    return NextResponse.json({ error: "Couldn't load when they met. Please try again." }, { status: 500 })
+  }
+}
 
 /** Change a Lifeline or who's in it, or close it with { active: false }. What it did is kept either way. */
 export async function PATCH(request: Request, { params }: Params) {
@@ -34,6 +50,8 @@ export async function PATCH(request: Request, { params }: Params) {
     return NextResponse.json({ error: "Couldn't save that. Please try again." }, { status: 500 })
   }
   if (!data) return gone()
+  // Closed, it isn't anybody's Lifeline anymore, in the Google Sheet either.
+  if ("is_active" in values) afterResponse(() => pushLifelineToSheets(id))
   const refused = await savePeople(supabase, id, people)
   return refused ? NextResponse.json({ error: refused.error }, { status: refused.status }) : NextResponse.json({ ok: true })
 }

@@ -1,7 +1,8 @@
 import Link from "next/link"
 import { ChapterNumbers } from "@/components/public/bible/books"
-import type { Book } from "@/lib/bible/books"
-import { formatRef, refHref } from "@/lib/bible/refs"
+import { bookByCode, type Book } from "@/lib/bible/books"
+import type { Place } from "@/lib/bible/look-up"
+import { formatRef, lookUpHref, refHref, wholeChapter } from "@/lib/bible/refs"
 import type { Found, Results } from "@/lib/bible/search"
 import { cn } from "@/lib/utils"
 
@@ -87,12 +88,34 @@ function VerseList({ found }: { found: Found[] }) {
   )
 }
 
+/** The places they typed, when it's more than one, or one that isn't there. */
+export function Places({ places }: { places: Place[] }) {
+  return (
+    <section>
+      <h2 className="title-lg">{places.length > 1 ? "Which one first?" : "There's no such verse"}</h2>
+      <ul className="mt-2 divide-y-2 divide-dashed divide-border">
+        {places.map(({ ref, begins, last }) => {
+          const chapter = wholeChapter(bookByCode(ref.book), ref.chapter)
+          return (
+            <li key={formatRef(ref)}>
+              <Link href={lookUpHref([begins ? ref : chapter])} prefetch={false} className="block py-3.5 active:bg-secondary">
+                <span className="block font-extrabold text-accent">{formatRef(begins ? ref : chapter)}</span>
+                <span className="mt-0.5 line-clamp-2 text-[17px] leading-relaxed">{begins ?? `It ends at verse ${last}. Open it here.`}</span>
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
 function NothingFound({ q }: { q: string }) {
   return (
     <section className="rounded-2xl border-2 border-dashed border-border px-5 py-7">
       <h2 className="title-lg break-words">Nothing with “{q}”</h2>
       <p className="mt-2 text-muted-foreground">
-        Check the spelling, or try one or two words you&apos;re sure of. You can also type a passage, like John 15.
+        This finds the Bible&apos;s English words. Check the spelling, or try one or two you&apos;re sure of. If you know where it is, type that: John 15, or Juan 15.
       </p>
       <ul aria-label="Words to try" className="mt-4 flex flex-wrap gap-2">
         {["hope", "forgive", "afraid", "friend"].map((word) => (

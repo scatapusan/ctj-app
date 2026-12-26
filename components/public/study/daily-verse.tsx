@@ -36,8 +36,13 @@ export function DailyVerse({ verse: { reference, href, words } }: { verse: Verse
         <h2 className="text-[15px] font-bold text-on-ink">Verse for today</h2>
         <blockquote
           className={cn(
-            "mt-2.5 font-black tracking-[-0.02em] text-primary",
-            words.length < 90 ? "text-[2rem] leading-[1.06]" : words.length < 180 ? "text-[1.625rem] leading-[1.12]" : "text-[1.375rem] leading-[1.2]",
+            "mt-2.5 break-words font-black tracking-[-0.02em] text-primary",
+            // Never so big that a word like "transgressions" doesn't fit on a phone.
+            words.length < 90
+              ? "text-[min(2rem,11.5vw)] leading-[1.06]"
+              : words.length < 180
+                ? "text-[min(1.625rem,11.5vw)] leading-[1.12]"
+                : "text-[min(1.375rem,11.5vw)] leading-[1.2]",
           )}
         >
           {words}

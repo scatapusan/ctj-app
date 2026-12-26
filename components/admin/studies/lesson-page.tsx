@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useConfirm } from "@/components/admin/confirm-dialog"
 import { useConsole, useLeaderData } from "@/components/admin/console"
+import { andList } from "@/components/admin/disciples/words"
 import { LinkCard } from "@/components/admin/events/link-card"
 import { BackLink, PageHeader } from "@/components/admin/shell"
 import { ForLeading } from "@/components/admin/studies/for-leading"
@@ -19,6 +20,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tag } from "@/components/ui/tag"
 import { messageOf } from "@/lib/api-client"
 import type { StudiesResponse, Study } from "@/lib/api-types"
+import { manilaDay, shortDay } from "@/lib/manila"
+import type { LessonUse } from "@/lib/studies/library"
 import type { Reading } from "@/lib/studies/reading"
 import { placeInSeries } from "@/lib/studies/series"
 import { lessonForGroup, lessonPath } from "@/lib/studies/texts"
@@ -30,6 +33,7 @@ interface LessonResponse {
   study: Study
   thisWeek: boolean
   reading: Reading
+  usedBy: LessonUse
 }
 
 /** One of our lessons as people see it, and everything a leader can do with it. */
@@ -72,7 +76,7 @@ export function LessonPage({ id, origin, seriesNames }: { id: string; origin: st
     )
   }
 
-  const { study, thisWeek, reading } = data
+  const { study, thisWeek, reading, usedBy } = data
   const stale = error ?? library.error
   const link = origin + lessonPath(study.slug)
 
@@ -103,7 +107,7 @@ export function LessonPage({ id, origin, seriesNames }: { id: string; origin: st
           />
         </div>
       )}
-      <article className="space-y-9">
+      <article className="space-y-9 print:space-y-5">
         <LessonHead slug={study.slug} lesson={study} above={(study.series || !study.published || thisWeek) && <WhereItBelongs study={study} thisWeek={thisWeek} />}>
           {!study.published ? (
             <p className="mb-3">Only leaders can see this. Read it through, then show it to everyone.</p>
@@ -123,7 +127,7 @@ export function LessonPage({ id, origin, seriesNames }: { id: string; origin: st
               )
             )}
             <Button variant="outline" onClick={() => form.open("1")}>
-              Change it
+              Edit the lesson
             </Button>
             {study.published && (
               <Button variant="outline" asChild>
@@ -131,6 +135,11 @@ export function LessonPage({ id, origin, seriesNames }: { id: string; origin: st
               </Button>
             )}
           </div>
+          {study.published && (
+            <Link href={lessonPath(study.slug)} className="link mt-1.5 inline-flex min-h-11 items-center">
+              See it the way people do, or print it
+            </Link>
+          )}
         </LessonHead>
 
         <LessonParts lesson={study} reading={reading} />
@@ -138,7 +147,7 @@ export function LessonPage({ id, origin, seriesNames }: { id: string; origin: st
         <ForLeading notes={study.leaderNotes} />
       </article>
 
-      <div className="mt-9 grid gap-9 lg:grid-cols-2 lg:gap-12">
+      <div className="mt-9 grid gap-9 lg:grid-cols-2 lg:gap-12 print:hidden">
         {study.published && (
           <section aria-labelledby="share" className="space-y-4">
             <h2 id="share" className="title-lg">
@@ -154,7 +163,7 @@ export function LessonPage({ id, origin, seriesNames }: { id: string; origin: st
             <CopyText title="For the group chat" text={lessonForGroup(study, link, thisWeek)} />
           </section>
         )}
-        <HideOrDelete study={study} thisWeek={thisWeek} busy={busy} onHide={() => setPublished(false)} />
+        <HideOrDelete study={study} thisWeek={thisWeek} usedBy={usedBy} busy={busy} onHide={() => setPublished(false)} />
       </div>
 
       {form.value === "1" && (
@@ -186,21 +195,64 @@ function WhereItBelongs({ study, thisWeek }: { study: Study; thisWeek: boolean }
   )
 }
 
+/** 'Friday Fellowship today', 'Youth Night on Jan 9'. */
+const eventAndDay = ({ name, day }: LessonUse["events"][number]) => `${name} ${day === manilaDay() ? "today" : `on ${shortDay(day)}`}`
+
+/** Who has it now, and what they get instead. Whoever takes it away may not know that somebody chose it. */
+function InUse({ thisWeek, usedBy: { lifelines, events } }: { thisWeek: boolean; usedBy: LessonUse }) {
+  return (
+    <ul className="list-disc space-y-1.5 pl-5 text-foreground">
+      {thisWeek && (
+        <li>
+          It&apos;s <strong className="font-extrabold">this week&apos;s lesson</strong>. There&apos;s none until you choose another.
+        </li>
+      )}
+      {lifelines.length > 0 && (
+        <li>
+          <strong className="font-extrabold">{andList(lifelines)}</strong> chose it. They&apos;ll read this week&apos;s lesson instead.
+        </li>
+      )}
+      {events.length > 0 && (
+        <li>
+          It&apos;s for <strong className="font-extrabold">{andList(events.map(eventAndDay))}</strong>. People there will only get the Bible passage.
+        </li>
+      )}
+    </ul>
+  )
+}
+
 /** At the very end, away from what's used every week. */
-function HideOrDelete({ study, thisWeek, busy, onHide }: { study: Study; thisWeek: boolean; busy: boolean; onHide: () => void }) {
+function HideOrDelete({
+  study,
+  thisWeek,
+  usedBy,
+  busy,
+  onHide,
+}: {
+  study: Study
+  thisWeek: boolean
+  usedBy: LessonUse
+  busy: boolean
+  onHide: () => void
+}) {
   const router = useRouter()
   const { call } = useConsole()
   const { confirm, confirmDialog } = useConfirm()
   const [deleting, setDeleting] = useState(false)
+  const inUse = (thisWeek || usedBy.lifelines.length + usedBy.events.length > 0) && <InUse thisWeek={thisWeek} usedBy={usedBy} />
 
   async function hide() {
-    // Nothing takes its place by itself, so say what people will find.
     const sure =
-      !thisWeek ||
+      !inUse ||
       (await confirm({
-        title: "Take down this week's lesson?",
-        body: "It becomes a draft that only leaders see. There's no lesson for this week until you choose another.",
-        confirmLabel: "Take it down",
+        title: `Hide "${study.title}"?`,
+        body: (
+          <div className="space-y-2.5">
+            {inUse}
+            <p>Links that people already have to it stop working, until you show it again.</p>
+          </div>
+        ),
+        confirmLabel: "Hide it",
         cancelLabel: "Keep it",
       }))
     if (sure) onHide()
@@ -211,6 +263,7 @@ function HideOrDelete({ study, thisWeek, busy, onHide }: { study: Study; thisWee
       title: `Delete "${study.title}"?`,
       body: (
         <div className="space-y-2.5">
+          {inUse}
           <p>The lesson goes for good, and links to it stop working. Meetings and events that used it stay, with what was read.</p>
           {study.published && <p>To take it off the Study page for a while, hide it instead.</p>}
         </div>

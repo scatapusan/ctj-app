@@ -29,7 +29,7 @@ describe("prayers", () => {
       for (const table of ["prayers", "prayer_updates"]) {
         await expect(asRole(db.client, role, () => db.client.query(`select * from ${table}`)), table).rejects.toThrow(/permission denied/)
       }
-      await expect(asRole(db.client, role, () => db.client.query("select pray_for($1)", [id(1)]))).rejects.toThrow(/permission denied/)
+      await expect(asRole(db.client, role, () => db.client.query("select praying($1)", [{ do: "read", today: "2026-12-26" }]))).rejects.toThrow(/permission denied/)
     }
   })
 
@@ -43,6 +43,8 @@ describe("prayers", () => {
     expect(rows.map((row) => `${row.table_name}.${row.column_name}`)).toEqual([
       "prayer_updates.answered",
       "prayer_updates.id",
+      // Which of one prayer's own updates came first. It says nothing about when.
+      "prayer_updates.nth",
       "prayer_updates.place",
       "prayer_updates.prayer_id",
       "prayer_updates.read_by",
@@ -68,14 +70,34 @@ describe("prayers", () => {
     await write(1)
     await write(2, "leaders")
     const prayed = async (n: number) => (await service("select prayed from prayers where id = $1", [id(n)]))[0].prayed
-    await Promise.all(Array.from({ length: 5 }, () => service("select pray_for($1)", [id(1)])))
-    await service("select pray_for($1, true)", [id(1)])
-    await service("select pray_for($1)", [id(2)])
+    const says = (what: string, n: number) => service("select praying($1)", [{ do: what, id: id(n), today: "2026-12-26" }])
+    await Promise.all(Array.from({ length: 5 }, () => says("prayed", 1)))
+    await says("not after all", 1)
+    await says("prayed", 2)
     expect(await prayed(1)).toBe(4)
     expect(await prayed(2)).toBe(0)
     await write(3)
-    await service("select pray_for($1, true)", [id(3)])
+    await says("not after all", 3)
     expect(await prayed(3)).toBe(0)
+  })
+
+  it("don't get in each other's way when a whole room writes, prays and looks at once", async () => {
+    const { Pool } = await import("pg")
+    const pool = new Pool({ host: "127.0.0.1", port: db.port, user: "postgres", password: "postgres", database: "ctjtest", max: 12 })
+    const today = "2026-12-26"
+    try {
+      const one = (n: number) => ({ id: id(n), key_hash: `key ${n}`, last_day: "2027-01-25", most: 500, today })
+      const all = Array.from({ length: 40 }, (_, n) => [
+        pool.query("select praying($1)", [{ do: "write", kind: "ask", audience: "everyone", words: `Number ${n}`, ...one(100 + n) }]),
+        pool.query("select praying($1)", [{ do: "read", today }]),
+        pool.query("select praying($1)", [{ do: "prayed", id: id(100), today }]),
+      ]).flat()
+      const answers = await Promise.all(all)
+      expect(answers.every(({ rows }) => rows[0].praying.said === "ok")).toBe(true)
+      expect(await service("select id from prayers")).toHaveLength(40)
+    } finally {
+      await pool.end()
+    }
   })
 
   it("take their updates with them, and outlive the leader who read them", async () => {

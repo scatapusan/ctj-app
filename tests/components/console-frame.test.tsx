@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
+import { useState } from "react"
+import Link from "next/link"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react"
+
+const phone = vi.hoisted(() => ({ opens: [] as string[] }))
+vi.mock("@/components/public/offline/worker", () => ({ opensWithoutSignal: async (address: string) => phone.opens.includes(address) }))
 
 let path = "/admin"
 const push = vi.fn()
@@ -12,7 +17,9 @@ vi.mock("next/navigation", () => ({
 import { ConsoleShell } from "@/components/admin/shell"
 import { Toaster } from "@/components/ui/toaster"
 import { api } from "@/lib/api-client"
+import { theirWeMet } from "@/lib/left-the-console"
 import { heardBack } from "@/lib/signal"
+import { toast } from "@/lib/toast"
 import { asLeader, aServer, page, sentTo, tap } from "../helpers/console-page"
 import { anEvent, aPerson, FakeDoor } from "../helpers/fake-door"
 
@@ -34,6 +41,7 @@ const openPage = () =>
     <>
       <ConsoleShell>
         <button type="button">One more</button>
+        <Link href="/study/the-vine/lead">Lead this lesson</Link>
       </ConsoleShell>
       <Toaster />
     </>,
@@ -46,6 +54,8 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] })
   window.localStorage.clear()
   path = "/admin"
+  phone.opens = []
+  window.sessionStorage.clear()
   november = new FakeDoor(anEvent(NOVEMBER, "November Fellowship", { day: "2026-11-22", phase: "past" }), [aPerson("kyle", "Kyle", "Navarro"), aPerson("migz", "Miguel", "Ramos")])
   aServer(november)
 })
@@ -169,6 +179,39 @@ describe("without signal", () => {
     tap(within(tabs()).getByRole("link", { name: "People" }))
     expect(await screen.findByText("You can stay on this page. Other pages open when it's back.")).toBeInTheDocument()
   })
+
+  it("opens the lesson that's on this phone, at a house where a leader needs it", async () => {
+    const went: string[] = []
+    const { location } = window
+    vi.stubGlobal("location", new Proxy({}, { get: (_, name) => (name === "assign" ? (address: string) => void went.push(address) : Reflect.get(location, name)) }))
+    openPage()
+    setOnline(false)
+    const lead = screen.getByRole("link", { name: "Lead this lesson" })
+    tap(lead)
+    expect(await screen.findByText("No signal")).toBeInTheDocument()
+    expect(went).toEqual([])
+
+    phone.opens = ["/study/the-vine/lead"]
+    tap(lead)
+    await waitFor(() => expect(went).toEqual([`${location.origin}/study/the-vine/lead`]))
+  })
+})
+
+describe("on the way out of the console", () => {
+  it("leaves a note of where We met is, for the end of a lesson, until they sign out", async () => {
+    path = "/admin/disciples/lifelines/concepcion"
+    openPage()
+    expect(theirWeMet()).toBe("/admin/disciples/lifelines/concepcion")
+    cleanup()
+    path = "/admin/studies/the-vine"
+    openPage()
+    expect(theirWeMet()).toBe("/admin/disciples")
+
+    page.instead = ({ url }) => (url.endsWith("/logout") ? { status: 200, json: { ok: true } } : null)
+    tap(within(tabs()).getByRole("button", { name: "More" }))
+    tap(within(await screen.findByRole("dialog", { name: "More" })).getByRole("button", { name: "Sign out" }))
+    await waitFor(() => expect(theirWeMet()).toBeNull())
+  })
 })
 
 describe("a quick second tap", () => {
@@ -182,6 +225,15 @@ describe("a quick second tap", () => {
     await waitFor(() => expect(sentTo("POST", /logout$/)).toHaveLength(1))
   })
 
+  it("and a slow one have Sign out nowhere near: the corner under the thumb is something harmless", async () => {
+    openPage()
+    tap(within(tabs()).getByRole("button", { name: "More" }))
+    const sheet = within(await screen.findByRole("dialog", { name: "More" }))
+    // Two by two, so the last one is in the corner that More was tapped in.
+    const last = [...sheet.getAllByRole("link"), ...sheet.getAllByRole("button")].sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1)).slice(-4)
+    expect(last.map((one) => one.textContent)).toEqual(["Change my PIN", "Public site", "Sign out", "Put CTJ on your phone"])
+  })
+
   it("on the same button counts, so a number can be tapped up quickly", () => {
     openPage()
     const pressed = vi.fn()
@@ -189,5 +241,50 @@ describe("a quick second tap", () => {
     more.addEventListener("click", pressed)
     for (let i = 0; i < 5; i++) tap(more, { at: 300, after: QUICK })
     expect(pressed).toHaveBeenCalledTimes(5)
+  })
+
+  it("on the same button doesn't count when it says something else by then", () => {
+    const pressed: string[] = []
+    function Lesson() {
+      const [shown, setShown] = useState(false)
+      const say = shown ? "Make it this week's lesson" : "Show it on the Study page"
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            pressed.push(say)
+            setShown(true)
+          }}
+        >
+          {say}
+        </button>
+      )
+    }
+    asLeader(
+      <ConsoleShell>
+        <Lesson />
+      </ConsoleShell>,
+    )
+    const button = screen.getByRole("button", { name: "Show it on the Study page" })
+    tap(button, { at: 300 })
+    expect(button).toHaveTextContent("Make it this week's lesson")
+    tap(button, { at: 304, after: QUICK })
+    expect(pressed).toEqual(["Show it on the Study page"])
+    // Once there was time to read it, it's meant.
+    tap(button, { at: 300 })
+    expect(pressed).toEqual(["Show it on the Study page", "Make it this week's lesson"])
+  })
+
+  it("doesn't take back what the first one did, when Undo comes up right under the thumb", async () => {
+    openPage()
+    const undone = vi.fn()
+    const more = screen.getByRole("button", { name: "One more" })
+    more.addEventListener("click", () => toast.success("Zeke is out of Concepcion Lifeline", { action: { label: "Undo", onClick: undone } }), { once: true })
+    tap(more, { at: 624 })
+    const undo = await screen.findByRole("button", { name: "Undo" })
+    tap(undo, { at: 628, after: QUICK })
+    expect(undone).not.toHaveBeenCalled()
+    tap(undo, { at: 628 })
+    expect(undone).toHaveBeenCalledTimes(1)
   })
 })

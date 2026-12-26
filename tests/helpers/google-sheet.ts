@@ -101,14 +101,35 @@ function change(request: Change) {
   }
 }
 
+/** 'Members'!A5, 'Members'!C:C, 'Members'!A:AE */
+const placeOf = (range: string) => {
+  const [, title, column, row] = range.match(/^'(.+)'!([A-Z]+)(\d*)(?::[A-Z]+)?$/)!
+  const tab = tabs.get(title)
+  if (!tab) throw new Error(`Unable to parse range: '${title}'`)
+  return { tab, column: columnOf(column), row: Number(row) - 1 }
+}
+function write(tab: FakeTab, from: number, column: number, rows: string[][]) {
+  rows.forEach((values, i) => values.forEach((value, j) => void (cellAt(tab, from + i, column + j).value = value)))
+  // Writing past the edge makes the tab bigger. Clearing past it is what's refused.
+  tab.rows = Math.max(tab.rows, tab.cells.length)
+  tab.columns = Math.max(tab.columns, ...tab.cells.map((one) => one.length))
+}
+
+interface Sent {
+  values?: string[][]
+  requests?: Change[]
+  data?: { range: string; values: string[][] }[]
+}
+
 export class GoogleAuth {
-  async request({ url, method, data }: { url: string; method: string; data?: { values?: string[][]; requests?: Change[] } }) {
+  async request({ url, method, data }: { url: string; method: string; data?: Sent }) {
     const path = decodeURIComponent(url).replace(/^.*\/v4\/spreadsheets\/[^/?:]+/, "")
     const what = data?.requests?.map((request) => Object.keys(request)[0]).join(" ")
     const call = `${method} ${path.replace(/\?.*/, "")}${what ? ` ${what}` : ""}`.trim()
     sent.push(call)
     if (silent) await new Promise(() => {})
-    if (refuse(call)) throw new Error(`Google said no to ${call}`)
+    // As Google's own library does it, with the whole request in the error.
+    if (refuse(call)) throw Object.assign(new Error(`no to ${call}`), { config: { url, method, body: JSON.stringify(data) } })
 
     if (path.startsWith("?fields=")) {
       const properties = [...tabs].map(([title, { id, rows, columns }]) => ({ sheetId: id, title, gridProperties: { rowCount: rows, columnCount: columns } }))
@@ -118,20 +139,22 @@ export class GoogleAuth {
       data!.requests!.forEach(change)
       return { data: {} }
     }
+    if (path === "/values:batchUpdate") {
+      for (const { range, values } of data!.data!) {
+        const { tab, column, row } = placeOf(range)
+        write(tab, row, column, values)
+      }
+      return { data: {} }
+    }
 
-    const [, title, column, row, verb] = path.match(/^\/values\/'(.+)'!([A-Z]+)(\d*)(?::[A-Z]+)?(:append)?(?:\?.*)?$/)!
-    const tab = tabs.get(title)
-    if (!tab) throw new Error(`Unable to parse range: '${title}'`)
+    const [, range, verb] = path.match(/^\/values\/([^?]+?)(:append)?(?:\?.*)?$/)!
+    const { tab, column, row } = placeOf(range)
     if (method === "GET") {
-      const cells = tab.cells.map((one) => (one[columnOf(column)]?.value ? [one[columnOf(column)].value] : []))
+      const cells = tab.cells.map((one) => (one[column]?.value ? [one[column].value] : []))
       return { data: { values: cells } }
     }
     const filled = tab.cells.findLastIndex((one) => one.some((cell) => cell.value))
-    const from = verb ? filled + 1 : Number(row) - 1
-    data!.values!.forEach((values, i) => values.forEach((value, j) => void (cellAt(tab, from + i, columnOf(column) + j).value = value)))
-    // Writing past the edge makes the tab bigger. Clearing past it is what's refused.
-    tab.rows = Math.max(tab.rows, tab.cells.length)
-    tab.columns = Math.max(tab.columns, ...tab.cells.map((one) => one.length))
+    write(tab, verb ? filled + 1 : row, column, data!.values!)
     return { data: {} }
   }
 }

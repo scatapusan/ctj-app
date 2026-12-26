@@ -129,6 +129,21 @@ describe("coming back while a tap is still on its way", () => {
   })
 })
 
+it("keeps itself fresh, but how many prayers wait changes only when somebody comes back", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"], shouldAdvanceTime: true })
+  answer = homeWith({ prayers: { waiting: 1, serious: false } })
+  show()
+  expect(await screen.findByText("1 prayer to read")).toBeInTheDocument()
+  answer = homeWith({ prayers: { waiting: 2, serious: true }, followUps: { waiting: 1, people: [person("m2", "Migs")] } })
+  await act(async () => void (await vi.advanceTimersByTimeAsync(5 * 60_000)))
+  await waitFor(() => expect(screen.getByRole("region", { name: "Follow-ups" })).toHaveTextContent("Migs"))
+  // A leader in the same room would know who has just been writing.
+  expect(screen.getByText("1 prayer to read")).toBeInTheDocument()
+
+  await comeBack()
+  expect(await screen.findByText("2 prayers to read")).toBeInTheDocument()
+})
+
 describe("how the last one went", () => {
   it("goes by the room once it has been counted", async () => {
     answer = homeWith({

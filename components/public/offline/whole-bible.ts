@@ -11,6 +11,8 @@ import { bookFile, chapterOf, type BookFile, type ChapterText } from "@/lib/bibl
  */
 const CACHE = "ctj-bible"
 const TRY_AGAIN_MS = 15_000
+/** For one book, 50 KB at most. On Wi-Fi with no internet behind it, a browser would wait for minutes. */
+const TOO_LONG_MS = 25_000
 
 export interface WholeBible {
   /** How many books are here. Null until we've looked. */
@@ -35,36 +37,34 @@ const pathOf = ({ url }: Request) => new URL(url).pathname
 /** The download that's at work. */
 let work: AbortController | null = null
 
+/** One book, put where the others are. It gives up when the whole download does, and when nothing comes. */
+async function getBook(book: Book, cache: Cache, all: AbortSignal) {
+  const one = new AbortController()
+  const stop = () => one.abort()
+  all.addEventListener("abort", stop)
+  const timer = setTimeout(stop, TOO_LONG_MS)
+  try {
+    // We keep it, so the browser needn't do that a second time.
+    const answer = await fetch(bookFile(book), { cache: "no-store", signal: one.signal })
+    if (!answer.ok) throw new Error(`${book.name} didn't load`)
+    await cache.put(bookFile(book), answer)
+  } finally {
+    clearTimeout(timer)
+    all.removeEventListener("abort", stop)
+  }
+}
+
+/** Two tabs would each fetch all of it. The second one waits, and then finds that there's nothing left to do. */
+const oneTabAtATime = (job: () => Promise<void>, signal: AbortSignal) =>
+  "locks" in navigator ? navigator.locks.request(CACHE, { signal }, job) : job()
+
 /** Book by book, from wherever it stopped. The New Testament first, for whoever loses the signal halfway. */
 async function get() {
   if (work) return
   const mine = (work = new AbortController())
   change({ coming: true, stopped: null })
   try {
-    const cache = await caches.open(CACHE)
-    const here = (await cache.keys()).map(pathOf)
-    const missing = BOOKS.filter((book) => !here.includes(bookFile(book)))
-    const left = [...missing.filter(({ part }) => part === "new"), ...missing.filter(({ part }) => part === "old")]
-    let books = BOOKS.length - left.length
-    change({ books })
-
-    async function row() {
-      for (let book = left.shift(); book; book = left.shift()) {
-        // We keep it, so the browser needn't do that a second time.
-        const answer = await fetch(bookFile(book), { cache: "no-store", signal: mine.signal })
-        if (!answer.ok) throw new Error(`${book.name} didn't load`)
-        await cache.put(bookFile(book), answer)
-        if (mine.signal.aborted) return
-        change({ books: ++books })
-      }
-    }
-    await Promise.all([row(), row(), row()])
-
-    // The page with all the books, for finding one of them.
-    void keepOnPhone("/bible")
-    // What's left of an older version.
-    const files = BOOKS.map(bookFile)
-    for (const file of await cache.keys()) if (!files.includes(pathOf(file))) await cache.delete(file)
+    await oneTabAtATime(() => getAll(mine), mine.signal)
   } catch (error) {
     if (!mine.signal.aborted) change({ stopped: error instanceof DOMException && error.name === "QuotaExceededError" ? "no room" : "no signal" })
     mine.abort()
@@ -72,6 +72,30 @@ async function get() {
   if (work !== mine) return
   work = null
   change({ coming: false })
+}
+
+async function getAll(mine: AbortController) {
+  const cache = await caches.open(CACHE)
+  const here = (await cache.keys()).map(pathOf)
+  const missing = BOOKS.filter((book) => !here.includes(bookFile(book)))
+  const left = [...missing.filter(({ part }) => part === "new"), ...missing.filter(({ part }) => part === "old")]
+  let books = BOOKS.length - left.length
+  change({ books })
+
+  async function row() {
+    for (let book = left.shift(); book; book = left.shift()) {
+      await getBook(book, cache, mine.signal)
+      if (mine.signal.aborted) return
+      change({ books: ++books })
+    }
+  }
+  await Promise.all([row(), row(), row()])
+
+  // The page with all the books, for finding one of them.
+  void keepOnPhone("/bible")
+  // What's left of an older version.
+  const files = BOOKS.map(bookFile)
+  for (const file of await cache.keys()) if (!files.includes(pathOf(file))) await cache.delete(file)
 }
 
 /** What's here already. If that's only some of it, somebody asked for all of it, so it goes on. */

@@ -114,9 +114,9 @@ export const TOPICS: Topic[] = [
  * Names a leader turns into real connections, and when that's been done. Then
  * they're in the circle, higher up the page, and the box goes.
  */
-const TO_CONNECT: Partial<Record<FieldKey, { hint: string; done: (circle: MyCircle) => boolean }>> = {
-  discipler_name: { hint: "Write their name. A leader will connect you.", done: (circle) => circle.discipler !== null },
-  lifeline_leader: { hint: "Write their name. A leader will connect you.", done: (circle) => circle.lifelines.length > 0 },
+const TO_CONNECT: Partial<Record<FieldKey, { ask?: string; hint: string; done: (circle: MyCircle) => boolean }>> = {
+  discipler_name: { ask: "Who disciples you?", hint: "Write their name. A leader will connect you.", done: (circle) => circle.discipler !== null },
+  lifeline_leader: { ask: "Who leads your Lifeline?", hint: "Write their name. A leader will connect you.", done: (circle) => circle.lifelines.length > 0 },
   disciples: { hint: "Write their names. A leader will connect you.", done: (circle) => circle.disciples.length > 0 },
   lifeline_co_leaders: { hint: "If you lead a Lifeline: who helps you?", done: (circle) => circle.lifelines.length > 0 },
   lifeline_members: { hint: "If you lead a Lifeline: who is in it?", done: (circle) => circle.lifelines.length > 0 },
@@ -125,14 +125,19 @@ const TO_CONNECT: Partial<Record<FieldKey, { hint: string; done: (circle: MyCirc
 /** The topics as one person sees them. Before the update has run nobody can be connected, so nothing is said about it. */
 export function topicsFor(circle: MyCircle | null): Topic[] {
   if (!circle) return TOPICS
-  return TOPICS.map((topic) => ({
-    ...topic,
-    whenEmpty:
-      topic.key === "discipleship" ? "Who disciples you, and who leads your Lifeline? Write their names. A leader will connect you." : topic.whenEmpty,
-    fields: topic.fields
+  return TOPICS.map((topic) => {
+    const fields = topic.fields
       .filter(({ key }) => !TO_CONNECT[key]?.done(circle))
-      .map((field) => (TO_CONNECT[field.key] ? { ...field, hint: TO_CONNECT[field.key]!.hint, toConnect: true } : field)),
-  }))
+      .map((field) => (TO_CONNECT[field.key] ? { ...field, hint: TO_CONNECT[field.key]!.hint, toConnect: true } : field))
+    return { ...topic, fields, whenEmpty: topic.key === "discipleship" ? namesFor(fields) : topic.whenEmpty }
+  })
+}
+
+/** Asks only for what there's still a box for. */
+function namesFor(fields: TopicField[]): string {
+  const asks = fields.flatMap(({ key }) => TO_CONNECT[key]?.ask ?? [])
+  if (asks.length === 0) return "Your ministry, and who you hope to disciple."
+  return `${asks.join(" ")} Write their ${asks.length > 1 ? "names" : "name"}. A leader will connect you.`
 }
 
 export const seminarSteps = (member: Member) => SEMINARS.map(({ key, label }) => ({ label, done: member[key] === true }))

@@ -15,6 +15,8 @@ export interface Plan {
   slug: string
   title: string
   about: string
+  /** What else to know before they start. Only on its own page, so that a card on the Study page stays short. */
+  more?: string
   days: PlanDay[]
   /** Someone who picks this one may be in real trouble, so it says where to get help. */
   hard?: true
@@ -134,7 +136,8 @@ export const PLANS: Plan[] = [
     slug: "psalms-for-hard-days",
     hard: true,
     title: "Psalms for hard days",
-    about: "Ten prayers for when you don't have the words. If it's too heavy to carry alone, tell someone you trust, or call 0917 899 8727.",
+    about: "Ten prayers for when you don't have the words.",
+    more: "If it's too heavy to carry alone, tell someone you trust, or call 0917 899 8727.",
     days: days([
       ["Psalm 13", "What would you put after \"How long\"?"],
       ["Psalm 23", "Where is the shepherd in the dark valley?"],
@@ -241,7 +244,8 @@ export const PLANS: Plan[] = [
   {
     slug: "proverbs",
     title: "A proverb a day",
-    about: "Thirty-one chapters, so there's one for every day of the month. They say how life usually goes. Being poor doesn't mean that you did something wrong.",
+    about: "Thirty-one chapters, so there's one for every day of the month.",
+    more: "They say how life usually goes. Being poor doesn't mean that you did something wrong.",
     days: Array.from({ length: 31 }, (_, i) => ({
       passage: `Proverbs ${i + 1}`,
       ask: PROVERBS_ASK,

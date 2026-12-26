@@ -19,7 +19,7 @@ export const server = {
   /** Everything that was changed, in order. */
   saved: [] as Request[],
   /** Answer some requests differently. Null for the usual answer. */
-  instead: (() => null) as (request: Request) => Reply | Promise<Reply> | null,
+  instead: (() => null) as (request: Request) => Reply | null | Promise<Reply | null>,
 }
 
 /** What each address gives when it's read. */

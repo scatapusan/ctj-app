@@ -16,16 +16,20 @@ const untilClosed = new Map<Kept, string>()
 const listeners = new Set<() => void>()
 
 export function kept(key: Kept): string | null {
+  // On a full phone, what's still in its storage is older than this.
+  const held = untilClosed.get(key)
+  if (held !== undefined) return held
   try {
-    return window.localStorage.getItem(key) ?? untilClosed.get(key) ?? null
+    return window.localStorage.getItem(key)
   } catch {
-    return untilClosed.get(key) ?? null
+    return null
   }
 }
 
 export function keep(key: Kept, value: string) {
   try {
     window.localStorage.setItem(key, value)
+    untilClosed.delete(key)
   } catch {
     untilClosed.set(key, value)
   }

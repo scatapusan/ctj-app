@@ -9,6 +9,7 @@ import { LeadIt } from "@/components/public/study/lead-it"
 import { LeaderNotes, LessonParts } from "@/components/public/study/lesson-parts"
 import { MemoryVerse } from "@/components/public/study/memory-verse"
 import type { Study } from "@/lib/api-types"
+import { noteConsole } from "@/lib/left-the-console"
 import { readLesson } from "@/lib/studies/reading"
 import { lesson } from "../helpers/lessons"
 
@@ -29,6 +30,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  noteConsole(null)
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -64,6 +66,25 @@ describe("leading a lesson", () => {
     expect(screen.getByText(VERSE.text)).toBeInTheDocument()
     // While they still remember it.
     expect(screen.getByRole("link", { name: "My page" })).toHaveAttribute("href", "/me")
+  })
+
+  it("ends where they have We met: in the console, for whoever came from there", () => {
+    const atTheEnd = () => {
+      window.history.replaceState(null, "", "/study/the-vine/lead?at=7")
+      lead()
+      expect(heading()).toBe("Well done!")
+      const line = screen.getByText("We met").closest("p")!
+      const link = within(line).getByRole("link")
+      const seen = [line.textContent, link.getAttribute("href")]
+      cleanup()
+      return seen
+    }
+    expect(atTheEnd()).toEqual(["Is this your Lifeline, or someone you disciple? Open My page and tap We met.", "/me"])
+    noteConsole("/admin/disciples/lifelines/concepcion")
+    expect(atTheEnd()).toEqual(["Now go back to the Lifeline and tap We met.", "/admin/disciples/lifelines/concepcion"])
+    // From Home, or from the lesson's own page there.
+    noteConsole("/admin")
+    expect(atTheEnd()).toEqual(["Is this your Lifeline, or someone you disciple? Open Disciples and tap We met.", "/admin/disciples"])
   })
 
   it("leaves out what the lesson doesn't have", () => {

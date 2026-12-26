@@ -4,6 +4,7 @@ import { useCallback, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useLeaderData } from "@/components/admin/console"
+import { useFocusAfter } from "@/components/admin/disciples/use-focus-after"
 import { PrintStrip } from "@/components/admin/events/event-card"
 import { PageHeader } from "@/components/admin/shell"
 import { ChooseLesson } from "@/components/admin/studies/choose-lesson"
@@ -72,7 +73,10 @@ export function LessonLibrary({ starters, about }: { starters: StarterBrief[]; a
             <h2 id="ready" className="title-lg">
               Ready-made lessons
             </h2>
-            <p className="mb-3 mt-1 text-muted-foreground">These were drafted with AI. A pastor or a leader should read each one through before it goes up.</p>
+            <p className="mt-1 text-muted-foreground">These were drafted with AI. A pastor or a leader should read each one through before it goes up.</p>
+            <Link href="/admin/studies/ready/all" prefetch={false} className="link mb-1 inline-flex min-h-11 items-center">
+              All of them on paper, for your pastor
+            </Link>
             <div className="space-y-3">
               {inSeries(ready).map(({ series, lessons }) => (
                 <SeriesCard key={series} id={`ready-${series}`} name={series!} about={about[series!]} seed={lessons[0].slug} count={lessons.length} open={false}>
@@ -103,24 +107,32 @@ export function LessonLibrary({ starters, about }: { starters: StarterBrief[]; a
 /** One job, once a week: usually the next one in the series, a tap away. */
 function ThisWeek({ data: { studies, thisWeekId }, show }: { data: StudiesResponse; show: (id: string | null) => void }) {
   const [choosing, setChoosing] = useState(false)
+  /** Chosen a moment ago. The one after it isn't offered yet: the button would look as if nothing had happened, and a second tap would skip a lesson. */
+  const [chosen, setChosen] = useState<string | null>(null)
   const choose = useThisWeek(show)
+  const focusAfter = useFocusAfter(thisWeekId)
   const shown = studies.filter((study) => study.published)
   const now = shown.find((study) => study.id === thisWeekId)
-  const next = now && nextInSeries(shown, now)
+  const next = now && now.id !== chosen && nextInSeries(shown, now)
+
+  function use(lesson: StudyRow) {
+    setChosen(lesson.id)
+    void choose(lesson, thisWeekId)
+  }
 
   return (
     <section aria-labelledby="this-week">
-      <h2 id="this-week" className="title-lg mb-3">
+      <h2 id="this-week" tabIndex={-1} className="title-lg mb-3 outline-none">
         This week&apos;s lesson
       </h2>
       {now ? (
         <div className="panel overflow-hidden">
           <Link href={`/admin/studies/${now.id}`} className="flex border-b-2 border-foreground -outline-offset-4 hover:bg-secondary">
             <PrintStrip seed={now.slug}>
-              <PassagePlate passage={now.passage} size="sm" className="max-w-[5.375rem]" />
+              <PassagePlate passage={now.passage} size="sm" className="max-w-[86px]" />
             </PrintStrip>
             <span className="min-w-0 flex-1 self-center px-3.5 py-3">
-              <span className="title-md line-clamp-2 break-words">{now.title}</span>
+              <span className="title-md line-clamp-3 break-words">{now.title}</span>
               <span className="mt-0.5 block text-[15px] text-muted-foreground">{now.passage}</span>
             </span>
           </Link>
@@ -131,13 +143,20 @@ function ThisWeek({ data: { studies, thisWeekId }, show }: { data: StudiesRespon
                   <span className="block text-sm font-bold text-muted-foreground">Next in {next.series}</span>
                   <span className="break-words font-extrabold">{next.title}</span>
                 </p>
-                <Button size="sm" onClick={() => choose(next, now.id)}>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    focusAfter("this-week")
+                    use(next)
+                  }}
+                >
                   Use this one now
                 </Button>
               </>
             )}
+            {now.id === chosen && <p className="basis-full leading-snug">It&apos;s on top of the Study page now, and Lifelines see it too.</p>}
             <Button variant="outline" size="sm" onClick={() => setChoosing(true)}>
-              {next ? "Choose another" : "Change it"}
+              Choose another
             </Button>
           </div>
         </div>
@@ -162,7 +181,7 @@ function ThisWeek({ data: { studies, thisWeekId }, show }: { data: StudiesRespon
         onClose={() => setChoosing(false)}
         onChoose={(lesson) => {
           setChoosing(false)
-          if (lesson.id !== thisWeekId) void choose(lesson, thisWeekId)
+          if (lesson.id !== thisWeekId) use(lesson)
         }}
       />
     </section>

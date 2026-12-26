@@ -17,7 +17,7 @@ import { POST as signInWithPin } from "@/app/api/admin/login/route"
 import { POST as ask, PUT as type } from "@/app/api/admin/login/code/route"
 import { GET as me } from "@/app/api/admin/me/route"
 import { GET as people } from "@/app/api/admin/members/route"
-import { GET as person } from "@/app/api/admin/members/[id]/route"
+import { GET as person, PATCH as changePerson } from "@/app/api/admin/members/[id]/route"
 import { POST as choosePin } from "@/app/api/admin/new-pin/route"
 import { POST as changePin } from "@/app/api/attend/change-pin/route"
 
@@ -254,7 +254,30 @@ describe("asking and guessing without end", () => {
     }
     expect(statuses).toEqual(Array(15).fill(200))
     await app.sql("delete from auth_throttle where key like 'code:%'")
-    expect(await reply(await askFor("nobody@example.com"))).toEqual({ status: 429, body: { error: "Too many codes. Please wait 24 hours." } })
+    expect(await reply(await askFor("nobody@example.com"))).toEqual({
+      status: 429,
+      body: { error: "Too many codes. Please wait 24 hours, or ask an admin for a new PIN." },
+    })
+  })
+
+  it("leaves one way in when somebody has used up a leader's PIN and codes for the day, and says which", async () => {
+    // A day of guessing, without waiting for it: each count stands one short of the last.
+    const useUp = (scope: string, tries: number) =>
+      app.sql("update auth_throttle set hits = $2, window_ends_at = now() + interval '20 hours' where key like $1", [`${scope}:%`, tries])
+    await signInWithPin(request("POST", { email: PAOLO, pin: "0000" }))
+    await askFor(PAOLO)
+    await useUp("login-day", 40)
+    await useUp("code-day", 15)
+
+    const withPin = (pin: string) => signInWithPin(request("POST", { email: PAOLO, pin }))
+    expect((await reply(await withPin("1357"))).body.error).toBe("Too many tries. Please wait 20 hours, or sign in with a code.")
+    expect((await reply(await askFor(PAOLO))).body.error).toBe("Too many codes. Please wait 20 hours, or ask an admin for a new PIN.")
+
+    await signInWithPin(request("POST", { email: "admin@example.com", pin: "2468" }))
+    const { body } = await reply(await changePerson(request("PATCH", { action: "resetPin" }), withId(await idOf(PAOLO))))
+    clearCookies()
+    expect((await withPin(body.pin)).status).toBe(200)
+    await app.sql("update members set pin = '1357' where email = $1", [PAOLO])
   })
 
   it("lets a hall of leaders ask from one address, and stops a script that goes through a list", async () => {

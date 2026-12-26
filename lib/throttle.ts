@@ -85,11 +85,11 @@ export function waitLabel(seconds: number): string {
   return `${Math.ceil(seconds / 60)} minutes`
 }
 
+export const refusal = (error: string, { retryAfter }: ThrottleResult): NextResponse =>
+  NextResponse.json({ error }, { status: 429, headers: { "Retry-After": String(retryAfter) } })
+
 /** `instead` is what they can do now. It's only said when the wait is too long to stand through. */
 export function tooMany(result: ThrottleResult, what = "tries", instead?: string): NextResponse {
   const orElse = instead && result.retryAfter > 60 * 60 ? `, or ${instead}` : ""
-  return NextResponse.json(
-    { error: `Too many ${what}. Please wait ${waitLabel(result.retryAfter)}${orElse}.` },
-    { status: 429, headers: { "Retry-After": String(result.retryAfter) } },
-  )
+  return refusal(`Too many ${what}. Please wait ${waitLabel(result.retryAfter)}${orElse}.`, result)
 }

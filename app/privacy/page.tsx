@@ -83,12 +83,12 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
         </p>
         <p>
           When someone taps &ldquo;I prayed&rdquo;, we count it, and only the phone that wrote the prayer sees how many did. If your words sound as if
-          you need help today, the page shows who you can call, and leaders read yours first. It goes by a list of words. It still doesn&apos;t know
-          who you are.
+          you need help today, the page shows who you can call, and leaders read yours first. The app itself decides that, by the words in it. It
+          asks nobody else, it can be wrong, and it still doesn&apos;t know who you are.
         </p>
         <p>
-          So that nobody can send hundreds, we count how many came from one internet address and one phone that day. That count isn&apos;t tied to any
-          prayer, and it&apos;s deleted after a day or two.
+          So that nobody can send hundreds, the app counts how many came from one phone and one internet address that day. It only keeps that count
+          in its head. It&apos;s never written down, and it&apos;s gone by midnight.
         </p>
       </>
     ),
@@ -187,9 +187,9 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
             <strong>Supabase</strong> holds our database and photos.
           </li>
           <li>
-            <strong>Google Sheets</strong> holds a copy for church records: your profile details, including your parents, your
-            emergency contact and what you wrote about your discipler and Lifeline, and the events you came to. It doesn&apos;t include PINs,
-            photos, what you answered for a retreat, or when you met with anyone.
+            <strong>Google Sheets</strong> holds a copy for church records: your profile details, including your parents and your
+            emergency contact, who disciples you, whom you disciple, who is in the Lifeline you lead and who leads yours, and the events you came
+            to. It doesn&apos;t include PINs, photos, what you answered for a retreat, when you met with anyone, or who a leader hopes to disciple.
           </li>
           <li>
             <strong>Gmail</strong>, also from Google, sends the code when a leader signs in with one. Nothing is in it but the code, and it only
@@ -197,7 +197,8 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
           </li>
           <li>
             <strong>Vercel</strong> runs the app, so what you send passes through it. Like the host of any website, it can note for a short time that a
-            phone opened a page. What you wrote on the Pray page isn&apos;t in those notes.
+            phone opened a page. What you wrote on the Pray page isn&apos;t in those notes, and they look the same for whoever wrote something there and
+            whoever only read.
           </li>
         </ul>
         <p>

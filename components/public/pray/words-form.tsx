@@ -6,7 +6,8 @@ import { GetHelp } from "@/components/public/pray/get-help"
 import { Button } from "@/components/ui/button"
 import { FormError } from "@/components/ui/field"
 import { messageOf } from "@/lib/api-client"
-import { MOST_LETTERS, problemWith, soundsSerious, tidy } from "@/lib/prayer-words"
+import { letters, MOST_LETTERS, problemWith, tidy } from "@/lib/prayer-words"
+import { soundsSerious } from "@/lib/sounds-serious"
 import { useBackToClose } from "@/lib/use-back-to-close"
 
 /** From here on it says how much room is left. */
@@ -23,7 +24,9 @@ export function WordsForm({
   words,
   onWords,
   onSend,
+  beforeSerious,
   children,
+  after,
 }: {
   /** The page's heading, when the box has a page to itself. */
   title?: React.ReactNode
@@ -33,8 +36,12 @@ export function WordsForm({
   onWords: (words: string) => void
   /** Throws when it couldn't be sent. */
   onSend: (words: string, serious: boolean) => Promise<void>
+  /** What to choose again before something serious goes out. */
+  beforeSerious?: React.ReactNode
   /** What else they choose. */
   children?: React.ReactNode
+  /** Under the button. */
+  after?: React.ReactNode
 }) {
   const id = useId()
   const helpHeading = useRef<HTMLHeadingElement>(null)
@@ -86,9 +93,10 @@ export function WordsForm({
         <Heading ref={helpHeading} tabIndex={-1} className="title-xl outline-none">
           Before you send it
         </Heading>
-        <GetHelp>
+        <GetHelp words={words}>
           <p>Thank you for writing this. Nobody can see who you are here, so nobody can come and find you.</p>
         </GetHelp>
+        {beforeSerious}
         {failed}
         <div className="space-y-2.5">
           <Button size="xl" className="w-full" busy={busy} busyLabel="Sending" onClick={send}>
@@ -125,7 +133,7 @@ export function WordsForm({
         <div id={`${id}-about`} className="mt-1.5 space-y-1 text-[15px]">
           {problem && <p className="font-bold text-destructive">{problem}</p>}
           {left < NEARLY_FULL && !problem && (
-            <p className="font-bold tabular-nums">{left < 0 ? `${-left} letters too many` : `${left} letters left`}</p>
+            <p className="font-bold tabular-nums">{left < 0 ? `${letters(-left)} too many` : `${letters(left)} left`}</p>
           )}
           <p className="text-muted-foreground">Please leave out other people&apos;s names.</p>
         </div>
@@ -135,6 +143,7 @@ export function WordsForm({
       <Button type="submit" size="xl" className="w-full" busy={busy} busyLabel="Sending">
         Send
       </Button>
+      {after}
     </form>
   )
 }

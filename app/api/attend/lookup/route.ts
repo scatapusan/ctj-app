@@ -2,11 +2,10 @@ import { NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { requireRole } from "@/lib/admin-auth"
 import { toKnownPeople } from "@/lib/check-in"
+import { countInRoom, moreThanARoom, peekRoom } from "@/lib/full-room"
 import { numberKeys, numberProblem, shareNumber } from "@/lib/mobile"
 import { getPublicEvent, type PublicEvent } from "@/lib/public-events"
-import { getClientIp, rateLimit } from "@/lib/rate-limit"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
-import { peekThrottle, throttle, tooMany } from "@/lib/throttle"
 import { isEmail, isUuid } from "@/lib/validate"
 
 interface Found {
@@ -21,6 +20,9 @@ const COLUMNS = "id, first_name, last_name, birthdate, is_youth_ya_core"
 
 /** People on one number. A family fits, and a number everybody uses doesn't hand out everybody. */
 const MOST = 6
+
+/** Lookups that found nobody. Forty first-timers make a hundred and twenty, in the few minutes that it takes to type them. */
+const MISSES = { scope: "lookup-miss", limit: 100, windowSeconds: 60, aDay: 500 }
 
 /**
  * "Do you know me?" by email or cellphone number.
@@ -38,9 +40,8 @@ const MOST = 6
  * with the number that found them.
  */
 export async function POST(request: Request) {
-  const ip = getClientIp(request)
-  const busy = rateLimit(`lookup:${ip}`, 150, 60_000)
-  if (!busy.ok) return tooMany(busy, "lookups")
+  const refused = moreThanARoom(request, "lookup")
+  if (refused) return refused
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   const query = typeof body.query === "string" ? body.query.trim() : ""
@@ -52,24 +53,23 @@ export async function POST(request: Request) {
   }
 
   const supabase = createRouteHandlerClient()
-  const misses = { scope: "lookup-miss", id: ip, limit: 30, windowSeconds: 60 }
-  const allowed = await peekThrottle(supabase, misses)
-  if (!allowed.ok) return tooMany(allowed, "lookups")
+  const tooMany = await peekRoom(supabase, request, MISSES)
+  if (tooMany) return tooMany
 
   try {
     let members = isEmail(email) ? await findByEmail(supabase, email) : await findByNumber(supabase, numbers[0])
     if (isUuid(body.memberId)) members = members.filter((member) => member.id === body.memberId)
     if (members.length === 0) {
-      await throttle(supabase, misses)
+      await countInRoom(supabase, request, MISSES)
       return NextResponse.json({ people: [], registration: null })
     }
 
     const event = isUuid(body.eventId) ? await eventToTellAbout(body.eventId) : null
     const retreat = event?.mode === "retreat" ? event : null
-    const people = await toKnownPeople(supabase, members, event)
+    // The retreat form starts on Core for whoever is. Only when a leader is signed in there: a stranger could find out who leads.
+    const [people, asker] = await Promise.all([toKnownPeople(supabase, members, event), retreat && requireRole("admin", "core")])
     return NextResponse.json({
-      // Only the retreat form asks about Core, so nobody else is told who is.
-      people: people.map((person, i) => ({ ...person, core: retreat !== null && members[i].is_youth_ya_core === true })),
+      people: people.map((person, i) => ({ ...person, core: asker?.ok === true && members[i].is_youth_ya_core === true })),
       registration: retreat && members.length === 1 ? await signUpOf(supabase, retreat.id, members[0].id) : null,
     })
   } catch (error) {

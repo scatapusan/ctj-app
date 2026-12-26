@@ -116,7 +116,7 @@ export function ComingUp({ event, today }: { event: ConsoleEvent; today: string 
       <DatePlate day={event.day} size="sm" className="w-14 shrink-0 text-center" />
       <span className="min-w-0">
         <span className="block text-sm font-bold text-muted-foreground">Next, {relativeDay(event.day, today).toLowerCase()}</span>
-        <span className="line-clamp-2 font-extrabold leading-tight">{event.name}</span>
+        <span className="line-clamp-3 font-extrabold leading-tight">{event.name}</span>
       </span>
     </Link>
   )

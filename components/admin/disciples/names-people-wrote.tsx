@@ -3,16 +3,17 @@
 import Link from "next/link"
 import { useConsole } from "@/components/admin/console"
 import { walkingWith, type Change } from "@/components/admin/disciples/changes"
-import { NameRows, WhichOne, Wrote } from "@/components/admin/disciples/name-rows"
+import { NameRows, REMOVED, Undo, useAnswer, WhichOne, Wrote } from "@/components/admin/disciples/name-rows"
 import { byDiscipler, keyOf, sortOut, useSeen, type Seen } from "@/components/admin/disciples/sort-names"
 import type { useLifelines } from "@/components/admin/disciples/use-lifelines"
 import type { useLinks } from "@/components/admin/disciples/use-links"
 import { theNames } from "@/components/admin/disciples/words"
 import { WrittenLifelineCard } from "@/components/admin/disciples/written-lifeline-card"
-import { pairOf } from "@/components/admin/disciples/written-names"
+import { pairOf, type WrittenName } from "@/components/admin/disciples/written-names"
 import { personHref } from "@/components/admin/people/person-href"
 import { callName, Chevron, PersonLine } from "@/components/admin/person-line"
 import { BackLink } from "@/components/admin/shell"
+import { Button } from "@/components/ui/button"
 import { Disclosure } from "@/components/ui/disclosure"
 import { Empty } from "@/components/ui/empty"
 import type { DisciplesResponse } from "@/lib/api-types"
@@ -59,6 +60,7 @@ export function NamesPeopleWrote({
   const groups = byDiscipler(useSeen(sure, keyOf))
   const questions = useSeen(unsure, keyOf)
   const theirLifelines = useSeen(lifelines, (group) => group.leader.memberId)
+  const riddles = useSeen(unknown, keyOf)
   const left = sure.length + unsure.length + lifelines.length
   const seen = groups.length + questions.length + theirLifelines.length
   return (
@@ -66,7 +68,7 @@ export function NamesPeopleWrote({
       <BackLink href="?view=everyone" label="Everyone" />
       <h1 className="title-xl">Names people wrote</h1>
       <p role="status" className="mb-6 mt-2 text-[17px] text-muted-foreground">
-        {left > 0 ? `${namesIn(left)} to connect. Say yes to what you know is right.` : seen > 0 && "All connected."}
+        {left > 0 ? `${namesIn(left)} to connect. Say yes to what you know is right.` : seen > 0 && "All done."}
       </p>
       <div className="space-y-8">
         {theirLifelines.length > 0 && (
@@ -76,7 +78,7 @@ export function NamesPeopleWrote({
             </h2>
             <ul className="space-y-3">
               {theirLifelines.map(({ item, open }) => (
-                <WrittenLifelineCard key={item.leader.memberId} group={item} open={open} data={data} changeLifeline={changeLifeline} change={change} />
+                <WrittenLifelineCard key={item.leader.memberId} group={item} open={open} data={data} links={links} changeLifeline={changeLifeline} change={change} />
               ))}
             </ul>
           </section>
@@ -114,47 +116,66 @@ export function NamesPeopleWrote({
             </ul>
           </section>
         )}
-        {unknown.length > 0 && (
+        {riddles.length > 0 && (
           <Disclosure title="Names we couldn't tell" detail={unknown.length} defaultOpen={left === 0} className="border-t-2 border-foreground pt-2">
             <p className="mb-3 text-[15px] text-muted-foreground">
-              They may be from another church, or spelled another way. If you know who it is, open the page and choose there.
+              They may be from another church, or spelled another way. If you know who it is, open the page and choose there. Tap Nobody to take the name
+              off their profile.
             </p>
             <ul className="panel divide-y-2 divide-muted overflow-hidden">
-              {unknown.map((name) => (
-                <li key={keyOf(name)}>
-                  <Link
-                    href={personHref(name.writer.memberId, "names")}
-                    prefetch={false}
-                    className="flex items-center justify-between gap-3 px-3.5 py-3 text-[15px] -outline-offset-4 hover:bg-secondary"
-                  >
-                    <span className="min-w-0 break-words">
-                      <strong className="font-extrabold">{callName(name.writer)}</strong> <Wrote name={name} />
-                      <span className="block text-sm text-muted-foreground">
-                        {name.people.length === 0 ? "Nobody on file fits" : `Could be ${name.people.slice(0, 3).map(({ firstName, lastName }) => `${firstName} ${lastName}`).join(" or ")}`}
-                      </span>
-                    </span>
-                    <Chevron />
-                  </Link>
-                </li>
+              {riddles.map(({ item, open }) => (
+                <CantTell key={keyOf(item)} name={item} open={open} links={links} />
               ))}
             </ul>
           </Disclosure>
         )}
-        {seen + unknown.length === 0 && <Empty title="Nothing to connect">When someone types a name on their profile, it shows up here.</Empty>}
+        {seen + riddles.length === 0 && <Empty title="Nothing to connect">When someone types a name on their profile, it shows up here.</Empty>}
       </div>
     </div>
   )
 }
 
+/** It fits nobody on file, or too many of them. */
+function CantTell({ name, open, links }: { name: WrittenName; open: boolean; links: Links }) {
+  const { nobody, undo, first } = useAnswer(name, links)
+  const { writer, people } = name
+  const maybe = people.slice(0, 3).map(({ firstName, lastName }) => `${firstName} ${lastName}`)
+  return (
+    <li className="flex flex-wrap items-center justify-end gap-x-1 pr-2 hover:bg-secondary">
+      <Link href={personHref(writer.memberId, "names")} prefetch={false} className="block min-w-[min(12rem,100%)] flex-1 break-words py-3 pl-3.5 pr-1 text-[15px] -outline-offset-4">
+        <strong className="font-extrabold">{callName(writer)}</strong> <Wrote name={name} />
+        <span className="block text-sm text-muted-foreground">{!open ? REMOVED : maybe.length === 0 ? "Nobody on file fits" : `Could be ${maybe.join(" or ")}`}</span>
+      </Link>
+      {open ? (
+        <Button key="nobody" ref={first} variant="ghost" size="sm" className="px-2 underline underline-offset-4" onClick={nobody} aria-label={`Nobody: ${callName(writer)}`}>
+          Nobody
+        </Button>
+      ) : (
+        undo && <Undo key="undo" label={`Undo: ${callName(writer)}`} onClick={undo} />
+      )}
+    </li>
+  )
+}
+
 /** On Mine: the people who wrote this leader's name as their Lifeline leader. */
-export function MyWrittenLifeline({ data, changeLifeline, change }: { data: DisciplesResponse; changeLifeline: ChangeLifeline; change: (apply: Change) => void }) {
+export function MyWrittenLifeline({
+  data,
+  links,
+  changeLifeline,
+  change,
+}: {
+  data: DisciplesResponse
+  links: Links
+  changeLifeline: ChangeLifeline
+  change: (apply: Change) => void
+}) {
   const { memberId } = useConsole()
   const mine = sortOut(data, memberId).lifelines.filter((group) => group.leader.memberId === memberId)
   const [group] = useSeen(mine, (one) => one.leader.memberId)
   if (!group) return null
   return (
     <ul>
-      <WrittenLifelineCard group={group.item} open={group.open} data={data} changeLifeline={changeLifeline} change={change} />
+      <WrittenLifelineCard group={group.item} open={group.open} data={data} links={links} changeLifeline={changeLifeline} change={change} />
     </ul>
   )
 }

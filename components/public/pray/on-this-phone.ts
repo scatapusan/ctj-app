@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo } from "react"
-import { api, ApiFailure, type ApiOptions } from "@/lib/api-client"
+import { api, ApiFailure } from "@/lib/api-client"
 import { isAnswered, isGlad } from "@/components/public/pray/glad"
 import { keep, kept, useKept, type Kept } from "@/lib/bible/on-this-phone"
 import { newId } from "@/lib/new-id"
@@ -13,8 +13,27 @@ import type { MyPrayer, PrayerKey, WallPrayer } from "@/lib/prayer-types"
  * neither, because it isn't told whose phone this is.
  */
 
-/** Asks our server without cookies, so it isn't told who this phone remembers. */
-export const withoutName = <T = Record<string, unknown>>(url: string, options: ApiOptions = {}) => api<T>(url, { ...options, credentials: "omit" })
+type Wish = "wall" | "mine" | "write" | "update" | "take down" | "prayed" | "not after all"
+
+/** Asks our server without cookies, so it isn't told who this phone remembers. Always the same address: see app/api/prayers/route.ts. */
+export const withoutName = <T = Record<string, unknown>>(wish: Wish, body: Record<string, unknown> = {}) =>
+  api<T>("/api/prayers", { method: "POST", body: { do: wish, ...body }, credentials: "omit" })
+
+/**
+ * Send words under an id, and once more under a new one when that id turns out to
+ * be taken: an earlier try got through after all, with other words. Those stay,
+ * because a leader may be reading them this minute.
+ */
+export async function sendOnce(ids: PrayerKey, send: (ids: PrayerKey) => Promise<unknown>, onNew: (ids: PrayerKey) => void): Promise<void> {
+  try {
+    await send(ids)
+  } catch (failure) {
+    if (!(failure instanceof ApiFailure && failure.code === "ANOTHER")) throw failure
+    const another = { id: newId(), key: newId() }
+    onNew(another)
+    await send(another)
+  }
+}
 
 function read<T>(text: string | null, empty: T): T {
   try {
@@ -35,9 +54,9 @@ export interface Written extends PrayerKey {
   seen: string
 }
 
-/** Everything about it that can be news. */
+/** Everything about it that can be news. An update that nobody has read yet is their own doing. */
 export const standing = ({ place, reason, prayed, updates }: Pick<MyPrayer, "place" | "reason" | "prayed" | "updates">) =>
-  [place, reason, prayed, ...updates.map((one) => one.place)].join()
+  [place, reason, prayed, ...updates.flatMap((one) => (one.place === "waiting" ? [] : one.place))].join()
 
 const NOTHING_YET = standing({ place: "waiting", reason: null, prayed: 0, updates: [] })
 export const justWritten = ({ id, key }: PrayerKey, day: string): Written => ({ id, key, day, arrived: false, seen: NOTHING_YET })
@@ -122,8 +141,8 @@ export async function tell() {
   telling = true
   try {
     for (let [next] = toTell(); next; [next] = toTell()) {
-      await withoutName("/api/prayers/prayed", { method: "POST", body: next }).catch((failure) => {
-        if (failure instanceof ApiFailure && failure.offline) throw failure
+      await withoutName(next.takeBack ? "not after all" : "prayed", { id: next.id }).catch((failure) => {
+        if (failure instanceof ApiFailure && (failure.offline || failure.status === 429)) throw failure
       })
       keep("ctj-prayed-to-tell", JSON.stringify(toTell().slice(1)))
     }

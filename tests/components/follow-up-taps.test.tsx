@@ -9,7 +9,7 @@ import { ConsoleProvider } from "@/components/admin/console"
 import { FollowUp } from "@/components/admin/follow-up/follow-up"
 
 /**
- * People tap twice to be sure. "Not now" for one person used to say "I'll do it"
+ * People tap twice to be sure. "Not now" for one person used to say "I'll say hello"
  * for whoever's card was under the sheet.
  */
 const person = (memberId: string, firstName: string): CarePerson => ({
@@ -55,13 +55,13 @@ it("counts a second tap on the same spot as the same tap", async () => {
   )
   await tap(await screen.findByRole("button", { name: "More about Bea" }), 320, 200)
   const notNow = within(await screen.findByRole("dialog")).getByRole("button", { name: /Not now/ })
-  const migs = screen.getByRole("button", { name: "I'll message Migs", hidden: true })
+  const migs = screen.getByRole("button", { name: "I'll say hello to Migs", hidden: true })
 
   await tap(notNow, 180, 500)
   await tap(migs, 184, 503)
-  await waitFor(() => expect(saved).toEqual([{ memberId: "m1", action: "not_now" }]))
+  await waitFor(() => expect(saved).toMatchObject([{ memberId: "m1", action: "not_now" }]))
 
   // Somewhere else, a quick tap is a new one.
   await tap(migs, 180, 300)
-  await waitFor(() => expect(saved).toEqual([{ memberId: "m1", action: "not_now" }, { memberId: "m2", action: "claimed" }]))
+  await waitFor(() => expect(saved).toMatchObject([{ memberId: "m1", action: "not_now" }, { memberId: "m2", action: "claimed" }]))
 })

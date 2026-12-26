@@ -28,9 +28,11 @@ export function PublicShell({
   className?: string
   children: React.ReactNode
 }) {
+  // The places along the top need the width, also above a page that's a column.
+  const broad = wide || tab !== undefined
   return (
-    <StayWithoutSignal className={cn("mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 print:block print:max-w-none", wide && "lg:max-w-5xl lg:px-8")}>
-      <header className="flex h-16 shrink-0 items-center justify-between gap-3">
+    <StayWithoutSignal className={cn("mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 print:block print:max-w-none print:px-0", broad && "lg:max-w-5xl lg:px-8")}>
+      <header className="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-x-3">
         {back ?? (
           <Link href="/" className="flex min-h-11 items-center gap-2.5 rounded-lg">
             <Mark />
@@ -42,14 +44,14 @@ export function PublicShell({
         )}
         {tab && <PublicLinks current={tab} />}
         {action === undefined ? (
-          <Link href="/admin/login" prefetch={false} className="inline-flex min-h-11 items-center px-1 text-sm font-bold">
+          <Link href="/admin/login" prefetch={false} className="inline-flex min-h-11 items-center px-1 text-sm font-bold print:hidden">
             Leaders
           </Link>
         ) : (
           action
         )}
       </header>
-      <main className={cn("flex-1 pb-8 pt-1", className)}>{children}</main>
+      <main className={cn("flex-1 pb-8 pt-1", broad && !wide && "lg:mx-auto lg:w-full lg:max-w-md", className)}>{children}</main>
       <StillLoading />
       <footer
         className={cn(
@@ -64,7 +66,7 @@ export function PublicShell({
             prefetch={false}
             className="mr-5 inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground [@media(display-mode:standalone)]:hidden"
           >
-            Put this app on your phone
+            Put CTJ on your phone
           </Link>
         )}
         <Link href="/privacy" prefetch={false} className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">
@@ -83,7 +85,7 @@ export function BackButton({ onClick, label = "Back", disabled }: { onClick: () 
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-base font-bold disabled:text-muted-foreground"
+      className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-base font-bold disabled:text-muted-foreground print:hidden"
     >
       <svg viewBox="0 0 16 16" className="size-[18px]" aria-hidden="true">
         <path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />

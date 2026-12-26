@@ -41,7 +41,7 @@ export function PersonCard({
   const settled = isSettled(person)
   const free = !latest || latest.action === "wrong_number"
 
-  // "I'll do it" goes away once it's tapped, so the cursor moves on to what they'll do.
+  // "I'll say hello" goes away once it's tapped, so the cursor moves on to what they'll do.
   const mainButton = useRef<HTMLButtonElement>(null)
   const taken = useRef(false)
   useEffect(() => {
@@ -72,8 +72,8 @@ export function PersonCard({
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {settled ? (
-          <Button variant="outline" size="sm" onClick={take} aria-label={`Keep ${name} on the list, I'll do it`}>
-            Keep them, I&apos;ll do it
+          <Button variant="outline" size="sm" onClick={take} aria-label={`Keep ${name} on the list, I'll say hello`}>
+            Keep them, I&apos;ll say hello
           </Button>
         ) : onWasThere ? (
           <Button ref={mainButton} variant="outline" size="sm" onClick={onWasThere} aria-haspopup="dialog" aria-label={`They were there: ${name}`}>
@@ -85,8 +85,8 @@ export function PersonCard({
               Message
             </Button>
             {remembers && free && (
-              <Button variant="outline" size="sm" onClick={take} aria-label={`I'll message ${name}`}>
-                I&apos;ll do it
+              <Button variant="outline" size="sm" onClick={take} aria-label={`I'll say hello to ${name}`}>
+                I&apos;ll say hello
               </Button>
             )}
           </>
@@ -97,8 +97,8 @@ export function PersonCard({
           </Button>
         ) : (
           <Button variant="ghost" size="sm" asChild className="ml-auto px-3">
-            <Link href={personHref(person.memberId, "follow-ups")} aria-label={`Open ${name}'s profile`}>
-              Profile
+            <Link href={personHref(person.memberId, "follow-ups")} aria-label={`Open ${name}'s page`}>
+              Their page
             </Link>
           </Button>
         )}

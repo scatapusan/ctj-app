@@ -11,7 +11,8 @@ const DRIVE = "https://www.googleapis.com/drive/v3/files"
 
 type Method = "GET" | "POST" | "PUT"
 
-async function call<T>(scopes: string[], url: string, method: Method, data?: unknown): Promise<T> {
+/** `again` is for a POST that does no harm twice. Google is asked again when it's busy, as with everything that isn't a POST. */
+async function call<T>(scopes: string[], url: string, method: Method, data?: unknown, { again = false } = {}): Promise<T> {
   const { GoogleAuth } = await import("google-auth-library")
   const auth = new GoogleAuth({
     credentials: {
@@ -21,8 +22,13 @@ async function call<T>(scopes: string[], url: string, method: Method, data?: unk
     },
     scopes,
   })
-  const response = await auth.request<T>({ url, method, data, retry: true })
-  return response.data
+  try {
+    const response = await auth.request<T>({ url, method, data, retry: true, ...(again && { retryConfig: { httpMethodsToRetry: [method] } }) })
+    return response.data
+  } catch (error) {
+    // The library's own error has the whole request in it: names, addresses, numbers. Whoever logs this one mustn't log those.
+    throw new Error(`Google said: ${(error as Error).message}`)
+  }
 }
 
 const SHEETS_ONLY = ["https://www.googleapis.com/auth/spreadsheets"]
@@ -65,6 +71,9 @@ export function spreadsheet(id: string) {
     },
     write: (cells: string, values: string[][]) =>
       call(SHEETS_ONLY, `${at}/values/${range(cells)}?valueInputOption=RAW`, "PUT", { values }),
+    /** Several places at once. */
+    writeAll: (data: { range: string; values: string[][] }[]) =>
+      call(SHEETS_ONLY, `${at}/values:batchUpdate`, "POST", { valueInputOption: "RAW", data }, { again: true }),
     append: (cells: string, values: string[][]) =>
       call(SHEETS_ONLY, `${at}/values/${range(cells)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, "POST", { values }),
     /** Changes to the tabs themselves, in Google's own words. All of them happen, or none do. */

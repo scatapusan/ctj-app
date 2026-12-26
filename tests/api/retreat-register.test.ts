@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 vi.mock("@/lib/supabase-server", () => ({ createRouteHandlerClient: vi.fn() }))
 vi.mock("@/lib/attend-sheets", () => ({
   pushAttendanceToSheets: vi.fn(async () => {}),
-  pushMemberToSheets: vi.fn(async () => {}),
+  pushNewcomerToSheets: vi.fn(async () => {}),
 }))
 // A retreat happening today. Which events accept sign-ups is tested in
 // tests/integration/door-and-check-in.test.ts. Walk-ins, and who ends up on the
@@ -26,7 +26,7 @@ vi.mock("@/lib/public-events", async () => {
 
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { addDays, manilaDay } from "@/lib/manila"
-import { pushAttendanceToSheets, pushMemberToSheets } from "@/lib/attend-sheets"
+import { pushAttendanceToSheets, pushNewcomerToSheets } from "@/lib/attend-sheets"
 import { POST as retreatPOST, PATCH as retreatPATCH } from "@/app/api/attend/retreat-register/route"
 import { __resetRateLimit } from "@/lib/rate-limit"
 
@@ -149,7 +149,7 @@ describe("POST /api/attend/retreat-register — new person", () => {
   it("syncs the member to Sheets but NOT an attendance line (pre-reg is not attendance)", async () => {
     use({ rpc: { data: okMember, error: null } })
     await retreatPOST(req(validBody()))
-    expect(pushMemberToSheets).toHaveBeenCalledTimes(1)
+    expect(pushNewcomerToSheets).toHaveBeenCalledTimes(1)
     expect(pushAttendanceToSheets).not.toHaveBeenCalled()
   })
 
@@ -580,7 +580,7 @@ describe("PATCH /api/attend/retreat-register — fix an existing registration", 
   it("is rate limited like the register path", async () => {
     use({ select: { members: { data: okMember }, attendance: { data: existingRow } } })
     const ip = "10.7.7.7"
-    for (let i = 0; i < 60; i++) await retreatPATCH(patchReq(body(), ip))
+    for (let i = 0; i < 300; i++) await retreatPATCH(patchReq(body(), ip))
     const res = await retreatPATCH(patchReq(body(), ip))
     expect(res.status).toBe(429)
   })
@@ -661,7 +661,7 @@ describe("POST /api/attend/retreat-register — rate limiting", () => {
   it("lets a full hall through on one Wi-Fi, then says to wait", async () => {
     use({})
     const ip = "10.9.9.9"
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 300; i++) {
       expect((await retreatPOST(req({ eventId: "" }, ip))).status).toBe(400)
     }
     const res = await retreatPOST(req({ eventId: "" }, ip))

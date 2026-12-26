@@ -11,7 +11,7 @@ import { manilaDay } from "@/lib/manila"
 import { newId } from "@/lib/new-id"
 import { __resetRateLimit } from "@/lib/rate-limit"
 import { GET as disciples } from "@/app/api/admin/disciples/route"
-import { GET as followUps, POST as followUp } from "@/app/api/admin/follow-ups/route"
+import { DELETE as untap, GET as followUps, POST as followUp } from "@/app/api/admin/follow-ups/route"
 import { GET as home } from "@/app/api/admin/home/route"
 import { PATCH as changeLifeline } from "@/app/api/admin/lifelines/[id]/route"
 import { POST as login } from "@/app/api/admin/login/route"
@@ -48,6 +48,35 @@ describe("a follow-up that ends with someone to walk with", () => {
     // The database still refuses what nobody has a button for.
     await expect(app.sql("insert into follow_ups (member_id, leader_name, action) values ($1, 'Paolo', 'whatever')", [jomar.memberId])).rejects.toThrow(/follow_ups_action_check/)
     await app.sql("delete from follow_ups where member_id = $1", [jomar.memberId])
+  })
+
+  it("goes back to what it was when it's taken back: nobody, or whoever had them", async () => {
+    const [bibi, paolos] = [await id("Bianca"), newId()]
+    const latest = async () => (await list()).firstTimers.find((one) => one.memberId === bibi)!.latest
+    await app.sql("delete from follow_ups where member_id = $1", [bibi])
+    const before = await waiting()
+    await followUp(request("POST", { id: paolos, memberId: bibi, action: "disciples" }))
+    expect(await latest()).toMatchObject({ action: "disciples", by: "You" })
+    // Twice, for a reply that got lost.
+    for (let i = 0; i < 2; i++) expect((await untap(request("DELETE", { id: paolos }))).status).toBe(200)
+    expect(await latest()).toBeNull()
+    expect(await waiting()).toBe(before)
+
+    await followUp(request("POST", { id: paolos, memberId: bibi, action: "claimed" }))
+    clearCookies()
+    await login(request("POST", { email: "admin@example.com", pin: "2468" }))
+    const andreas = newId()
+    await followUp(request("POST", { id: andreas, memberId: bibi, action: "lifeline" }))
+    expect(await latest()).toMatchObject({ action: "lifeline", by: "You" })
+    await untap(request("DELETE", { id: andreas }))
+    expect(await latest()).toMatchObject({ action: "claimed", by: "Paolo" })
+    // What another leader tapped isn't hers to take back.
+    await untap(request("DELETE", { id: paolos }))
+    expect(await latest()).toMatchObject({ action: "claimed", by: "Paolo" })
+    expect((await untap(request("DELETE", { id: "x" }))).status).toBe(400)
+    clearCookies()
+    expect((await untap(request("DELETE", { id: paolos }))).status).toBe(403)
+    await app.sql("delete from follow_ups where member_id = $1", [bibi])
   })
 })
 

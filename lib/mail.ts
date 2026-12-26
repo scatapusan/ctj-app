@@ -70,9 +70,16 @@ export function mailStatus(): MailStatus {
  * Sign in to the mail server and leave again. Throws a MailFailure when nothing
  * could be sent now. Once a minute is enough: Google only allows so many
  * sign-ins, and a script that keeps asking for codes mustn't use them up.
+ *
+ * This happens for every email that asks for a code, a leader's or not. Sending
+ * is only for leaders, so what a send found out must never count here: the next
+ * stranger would have to wait a little less, or more, and know.
  */
 export async function checkMail(): Promise<void> {
-  if (Date.now() - workedAt > TRUST_MS) await withServer((server) => server.verify())
+  if (Date.now() - workedAt <= TRUST_MS) return
+  workedAt = 0
+  await withServer((server) => server.verify())
+  workedAt = Date.now()
 }
 
 /** Throws a MailFailure when it can't be sent. */
@@ -97,9 +104,7 @@ async function withServer(work: (server: Transporter) => Promise<unknown>): Prom
   })
   try {
     await Promise.race([work(server), tooLong])
-    workedAt = Date.now()
   } catch (error) {
-    workedAt = 0
     const trouble = troubleWith(error as SmtpError)
     // Mail servers like to repeat the address they're refusing. It stays out of the log.
     console.error(`email failed (${trouble}):`, (error as Error).message.replace(/\S+@\S+/g, "(address)"))

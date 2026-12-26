@@ -157,6 +157,21 @@ describe("a link to a verse", () => {
     expect(localStorage.getItem("ctj-bible")).toBe("John 3")
   })
 
+  it("doesn't lose it to a whole chapter that an event is about either, even when they read all of it", async () => {
+    localStorage.setItem("ctj-bible", "John 10")
+    window.history.replaceState(null, "", "/bible/genesis/1?v=all")
+    const genesis = <Chapter here={wholeChapter(bookByCode("GEN"), 1)} text={(await readChapter(bookByCode("GEN"), 1))!} />
+    render(genesis)
+    expect(markedVerses()).toEqual([])
+    expect(localStorage.getItem("ctj-bible")).toBe("John 10")
+    cleanup()
+    // Whoever has no place yet begins here.
+    localStorage.clear()
+    render(genesis)
+    reachTheEnd()
+    expect(localStorage.getItem("ctj-bible")).toBe("Genesis 2")
+  })
+
   it("keeps the next chapter for whoever got to the end of this one", async () => {
     render(<Chapter here={john3} text={text} />)
     reachTheEnd()

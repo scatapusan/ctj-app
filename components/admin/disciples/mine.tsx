@@ -55,7 +55,7 @@ export function Mine({
   const [namesFirst] = useState(disciples.length === 0)
   const names = (
     <>
-      <MyWrittenLifeline data={data} changeLifeline={changeLifeline} change={change} />
+      <MyWrittenLifeline data={data} links={links} changeLifeline={changeLifeline} change={change} />
       <NamesAboutMe data={data} links={links} />
     </>
   )

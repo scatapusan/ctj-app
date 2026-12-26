@@ -26,6 +26,10 @@ const nextConfig = {
   // Lets two servers run from one checkout (the demo beside your own `next dev`).
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
+  // A page's title, manifest and icons belong in its <head>. Next would rather send
+  // them later, in the body, to everyone but a few bots. Phones don't look there, so
+  // whoever came straight to /install, from the poster, found no app to install.
+  htmlLimitedBots: /.*/,
   // Nothing here uses next/image. Off, so its endpoint isn't there to attack.
   images: { unoptimized: true },
   // What's read from disk while the app runs: the fonts for the pictures it draws,

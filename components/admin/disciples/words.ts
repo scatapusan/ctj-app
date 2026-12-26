@@ -1,6 +1,6 @@
-import { personIn } from "@/components/admin/disciples/changes"
+import { isIn, personIn } from "@/components/admin/disciples/changes"
 import { callName } from "@/components/admin/person-line"
-import type { DisciplePerson, DisciplesResponse, Lifeline, LifelineRole } from "@/lib/api-types"
+import type { DisciplePerson, DisciplesResponse, Lifeline, LifelineRole, LifelineWithMeetings, Met } from "@/lib/api-types"
 import { daysBetween, shortDay } from "@/lib/manila"
 
 /** 'Josh', 'Josh and Gab', 'Josh, Gab and Zeke'. */
@@ -36,4 +36,20 @@ export function whoLeads({ people }: Pick<Lifeline, "people">, data: Pick<Discip
   )
 }
 
+/** How a Lifeline is spoken of to someone who's in it, and to anyone else. One on one, it's always 'you'. */
+export const youOrThey = (lifeline: Lifeline | null, me: string) => (!lifeline || isIn(lifeline, me) ? "you" : "they")
+
+/** 'You read this on Dec 12', so no Lifeline goes through a lesson twice without meaning to. */
+export function whenRead(studyId: string, lifeline: LifelineWithMeetings, { today, me }: { today: string; me: string }): string | null {
+  const day = lifeline.met.find((one) => one.studyId === studyId)?.day ?? lifeline.read[studyId]
+  return day ? `${youOrThey(lifeline, me) === "you" ? "You" : "They"} read this on ${shortDay(day, today)}` : null
+}
+
 export const howManyThere = (count: number) => `${count} ${count === 1 ? "was" : "were"} there`
+
+/** 'You' or 'Josh'. Null when they're no longer on file. */
+export function whoRecorded({ recordedBy }: Pick<Met, "recordedBy">, data: Pick<DisciplesResponse, "people">, me: string): string | null {
+  if (recordedBy === me) return "You"
+  const person = personIn(data, recordedBy)
+  return person && callName(person)
+}

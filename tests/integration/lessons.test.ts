@@ -7,9 +7,10 @@ vi.mock("next/headers", async () => {
 
 import { clearCookies, reply, request, startApp, withId } from "./app"
 import type { StudiesResponse, Study } from "@/lib/api-types"
-import { manilaDay } from "@/lib/manila"
+import { addDays, manilaDay } from "@/lib/manila"
 import { newId } from "@/lib/new-id"
 import { __resetRateLimit } from "@/lib/rate-limit"
+import type { LessonUse } from "@/lib/studies/library"
 import { findLesson, getLessons } from "@/lib/studies/public"
 import { POST as login } from "@/app/api/admin/login/route"
 import { POST as weMet } from "@/app/api/admin/meetups/route"
@@ -23,7 +24,7 @@ const library = async () => (await reply(await list())).body as StudiesResponse
 const inLibrary = async (title: string) => (await library()).studies.filter((one) => one.title === title)
 const patch = async (id: string, body: object) => reply(await change(request("PATCH", body), withId(id)))
 const post = async (body: object) => reply(await add(request("POST", body)))
-const open = async (id: string) => (await reply(await read(request("GET"), withId(id)))).body as { study: Study; thisWeek: boolean }
+const open = async (id: string) => (await reply(await read(request("GET"), withId(id)))).body as { study: Study; thisWeek: boolean; usedBy: LessonUse }
 const onStudyPage = async () => (await getLessons())!.lessons.map((one) => one.slug)
 
 const mine = (more: object = {}) => ({ id: newId(), title: "Hope that holds", passage: "rom 5:1-5", questions: [" What is hope? ", ""], published: true, ...more })
@@ -181,6 +182,31 @@ describe("what the public sees", () => {
     expect(await findLesson("never-was")).toBeNull()
     expect(await findLesson("the-good-shepherd")).toMatchObject({ lesson: { position: 3 }, next: { slug: "the-resurrection-and-the-life" } })
     expect((await findLesson("the-vine"))!.next).toBeNull()
+  })
+})
+
+describe("who uses a lesson", () => {
+  it("is the open Lifelines that chose it, and the events from today on", async () => {
+    const lesson = mine({ title: "In use" })
+    await post(lesson)
+    expect((await open(lesson.id)).usedBy).toEqual({ lifelines: [], events: [] })
+
+    await app.sql("insert into lifelines (name, study_id, is_active) values ('Tumana Lifeline', $1, true), ('Closed Lifeline', $1, false), ('Barangka Lifeline', $1, true)", [lesson.id])
+    const [today, yesterday, later] = [0, -1, 20].map((days) => addDays(manilaDay(), days))
+    await app.sql(
+      `insert into events (name, event_date, is_active, study_id)
+       values ('Camp', $4, true, $1), ('Tonight', $2, true, $1), ('Last night', $3, true, $1), ('Something else', $4, true, null)`,
+      [lesson.id, today, yesterday, later],
+    )
+    expect((await open(lesson.id)).usedBy).toEqual({
+      lifelines: ["Barangka Lifeline", "Tumana Lifeline"],
+      events: [
+        { name: "Tonight", day: today },
+        { name: "Camp", day: later },
+      ],
+    })
+    await app.sql("delete from events where study_id = $1", [lesson.id])
+    await app.sql("delete from lifelines where study_id = $1", [lesson.id])
   })
 })
 

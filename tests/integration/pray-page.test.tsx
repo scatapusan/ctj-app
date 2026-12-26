@@ -54,7 +54,7 @@ describe("the Pray page", () => {
     vi.stubGlobal("fetch", () => Promise.reject(new TypeError("connection reset")))
     render(await PrayPage())
     expect(screen.getByRole("alert")).toHaveTextContent("We couldn't load the prayers.")
-    expect(screen.getByRole("button", { name: "Ask for prayer" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Ask for prayer" })).toBeInTheDocument()
     expect(screen.queryByText(/still empty/)).toBeNull()
   })
 })

@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server"
+import { moreThanARoom } from "@/lib/full-room"
 import { rememberPeople } from "@/lib/people-cookie"
 import { getPublicEvent } from "@/lib/public-events"
-import { getClientIp, rateLimit } from "@/lib/rate-limit"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
-import { tooMany } from "@/lib/throttle"
 import { isUuid } from "@/lib/validate"
 
 /**
@@ -16,8 +15,8 @@ import { isUuid } from "@/lib/validate"
  * POST { eventId, memberIds, going, remember? } -> { ok }
  */
 export async function POST(request: Request) {
-  const limited = rateLimit(`going:${getClientIp(request)}`, 60, 60_000)
-  if (!limited.ok) return tooMany(limited)
+  const refused = moreThanARoom(request, "going")
+  if (refused) return refused
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   const ids = [...new Set(Array.isArray(body.memberIds) ? body.memberIds : [])].filter(isUuid).slice(0, 4)

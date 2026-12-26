@@ -4,7 +4,7 @@ Everything here works on your own phone. Open the site, tap **Leaders** at the t
 
 You stay signed in for 100 days. When you open someone's personal details it asks for your PIN again, or sends you a new code. That's to protect them if you lose your phone. Keep a lock on it: whoever can open your email can open the rest.
 
-**Put it on your phone.** At the bottom of the front page, tap **Put this app on your phone**. It shows you how, for the phone you have. On an iPhone you sign in once more after that, because the app and Safari don't share it.
+**Put it on your phone.** At the bottom of the front page, tap **Put CTJ on your phone**. It shows you how, for the phone you have. On an iPhone you sign in once more after that, because the app and Safari don't share it.
 
 - [Fellowships](#fellowships): the door, and the days before and after
 - [Disciples](#disciples) and [Lifelines](#lifelines)
@@ -58,7 +58,7 @@ You also get a recap, and two messages ready to paste, one for everyone's group 
 
 Open **Follow-ups**, under More. It shows who came for the first time and who hasn't been around. Home shows the first few.
 
-- Tap **I'll do it** so two people don't send the same message.
+- Tap **I'll say hello** so two people don't send the same message.
 - Tap **Message** for words you can send as they are or change. It opens on your phone. The app never sends anything by itself.
 - **For anyone under 18, the message goes to their parent or guardian.** The same goes for anyone whose birthday we don't know. Ask the young person first if that's okay with them.
 - If someone says they'd rather not be messaged, tap **More**, then **Not now**. They come off the list until they come again.
@@ -94,14 +94,14 @@ There is nowhere to write what you talked about. That stays between you.
 
 ### Connect the names people wrote
 
-On their profiles, people typed who disciples them and who leads their Lifeline. Under **Everyone**, tap **Names people wrote**. The app says who each one probably is. Tap **Yes** if you know that it's right, or **Someone else** if it isn't. Once they're connected, they see each other on their own pages.
+On their profiles, people typed who disciples them and who leads their Lifeline. Under **Everyone**, tap **Names people wrote**. The app says who each one probably is. Tap **Yes** if you know that it's right, or **Someone else** if it isn't. Is it an old name, or nobody you know? Tap **Not anymore**, **Not me** or **Nobody**. That takes it off their profile, and it stops asking. Once they're connected, they see each other on their own pages.
 
 ## Lifelines
 
 - **Start a Lifeline**, under **Disciples**, **Lifelines**: who leads it, its name, the day, the time and the place. Then tap **Add people**.
 - **On the day**, yours is on **Home** and at the top of **Disciples**. **Tell the group** gives you the message for the group chat.
-- **Afterwards, tap We met**, and then who was there, or **Everyone was there**. Did somebody else come? Tap **Someone else was there**. Someone brand new can be added right there. A name is enough.
-- **You don't have to be a core leader to lead one.** Whoever leads or helps lead a Lifeline has **We met** and **Tell the group** on their own page, under **My page**.
+- **Afterwards, tap We met**, and then who was there, or **Everyone was there**. Did somebody else come? Tap **Someone else was there**, and say if they come from now on or only this time. Someone brand new can be added right there. A name is enough.
+- **You don't have to be a core leader to lead one.** Whoever leads or helps lead a Lifeline has **We met** and **Tell the group** on their own page, under **My page**. If one of you recorded it already, the others can add whoever is missing, with **Change who was there**.
 - **You read this week's lesson**, like everyone. To read something else, open your Lifeline and tap **Change**.
 - **When it stops**, open it and tap **Close this Lifeline**. Who was in it and when you met stays on file.
 
@@ -113,7 +113,7 @@ Someone who was at a Lifeline lately isn't on the list of people you haven't see
 
 - **This week's lesson** is the one on the front page. **Use this one now** goes on to the next one in the series, and **Choose another** lets you pick.
 - **Ready-made lessons** were drafted with AI, so nobody sees one until a leader has read it. Read it to the end. Then tap **Add to our library**, or **Change it first**. If you aren't sure about something it says, ask the pastor.
-- **Write a lesson** starts an empty one. Only the title and the passage are needed.
+- **Write a lesson** starts an empty one. Only the title and the passage are needed. To change the words of any lesson later, open it and tap **Edit the lesson**. Everyone sees that right away.
 - **The Bible here is the Berean Bible**, in English. For NIV or Tagalog, tap the link under the passage. It opens YouVersion.
 - **No signal where you meet?** Open the lesson once while you have signal. After that it opens without, and so does **Lead it**. For every chapter, open **Bible** and tap **Keep it**. That's 1.3 MB, once.
 
@@ -125,7 +125,7 @@ Anyone can open **Pray** and write something to pray for, or to thank God for. T
 
 - **One of us reads each prayer first.** When some are waiting, it says so on **Home**, and beside **Prayers**, under **More**. Most take one tap: **Put it on the wall**. Try to look every day.
 - **It names someone?** Tap **Take out a name**, write "a friend" instead, and change nothing else. If all of it is about one person, keep it with the leaders.
-- **Some are only for the leaders**, because whoever wrote them chose that. They're under **With leaders**. Pray for them, and don't pass them on.
+- **Some are only for the leaders**, because whoever wrote them chose that, or because it sounded serious. They're under **With leaders**. Pray for them, and don't pass them on.
 - **Someone sent forty as a joke?** Tap **Delete several at once**.
 - **For the surgery, the retreat or the exams**, open **On the wall** and tap **Write one from the leaders**. Everyone sees it at once, and it stays on top for a week.
 - **When you're together**, open **Pray** and tap **Pray through them**. It shows one at a time in big letters, on a phone or on the TV.
@@ -134,7 +134,7 @@ Whoever wrote one can see where it is and how many people prayed, and add how it
 
 ### When a prayer sounds serious
 
-The app puts these on top and marks them, but it only knows certain words. Read every one yourself.
+The app puts these on top and marks them, but it only goes by the words, and it misses some. Read every one yourself.
 
 1. Tap **This sounds serious**. The prayer stays off the wall. The phone that wrote it shows who to call, and asks them to come to one of us. There's no other way to answer someone without a name.
 2. **Tell your pastor the same day**, as in [If someone tells you something serious](#if-someone-tells-you-something-serious).
@@ -215,11 +215,11 @@ If a number doesn't connect, try the next one, or call 911. The same steps and n
 
 **Someone wants a different discipler.** Talk to both of them first. Then open their page in **People**, and tap **Change** beside the name of their discipler. Every time they met stays on file.
 
-**I recorded the wrong day, or the wrong people.** Open the Lifeline, find it under **When you met**, and tap **Change**. Whoever recorded it can do that, and so can an admin.
+**I recorded the wrong day, or the wrong people.** If it was a Lifeline, open it, find the day under **When you met**, and tap **Change**. Whoever leads it or helps lead it can do that, also when somebody else recorded it. If it was one on one, open their page in **People**, and do the same under **When they met**: that's for whoever recorded it, or an admin. On **My page**, tap **Change who was there**, or tap **We met** again and pick that day.
 
 **A member asks who can see all this.** Leaders see who disciples whom, and when people met. Nobody sees what they read by themselves. It's all on the site's privacy page, at the bottom of every page.
 
-**How do I get the app on everybody's phone?** Open **More**, then **Put the app on a phone**. It shows how for every kind of phone. On a laptop, open the public site and click the link at the very bottom. There it has a QR code to scan, and a poster for the wall.
+**How do I get the app on everybody's phone?** Open **More**, then **Put CTJ on your phone**. It shows how for every kind of phone. On a laptop, open the public site and click the link at the very bottom. There it has a QR code to scan, and a poster for the wall.
 
 **The app shows something old.** Close it, and open it again when you have signal. It always gets the newest version by itself.
 

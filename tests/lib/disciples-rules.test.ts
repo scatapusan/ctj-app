@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { laterToday, lifelineInvite, nextForTwo, nextMeets } from "@/lib/discipling-rules"
+import { laterToday, lifelineInvite, likelyDay, nextForTwo, nextMeets } from "@/lib/discipling-rules"
 import { aMeeting, STUDIES } from "../helpers/disciples"
 
 /** A Saturday. */
@@ -11,6 +11,21 @@ describe("when a Lifeline meets", () => {
     expect(nextMeets({ day: 0 }, today)).toBe("2026-12-27")
     expect(nextMeets({ day: 5 }, today)).toBe("2027-01-01")
     expect(nextMeets({ day: null }, today)).toBeNull()
+  })
+
+  it("begins We met with the last usual day, then with today, then with an evening somebody forgot", () => {
+    const [saturdays, fridays, whenever] = [{ day: 6 }, { day: 5 }, { day: null }]
+    expect(likelyDay(saturdays, ["2026-12-19"], today)).toBe(today)
+    // The morning after. Once last night is on file, it's about today.
+    expect(likelyDay(fridays, ["2026-12-18"], today)).toBe("2026-12-25")
+    expect(likelyDay(fridays, ["2026-12-25"], today)).toBe(today)
+    expect(likelyDay(whenever, ["2026-12-25"], today)).toBe(today)
+    expect(likelyDay({ day: 0 }, [], today)).toBe("2026-12-20")
+    // Today is on file.
+    expect(likelyDay(saturdays, [today, "2026-12-12"], today)).toBe("2026-12-19")
+    expect(likelyDay(saturdays, [today, "2026-12-19", "2026-12-12"], today)).toBe("2026-12-05")
+    expect(likelyDay(fridays, [today], today)).toBe("2026-12-25")
+    expect(likelyDay(whenever, [today], today)).toBe("2026-12-25")
   })
 
   it("is tonight from six o'clock on, and today before that or when nobody said", () => {

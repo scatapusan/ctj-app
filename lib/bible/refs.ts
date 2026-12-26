@@ -146,7 +146,21 @@ export function refsHref([first, ...others]: Ref[]): string {
   return marked.length > 0 ? `${page}?v=${marked.join(",")}` : page
 }
 
-/** Which verses an address marks: '16', '16-18', '21-end', '1-6,13-16'. */
+/** All in one chapter, so they can be marked on the same page. */
+export const isOnePage = ([first, ...others]: Ref[]) => others.every((ref) => ref.book === first.book && ref.chapter === first.chapter)
+
+/**
+ * For looking something up: what an event is about, or a search. A whole chapter
+ * says 'all' then, so that it doesn't take anyone's place in what they're reading
+ * (see chapter.tsx). Several from here and there are listed first.
+ */
+export function lookUpHref(refs: Ref[]): string {
+  if (!isOnePage(refs)) return `/bible?${new URLSearchParams({ q: formatRefs(refs) })}`
+  const href = refsHref(refs)
+  return href.includes("?") ? href : `${href}?v=all`
+}
+
+/** Which verses an address marks: '16', '16-18', '21-end', '1-6,13-16'. None for 'all'. */
 export function isMarked(v: string, n: number): boolean {
   return v.split(",").some((stretch) => {
     const [, from, to] = stretch.match(/^(\d+)(?:-(\d+|end))?$/) ?? []

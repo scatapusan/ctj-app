@@ -18,6 +18,7 @@ export function EventHero({
   event,
   today,
   heading: Heading = "h1",
+  short,
   note,
   children,
   className,
@@ -25,6 +26,8 @@ export function EventHero({
   event: Shown & Pick<PublicEvent, "study">
   today: string
   heading?: "h1" | "h2"
+  /** People are at the door with small phones, and the buttons to check in come under this. What we're reading can wait until after those. */
+  short?: boolean
   /** Shown when there's no time or place yet. */
   note?: React.ReactNode
   children?: React.ReactNode
@@ -34,23 +37,37 @@ export function EventHero({
   return (
     <article className={cn("panel overflow-hidden", className)}>
       <div className="relative">
-        <EventPrint seed={event.id} width={360} height={196} pivotAt={[0.84, 0.16]} className="h-[clamp(9rem,42vw,13rem)] border-b-2 border-foreground" />
-        <DatePlate day={event.day} className="absolute bottom-4 left-4 leading-none" />
+        <EventPrint
+          seed={event.id}
+          width={360}
+          height={196}
+          pivotAt={[0.84, 0.16]}
+          className={cn("border-b-2 border-foreground lg:h-52", short ? "h-[clamp(6.25rem,min(42vw,18vh),13rem)]" : "h-[clamp(9rem,42vw,13rem)]")}
+        />
+        <DatePlate day={event.day} className={cn("absolute leading-none", short ? "bottom-2 left-3 lg:bottom-4 lg:left-4" : "bottom-4 left-4")} />
       </div>
-      <div className="px-4 pb-5 pt-4">
+      <div className={cn("px-4", short ? "pb-4 pt-3" : "pb-5 pt-4")}>
         <p className="text-[15px] font-bold text-accent">{howSoon(event.day, today)}</p>
         <Heading className="title-xl mt-1 break-words">{event.name}</Heading>
         {(details || note) && <p className="mt-2 text-[17px] font-semibold text-muted-foreground">{details || note}</p>}
-        {event.study && (
-          <Link href={event.study.href} prefetch={false} className="link -mb-2 mt-1 flex min-h-11 items-center text-[17px]">
-            <span>
-              {weAreIn(event.day, today)} <PassageName passage={event.study.passage} />
-            </span>
-          </Link>
-        )}
+        {!short && <WhatWeRead event={event} today={today} className="-mb-2 mt-1" />}
         {children}
       </div>
     </article>
+  )
+}
+
+/** The lesson or the passage, to open. */
+export function WhatWeRead({ event, today, className }: { event: Pick<PublicEvent, "day" | "study">; today: string; className?: string }) {
+  if (!event.study) return null
+  return (
+    <Link href={event.study.href} prefetch={false} className={cn("link flex min-h-11 items-center text-[17px]", className)}>
+      <span>
+        {/* The space is a part of the words. By itself Chrome drops it, and a screen reader says "inJohn". */}
+        {`${weAreIn(event.day, today)} `}
+        <PassageName passage={event.study.passage} />
+      </span>
+    </Link>
   )
 }
 

@@ -8,6 +8,7 @@ vi.mock("next/navigation", async () => (await import("../helpers/navigation")).n
 import { ConsoleProvider } from "@/components/admin/console"
 import { PrayersPage } from "@/components/admin/prayers/prayers"
 import { PrayersToRead, setWaiting, WaitingCount } from "@/components/admin/prayers/waiting"
+import { PrayerCard } from "@/components/public/pray/prayer-card"
 import { Toaster } from "@/components/ui/toaster"
 import type { LeaderPrayer } from "@/lib/prayer-types"
 
@@ -22,6 +23,7 @@ interface Sent {
   method: string
   url: string
   body: Record<string, unknown>
+  keepalive?: boolean
 }
 const server = {
   prayers: [] as LeaderPrayer[],
@@ -35,8 +37,8 @@ beforeEach(() => {
   Object.assign(server, { prayers: [], sent: [], instead: null })
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   Element.prototype.setPointerCapture = () => {}
-  vi.stubGlobal("fetch", async (url: string, { method = "GET", body }: RequestInit = {}) => {
-    server.sent.push({ method, url, body: body ? JSON.parse(body as string) : {} })
+  vi.stubGlobal("fetch", async (url: string, { method = "GET", body, keepalive }: RequestInit = {}) => {
+    server.sent.push({ method, url, body: body ? JSON.parse(body as string) : {}, keepalive })
     const reply = (status: number, json: unknown) => new Response(JSON.stringify(json), { status })
     if (url.endsWith("/me")) return reply(200, { authenticated: true })
     if (url.endsWith("/waiting")) return reply(200, { waiting: 3, serious: false })
@@ -93,7 +95,8 @@ describe("to read", () => {
     expect(saves("PATCH")).toEqual([{ id: "a", saw: null, reason: null, parts: [{ id: "a", was: "waiting", place: "wall" }] }])
     await userEvent.click(await screen.findByRole("button", { name: "Undo" }))
     expect(saves("PATCH")[1]).toEqual({ id: "a", saw: null, reason: null, parts: [{ id: "a", was: "wall", place: "waiting" }] })
-    expect(screen.getByRole("button", { name: /To read/ })).toHaveTextContent("To read2")
+    // Heard apart. Chrome only leaves the space in when it's in one piece with the words.
+    expect(screen.getByRole("button", { name: "To read 2" }).firstChild!.textContent).toBe("To read ")
   })
 
   it("never offers the wall for what was only for the leaders", async () => {
@@ -178,13 +181,26 @@ describe("to read", () => {
     expect(reading()).toContain("Words of a")
   })
 
-  it("stays on the one they're reading when others come in", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"], shouldAdvanceTime: true })
+  it("doesn't bring up others by itself, which would tell who has just been writing", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"], shouldAdvanceTime: true })
+    await open(prayer("b"), prayer("c"))
+    server.prayers = [prayer("a"), ...server.prayers]
+    const asked = () => server.sent.filter((one) => one.method === "GET" && one.url === "/api/admin/prayers").length
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10 * 60_000)))
+    // Nor after a delete, at a moment they know.
+    await press("Delete")
+    await act(async () => void (await vi.advanceTimersByTimeAsync(11_000)))
+    expect(saves("DELETE")).toHaveLength(1)
+    expect(asked()).toBe(1)
+    expect(screen.getByRole("button", { name: "To read 1" })).toBeInTheDocument()
+  })
+
+  it("stays on the one they're reading when they come back and there are others", async () => {
     await open(prayer("b"), prayer("c"))
     expect(reading()).toContain("Words of b")
     server.prayers = [prayer("a", { day: "2026-12-20", serious: true }), ...server.prayers]
-    await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)))
-    await waitFor(() => expect(screen.getByRole("button", { name: /To read/ })).toHaveTextContent("To read3"))
+    act(() => void document.dispatchEvent(new Event("visibilitychange")))
+    expect(await screen.findByRole("button", { name: "To read 3" })).toBeInTheDocument()
     expect(reading()).toContain("Words of b")
   })
 
@@ -205,7 +221,7 @@ describe("deleting", () => {
     await press("Undo")
     await later(11_000)
     expect(saves("DELETE")).toEqual([])
-    expect(screen.getByRole("button", { name: /To read/ })).toHaveTextContent("To read2")
+    expect(screen.getByRole("button", { name: "To read 2" })).toBeInTheDocument()
 
     await press("Delete")
     await later(11_000)
@@ -218,6 +234,47 @@ describe("deleting", () => {
     await press("Delete")
     unmount()
     await waitFor(() => expect(saves("DELETE")).toHaveLength(1))
+  })
+
+  it.each([
+    ["starts to load another page", () => window.dispatchEvent(new Event("beforeunload"))],
+    ["closes the app", () => window.dispatchEvent(new Event("pagehide"))],
+    [
+      "is put away",
+      () => {
+        vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden")
+        document.dispatchEvent(new Event("visibilitychange"))
+        vi.restoreAllMocks()
+      },
+    ],
+  ])("is done at once when the phone %s, and only once", async (_how, away) => {
+    await open(prayer("a"), prayer("b"))
+    await press("Delete")
+    act(away)
+    expect(server.sent.filter((one) => one.method === "DELETE")).toMatchObject([{ body: { prayers: ["a"] }, keepalive: true }])
+    // Back from the phone's memory. There's nothing left to take back, and nothing is sent again.
+    act(() => void document.dispatchEvent(new Event("visibilitychange")))
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).toBeNull())
+    await later(11_000)
+    expect(saves("DELETE")).toHaveLength(1)
+    expect(reading()).toContain("Words of b")
+  })
+
+  it("asks the list when the answer never came: it may have gone through while the phone was away", async () => {
+    await open(prayer("a"), prayer("b"))
+    await press("Delete")
+    server.instead = "no signal"
+    server.prayers = [prayer("b")]
+    act(() => void window.dispatchEvent(new Event("pagehide")))
+    await later(2_000)
+    expect(screen.queryByText("Not deleted")).toBeNull()
+    expect(screen.getByRole("button", { name: "To read 1" })).toBeInTheDocument()
+
+    await press("Delete")
+    server.instead = "no signal"
+    await later(11_000)
+    expect(await screen.findByText("Not deleted")).toBeInTheDocument()
+    expect(reading()).toContain("Words of b")
   })
 
   it("clears forty at once, and leaves what may be serious for someone to read", async () => {
@@ -241,6 +298,34 @@ describe("deleting", () => {
     server.instead = [200, { ok: true, left: 1 }]
     await later(11_000)
     expect(await screen.findByText("One of them stays")).toBeInTheDocument()
+  })
+})
+
+describe("the colors", () => {
+  it("are the wall's: white asks, cream gives thanks, ink is from the leaders", async () => {
+    window.history.replaceState(null, "", "/admin/prayers?view=wall")
+    const asks = prayer("asks", { place: "wall" })
+    const thanks = prayer("thanks", { place: "wall", kind: "thanks" })
+    const ours = prayer("ours", { place: "wall", fromLeaders: true, kind: "thanks" })
+    await open(asks, thanks, ours, prayer("new", { kind: "thanks" }))
+    const card = (words: string) => screen.getByText(`Words of ${words}`).closest<HTMLElement>("article")!
+    const onTheWall = render(
+      <>
+        {[asks, thanks, ours].map((one) => (
+          <PrayerCard key={one.id} prayer={{ ...one, words: `${one.id} on the wall` }} prayed={{ has: () => false, andAnswered: () => false } as never} today={TODAY} />
+        ))}
+      </>,
+    )
+    for (const [one, color] of [["asks", "bg-card"], ["thanks", "bg-secondary"], ["ours", "bg-foreground"]]) {
+      expect(card(one)).toHaveClass(color)
+      expect(onTheWall.getByText(`${one} on the wall`).closest("article")).toHaveClass(color)
+    }
+    expect(card("thanks")).toHaveTextContent("Thanking God")
+    expect(card("asks")).not.toHaveTextContent("Thanking God")
+    onTheWall.unmount()
+
+    await press("To read 1")
+    expect(reading()).toContain("Thanking God")
   })
 })
 

@@ -181,15 +181,20 @@ const ASK_AGAIN_MS = 1_000
  *
  * So is a refresh that crossed with something this leader was saving. It was
  * written before their tap, and showing it would take the tap back off the
- * screen. It asks again a moment later.
+ * screen. It asks again a moment later. A page they've only just come to, with
+ * nothing on it yet, shows it until then.
  */
 export function useLeaderData<T>(
   url: string | null,
   {
     refreshMs,
+    onReturnOnly,
     start = null,
   }: {
+    /** Ask again this often, and when somebody comes back to the page. Infinity is only when they come back. */
     refreshMs?: number
+    /** A part of the answer that the clock doesn't change. It takes somebody who opens the page, or comes back to it. */
+    onReturnOnly?: keyof T
     /** What this address gave last time, to show at once while a fresh one is on its way. */
     start?: T | null
   } = {},
@@ -203,19 +208,18 @@ export function useLeaderData<T>(
   const current = useRef<string | null>(null)
 
   const load = useCallback(
-    async (quiet: boolean): Promise<void> => {
+    async (quiet: boolean, byTheClock = false): Promise<void> => {
       if (!url) return
       if (!quiet) setLoading(true)
       const { pending, sent } = saves.current
       try {
         const next = await call<T>(url)
         if (current.current !== url) return
-        if (shown.current && (pending > 0 || saves.current.sent !== sent)) {
-          setTimeout(() => current.current === url && void load(true), ASK_AGAIN_MS)
-          return
-        }
+        const crossed = pending > 0 || saves.current.sent !== sent
+        if (crossed) setTimeout(() => current.current === url && void load(true, byTheClock), ASK_AGAIN_MS)
+        if (crossed && shown.current) return
         shown.current = true
-        setData(next)
+        setData((now) => (byTheClock && now && onReturnOnly ? { ...next, [onReturnOnly]: now[onReturnOnly] } : next))
         setFailure(null)
       } catch (error) {
         if (current.current !== url) return
@@ -224,7 +228,7 @@ export function useLeaderData<T>(
         if (current.current === url) setLoading(false)
       }
     },
-    [call, saves, url],
+    [call, saves, url, onReturnOnly],
   )
 
   useEffect(() => {
@@ -242,14 +246,15 @@ export function useLeaderData<T>(
 
   useEffect(() => {
     if (!refreshMs || !url) return
-    const refresh = () => {
-      if (document.visibilityState === "visible") void load(true)
+    const refresh = (byTheClock: boolean) => {
+      if (document.visibilityState === "visible") void load(true, byTheClock)
     }
-    const timer = setInterval(refresh, refreshMs)
-    document.addEventListener("visibilitychange", refresh)
+    const timer = refreshMs === Infinity ? undefined : setInterval(refresh, refreshMs, true)
+    const onReturn = () => refresh(false)
+    document.addEventListener("visibilitychange", onReturn)
     return () => {
       clearInterval(timer)
-      document.removeEventListener("visibilitychange", refresh)
+      document.removeEventListener("visibilitychange", onReturn)
     }
   }, [refreshMs, url, load])
 

@@ -5,7 +5,7 @@ import { LifelineCard } from "@/components/admin/disciples/lifeline-card"
 import { LifelineTonight } from "@/components/admin/disciples/lifeline-tonight"
 import type { useWeMet } from "@/components/admin/disciples/use-we-met"
 import { Button } from "@/components/ui/button"
-import type { DisciplesResponse, Lifeline, Met } from "@/lib/api-types"
+import type { DisciplesResponse, LifelineWithMeetings } from "@/lib/api-types"
 import { meetsOn } from "@/lib/discipling-rules"
 
 /** A Lifeline this leader leads: large on the day it meets, and a card on the others. */
@@ -15,7 +15,7 @@ export function MyLifeline({
   origin,
   weMet,
 }: {
-  lifeline: Lifeline & { met: Met[] }
+  lifeline: LifelineWithMeetings
   data: DisciplesResponse
   origin: string
   weMet: ReturnType<typeof useWeMet>["open"]

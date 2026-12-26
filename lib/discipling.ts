@@ -1,11 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
-import type { DiscipleLink, Lifeline, LifelineRole, Met } from "@/lib/api-types"
+import type { DiscipleLink, Lifeline, LifelineRole, LifelineWithMeetings, Met } from "@/lib/api-types"
 import { findPassage } from "@/lib/bible/text"
-import { leads } from "@/lib/discipling-rules"
+import { LATEST, leads } from "@/lib/discipling-rules"
 import { fetchAll } from "@/lib/fetch-all"
 import { addDays, isDay, manilaDay } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
-import { isUuid } from "@/lib/validate"
+import { isUuid, onlyUuids } from "@/lib/validate"
 
 /**
  * Who walks with whom, the Lifelines, and when people met. Server only.
@@ -119,6 +119,19 @@ export function coveredBy(met: Met[]): Map<string, string[]> {
   return covered
 }
 
+/**
+ * With when it met, as the leaders' screens get it each time they open: the
+ * latest times with who was there, and of the ones before only what they read. The
+ * rest is there to ask for.
+ */
+export function withItsMeetings(lifeline: Lifeline, met: Met[]): LifelineWithMeetings {
+  const all = met.filter((one) => one.lifelineId === lifeline.id)
+  const read: LifelineWithMeetings["read"] = {}
+  // Newest first, so the first time a lesson turns up is the last time they read it.
+  for (const { studyId, day } of all) if (studyId) read[studyId] ??= day
+  return { ...lifeline, met: all.slice(0, LATEST), earlier: all.length > LATEST, read }
+}
+
 // ---- Recording a meeting -----------------------------------------------------------
 
 export interface Meeting {
@@ -129,6 +142,8 @@ export interface Meeting {
   lifelineId: string | null
   studyId: string | null
   passage: string | null
+  /** When it's a change: how it was on their phone when they began. */
+  was: Pick<Met, "day" | "people" | "studyId" | "passage"> | null
 }
 
 /** Check what a leader or a discipler sent. */
@@ -138,25 +153,45 @@ export async function readMeeting(
 ): Promise<{ meeting: Meeting; problem: null } | { meeting: null; problem: string }> {
   const fail = (problem: string) => ({ meeting: null, problem })
   const { id, day, people, lifelineId = null, studyId = null } = body
+  const was = body.was ? ({ ...(body.was as Met), people: onlyUuids((body.was as Met).people) } satisfies Meeting["was"]) : null
   if (!isUuid(id) || (lifelineId !== null && !isUuid(lifelineId)) || (studyId !== null && !isUuid(studyId))) return fail("Couldn't save that. Please try again.")
   if (!isDay(day)) return fail("Pick the day you met.")
   if (day > today) return fail("That day hasn't come yet. Pick the day you met.")
-  if (day < addDays(today, -366)) return fail("That's more than a year ago. Pick a later day.")
+  if (day < addDays(today, -366) && day !== was?.day) return fail("That's more than a year ago. Pick a later day.")
   const there = [...new Set(Array.isArray(people) ? people : [])]
   if (there.length === 0) return fail("Choose who was there.")
   if (there.length > 200 || !there.every(isUuid)) return fail("Couldn't save that. Please try again.")
   const typed = typeof body.passage === "string" ? body.passage.trim() : ""
   const passage = typed && typed.length <= 160 ? await findPassage(typed) : null
   if (typed && !passage) return fail("We couldn't find that passage. Type it like this: John 15:1-8.")
-  return { meeting: { id, day, people: there as string[], lifelineId, studyId, passage }, problem: null }
+  return { meeting: { id, day, people: there as string[], lifelineId, studyId, passage, was }, problem: null }
 }
 
-/** `null` when it's saved, or what to tell the person and the status to send it with. */
+/**
+ * What to save when someone changes a meeting that's on file. Whoever leads a
+ * Lifeline and whoever helps may be putting the same evening right, each on their
+ * own phone. So only what this one changed goes on top of what's there by now: the
+ * whole of it would undo what the other one has just done.
+ */
+export function onTopOf(onFile: Met, meeting: Meeting): Meeting {
+  const { was } = meeting
+  if (!was) return meeting
+  const added = meeting.people.filter((one) => !was.people.includes(one))
+  const still = onFile.people.filter((one) => meeting.people.includes(one) || !was.people.includes(one))
+  const people = [...new Set([...still, ...added])]
+  const { studyId, passage } = meeting.studyId === was.studyId && meeting.passage === was.passage ? onFile : meeting
+  return { ...meeting, day: meeting.day === was.day ? onFile.day : meeting.day, people: people.length > 0 ? people : meeting.people, studyId, passage }
+}
+
+/**
+ * `null` when it's saved, or what to tell the person and the status to send it
+ * with. `taken`: that evening is on file already, as another meeting.
+ */
 export async function saveMeeting(
   supabase: SupabaseClient,
   { id, day, people, lifelineId, studyId, passage }: Meeting,
   { ledBy, by }: { ledBy: string | null; by: string },
-): Promise<{ error: string; status: number } | null> {
+): Promise<{ error: string; status: number; taken?: true } | null> {
   const { error } = await supabase.rpc("save_meetup", {
     p_id: id,
     p_met_on: day,
@@ -170,14 +205,21 @@ export async function saveMeeting(
   if (!error) return null
   if (isMissing(error)) return { error: NEEDS_UPDATE, status: 409 }
   // Whoever leads and whoever helps may both be typing it in on the way home. It was one evening.
-  if (error.code === "23505") return { error: "Someone already recorded that day for this Lifeline. Pick another day, or ask them to change it.", status: 409 }
+  if (error.code === "23505") return { error: ALREADY_RECORDED, status: 409, taken: true }
   // Someone, or the Lifeline, was deleted while the form was open.
   if (error.code === "23503") return { error: "Something on this form is no longer on file. Close it and open it again.", status: 409 }
   console.error("meeting save error:", error.message)
   return { error: "Couldn't save that. Please try again.", status: 500 }
 }
 
+/** What's on file for that evening. */
+export async function eveningOnFile(supabase: SupabaseClient, { lifelineId, day }: Pick<Meeting, "lifelineId" | "day">): Promise<Met | null> {
+  const { met } = await loadDiscipling(supabase)
+  return met.find((one) => one.lifelineId === lifelineId && one.day === day) ?? null
+}
+
 export const NEEDS_UPDATE = "This needs the database update first. Ask an admin."
+export const ALREADY_RECORDED = "Someone already recorded that day for this Lifeline. Pick another day, or ask whoever leads it to change it."
 
 /** Who a Lifeline meeting was led by: whoever is recording it, if they lead it, or else its leader. */
 export function ledByFor(lifeline: Pick<Lifeline, "people">, recorder: string): string | null {

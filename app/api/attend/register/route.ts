@@ -5,7 +5,8 @@ import type { FindBy } from "@/lib/api-types"
 import { arrive } from "@/lib/arrive"
 import { pushAttendanceToSheets, pushRegistrationToSheets } from "@/lib/attend-sheets"
 import { openForCheckIn, passFor } from "@/lib/check-in"
-import { fileCard, type Card } from "@/lib/file-card"
+import { CARDS, fileCard, type Card } from "@/lib/file-card"
+import { countInRoom } from "@/lib/full-room"
 import { treatAsMinor } from "@/lib/insights"
 import { isMissing } from "@/lib/migrated"
 import { numberKeys, shareNumber } from "@/lib/mobile"
@@ -14,9 +15,7 @@ import { rememberPeople } from "@/lib/people-cookie"
 import { newPinProblem } from "@/lib/pin"
 import { toUploadedPhotoPath } from "@/lib/photos"
 import type { PublicEvent } from "@/lib/public-events"
-import { getClientIp } from "@/lib/rate-limit"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
-import { throttle, tooMany } from "@/lib/throttle"
 import type { Member } from "@/lib/types"
 import { cleanMemberInput, isEmail, isUuid } from "@/lib/validate"
 
@@ -72,9 +71,8 @@ export async function POST(request: Request) {
   }
 
   const supabase = createRouteHandlerClient()
-  // A room of first-timers on one Wi-Fi gets through. A script doesn't.
-  const allowed = await throttle(supabase, { scope: "register", id: getClientIp(request), limit: 100, windowSeconds: 600 })
-  if (!allowed.ok) return tooMany(allowed)
+  const refused = await countInRoom(supabase, request, CARDS)
+  if (refused) return refused
 
   const event = await openForCheckIn(body.eventId)
   if (event instanceof NextResponse) return event

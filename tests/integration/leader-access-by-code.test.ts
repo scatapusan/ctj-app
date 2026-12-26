@@ -63,6 +63,30 @@ describe("a new leader", () => {
     expect((await signInByCode("noel.batungbakal@example.com")).body).toEqual({ ok: true, role: "core" })
   })
 
+  it("gets a PIN to be given after all while no email gets through, whichever way they're made a leader", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {})
+    const works = process.env.MAIL_URL!
+    // Somebody has changed the password of that Gmail. A minute ago it still worked, and that isn't taken for granted for longer.
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 2 * 60_000 })
+    vi.stubEnv("MAIL_URL", works.replace(":demo@", ":old@"))
+
+    const [princess] = await app.sql<{ id: string }>("select id from members where email = 'princess.abad@example.com'")
+    const given = {
+      "princess.abad@example.com": await reply(await changePerson(request("PATCH", { action: "toggleCore", value: true }), withId(princess.id))),
+      "gabriel.lazaro@example.com": await reply(await invite(request("POST", { email: "gabriel.lazaro@example.com", role: "core", confirm: true }))),
+      "luz@example.com": await reply(await invite(request("POST", { email: "luz@example.com", role: "core", firstName: "Luz", lastName: "Bagong" }))),
+    }
+    for (const [email, { status, body }] of Object.entries(given)) {
+      expect([status, body.pin], email).toEqual([200, expect.stringMatching(/^\d{6}$/)])
+      clearCookies()
+      expect((await login(request("POST", { email, pin: body.pin }))).status, email).toBe(200)
+    }
+
+    vi.useRealTimers()
+    vi.stubEnv("MAIL_URL", works)
+    log.mockRestore()
+  })
+
   it("can still be given a PIN by an admin, for when their email doesn't work", async () => {
     const [bea] = await app.sql<{ id: string }>("select id from members where email = 'bea.santiago@example.com'")
     const { body } = await reply(await changePerson(request("PATCH", { action: "resetPin" }), withId(bea.id)))

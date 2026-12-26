@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { EventPrint } from "@/components/brand/event-print"
@@ -12,6 +12,7 @@ import { useOneAtATime } from "@/components/public/use-one-at-a-time"
 import { Button } from "@/components/ui/button"
 import { Sheet } from "@/components/ui/sheet"
 import type { Study } from "@/lib/api-types"
+import { theirWeMet } from "@/lib/left-the-console"
 import { shareText } from "@/lib/share"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
@@ -251,16 +252,32 @@ function Done({ heading, lesson: { slug, title, passage }, verse }: { heading: H
           <figcaption className="mt-2 text-[17px] font-bold text-muted-foreground">{verse.verse}</figcaption>
         </figure>
       )}
+      <ThenWeMet />
       <Button variant="outline" size="lg" onClick={share}>
         Send the lesson to everyone
       </Button>
-      <p className="text-[17px]">
-        Is this your Lifeline, or someone you disciple? Open{" "}
-        <Link href="/me" prefetch={false} className="link">
-          My page
-        </Link>{" "}
-        and tap <strong className="font-extrabold">We met</strong>.
-      </p>
     </div>
+  )
+}
+
+const never = () => () => {}
+
+/** While they still remember it: the page that has it for them. */
+function ThenWeMet() {
+  const page = useSyncExternalStore(never, theirWeMet, () => null)
+  const link = (href: string, name: string) => (
+    <Link href={href} prefetch={false} className="link">
+      {name}
+    </Link>
+  )
+  return (
+    <p className="text-[17px]">
+      {page?.includes("/lifelines/") ? (
+        <>Now go back to {link(page, "the Lifeline")}</>
+      ) : (
+        <>Is this your Lifeline, or someone you disciple? Open {page ? link(page, "Disciples") : link("/me", "My page")}</>
+      )}{" "}
+      and tap <strong className="whitespace-nowrap font-extrabold">We met</strong>.
+    </p>
   )
 }

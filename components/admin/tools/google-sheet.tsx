@@ -43,7 +43,8 @@ export function GoogleSheet() {
     <div className="space-y-3.5">
       <p className="text-[15px]">
         Copies everyone and every check-in, replacing everything in the Members and Attendance tabs. Only people who came are
-        listed, not people who signed up and weren&apos;t marked. It can take a minute.
+        listed, not people who signed up and weren&apos;t marked. Prospect Disciples stays empty, because leaders share the Sheet. It can take
+        a minute.
       </p>
       <FormError>{error}</FormError>
       {done && (

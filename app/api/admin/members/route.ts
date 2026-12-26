@@ -76,27 +76,38 @@ export async function GET() {
  * Sending the same form again is safe. `clientId` is made when the form opens,
  * and a second try lands on the same person.
  *
+ * With { ask: true } it only asks whether they're on file already, and saves
+ * nothing: someone who was at a meeting goes on file together with it.
+ *
  * POST { lifelineId, clientId, member: { first_name, last_name, contact_number? }, sure? }
+ * POST { ask: true, member }
  */
 export async function POST(request: Request) {
   const guard = await requireRole("admin", "core")
   if (!guard.ok) return guard.response
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
+  const { values, problem } = cleanMemberInput((body.member ?? {}) as Record<string, unknown>, ["first_name", "last_name", "contact_number"])
+  if (problem) return NextResponse.json({ error: problem }, { status: 400 })
+  if (!values.first_name || !values.last_name) return NextResponse.json({ error: "First and last name, please." }, { status: 400 })
+  if (body.ask === true) return (await askFirst(createRouteHandlerClient(), values)) ?? NextResponse.json({ ok: true })
+
   const { lifelineId, clientId } = body
   if (!isUuid(lifelineId) || !isUuid(clientId)) {
     return NextResponse.json({ error: "Something's missing. Close this and try again." }, { status: 400 })
   }
-  const { values, problem } = cleanMemberInput((body.member ?? {}) as Record<string, unknown>, ["first_name", "last_name", "contact_number"])
-  if (problem) return NextResponse.json({ error: problem }, { status: 400 })
-  if (!values.first_name || !values.last_name) return NextResponse.json({ error: "First and last name, please." }, { status: 400 })
-
   try {
     return await addToLifeline(createRouteHandlerClient(), values, { lifelineId, email: guestEmail(clientId), sure: body.sure === true })
   } catch (error) {
     console.error("new person error:", error)
     return NextResponse.json({ error: "Couldn't save that. Please try again." }, { status: 500 })
   }
+}
+
+/** Who it might be, for a leader to say. Null when nobody on file is like them. */
+async function askFirst(supabase: SupabaseClient, values: Record<string, unknown>): Promise<NextResponse | null> {
+  const people = await maybeSame(supabase, values)
+  return people.length > 0 ? NextResponse.json({ error: "Someone like this is already on file.", code: "MAYBE_SAME", people }, { status: 409 }) : null
 }
 
 /** Throws when the database doesn't answer. */
@@ -114,12 +125,8 @@ async function addToLifeline(
   if (!lifeline.data) return NextResponse.json({ error: "That Lifeline no longer exists." }, { status: 404 })
 
   // On file already when this very form was sent before and the reply got lost.
-  if (!before.data && !sure) {
-    const people = await maybeSame(supabase, values)
-    if (people.length > 0) {
-      return NextResponse.json({ error: "Someone like this is already on file.", code: "MAYBE_SAME", people }, { status: 409 })
-    }
-  }
+  const asked = before.data || sure ? null : await askFirst(supabase, values)
+  if (asked) return asked
   // Nobody has asked them about the privacy policy yet, so nothing says they accepted it.
   const { data: member, error } = await supabase
     .from("members")

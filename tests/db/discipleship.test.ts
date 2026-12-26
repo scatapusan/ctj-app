@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { Client } from "pg"
 import {
   allMigrations,
   applyMigrations,
@@ -62,13 +63,37 @@ describe("discipleship and Bible study", () => {
       { discipler_id: HANNAH, disciple_id: KYLA, kind: "disciple" },
       { discipler_id: PAOLO, disciple_id: KYLA, kind: "prospect" },
     ])
-    await service("select set_discipler($1, $2)", [KYLA, PAOLO])
-    await service("select set_discipler($1, $2)", [KYLA, PAOLO])
+    const give = async (discipler: string, before: string | null) =>
+      (await service("select set_discipler($1, $2, null, $3) as now", [KYLA, discipler, before]))[0].now
+    expect(await give(PAOLO, HANNAH)).toBe(PAOLO)
+    // The reply got lost, so it's sent again.
+    expect(await give(PAOLO, HANNAH)).toBe(PAOLO)
+    expect(await links()).toEqual([{ discipler_id: PAOLO, disciple_id: KYLA, kind: "disciple" }])
+    // Hannah's page still says that she disciples Kyla, and Faith's that nobody does.
+    expect([await give(FAITH, HANNAH), await give(FAITH, null)]).toEqual([PAOLO, PAOLO])
     expect(await links()).toEqual([{ discipler_id: PAOLO, disciple_id: KYLA, kind: "disciple" }])
     await expect(service("insert into disciples (discipler_id, disciple_id) values ($1, $2)", [HANNAH, KYLA])).rejects.toThrow(/unique|duplicate/)
-    await expect(service("select set_discipler($1, $1)", [KYLA])).rejects.toThrow(/disciples_not_oneself/)
+    await expect(give(KYLA, PAOLO)).rejects.toThrow(/disciples_not_oneself/)
     // Refused, so nothing about it happened.
     expect(await links()).toHaveLength(1)
+  })
+
+  it("lets only the first of two leaders have someone, when both tap in the same second", async () => {
+    const other = new Client({ host: "127.0.0.1", port: db.port, user: "postgres", password: "postgres", database: "ctjtest" })
+    await other.connect()
+    try {
+      const give = "select set_discipler($1, $2) as now"
+      // Hannah's isn't quite done as Paolo's comes in, so he waits for hers.
+      await db.client.query("begin")
+      expect((await db.client.query(give, [KYLA, HANNAH])).rows[0].now).toBe(HANNAH)
+      const paolos = other.query(give, [KYLA, PAOLO])
+      expect(await Promise.race([paolos, new Promise((resolve) => setTimeout(resolve, 200, "waiting"))])).toBe("waiting")
+      await db.client.query("commit")
+      expect((await paolos).rows[0].now).toBe(HANNAH)
+      expect(await links()).toEqual([{ discipler_id: HANNAH, disciple_id: KYLA, kind: "disciple" }])
+    } finally {
+      await other.end()
+    }
   })
 
   it("keeps a meeting once, however often it's sent, and changes who was there", async () => {

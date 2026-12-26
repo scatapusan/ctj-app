@@ -18,8 +18,8 @@ export function heardBack(answered: boolean) {
 
 export const noSignal = () => !navigator.onLine || unanswered
 
-/** As long as anyone waits after a tap before tapping again. */
-const TOO_LONG_MS = 1500
+/** Slow signal takes seconds. For less than this, someone on a bad day would hear that there's none. */
+const TOO_LONG_MS = 4000
 
 /** Connected, but the last request got no answer. It may be back by now, so ask before saying no. */
 export async function isBack(waitMs = TOO_LONG_MS): Promise<boolean> {
@@ -28,6 +28,8 @@ export async function isBack(waitMs = TOO_LONG_MS): Promise<boolean> {
     () => true,
     () => false,
   )
+  // Late is an answer too, and the next tap goes through.
+  void answered.then((yes) => yes && heardBack(true))
   const back = await Promise.race([answered, new Promise<false>((resolve) => setTimeout(() => resolve(false), waitMs))])
   heardBack(back)
   return back

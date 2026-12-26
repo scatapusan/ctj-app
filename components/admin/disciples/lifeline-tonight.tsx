@@ -1,8 +1,6 @@
 "use client"
 
 import Link from "next/link"
-import { useConsole } from "@/components/admin/console"
-import { mayChange } from "@/components/admin/disciples/changes"
 import { LessonLine, studyHref } from "@/components/admin/disciples/lesson"
 import { lifelineHref, WhenPlate } from "@/components/admin/disciples/lifeline-card"
 import { howManyThere } from "@/components/admin/disciples/words"
@@ -16,8 +14,9 @@ import { manilaClock } from "@/lib/manila"
 import { tellTheGroup } from "@/lib/tell-the-group"
 
 /**
- * A Lifeline on the day it meets, the biggest thing on the page. Before it
- * starts, a reminder for the group is what's needed. After that, who was there.
+ * A Lifeline this leader leads, on the day it meets: the biggest thing on the
+ * page. Before it starts, a reminder for the group is what's needed. After that,
+ * who was there.
  */
 export function LifelineTonight({
   lifeline,
@@ -33,7 +32,6 @@ export function LifelineTonight({
   /** Put tonight's meeting right. */
   onChange: () => void
 }) {
-  const leader = useConsole()
   const { id, name, startTime, place, study, ownStudy, met } = lifeline
   const started = !startTime || manilaClock() >= startTime.slice(0, 5)
   const read = met && whatTheyRead(met, study ? [study] : [])
@@ -70,11 +68,9 @@ export function LifelineTonight({
         )}
         <div className="mt-4 flex flex-wrap gap-3">
           {met ? (
-            mayChange(met, leader) && (
-              <Button variant="outline" onClick={onChange} aria-haspopup="dialog">
-                Change who was there
-              </Button>
-            )
+            <Button variant="outline" onClick={onChange} aria-haspopup="dialog">
+              Change who was there
+            </Button>
           ) : (
             <>
               <Button size="lg" variant={started ? "default" : "outline"} className="flex-1 px-4" onClick={onWeMet} aria-haspopup="dialog">

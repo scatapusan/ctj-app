@@ -43,7 +43,7 @@ export function PrayersPage() {
   return (
     <>
       <PageHeader title="Prayers" />
-      <div role="group" aria-label="Show" className="mb-5 grid max-w-md grid-cols-3 rounded-full border-2 border-foreground bg-card p-1">
+      <div role="group" aria-label="Show" className="mb-5 grid max-w-md grid-cols-3 rounded-full border-2 border-foreground bg-card p-1 print:hidden">
         {(Object.keys(VIEWS) as View[]).map((one) => (
           <button
             key={one}
@@ -52,8 +52,9 @@ export function PrayersPage() {
             onClick={() => replaceInAddress("view", one === "read" ? null : one)}
             className={cn("min-h-11 rounded-full px-1 text-[13px] font-extrabold min-[360px]:text-[15px]", one === view ? "bg-foreground text-background" : "hover:bg-secondary")}
           >
-            {VIEWS[one]}
-            {one === "read" && count > 0 && <span className="ml-1.5 tabular-nums">{count}</span>}
+            {/* The space is a part of the word. By itself Chrome drops it, and a screen reader says "To read2". */}
+            {`${VIEWS[one]} `}
+            {one === "read" && count > 0 && <span className="ml-0.5 tabular-nums">{count}</span>}
           </button>
         ))}
       </div>

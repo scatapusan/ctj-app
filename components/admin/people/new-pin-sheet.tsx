@@ -12,6 +12,8 @@ export interface SignIn {
   pin: string | null
   /** For a leader: the email they sign in with. */
   email: string | null
+  /** Leaders sign in with a code here, and right now no email goes out. */
+  noCodes?: boolean
 }
 
 /**
@@ -65,9 +67,15 @@ export function NewPinSheet({ signIn, onDone }: { signIn: SignIn | null; onDone:
           ) : (
             <p className="font-bold">They keep the PIN they already have.</p>
           )}
+          {signIn.noCodes && (
+            <p className="rounded-lg bg-secondary px-3.5 py-3 text-[15px]">
+              Our emails aren&apos;t going out right now, so no code would reach them. To see what&apos;s wrong, open Admin tools and send a test.
+            </p>
+          )}
           {signIn.email && (
             <p className="break-words text-[15px] text-muted-foreground">
-              They sign in from Leaders on the home page, with {signIn.email}.
+              They sign in from Leaders on the home page, with {signIn.email}
+              {signIn.noCodes && ". There they tap Use my PIN instead"}.
             </p>
           )}
           <div className="space-y-2.5">

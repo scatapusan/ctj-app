@@ -52,7 +52,7 @@ export function PersonSheet({
           Undo check-in
         </Button>
         <Button asChild variant="ghost">
-          <Link href={`/admin/members/${person.memberId}`}>Open profile</Link>
+          <Link href={`/admin/members/${person.memberId}`}>Open their page</Link>
         </Button>
       </div>
     </Sheet>

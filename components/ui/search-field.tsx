@@ -22,7 +22,7 @@ export const SearchField = React.forwardRef<HTMLInputElement, SearchFieldProps>(
     const own = React.useRef<HTMLInputElement>(null)
     React.useImperativeHandle(ref, () => own.current!)
     return (
-      <div className={cn("relative", className)}>
+      <div className={cn("relative print:hidden", className)}>
         <svg viewBox="0 0 20 20" aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2">
           <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="2.5" />
           <path d="M13 13l4.5 4.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />

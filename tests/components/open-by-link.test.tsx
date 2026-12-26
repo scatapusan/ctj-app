@@ -2,8 +2,10 @@
 import { cleanup, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import GuidePage from "@/app/admin/(dashboard)/guide/page"
 import { OpenByLink } from "@/components/admin/open-by-link"
 import { Disclosure } from "@/components/ui/disclosure"
+import { readGuide } from "@/lib/guide"
 
 const Page = () => (
   <>
@@ -13,8 +15,8 @@ const Page = () => (
     <Disclosure title="Praying together">
       <h3 id="when-it-sounds-serious">When it sounds serious</h3>
     </Disclosure>
-    <Disclosure title="Lessons">
-      <p id="lessons">All of them</p>
+    <Disclosure id="lessons" title="Lessons">
+      <p>All of them</p>
     </Disclosure>
   </>
 )
@@ -50,4 +52,13 @@ it("opens it for whoever was sent the link, too", () => {
   window.location.hash = "#lessons"
   render(<Page />)
   expect(open()).toEqual([false, true])
+  expect(scrolledTo).toHaveBeenLastCalledWith("lessons")
+})
+
+it("goes to the title of a part of the guide, not to what's under it", async () => {
+  render(await GuidePage())
+  const { sections } = await readGuide()
+  for (const { id, title } of sections) {
+    expect(document.getElementById(id)!.querySelector("summary"), id).toHaveTextContent(title)
+  }
 })

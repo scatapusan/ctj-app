@@ -4,12 +4,15 @@ import { cn } from "@/lib/utils"
 
 /** Something most people don't need yet, one tap away. */
 export function Disclosure({
+  id,
   title,
   detail,
   defaultOpen,
   className,
   children,
 }: {
+  /** For a link to it. */
+  id?: string
   title: React.ReactNode
   /** Quiet text on the right, such as a count. */
   detail?: React.ReactNode
@@ -18,7 +21,7 @@ export function Disclosure({
   children: React.ReactNode
 }) {
   return (
-    <details open={defaultOpen} className={cn("group", className)}>
+    <details id={id} open={defaultOpen} className={cn("group", className)}>
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-lg [&::-webkit-details-marker]:hidden">
         <span className="title-md">{title}</span>
         <span className="flex items-center gap-2 text-[15px] font-bold text-muted-foreground">

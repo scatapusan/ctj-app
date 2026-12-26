@@ -9,7 +9,7 @@ vi.mock("@/lib/api-client", async (original) => ({ ...(await original<object>())
 import { MyWalk } from "@/components/public/me/my-walk"
 import { Toaster } from "@/components/ui/toaster"
 import { ApiFailure } from "@/lib/api-client"
-import type { MyCircle, MyLifeline, StudyBrief } from "@/lib/api-types"
+import type { MyCircle, MyLifeline, MyMeeting, StudyBrief } from "@/lib/api-types"
 
 /** A Saturday. */
 const TODAY = "2026-12-26"
@@ -19,6 +19,12 @@ const [BEA, KYLA, FAITH, PARANG] = ["bea", "kyla", "faith", "parang"]
 const lesson = (id: string, title: string, passage: string): StudyBrief => ({ id, slug: id, title, passage, series: "I am", bigIdea: null })
 const VINE = lesson("the-vine", "The vine", "John 15:1-11")
 const SURE = lesson("can-i-be-sure", "Can I be sure?", "1 John 5:11-13")
+
+/** The last time they met, on file. Hannah recorded it, unless it says otherwise. */
+const lastOn = (day: string, what: string | null, more: Partial<MyMeeting> = {}) => ({
+  lastMet: { day, what },
+  onFile: { id: `on-${day}`, day, studyId: null, title: null, what, people: [{ memberId: HANNAH, name: "You" }, { memberId: BEA, name: "Bea S." }], recordedBy: "You", ...more },
+})
 
 const parang = (over: Partial<MyLifeline> = {}): MyLifeline => ({
   id: PARANG,
@@ -30,15 +36,15 @@ const parang = (over: Partial<MyLifeline> = {}): MyLifeline => ({
   leaders: [{ memberId: BEA, name: "Bea S." }],
   people: [{ memberId: FAITH, name: "Faith M." }, { memberId: KYLA, name: "Kyla E." }],
   study: VINE,
-  lastMet: { day: "2026-12-14", what: "John 8:12" },
+  ...lastOn("2026-12-14", "John 8:12"),
   ...over,
 })
 const hannahs = (over: Partial<MyCircle> = {}): MyCircle => ({
   discipler: "Andrea V.",
   lifelines: [parang()],
   disciples: [
-    { memberId: FAITH, name: "Faith M.", minor: true, lastMet: null, next: SURE },
-    { memberId: KYLA, name: "Kyla E.", minor: true, lastMet: { day: "2026-12-12", what: "Luke 15:11-24" }, next: SURE },
+    { memberId: FAITH, name: "Faith M.", minor: true, lastMet: null, onFile: null, next: SURE },
+    { memberId: KYLA, name: "Kyla E.", minor: true, ...lastOn("2026-12-12", "Luke 15:11-24", { people: [{ memberId: KYLA, name: "Kyla E." }] }), next: SURE },
   ],
   thisWeek: VINE,
   ...over,
@@ -46,6 +52,8 @@ const hannahs = (over: Partial<MyCircle> = {}): MyCircle => ({
 
 let circle: MyCircle | null
 let circleFailed: boolean | undefined
+/** The day the server says it is. */
+let openedOn: string | undefined
 let members: Record<string, Record<string, unknown>>
 let found: { id: string; firstName: string }
 let realPin: string
@@ -67,7 +75,7 @@ async function server(...[url, { method, body }]: Call) {
       await trouble?.()
       return { member: saved }
     }
-    return { member: members[body.memberId as string], events: [], circle: body.memberId === HANNAH ? circle : null, circleFailed }
+    return { today: openedOn, member: members[body.memberId as string], events: [], circle: body.memberId === HANNAH ? circle : null, circleFailed }
   }
   if (url !== "/api/attend/met") throw new Error(`unexpected ${url}`)
   await trouble?.()
@@ -112,6 +120,7 @@ const sheetGone = () => waitFor(() => expect(screen.queryByRole("dialog")).not.t
 beforeEach(() => {
   circle = hannahs()
   circleFailed = undefined
+  openedOn = undefined
   found = { id: HANNAH, firstName: "Hannah" }
   realPin = "739154"
   trouble = null
@@ -176,6 +185,20 @@ describe("my circle", () => {
     Reflect.deleteProperty(navigator, "share")
   })
 
+  it("knows what day it is after a night, once the PIN has been typed again", async () => {
+    const share = vi.fn()
+    Object.defineProperty(navigator, "share", { value: share, configurable: true })
+    // The tab is from Saturday. By now it's Monday, the day they meet.
+    openedOn = "2026-12-28"
+    await openMyPage()
+    expect(screen.getByText("Today")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Tell the group" }))
+    expect(share).toHaveBeenLastCalledWith({ title: undefined, text: expect.stringContaining("Lifeline tonight, 6 PM") })
+    const sheet = await weMet("We met")
+    expect(sheet.getByRole("option", { name: "Today, Monday" })).toBeInTheDocument()
+    Reflect.deleteProperty(navigator, "share")
+  })
+
   it("reminds whoever disciples a minor about parents, and never says an age", async () => {
     await openMyPage()
     const disciples = screen.getByRole("region", { name: "My disciples" })
@@ -225,6 +248,21 @@ describe("the names someone typed before", () => {
     const sheet = within(await screen.findByRole("dialog"))
     expect(sheet.getByLabelText(/Ministry/)).toBeInTheDocument()
     for (const label of [/^Discipler /, /Lifeline/, /^Disciples/]) expect(sheet.queryByLabelText(label)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ["nobody yet", { discipler: null, lifelines: [] }, "Who disciples you? Who leads your Lifeline? Write their names. A leader will connect you.", [/^Discipler /, /Lifeline leader/]],
+    ["a discipler", { lifelines: [] }, "Who leads your Lifeline? Write their name. A leader will connect you.", [/Lifeline leader/]],
+    ["a Lifeline", { discipler: null }, "Who disciples you? Write their name. A leader will connect you.", [/^Discipler /]],
+    ["both", {}, "Your ministry, and who you hope to disciple.", [/Ministry/, /Hoping to disciple/]],
+  ])("are only asked for while there's a box for them: %s", async (_, over, words, boxes) => {
+    circle = hannahs({ disciples: [], ...over })
+    await openMyPage()
+    const card = screen.getByRole("region", { name: "Discipleship" })
+    expect(card).toHaveTextContent(words)
+    await userEvent.click(within(card).getByRole("button", { name: "Add: Discipleship" }))
+    const sheet = within(await screen.findByRole("dialog"))
+    for (const label of boxes) expect(sheet.getByLabelText(label)).toBeInTheDocument()
   })
 
   it("say what they're for until then", async () => {
@@ -314,30 +352,38 @@ describe("we met", () => {
   })
 
   it("keeps one evening of a Lifeline from being recorded twice", async () => {
-    circle = hannahs({ lifelines: [parang({ lastMet: { day: "2026-12-21", what: null } })] })
+    circle = hannahs({ lifelines: [parang(lastOn("2026-12-21", "John 10:7-18", { title: "The good shepherd", studyId: "the-good-shepherd", recordedBy: "Bea S." }))] })
     await openMyPage()
     const sheet = await weMet("We met")
-    expect(sheet.getByRole("status")).toHaveTextContent("This day is already recorded.")
-    await userEvent.click(sheet.getByLabelText("Everyone"))
-    await save(sheet)
-    expect(sheet.getByLabelText("Which day?")).toHaveAccessibleDescription("This day is already recorded. Pick another one.")
-    expect(sheet.getByLabelText("Which day?")).toHaveFocus()
-    expect(sent("POST")).toEqual([])
+    // Monday is on file, so it's about another day.
+    expect(sheet.getByLabelText("Which day?")).toHaveValue(TODAY)
+    await userEvent.selectOptions(sheet.getByLabelText("Which day?"), "2026-12-21")
+    expect(sheet.getByRole("status")).toHaveTextContent("Bea S. recorded this day already.")
+    for (const text of ["The good shepherd", "John 10:7-18", /^You and Bea/]) expect(sheet.getByText(text)).toBeInTheDocument()
+    expect(sheet.queryByRole("button", { name: "Save" })).not.toBeInTheDocument()
+    expect(sheet.queryByRole("group", { name: "Who was there?" })).not.toBeInTheDocument()
     await userEvent.selectOptions(sheet.getByLabelText("Which day?"), "2026-12-22")
     expect(sheet.getByRole("status")).toBeEmptyDOMElement()
-    await save(sheet)
-    await sheetGone()
-    expect(sent("POST")[0]).toMatchObject({ day: "2026-12-22" })
-  })
-
-  it("only points it out for two people, who may well meet twice in a day", async () => {
-    circle = hannahs({ disciples: hannahs().disciples.map((one) => ({ ...one, lastMet: { day: TODAY, what: null } })) })
-    await openMyPage()
-    const sheet = await weMet("We met: Kyla E.")
-    expect(sheet.getByRole("status")).toHaveTextContent("This day is already recorded. Saving adds another one.")
+    await userEvent.click(sheet.getByLabelText("Everyone"))
     await save(sheet)
     await sheetGone()
     expect(sent("POST")).toHaveLength(1)
+    expect(sent("POST")[0]).toMatchObject({ day: "2026-12-22" })
+  })
+
+  it("says first that two people met today already, and lets them say it was a second time", async () => {
+    const today = lastOn(TODAY, "1 John 5:11-13", { people: [{ memberId: KYLA, name: "Kyla E." }] })
+    circle = hannahs({ disciples: hannahs().disciples.map((one) => ({ ...one, ...today })) })
+    await openMyPage()
+    const sheet = await weMet("We met: Kyla E.")
+    expect(sheet.getByRole("status")).toHaveTextContent("You recorded this day already.")
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription("With Kyla E.")
+    expect(sheet.queryByRole("button", { name: "Save" })).not.toBeInTheDocument()
+    await userEvent.click(sheet.getByRole("button", { name: "We met twice that day" }))
+    await save(sheet)
+    await sheetGone()
+    expect(sent("POST")).toHaveLength(1)
+    expect(sent("POST")[0].id).not.toBe(today.onFile.id)
   })
 
   it("is one meeting, however often the reply gets lost", async () => {
@@ -387,6 +433,100 @@ describe("we met", () => {
     await userEvent.type(await screen.findByLabelText("Your PIN"), "95173{Enter}")
     await sheetGone()
     expect(sent("POST").at(-1)).toMatchObject({ pin: "95173", people: [KYLA] })
+  })
+})
+
+describe("putting a Lifeline's last time right", () => {
+  const byBea = lastOn("2026-12-21", "John 10:7-18", { title: "The good shepherd", studyId: "the-good-shepherd", recordedBy: "Bea S.", people: [{ memberId: BEA, name: "Bea S." }, { memberId: "dodong", name: "Dodong S." }] })
+  const change = async () => {
+    await userEvent.click(screen.getByRole("button", { name: "Change who was there" }))
+    return within(await screen.findByRole("dialog", { name: "Change this meeting" }))
+  }
+  const ticked = (sheet: ReturnType<typeof within>) => sheet.getAllByRole("checkbox", { checked: true }).map((box: HTMLElement) => box.closest("label")!.textContent)
+
+  it("opens what's on file with its ticks, says who recorded it, and keeps what they read", async () => {
+    circle = hannahs({ lifelines: [parang(byBea)] })
+    await openMyPage()
+    const sheet = await change()
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription("Parang Lifeline. Bea S. recorded this.")
+    expect(sheet.getByLabelText("Which day?")).toHaveValue("2026-12-21")
+    // Dodong was visiting. He stays on that evening's list.
+    expect(ticked(sheet)).toEqual(["Bea S.", "Dodong S."])
+    expect(sheet.getByRole("radio", { name: /The good shepherd/ })).toBeChecked()
+    await userEvent.click(sheet.getByLabelText("You"))
+    await userEvent.click(sheet.getByLabelText("Kyla E."))
+    await save(sheet)
+    await sheetGone()
+    const was = { id: byBea.onFile.id, day: "2026-12-21", people: [BEA, "dodong"], lifelineId: PARANG, studyId: "the-good-shepherd", passage: "John 10:7-18" }
+    const now = { ...was, people: [HANNAH, BEA, KYLA, "dodong"] }
+    // With what it was, so that whatever Bea has changed since stays.
+    expect(sent("POST")).toEqual([{ memberId: HANNAH, pin: realPin, ...now, was }])
+    expect(screen.getByRole("button", { name: "Change who was there" })).toHaveFocus()
+
+    // Undo puts back what Bea had recorded. It doesn't take her evening away.
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }))
+    await waitFor(() => expect(sent("POST")).toHaveLength(2))
+    expect(sent("POST")[1]).toEqual({ memberId: HANNAH, pin: realPin, ...was, was: now })
+    expect(sent("DELETE")).toEqual([])
+  })
+
+  it("is the first thing offered on the day itself, once it's on file", async () => {
+    circle = hannahs({ lifelines: [parang({ day: 6, ...lastOn(TODAY, null) })] })
+    await openMyPage()
+    expect(screen.queryByRole("button", { name: "We met" })).not.toBeInTheDocument()
+    const sheet = await change()
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription("Parang Lifeline")
+    expect(sheet.getByRole("radio", { name: "Nothing this time" })).toBeChecked()
+  })
+
+  it("leaves room for an evening somebody forgot, once today is on file", async () => {
+    circle = hannahs({ lifelines: [parang({ day: 6, ...lastOn(TODAY, null) })] })
+    await openMyPage()
+    await userEvent.click(screen.getByRole("button", { name: "Record another day" }))
+    const sheet = within(await screen.findByRole("dialog", { name: "We met" }))
+    expect(sheet.getByLabelText("Which day?")).toHaveValue("2026-12-19")
+    await userEvent.click(sheet.getByLabelText("Kyla E."))
+    await save(sheet)
+    await sheetGone()
+    expect(sent("POST")).toMatchObject([{ day: "2026-12-19", people: [HANNAH, KYLA] }])
+    expect(sent("POST")[0].was).toBeUndefined()
+  })
+
+  it("can take it off when it never happened, and put it back", async () => {
+    circle = hannahs({ lifelines: [parang(byBea)] })
+    await openMyPage()
+    await userEvent.click((await change()).getByRole("button", { name: /This didn't happen/ }))
+    await sheetGone()
+    expect(await screen.findByText("Meeting removed")).toBeInTheDocument()
+    expect(sent("DELETE")).toEqual([{ memberId: HANNAH, pin: realPin, id: byBea.onFile.id }])
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }))
+    await waitFor(() => expect(sent("POST")).toMatchObject([{ id: byBea.onFile.id, day: "2026-12-21", people: [BEA, "dodong"], lifelineId: PARANG }]))
+  })
+
+  it("happens when somebody else was quicker: theirs comes up, with everyone who was ticked here too", async () => {
+    await openMyPage()
+    const sheet = await weMet("We met")
+    await userEvent.click(sheet.getByLabelText("Kyla E."))
+    trouble = () => {
+      trouble = null
+      throw new ApiFailure("Someone already recorded that day for this Lifeline.", 409, "ON_FILE", { meeting: byBea.onFile })
+    }
+    await save(sheet)
+    expect(await sheet.findByRole("alert")).toHaveTextContent("Not saved yet. Bea S. recorded this day already.")
+    expect(ticked(sheet)).toEqual(["You", "Bea S.", "Kyla E.", "Dodong S."])
+    await save(sheet)
+    await sheetGone()
+    expect(sent("POST")[1]).toMatchObject({ id: byBea.onFile.id, people: [HANNAH, BEA, KYLA, "dodong"], studyId: "the-good-shepherd" })
+  })
+
+  it("leaves someone out who only opened it: a tick nobody made isn't added to what's on file", async () => {
+    circle = hannahs({ lifelines: [parang(byBea)] })
+    await openMyPage()
+    const sheet = await weMet("We met")
+    expect(ticked(sheet)).toEqual(["You"])
+    await userEvent.selectOptions(sheet.getByLabelText("Which day?"), "2026-12-21")
+    await userEvent.click(sheet.getByRole("button", { name: "Change who was there" }))
+    expect(ticked(sheet)).toEqual(["Bea S.", "Dodong S."])
   })
 })
 

@@ -1,3 +1,5 @@
+import { slips } from "@/lib/slips"
+
 /** The 66 books. `code` is the USFM one, which is also what Bible apps use in their links. */
 export interface Book {
   code: string
@@ -108,9 +110,8 @@ rows.forEach(([, name, , others], i) => {
 export const bookByCode = (code: string): Book => byCode.get(code)!
 export const bookBySlug = (slug: string): Book | null => bySlug.get(slug) ?? null
 
-/** Whatever way it's typed: 1 Cor, I Corinthians, First Corinthians, 1 Corinto. */
-export function findBook(typed: string): Book | null {
-  const name = typed
+const nameOf = (typed: string) =>
+  typed
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f.]/g, "")
@@ -119,5 +120,24 @@ export function findBook(typed: string): Book | null {
     .replace(/^(?:second|2nd|ii)\s+(?=[a-z])/, "2 ")
     .replace(/^(?:third|3rd|iii)\s+(?=[a-z])/, "3 ")
     .replace(/\s+/g, "")
-  return byName.get(name) ?? null
+
+/** Whatever way it's typed: 1 Cor, I Corinthians, First Corinthians, 1 Corinto. */
+export const findBook = (typed: string): Book | null => byName.get(nameOf(typed)) ?? null
+
+/** Phillipians, Isaih and Jonh are books too. One slip, or two in a longer name. Null when it could just as well be another book. */
+export function nearestBook(typed: string): Book | null {
+  const name = nameOf(typed)
+  const exactly = byName.get(name)
+  if (exactly || name.length < 4) return exactly ?? null
+  let nearest: Book | null = null
+  let least = name.length > 6 ? 2.1 : 1.1
+  for (const [other, book] of byName) {
+    // The shortest ones are close to everything. And 1 John is never 2 John.
+    if (other.length < 4 || /^\d?/.exec(other)![0] !== /^\d?/.exec(name)![0]) continue
+    // 'Judge' is on its way to Judges, not to Jude.
+    const far = other.startsWith(name) ? 0.8 : slips(name, other)
+    if (far < least) [nearest, least] = [book, far]
+    else if (far === least && nearest !== book) nearest = null
+  }
+  return nearest
 }

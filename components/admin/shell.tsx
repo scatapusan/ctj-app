@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
@@ -30,8 +30,10 @@ import { useKeyboardUp } from "@/lib/use-keyboard-up"
 import { useSteadyTaps } from "@/components/admin/use-steady-taps"
 import { Mark } from "@/components/brand/mark"
 import { PrayingHands } from "@/components/brand/praying-hands"
+import { opensWithoutSignal } from "@/components/public/offline/worker"
 import { Sheet } from "@/components/ui/sheet"
 import { api, messageOf } from "@/lib/api-client"
+import { noteConsole } from "@/lib/left-the-console"
 import { useCoversThePage } from "@/lib/open-sheets"
 import { noSignal, useNoSignal } from "@/lib/signal"
 import { toast } from "@/lib/toast"
@@ -64,6 +66,14 @@ const MORE: Destination[] = [
 ]
 const ADMIN_ONLY: Destination = { href: "/admin/tools", label: "Admin tools", icon: Wrench }
 
+/** As on the public pages: the labels are as big as five of them can get side by side. */
+const tab = "flex min-h-[60px] flex-col items-center justify-center gap-1 text-[min(0.75rem,15px)] font-extrabold leading-[1.35]"
+
+/** Two by two, so that all of More is in sight on a small phone. */
+const sideBySide = "-mx-2 grid grid-cols-two"
+const inMore =
+  "flex min-h-12 items-center gap-2.5 rounded-xl px-2.5 py-1 text-left font-bold leading-tight -outline-offset-4 hover:bg-muted"
+
 /** As long as anyone waits for a tab to open before tapping again. */
 const tooLong = () => new Promise<false>((resolve) => setTimeout(() => resolve(false), 1500))
 
@@ -82,7 +92,14 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
   // Where the keyboard squeezes the page, the tab bar would sit on top of it, over the first search result.
   const typing = useKeyboardUp()
   const { onClickCapture } = useSteadyTaps()
+  // On all of the page: a message with Undo comes up outside of this frame, now and then right under the thumb.
+  useEffect(() => {
+    window.addEventListener("click", onClickCapture, true)
+    return () => window.removeEventListener("click", onClickCapture, true)
+  }, [onClickCapture])
   useSendLeftovers()
+  // Leading a lesson ends with We met, and theirs is in here.
+  useEffect(() => noteConsole(pathname), [pathname])
 
   const tellThemToStay = () =>
     toast.info("No signal", {
@@ -102,6 +119,8 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
     const link = (event.target as Element).closest<HTMLAnchorElement>("a[href]:not([download]):not([target]):not([href^='#'])")
     if (!noSignal() || link?.origin !== window.location.origin) return
     event.preventDefault()
+    // At somebody's house, a leader opens the lesson that's on this phone.
+    if (/^\/(study|bible)\//.test(link.pathname) && (await opensWithoutSignal(link.pathname + link.search))) return window.location.assign(link.href)
     // Connected, but the last request got no answer. It may be back by now, so ask before saying no.
     const answered = navigator.onLine && (await Promise.race([api("/api/admin/me").then(() => true, () => false), tooLong()]))
     if (answered) router.push(link.pathname + link.search)
@@ -113,6 +132,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
     setLeaving(true)
     try {
       await api("/api/admin/logout", { method: "POST" })
+      noteConsole(null)
       router.replace("/admin/login")
       router.refresh()
     } catch (error) {
@@ -146,13 +166,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
     "flex min-h-11 w-full items-center gap-3 rounded-lg px-3.5 text-[15px] font-bold text-on-ink hover:bg-ink-line hover:text-background [@media(max-height:900px)]:min-h-9"
 
   return (
-    <div
-      onClickCapture={(event) => {
-        onClickCapture(event)
-        if (!event.isPropagationStopped()) void stayWithoutSignal(event)
-      }}
-      className="min-h-dvh lg:pl-60 print:pl-0"
-    >
+    <div onClickCapture={(event) => void stayWithoutSignal(event)} className="min-h-dvh lg:pl-60 print:pl-0">
       <a
         href="#content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-3 focus:font-extrabold"
@@ -211,7 +225,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
                 <Link
                   href={item.href}
                   aria-current={here ? "page" : undefined}
-                  className="flex min-h-[60px] flex-col items-center justify-center gap-1 text-xs font-extrabold"
+                  className={tab}
                 >
                   <span className={cn("rounded-full px-3.5 py-0.5", here && "bg-primary")}>
                     <item.icon className="size-[22px]" strokeWidth={2.4} aria-hidden="true" />
@@ -226,7 +240,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setMoreOpen(true)}
               aria-haspopup="dialog"
-              className="flex min-h-[60px] w-full flex-col items-center justify-center gap-1 text-xs font-extrabold"
+              className={cn(tab, "w-full")}
             >
               <span className={cn("rounded-full px-3.5 py-0.5", more.some(isHere) && "bg-primary")}>
                 <MoreHorizontal className="size-[22px]" strokeWidth={2.4} aria-hidden="true" />
@@ -238,54 +252,47 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="More" description={email} size="sm">
-        <ul className="-mx-2">
+        <ul className={sideBySide}>
           {more.map((item) => (
-            <li key={item.href}>
+            <li key={item.href} className="grid">
               <Link
                 href={item.href}
                 onClick={() => setMoreOpen(false)}
                 aria-current={isHere(item) ? "page" : undefined}
-                className={cn(
-                  "flex min-h-14 items-center gap-3.5 rounded-xl px-3 text-lg font-extrabold",
-                  isHere(item) ? "bg-primary" : "hover:bg-muted",
-                )}
+                className={cn(inMore, "min-h-14 font-extrabold", isHere(item) && "bg-primary hover:bg-primary")}
               >
-                <item.icon className="size-6" strokeWidth={2.4} aria-hidden="true" />
+                <item.icon className="size-6 shrink-0" strokeWidth={2.4} aria-hidden="true" />
                 {item.label}
                 {item.href === PRAYERS && <WaitingCount />}
               </Link>
             </li>
           ))}
         </ul>
-        <div className="-mx-2 mt-2 border-t-2 border-foreground pt-2">
+        <div className={cn(sideBySide, "mt-2 border-t-2 border-foreground pt-2")}>
           <button
             type="button"
             onClick={() => {
               setMoreOpen(false)
               setChangingPin(true)
             }}
-            className="flex min-h-12 w-full items-center gap-3.5 rounded-xl px-3 font-bold hover:bg-muted"
+            className={inMore}
           >
-            <KeyRound className="size-5" strokeWidth={2.4} aria-hidden="true" />
+            <KeyRound className="mx-0.5 size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
             {proof.hasPin ? "Change my PIN" : "Choose a PIN"}
           </button>
-          <Link href="/" className="flex min-h-12 items-center gap-3.5 rounded-xl px-3 font-bold hover:bg-muted">
-            <SquareArrowOutUpRight className="size-5" strokeWidth={2.4} aria-hidden="true" />
+          <Link href="/" className={inMore}>
+            <SquareArrowOutUpRight className="mx-0.5 size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
             Public site
           </Link>
-          <Link href="/install" className="flex min-h-12 items-center gap-3.5 rounded-xl px-3 font-bold hover:bg-muted">
-            <Smartphone className="size-5" strokeWidth={2.4} aria-hidden="true" />
-            Put the app on a phone
-          </Link>
-          <button
-            type="button"
-            onClick={signOut}
-            aria-busy={leaving}
-            className="flex min-h-12 w-full items-center gap-3.5 rounded-xl px-3 font-bold hover:bg-muted"
-          >
-            <LogOut className="size-5" strokeWidth={2.4} aria-hidden="true" />
+          {/* On the left. The other corner is where the thumb still is after tapping More. */}
+          <button type="button" onClick={signOut} aria-busy={leaving} className={inMore}>
+            <LogOut className="mx-0.5 size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
             {leaving ? "Signing out" : "Sign out"}
           </button>
+          <Link href="/install" className={inMore}>
+            <Smartphone className="mx-0.5 size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
+            Put CTJ on your phone
+          </Link>
         </div>
       </Sheet>
 
@@ -297,7 +304,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
 /** Up one level, to the list a page was opened from. */
 export function BackLink({ href, label }: { href: string; label: string }) {
   return (
-    <Link href={href} className="-ml-1 mb-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-[15px] font-bold text-muted-foreground hover:text-foreground">
+    <Link href={href} className="-ml-1 mb-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-[15px] font-bold text-muted-foreground hover:text-foreground print:hidden">
       <svg viewBox="0 0 16 16" className="size-4 shrink-0" aria-hidden="true">
         <path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
@@ -318,7 +325,7 @@ export function PageHeader({
   children?: React.ReactNode
 }) {
   return (
-    <header className="mb-5 print:hidden">
+    <header className="mb-5">
       {back && <BackLink {...back} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="title-xl min-w-0">{title}</h1>

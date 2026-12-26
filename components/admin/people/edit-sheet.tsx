@@ -181,7 +181,7 @@ function EditForm({ id, detail, fields, onClose, onChange }: EditProps) {
         ))}
         {locked && <p className="text-sm text-muted-foreground">Only an admin can change the rest.</p>}
       </div>
-      <div className="sticky -bottom-5 -mx-5 -mb-5 mt-5 space-y-3 border-t-2 sm:rounded-b-[18px] border-foreground bg-background px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
+      <div className="sticky -bottom-5 -mx-5 -mb-5 mt-5 space-y-3 border-t-2 sm:rounded-b-[18px] border-foreground bg-background px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-4">
         <FormError>{error}</FormError>
         <div className="flex gap-3">
           <Button variant="outline" onClick={onClose} disabled={busy}>

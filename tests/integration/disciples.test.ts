@@ -63,12 +63,12 @@ describe("who walks with whom", () => {
   it("gives someone a new discipler in place of the old one", async () => {
     await asCore()
     expect(await disciplerOf("Kyla")).toBe("Hannah")
-    const [kyla, bea] = [await id("Kyla"), await id("Bea")]
-    expect((await link(request("POST", { disciplerId: bea, discipleId: kyla }))).status).toBe(200)
+    const [kyla, bea, hannah] = [await id("Kyla"), await id("Bea"), await id("Hannah")]
+    expect((await link(request("POST", { disciplerId: bea, discipleId: kyla, insteadOf: hannah }))).status).toBe(200)
     expect(await disciplerOf("Kyla")).toBe("Bea")
     expect((await unlink(request("DELETE", { disciplerId: bea, discipleId: kyla }))).status).toBe(200)
     expect(await disciplerOf("Kyla")).toBeNull()
-    expect((await link(request("POST", { disciplerId: await id("Hannah"), discipleId: kyla }))).status).toBe(200)
+    expect((await link(request("POST", { disciplerId: hannah, discipleId: kyla }))).status).toBe(200)
   })
 
   it("lets two leaders hope for the same person, and one of them begin", async () => {

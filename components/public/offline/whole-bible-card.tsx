@@ -5,8 +5,9 @@ import { useEffect, useState } from "react"
 import { useConfirm } from "@/components/admin/confirm-dialog"
 import { isApple, isInstalled, whichPhone } from "@/components/public/install/this-phone"
 import { keepWholeBible, removeWholeBible, useWholeBible, type WholeBible } from "@/components/public/offline/whole-bible"
-import { worker } from "@/components/public/offline/worker"
+import { canKeep } from "@/components/public/offline/worker"
 import { Button } from "@/components/ui/button"
+import { SteadyTaps } from "@/components/ui/steady-taps"
 import { BOOKS } from "@/lib/bible/books"
 
 const ALL = BOOKS.length
@@ -23,12 +24,11 @@ function words({ books, coming, stopped }: WholeBible, inSafari: boolean): strin
 
 /** On the Bible's own page: every chapter, for the jeepney, the retreat house and the end of the month. The same height whatever it says. */
 export function WholeBibleCard() {
-  /** Messenger's browser on an iPhone can't keep anything. */
-  const [can, setCan] = useState(true)
+  const [can, setCan] = useState<Awaited<ReturnType<typeof canKeep>>>("yes")
   const [inSafari, setInSafari] = useState(false)
   useEffect(() => {
     setInSafari(isApple(whichPhone(navigator.userAgent, navigator.maxTouchPoints)) && !isInstalled())
-    void worker().then((registration) => setCan(registration !== null))
+    void canKeep().then(setCan)
   }, [])
   const [asked, setAsked] = useState(false)
   const now = useWholeBible()
@@ -38,52 +38,69 @@ export function WholeBibleCard() {
   const some = Boolean(books) && !whole
 
   async function remove() {
-    const yes = await confirm({
-      title: "Remove the Bible from this phone?",
-      body: "You can still read it here when you have signal. To keep it again, your phone gets all of it again.",
-      confirmLabel: "Remove it",
-    })
+    const yes = await confirm(
+      whole
+        ? {
+            title: "Remove the Bible from this phone?",
+            body: "You can still read it here when you have signal. To keep it again, your phone gets all of it again.",
+            confirmLabel: "Remove it",
+          }
+        : {
+            title: "Stop, and remove what's here?",
+            body: `${books === 1 ? "The book that's" : `The ${books} books that are`} on this phone already ${books === 1 ? "goes" : "go"} away too.`,
+            confirmLabel: "Stop and remove",
+            cancelLabel: "Go on",
+          },
+    )
     if (yes) await removeWholeBible()
+  }
+  function start() {
+    setAsked(true)
+    void keepWholeBible()
   }
 
   // In the app there's nothing to put on the phone first, so there's nothing to say.
-  if (!can && isInstalled()) return null
+  if (can === "off" || (can === "no" && isInstalled())) return null
   return (
-    <section aria-labelledby="whole-bible" className={`rounded-xl border-2 border-foreground px-4 pb-3.5 pt-3 ${whole ? "bg-card" : "border-dashed"}`}>
-      <h2 id="whole-bible" className="title-md">
-        {whole ? "The whole Bible is on this phone" : "Keep the whole Bible on this phone"}
-      </h2>
-      <div className="mt-1 flex min-h-11 items-center justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <p className="text-[15px] leading-snug text-muted-foreground">{can ? words(now, inSafari) : "This browser can't. Put the app on your phone first."}</p>
-          {coming && <Cord part={(books ?? 0) / ALL} />}
-          {/* Not every single book. */}
-          <p role="status" className="sr-only">
-            {coming ? "The books are coming." : asked ? words(now, inSafari) : ""}
-          </p>
+    // The second tap of a quick two would land on Cancel, which takes the place of Keep it.
+    <SteadyTaps>
+      <section aria-labelledby="whole-bible" className={`rounded-xl border-2 border-foreground px-4 pb-3.5 pt-3 ${whole ? "bg-card" : "border-dashed"}`}>
+        <h2 id="whole-bible" className="title-md">
+          {whole ? "The whole Bible is on this phone" : "Keep the whole Bible on this phone"}
+        </h2>
+        <div className="mt-1 flex min-h-11 items-center justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] leading-snug text-muted-foreground">{can === "yes" ? words(now, inSafari) : "This browser can't. Put CTJ on your phone first."}</p>
+            {coming && <Cord part={(books ?? 0) / ALL} />}
+            {/* Not every single book. */}
+            <p role="status" className="sr-only">
+              {coming ? "The books are coming." : asked ? words(now, inSafari) : ""}
+            </p>
+          </div>
+          {can === "no" ? (
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/install">Show me</Link>
+            </Button>
+          ) : (whole || some || coming) && stopped !== "no room" ? (
+            <Button variant="outline" size="sm" onClick={books ? remove : removeWholeBible}>
+              {whole ? "Remove" : "Cancel"}
+            </Button>
+          ) : (
+            <div className="flex shrink-0 flex-col items-end">
+              <Button size="sm" onClick={start}>
+                {stopped ? "Try again" : "Keep it"}
+              </Button>
+              {some && (
+                <Button variant="link" size="sm" className="px-0 text-muted-foreground" onClick={remove}>
+                  Remove
+                </Button>
+              )}
+            </div>
+          )}
         </div>
-        {!can ? (
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/install">Show me</Link>
-          </Button>
-        ) : whole || some || coming ? (
-          <Button variant="outline" size="sm" onClick={whole ? remove : removeWholeBible}>
-            {whole ? "Remove" : "Cancel"}
-          </Button>
-        ) : (
-          <Button
-            size="sm"
-            onClick={() => {
-              setAsked(true)
-              void keepWholeBible()
-            }}
-          >
-            {stopped ? "Try again" : "Keep it"}
-          </Button>
-        )}
-      </div>
-      {confirmDialog}
-    </section>
+        {confirmDialog}
+      </section>
+    </SteadyTaps>
   )
 }
 

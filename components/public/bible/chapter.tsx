@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { TappablePassage } from "@/components/public/bible/tappable"
 import { useReady } from "@/components/public/check-in/use-ready"
-import { keep } from "@/lib/bible/on-this-phone"
+import { keep, kept } from "@/lib/bible/on-this-phone"
 import { chapterBeside, formatRef, isMarked, type Ref } from "@/lib/bible/refs"
 import type { ChapterText } from "@/lib/bible/text"
 
@@ -39,8 +39,8 @@ export function Chapter({ here, text }: { here: Ref; text: ChapterText }) {
     // Further down, they're there already, or have gone somewhere else by themselves.
     if (first && window.scrollY === 0) document.querySelector(`[data-verse="${first.n}"]`)?.scrollIntoView()
 
-    // Looking up a verse isn't reading on, so it doesn't lose anyone's place.
-    if (v) return
+    // Looking something up isn't reading on, so it doesn't lose anyone's place. Whoever has none yet begins here.
+    if (v && (v !== "all" || kept("ctj-bible"))) return
     keep("ctj-bible", formatRef(here))
     // Whoever gets to the end carries on with the next one.
     const watch = new IntersectionObserver(([{ isIntersecting }]) => {

@@ -22,12 +22,13 @@ function useMine(written: Written[]) {
   const [error, setError] = useState<string | null>(null)
   const ids = written.map((one) => one.id).join()
 
+  // Also when there's nothing to ask about. Everyone who opens this page asks our
+  // server for something, so that its log can't show who had something to send.
   const load = useCallback(async () => {
-    if (!ids) return
     setError(null)
     try {
       const keys = written.map(({ id, key }) => ({ id, key }))
-      const answer = await withoutName<MyPrayersResponse>("/api/prayers/mine", { method: "POST", body: { keys } })
+      const answer = await withoutName<MyPrayersResponse>("mine", { keys })
       // What a leader wants them to hear comes first.
       setPrayers(answer.prayers.sort((a, b) => Number(b.reason === "help") - Number(a.reason === "help")))
       for (const one of written.filter(({ arrived }) => !arrived)) {
@@ -53,7 +54,9 @@ function useMine(written: Written[]) {
 
 /**
  * What was written on this phone, folded, because somebody may be looking over
- * their shoulder. Folded, it only says how many, and whether there's news.
+ * their shoulder. Folded, it only says whether there's news. It's further down
+ * than "Pray through them", so that a phone that goes round isn't handed over
+ * with this under everyone's eyes.
  */
 export function Yours({ today, onGone }: { today: string; /** Taken down, so it's off the wall too. */ onGone: (id: string) => void }) {
   const written = useWritten()
@@ -61,7 +64,7 @@ export function Yours({ today, onGone }: { today: string; /** Taken down, so it'
   const [open, setOpen] = useState(false)
   /** What was new when they opened it. */
   const [fresh, setFresh] = useState<string[]>([])
-  const [adding, setAdding] = useState<{ prayer: Written; answered: boolean } | null>(null)
+  const [adding, setAdding] = useState<{ prayer: Written; answered: boolean; forLeaders: boolean } | null>(null)
   const { confirm, confirmDialog } = useConfirm()
   const id = useId()
 
@@ -95,7 +98,7 @@ export function Yours({ today, onGone }: { today: string; /** Taken down, so it'
     const before = prayers
     setPrayers((now) => now && now.filter((one) => one.id !== prayer.id))
     try {
-      await withoutName("/api/prayers", { method: "DELETE", body: { id: own.id, key: own.key } })
+      await withoutName("take down", { id: own.id, key: own.key })
       forget(own.id)
       onGone(own.id)
       toast.success("It's gone.")
@@ -128,7 +131,7 @@ export function Yours({ today, onGone }: { today: string; /** Taken down, so it'
         >
           <span className="min-w-0">
             <span className="title-md">Yours</span>
-            <span className="ml-2 text-[15px] font-semibold text-muted-foreground">{known.length} written on this phone</span>
+            <span className="ml-2 text-[15px] font-semibold text-muted-foreground">Written on this phone</span>
           </span>
           <span className="flex shrink-0 items-center gap-2">
             {news.length > 0 && !open && <Tag tone="new">News</Tag>}
@@ -150,7 +153,9 @@ export function Yours({ today, onGone }: { today: string; /** Taken down, so it'
                     prayer={prayer}
                     today={today}
                     fresh={fresh.includes(prayer.id)}
-                    onUpdate={(answered) => setAdding({ prayer: written.find((one) => one.id === prayer.id)!, answered })}
+                    onUpdate={(answered) =>
+                      setAdding({ prayer: written.find((one) => one.id === prayer.id)!, answered, forLeaders: prayer.audience === "leaders" })
+                    }
                     onTakeDown={() => takeDown(prayer)}
                   />
                 </li>
@@ -179,10 +184,13 @@ export function Yours({ today, onGone }: { today: string; /** Taken down, so it'
         <UpdateSheet
           {...adding}
           onClose={() => setAdding(null)}
-          onSent={() => {
+          onSent={({ quietly } = { quietly: false }) => {
             setAdding(null)
             void load()
-            toast.success("Thank you!", { description: "It shows once a leader has read it." })
+            if (quietly) return
+            toast.success("Thank you!", {
+              description: adding.forLeaders ? "Our leaders will read it. Nobody else will." : "It shows once a leader has read it.",
+            })
           }}
         />
       )}
@@ -213,7 +221,7 @@ function Mine({
         <p className="mt-1 text-[15px] font-semibold text-muted-foreground">{howFar(day, today)}</p>
       </div>
       {reason === "help" ? (
-        <GetHelp>
+        <GetHelp words={words}>
           <p className="title-lg">The leaders read this, and they care about you.</p>
           <p>They can&apos;t see who you are, so they can&apos;t come to you.</p>
         </GetHelp>

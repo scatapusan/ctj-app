@@ -40,24 +40,37 @@ export function SomethingSerious() {
 }
 
 /** Who to call. On a phone, a tap on a number calls it. */
-export function WhoToCall({ toYou = false }: { /** For the one it's about, and not for a leader. */ toYou?: boolean }) {
+export function WhoToCall({
+  toYou = false,
+  hurtingThemselves = false,
+}: {
+  /** For the one it's about, and not for a leader. */
+  toYou?: boolean
+  /** Then that number comes first. */
+  hurtingThemselves?: boolean
+}) {
+  const lines = hurtingThemselves ? [...HELP_LINES].sort((a, b) => Number(b.about === "themselves") - Number(a.about === "themselves")) : HELP_LINES
   return (
     <>
       <dl className="space-y-3">
-        {HELP_LINES.map(({ when, toYou: aboutYou, lines }) => (
+        {lines.map(({ when, toYou: aboutYou, lines }) => (
           <div key={when}>
             <dt className="font-extrabold">{toYou ? aboutYou : when}</dt>
             {lines.map(({ who, hours, number }) => (
-              <dd key={number} className={cn("flex items-center justify-between gap-4", toYou && "py-1")}>
-                <span className="min-w-0 py-1 leading-snug text-muted-foreground">
+              <dd key={number} className={cn("flex flex-wrap items-center justify-between gap-x-4", toYou && "py-1")}>
+                <span className="min-w-0 flex-[1_1_6.5rem] py-1 leading-snug text-muted-foreground">
                   {who}
-                  {hours && <span className="whitespace-nowrap">, {hours}</span>}
+                  {hours && (
+                    <>
+                      , <span className="whitespace-nowrap">{hours}</span>
+                    </>
+                  )}
                 </span>
                 <a
                   href={telHref(number)}
                   className={cn(
                     "inline-flex min-h-11 shrink-0 items-center font-extrabold tabular-nums",
-                    toYou ? "rounded-full border-2 border-foreground bg-card px-4 text-lg hover:bg-secondary" : "link",
+                    toYou ? "rounded-full border-2 border-foreground bg-card px-[14px] text-lg hover:bg-secondary" : "link",
                   )}
                 >
                   {number}

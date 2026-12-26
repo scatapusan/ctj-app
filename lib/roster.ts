@@ -91,23 +91,9 @@ const LATELY_DAYS = 35
 
 /** Who has met with their discipler or Lifeline lately. Nobody, until that update has run. */
 async function loadMetLately(supabase: SupabaseClient, today: string): Promise<Set<string>> {
-  const since = addDays(today, -LATELY_DAYS)
-  const meetups = await fetchAll<{ id: string }>((from, to) =>
-    supabase.from("meetups").select("id").gte("met_on", since).order("id").range(from, to),
-  ).catch((error) => {
-    if (isMissing(error)) return []
-    throw error
-  })
-  // A few at a time: the ids go in the address, and an address can only be so long.
-  const lately = new Set<string>()
-  for (let i = 0; i < meetups.length; i += 100) {
-    const ids = meetups.slice(i, i + 100).map((one) => one.id)
-    const people = await fetchAll<{ member_id: string }>((from, to) =>
-      supabase.from("meetup_people").select("member_id").in("meetup_id", ids).order("meetup_id").order("member_id").range(from, to),
-    )
-    for (const one of people) lately.add(one.member_id)
-  }
-  return lately
+  const { data, error } = await supabase.rpc("met_since", { day: addDays(today, -LATELY_DAYS) })
+  if (error && !isMissing(error)) throw new Error(error.message)
+  return new Set((data as string[] | null) ?? [])
 }
 
 /**

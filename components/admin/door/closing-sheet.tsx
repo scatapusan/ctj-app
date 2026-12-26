@@ -149,7 +149,7 @@ function CountTheRoom({
             {done}
           </Button>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-two gap-3">
             <Button variant="outline" size="lg" className="px-3" busy={saving} busyLabel="Saving" onClick={close}>
               {canSave ? "Close anyway" : "Carry on"}
             </Button>
@@ -178,7 +178,7 @@ function CountTheRoom({
               setError(null)
               setTyped(change.target.value.replace(/\D/g, "").slice(0, 4))
             }}
-            className={cn(fieldClass, "h-24 min-w-0 flex-1 px-1 text-center text-[3.5rem] font-black tabular-nums tracking-[-0.03em]")}
+            className={cn(fieldClass, "h-24 min-w-0 flex-1 px-1 text-center text-[min(3.5rem,72px)] font-black tabular-nums tracking-[-0.03em]")}
           />
           <Step label="One more" sign="plus" onClick={() => step(1)} />
         </div>

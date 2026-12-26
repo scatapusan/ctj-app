@@ -7,7 +7,7 @@ import { copyText, shareText } from "@/lib/share"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 
-/** A message ready to paste, shown in full so whoever sends it has read it. */
+/** A message ready to paste, shown in full so whoever sends it has read it. Nobody can paste it on paper. */
 export function CopyText({ title, note, text, className }: { title: string; note?: React.ReactNode; text: string; className?: string }) {
   const [copied, setCopied] = React.useState(false)
   // Asked after mounting: the server can't know whether this phone can share.
@@ -25,7 +25,7 @@ export function CopyText({ title, note, text, className }: { title: string; note
   }
 
   return (
-    <div className={cn("rounded-xl border-2 border-foreground bg-card p-4", className)}>
+    <div className={cn("rounded-xl border-2 border-foreground bg-card p-4 print:hidden", className)}>
       <h3 className="title-md">{title}</h3>
       {note && <p className="mt-0.5 text-sm text-muted-foreground">{note}</p>}
       <p className="mt-2.5 select-text whitespace-pre-line break-words rounded-lg bg-secondary px-3.5 py-3 text-[15px] leading-relaxed">{text}</p>

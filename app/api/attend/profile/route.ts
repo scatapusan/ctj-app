@@ -3,6 +3,7 @@ import { afterResponse } from "@/lib/after-response"
 import type { MyCircle } from "@/lib/api-types"
 import { pushMemberToSheets } from "@/lib/attend-sheets"
 import { came } from "@/lib/insights"
+import { manilaDay } from "@/lib/manila"
 import { circleOf, loadEverything } from "@/lib/my-circle"
 import { pinGate } from "@/lib/pin-gate"
 import { removePhotos, signPhoto, toUploadedPhotoPath } from "@/lib/photos"
@@ -103,7 +104,8 @@ export async function POST(request: Request) {
       return { id: event.id as string, name: event.name as string, day: String(event.event_date).slice(0, 10) }
     })
     .sort((a, b) => a.day.localeCompare(b.day))
-  return NextResponse.json({ ok: true, member: await forDisplay(supabase, member), events: attended, ...circle }, NO_STORE)
+  // With the day it is: the page may have been open since yesterday.
+  return NextResponse.json({ ok: true, today: manilaDay(), member: await forDisplay(supabase, member), events: attended, ...circle }, NO_STORE)
 }
 
 export async function PUT(request: Request) {

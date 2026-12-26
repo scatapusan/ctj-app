@@ -20,6 +20,7 @@ export function TappablePassage({ book, parts, isMarked }: { book: string; parts
 
   return (
     <>
+      <p className="mb-3 text-sm text-muted-foreground print:hidden">Tap a verse to copy it, share it, or make a picture.</p>
       <Passage
         parts={parts}
         isMarked={isMarked}

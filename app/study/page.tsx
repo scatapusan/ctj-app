@@ -100,7 +100,7 @@ function Series({ lessons }: { lessons: Study[] }) {
 function BibleCard() {
   return (
     <Link href="/bible" className="panel flex items-stretch overflow-hidden hover:bg-secondary active:bg-secondary">
-      <EventPrint seed="the-word" width={88} height={88} tile={17} pivot={0.9} className="w-[5.5rem] shrink-0 border-r-2 border-foreground" />
+      <EventPrint seed="the-word" width={88} height={88} tile={17} pivot={0.9} className="w-[88px] shrink-0 border-r-2 border-foreground" />
       <span className="flex min-w-0 flex-1 items-center gap-3 px-3.5 py-4">
         <span className="min-w-0 flex-1">
           <span className="title-md block">The whole Bible</span>

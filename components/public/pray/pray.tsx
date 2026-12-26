@@ -7,8 +7,9 @@ import { StayWithoutSignal } from "@/components/public/bible/stay-without-signal
 import { useReady } from "@/components/public/check-in/use-ready"
 import { tell, usePrayed, withoutName } from "@/components/public/pray/on-this-phone"
 import { beginPraying, PrayThrough } from "@/components/public/pray/pray-through"
+import { HelpRow } from "@/components/public/pray/help-row"
 import { EmptyWall, Wall } from "@/components/public/pray/wall"
-import { Write } from "@/components/public/pray/write"
+import { forgetDrafts, Write } from "@/components/public/pray/write"
 import { Yours } from "@/components/public/pray/yours"
 import { PublicShell } from "@/components/public/shell"
 import { Button } from "@/components/ui/button"
@@ -23,7 +24,7 @@ function useWall(first: WallResponse | null) {
   const [error, setError] = useState(first ? null : "We couldn't load the prayers.")
   const load = useCallback(async () => {
     try {
-      setWall(await withoutName<WallResponse>("/api/prayers"))
+      setWall(await withoutName<WallResponse>("wall"))
       setError(null)
     } catch (failure) {
       setError(messageOf(failure))
@@ -65,6 +66,7 @@ export function Pray({ first, verses }: { first: WallResponse | null; verses: { 
   const wasAt = useRef(0)
   const shown = useRef(view)
   useEffect(() => {
+    if (shown.current === "wall") forgetDrafts()
     const keep = () => {
       if (shown.current === "wall") wasAt.current = window.scrollY
     }
@@ -104,6 +106,7 @@ export function Pray({ first, verses }: { first: WallResponse | null; verses: { 
       </SteadyTaps>
     )
   }
+  const yours = wall && <Yours today={wall.today} onGone={(id) => setWall({ ...wall, prayers: prayers.filter((one) => one.id !== id) })} />
   return (
     <StayWithoutSignal>
       <PublicShell tab="pray" wide>
@@ -115,19 +118,36 @@ export function Pray({ first, verses }: { first: WallResponse | null; verses: { 
               </h1>
               <p className="mt-2 text-[17px] text-muted-foreground">Nobody can see who wrote what, not even the leaders.</p>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Button size="xl" className="min-h-[5rem] whitespace-normal px-3 text-xl" onClick={() => writing.open("ask")}>
-                Ask for prayer
-              </Button>
-              <Button size="xl" variant="outline" className="min-h-[5rem] whitespace-normal px-3 text-xl" onClick={() => writing.open("thanks")}>
-                Thank God
-              </Button>
+            <div className="grid grid-cols-two gap-3">
+              {(["ask", "thanks"] as const).map((one) => (
+                <Button key={one} size="xl" variant={one === "ask" ? "default" : "outline"} className="min-h-[5rem] whitespace-normal px-3 text-xl" asChild>
+                  {/* A link, so that a tap counts before our code is here. */}
+                  <a
+                    data-opens-here=""
+                    href={`/pray?write=${one}`}
+                    onClick={(event) => {
+                      event.preventDefault()
+                      writing.open(one)
+                    }}
+                  >
+                    {one === "ask" ? "Ask for prayer" : "Thank God"}
+                  </a>
+                </Button>
+              ))}
             </div>
-            {wall && <Yours today={wall.today} onGone={(id) => setWall({ ...wall, prayers: prayers.filter((one) => one.id !== id) })} />}
           </div>
           <div className="mt-8 lg:mt-0">
             {error && <LoadError message={error} onRetry={load} className="mb-5" />}
-            {wall && (prayers.length > 0 ? <Wall prayers={prayers} today={wall.today} /> : <EmptyWall verse={verses.toBegin} onWrite={writing.open} />)}
+            {wall && prayers.length > 0 && <Wall prayers={prayers} today={wall.today} yours={yours} />}
+            {wall && prayers.length === 0 && (
+              <div className="space-y-6">
+                {yours}
+                <EmptyWall verse={verses.toBegin} onWrite={writing.open} />
+              </div>
+            )}
+            <div className="mt-8">
+              <HelpRow />
+            </div>
           </div>
         </div>
       </PublicShell>

@@ -1,3 +1,4 @@
+import type { DisciplePerson } from "@/lib/api-types"
 import { fold, type Named } from "@/lib/search"
 
 /**
@@ -12,13 +13,24 @@ const wordsIn = (text: string) =>
     .split(" ")
     .filter((word) => word && !TITLES.has(word))
 
-/** Names in a list, however it was typed: on lines, with commas, "at", "and" or numbers. */
+/** An answer, but nobody's name: "none yet", "wala pa po". */
+const NOBODY = /^\W*(?:none|no ?one|nobody|not yet|no (?:discipler|lifeline)|wala|(?:hin)?di pa)\b|^(?:no|na)\W*$/i
+
+/** Names in a list, however it was typed: on lines, with commas, "at", "and" or numbers. Empty when it says there's nobody. */
 export function splitNames(text: string): string[] {
   return text
+    .replace(/\bn\/a\b/gi, "none")
     .split(/[\n,;&/]+|\s(?:and|at|tsaka)\s|\s\d+[.)]\s*/i)
     .map((name) => name.replace(/^[\s\-•*.]*(?:\d+[.)])?[\s\-•*.]*|[\s\-•*]+$/g, ""))
-    .filter((name) => /[a-zñ]{2}/i.test(name) && !/^(?:none|n\/?a|wala(?: pa)?|not yet)\.?$/i.test(name))
+    .filter((name) => /[a-zñ]{2}/i.test(name) && !NOBODY.test(name))
 }
+
+/** Without what people put around a name: "Bea Santiago (core)", "Ate Bea - Concepcion", "si Ate Bea po". */
+const bare = (typed: string) =>
+  typed
+    .replace(/[([].*?(?:[)\]]|$)/g, " ")
+    .replace(/\s[-–—].*|[-–—]\s.*/, "")
+    .replace(/^\s*(?:si|sina|kay)\s|\s(?:po|yet)\W*$/gi, "")
 
 /** One letter wrong, missing, extra, or swapped with its neighbor. Short names have to be right. */
 function oneLetterApart(a: string, b: string): boolean {
@@ -73,7 +85,11 @@ export interface NameMatch<T> {
 }
 
 export function matchName<T extends Named>(typed: string, people: T[]): NameMatch<T> {
-  const words = wordsIn(typed)
+  const whole = matchWords(wordsIn(typed), people)
+  return whole.people.length > 0 ? whole : matchWords(wordsIn(bare(typed)), people)
+}
+
+function matchWords<T extends Named>(words: string[], people: T[]): NameMatch<T> {
   if (words.length === 0) return { people: [], sure: false }
   const scored = people
     .map((person) => ({ person, score: likeness(words, person) }))
@@ -84,4 +100,35 @@ export function matchName<T extends Named>(typed: string, people: T[]): NameMatc
     people: scored.map(({ person }) => person),
     sure: best !== undefined && best.score >= 2 && best.score > (next?.score ?? 0),
   }
+}
+
+/** Whether it has someone's name in it somewhere: "my cousin Paolo", "P. Marasigan". */
+function mentions(typed: string, person: Named): boolean {
+  const { first, last, nick } = namesOf(person)
+  const words = wordsIn(typed)
+  return words.includes(first[0]) || words.includes(nick) || words.filter((word) => word.length > 1).join("") === last
+}
+
+/**
+ * Who somebody typed that they hope to disciple, as `reader` may see it. Nobody is
+ * told that someone hopes to disciple them, and leaders are somebody's hope too.
+ * So every name that could be the reader's own is left out, unless it's surely
+ * somebody else on file. Null when there are none, or none are left.
+ */
+export function hopesToShow(text: string | null, reader: Named, everyone: Named[]): string | null {
+  const couldBeReader = (name: string) => matchName(name, [reader]).people.length > 0 || (mentions(name, reader) && !matchName(name, everyone).sure)
+  return splitNames(text ?? "").filter((name) => !couldBeReader(name)).join("\n") || null
+}
+
+/** The boxes on a profile where people typed names. Two of them hold a list. */
+export type NameBox = keyof DisciplePerson["wrote"]
+
+/**
+ * What a box says once this name is off it, or back on it. What else is in a list
+ * stays, and so does whatever somebody has typed there since.
+ */
+export function retyped(box: NameBox, text: string | null, name: string, there: boolean): string | null {
+  if (box === "discipler" || box === "lifelineLeader") return there ? text || name : text?.trim() === name ? null : text
+  const others = splitNames(text ?? "").filter((one) => one !== name)
+  return [...others, ...(there ? [name] : [])].join("\n") || null
 }

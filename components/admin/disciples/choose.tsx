@@ -125,7 +125,7 @@ export function LifelineFor({
                 className="flex w-full items-center gap-3 rounded-xl border-2 border-border bg-card px-3.5 py-3 text-left hover:border-foreground"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="title-md line-clamp-2 break-words">{lifeline.name}</span>
+                  <span className="title-md line-clamp-3 break-words">{lifeline.name}</span>
                   <span className="block text-[15px] leading-snug text-muted-foreground">
                     {[meetsWhen(lifeline), lifeline.place].filter(Boolean).join(", ") || "No set day"}
                   </span>

@@ -42,6 +42,7 @@ select
   coalesce(has_table_privilege('anon', to_regclass('public.meetup_people'), 'select'), false) as strangers_can_see_meetings,
   coalesce(has_table_privilege('anon', to_regclass('public.prayers'), 'select'), false) as strangers_can_open_prayers,
   has_table_privilege('anon', 'public.members', 'select, update') as strangers_can_open_people,
+  (select count(*) from public.members where pin = '1234' and (is_admin or is_youth_ya_core)) as leaders_without_a_pin,
   (select count(*) from public.members where pin = '1234' and not is_guest) as members_without_a_pin;
 ```
 
@@ -55,6 +56,7 @@ select
 | `strangers_can_see_meetings` | `false` |
 | `strangers_can_open_prayers` | `false` |
 | `strangers_can_open_people` | `false` |
+| `leaders_without_a_pin` | `0` |
 | `members_without_a_pin` | a number around 61 |
 
 If `strangers_can_open_people` is `true`, an update from June never ran. Run [`20260626120100_rls_lockdown.sql`](../supabase/migrations/20260626120100_rls_lockdown.sql) the same way, now, and check again. Until then anyone who knows how can read and change people's details.
@@ -67,6 +69,12 @@ select first_name, last_name, email from public.members where email <> lower(btr
 
 After step 3, find them in **People**, delete the record with less on it, and run the first file again.
 
+If `leaders_without_a_pin` isn't `0`, that many leaders still had `1234`, and they can't sign in now. An admin gives each of them a PIN after step 3, on their page in **People**. Are you the only admin, and one of them? Then give yourself one here, with your own email and six digits of your own:
+
+```sql
+update public.members set pin = '482915' where email = 'you@example.com';
+```
+
 The old app keeps working in the meantime. The one thing people may notice is that `1234` no longer opens anyone's profile: it says "Incorrect PIN". They get to choose a PIN of their own after the next step.
 
 ## 3. Put the new app live
@@ -75,7 +83,7 @@ Merge the branch on GitHub and let Vercel deploy it. No new settings are needed.
 
 Then look at it on your phone. The front page now has **Home**, **Study**, **Bible**, **Pray** and **My page** along the bottom. Tap **Leaders** and sign in. If an update from step 2 is missing, **Home** tells you which one.
 
-While you're there, scroll to the bottom of the front page and tap **Put this app on your phone**. Was the old one on your home screen? Take it off. That one was only a bookmark.
+While you're there, scroll to the bottom of the front page and tap **Put CTJ on your phone**. Was the old one on your home screen? Take it off. That one was only a bookmark.
 
 Every leader signs in once more. After that they stay signed in for 100 days on their own phone, and are only asked for their PIN again before opening someone's personal details.
 
@@ -87,7 +95,7 @@ Sign in as an admin and open **More**, then **Admin tools**.
 
 - **Birthdays.** The ones brought over from Bubble were probably saved one day early. The fellowship called "Feb 22, 2026" was saved as February 21 the same way. You'll see each person with the date on file and the date it probably should be. Ask two or three of them first. Uncheck anyone whose saved date is right, then move the rest. You do this once, for everybody together. After that, fix a birthday on the person's own page.
 - **Photos.** Eighteen profile photos are still on Bubble, where anyone with the link can open them, and where they disappear if that account is closed. Tap **Bring them over**. The old copies stay on Bubble until you delete them there or close that app.
-- **Google Sheet.** The times already in it are eight hours early. Tap **Copy everything to the Sheet** and it writes them all again. That clears both tabs first, so if your team typed notes beside the rows, copy those to another tab before you start.
+- **Google Sheet.** The times already in it are eight hours early. Tap **Copy everything to the Sheet** and it writes them all again. That clears both tabs first, so if your team typed notes beside the rows, copy those to another tab before you start. From now on its columns about disciplers, disciples and Lifelines follow what you connect in the app. Where nobody is connected yet, they have what people typed. **Prospect Disciples** stays empty: leaders share that sheet, and nobody should read there that someone hopes to disciple them.
 
 In **Events**, correct the date of the February fellowship, and delete the March 31 event if it was only a test.
 
@@ -95,9 +103,9 @@ In **Events**, correct the date of the February fellowship, and delete the March
 
 From the first day, people will open **Study** and look at their own page. Until you've done this there's little to see, so do the first two soon.
 
-1. **Have a pastor read the First steps lessons.** Eight short ones for someone who is new to faith, a few minutes each. They were drafted with AI, so somebody who knows what the church teaches has to read them first. Send them [this page](for-the-pastor.md) too: it has what only they can decide, such as who a leader calls when a child is in danger. They're under **More**, **Lessons**, **Ready-made lessons**. At the end of each one: **Add to our library**, or **Change it first**. Nobody outside the leaders sees a lesson before that.
+1. **Have a pastor read the First steps lessons.** Eight short ones for someone who is new to faith, a few minutes each. They were drafted with AI, so somebody who knows what the church teaches has to read them first. Send them [this page](for-the-pastor.md) too: it has what only they can decide, such as who a leader calls when a child is in danger. They're under **More**, **Lessons**, **Ready-made lessons**. Your pastor doesn't sign in to the app? Tap **All of them on paper** there, then print it or save it as a PDF and send it. When one is good, open it, and tap **Add to our library** at the end, or **Change it first**. Nobody outside the leaders sees a lesson before that.
 2. **Choose this week's lesson**, at the top of **Lessons**. It goes on the front page and on top of **Study**, and every Lifeline sees it too.
-3. **Connect the names people wrote.** On their profiles, 32 people wrote who disciples them, 24 who leads their Lifeline, 14 their disciples, and 9 who they hope to disciple. Until now that was only text. Open **Disciples**, **Everyone**, and tap **Names people wrote**. The app says who each one probably is, and you tap **Yes** if that's right. Ask when you aren't sure. Nobody gets a message about it, but they'll see their discipler on their own page.
+3. **Connect the names people wrote.** On their profiles, 32 people wrote who disciples them, 24 who leads their Lifeline, 14 their disciples, and 9 who they hope to disciple. Until now that was only text. Open **Disciples**, **Everyone**, and tap **Names people wrote**. The app says who each one probably is, and you tap **Yes** if that's right. A name that isn't true anymore goes with **Not anymore** or **Nobody**. Ask when you aren't sure. Nobody gets a message about it, but they'll see their discipler on their own page.
 4. **Set up the Lifelines**, in **Disciples**, **Lifelines**: the name, the day, the time, the place, who leads and who is in it.
 5. **Tell whoever leads or disciples someone.** Send them [the leaders' guide](leaders-guide.md). Those who aren't core leaders find their own people on **My page**, once they've chosen a PIN.
 6. **Agree who reads the prayers.** On **Pray**, anyone can ask for prayer without saying who they are, and nobody sees it until a core leader has read it. Someone should look every day, because now and then one of them can't wait. Read [Praying together](leaders-guide.md#praying-together) with your core leaders first, and write the first one yourselves: **More**, **Prayers**, **On the wall**, **Write one from the leaders**.
@@ -112,7 +120,7 @@ From the first day, people will open **Study** and look at their own page. Until
 - Set the event up in **Events**, with its time and place. **Same as last time** fills most of it in.
 - In **Events**, open **One QR for every event** and print the door poster. It works for every fellowship. No printer? **Save as picture** and send it to someone who has one.
 - In the event's form, say what you'll be studying. Everyone who checks in can then open it with one tap.
-- There's a second poster, for putting the app on people's phones. Open the site on a laptop, scroll to the bottom, click **Put this app on your phone** and print it there. Whoever scans it is shown how, for the phone they have.
+- There's a second poster, for putting the app on people's phones. Open the site on a laptop, scroll to the bottom, click **Put CTJ on your phone** and print it there. Whoever scans it is shown how, for the phone they have.
 - Send leaders [the leaders' guide](leaders-guide.md). To let them practice, ask whoever looks after the app to run `npm run demo`.
 - On the night, before people start going home, count the room, tap **Close the door** and type the number in. That count is what lets the app tell "wasn't there" from "nobody tapped them in".
 
@@ -135,9 +143,17 @@ Leaders sign in once every few months. By then they've forgotten their PIN, and 
 
 Those 16 letters are as good as a password. They belong in Vercel, and nowhere else.
 
-**When somebody changes the password of that Gmail**, Google throws the app password away. Codes stop, and leaders are told to use their PIN, which still works. Do steps 3 to 6 again: put the new letters in place of the old ones.
+**When somebody changes the password of that Gmail**, Google throws the app password away. Codes stop, and leaders are told to use their PIN, which still works. Whoever you make a leader meanwhile gets a PIN, which you see once, to give to them. Do steps 3 to 6 again: put the new letters in place of the old ones.
 
 **To stop using codes**, delete the two settings and deploy again. Leaders who never chose a PIN then need one from an admin.
+
+## Make every page faster
+
+Two minutes, and free. For each page the app asks the database a few things. Unless somebody has changed it, Vercel runs the app in Washington, D.C. If your database is in Singapore, each of those questions goes halfway around the world and back.
+
+1. In Supabase, see which region your project is in, for example Southeast Asia (Singapore).
+2. In Vercel, open the project, then **Settings**, **Functions**, **Function Regions**. Choose the one that's closest to the database, and save.
+3. Open **Deployments**, tap the three dots beside the newest one, and choose **Redeploy**.
 
 ## What people will notice
 
@@ -153,7 +169,7 @@ Those 16 letters are as good as a password. They belong in Vercel, and nowhere e
 In Vercel, open **Deployments**, find the one from before, and choose **Instant Rollback** (or **Promote to Production**). Leave the database updates in place: the old app works with them. Four things to know while you're back on it:
 
 - **Anyone who tapped "I'm coming" is told they're already in, and they aren't.** On the old **Check-in** screen, pick the event. They're under **Pre-registered**. Tap **Mark attended** for each one who's really there.
-- **PINs of 5 to 8 digits don't fit.** The old app has four boxes, so people who chose a longer one can't open their own profile. Checking in still works, and so does signing in as a leader.
+- **PINs of 5 to 8 digits don't fit.** The old app has four boxes, so people who chose a longer one can't open their own profile. Checking in still works, and so does signing in as a leader with a PIN. There are no codes by email in the old app.
 - **Don't use "Reset PIN".** It gives people `1234`, which opens nothing now.
 - **Disciples, Lifelines, lessons, prayers and the Bible aren't in the old app.** Links to them don't open. What you recorded is still there when the new app is back.
 
@@ -170,8 +186,9 @@ drop table if exists public.meetup_people, public.meetups, public.lifeline_peopl
 alter table public.events drop column if exists study_id, drop column if exists passage;
 drop table if exists public.studies;
 drop table if exists public.prayer_updates, public.prayers;
-drop function if exists public.pray_for(uuid, boolean);
-drop function if exists public.set_discipler(uuid, uuid, uuid);
+drop function if exists public.praying(jsonb);
+drop function if exists public.met_since(date);
+drop function if exists public.set_discipler(uuid, uuid, uuid, uuid);
 drop function if exists public.save_meetup(uuid, date, uuid[], uuid, uuid, uuid, text, uuid);
 ```
 

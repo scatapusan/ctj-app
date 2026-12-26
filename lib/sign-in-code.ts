@@ -108,7 +108,8 @@ async function tooManySent(supabase: SupabaseClient, request: Request, email: st
     { scope: "code-day", id: email, limit: 15, windowSeconds: 24 * 60 * 60 },
   ]) {
     const allowed = await throttle(supabase, rule)
-    if (!allowed.ok) return tooMany(allowed, "codes")
+    // Somebody else may have used up their PIN's tries as well, and with an admin's new one those start over.
+    if (!allowed.ok) return tooMany(allowed, "codes", "ask an admin for a new PIN")
   }
   return null
 }

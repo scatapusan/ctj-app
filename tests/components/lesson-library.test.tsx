@@ -9,6 +9,7 @@ import { AddReady } from "@/components/admin/studies/add-ready"
 import { LessonPage } from "@/components/admin/studies/lesson-page"
 import { LessonLibrary } from "@/components/admin/studies/library"
 import type { Study } from "@/lib/api-types"
+import { addDays, manilaDay, shortDay } from "@/lib/manila"
 import { SERIES_ABOUT, starterBriefs } from "@/lib/studies/starters"
 import { router } from "../helpers/navigation"
 import { aLibrary, asLeader, lesson, server } from "../helpers/lessons"
@@ -47,6 +48,38 @@ describe("our library", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Undo" }))
     expect(region("This week's lesson").getByRole("link")).toHaveTextContent("The way")
     await waitFor(() => expect(server.thisWeekId).toBe(way.id))
+  })
+
+  it("doesn't offer the one after it right away, so tapping again skips nothing", async () => {
+    server.studies = [lesson({ ...way, id: "55555555-5555-4555-8555-555555555555", slug: "the-resurrection", title: "The resurrection", position: 4 }), { ...way }, { ...vine }]
+    server.thisWeekId = server.studies[0].id
+    library()
+    const week = await screen.findByRole("region", { name: "This week's lesson" })
+    await press("Use this one now")
+    expect(within(week).getByRole("link")).toHaveTextContent("The way")
+    expect(within(week).queryByRole("button", { name: "Use this one now" })).toBeNull()
+    expect(within(week).getByText(/It's on top of the Study page now/)).toBeInTheDocument()
+    // The button went, and the cursor stays close by.
+    expect(screen.getByRole("heading", { name: "This week's lesson" })).toHaveFocus()
+
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }))
+    expect(within(week).getByRole("link")).toHaveTextContent("The resurrection")
+    expect(within(week).getByRole("button", { name: "Use this one now" })).toBeInTheDocument()
+  })
+
+  it("says Choose another for the week, at the end of a series too. On its own page, editing means the words", async () => {
+    server.thisWeekId = vine.id
+    library()
+    const week = await screen.findByRole("region", { name: "This week's lesson" })
+    expect(within(week).queryByRole("button", { name: "Use this one now" })).toBeNull()
+    await userEvent.click(within(week).getByRole("button", { name: "Choose another" }))
+    expect(await screen.findByRole("dialog", { name: "Choose this week's lesson" })).toBeInTheDocument()
+    cleanup()
+
+    page(vine)
+    await userEvent.click(await screen.findByRole("button", { name: "Edit the lesson" }))
+    expect(await screen.findByRole("dialog", { name: "Edit the lesson" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Change/, hidden: true })).toBeNull()
   })
 
   it("puts the old one back when the change didn't arrive", async () => {
@@ -131,22 +164,52 @@ describe("one of our lessons", () => {
     expect(await screen.findByRole("button", { name: "Show it on the Study page" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Make it this week's lesson" })).toBeNull()
     expect(screen.queryByRole("heading", { name: "Tell people" })).toBeNull()
+    expect(screen.queryByRole("link", { name: /the way people do/ })).toBeNull()
     await press("Show it on the Study page")
     expect(await screen.findByRole("button", { name: "Make it this week's lesson" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "See it the way people do, or print it" })).toHaveAttribute("href", "/study/salt")
     expect(region("Tell people").getByText("https://ctj.example/study/salt")).toBeInTheDocument()
     expect(region("Tell people").getByText(/^Let's read "Salt", Matthew 5:13-16 together\. .*https:\/\/ctj\.example\/study\/salt$/)).toBeInTheDocument()
   })
 
-  it("asks before this week's is taken down", async () => {
+  it("asks before this week's is hidden", async () => {
     server.thisWeekId = vine.id
     page(vine)
     await userEvent.click(await screen.findByRole("button", { name: "Hide this lesson" }))
-    await userEvent.click(await screen.findByRole("button", { name: "Keep it" }))
+    expect(await screen.findByRole("alertdialog", { name: 'Hide "The vine"?' })).toHaveTextContent("It's this week's lesson. There's none until you choose another.")
+    await press("Keep it")
     expect(server.sent).toEqual([])
     await press("Hide this lesson")
-    await userEvent.click(await screen.findByRole("button", { name: "Take it down" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Hide it" }))
     await waitFor(() => expect(server.sent[0].body).toEqual({ published: false }))
     expect(await screen.findByText(/Only leaders can see this/)).toBeInTheDocument()
+  })
+
+  it("names the Lifelines and the coming events that use it, before it's hidden or deleted", async () => {
+    server.usedBy = {
+      lifelines: ["Concepcion Lifeline", "Parang Lifeline"],
+      events: [
+        { name: "Friday Fellowship", day: manilaDay() },
+        { name: "Youth Night", day: addDays(manilaDay(), 9) },
+      ],
+    }
+    page(vine)
+    for (const button of ["Hide this lesson", "Delete this lesson"]) {
+      await userEvent.click(await screen.findByRole("button", { name: button }))
+      const question = await screen.findByRole("alertdialog")
+      expect(question).toHaveTextContent("Concepcion Lifeline and Parang Lifeline chose it. They'll read this week's lesson instead.")
+      expect(question).toHaveTextContent(`It's for Friday Fellowship today and Youth Night on ${shortDay(addDays(manilaDay(), 9))}. People there will only get the Bible passage.`)
+      expect(question).not.toHaveTextContent("this week's lesson. There's none")
+      await press("Keep it")
+    }
+    expect(server.sent).toEqual([])
+  })
+
+  it("is hidden without a question when nobody uses it", async () => {
+    page(vine)
+    await userEvent.click(await screen.findByRole("button", { name: "Hide this lesson" }))
+    await waitFor(() => expect(server.sent[0].body).toEqual({ published: false }))
+    expect(screen.queryByRole("alertdialog")).toBeNull()
   })
 
   it("is deleted only after saying what goes and what stays", async () => {
@@ -163,8 +226,8 @@ describe("one of our lessons", () => {
     page(vine)
     expect(await screen.findByText(/Couldn't load the lessons\. .*This may be out of date/)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Make it this week's lesson" })).toBeDisabled()
-    await press("Change it")
-    const form = within(await screen.findByRole("dialog", { name: "Change this lesson" }))
+    await press("Edit the lesson")
+    const form = within(await screen.findByRole("dialog", { name: "Edit the lesson" }))
     expect(form.getByLabelText("Series")).toHaveValue("I am")
     await userEvent.click(form.getByRole("button", { name: "Close" }))
 

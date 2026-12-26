@@ -52,7 +52,7 @@ export function DiscipleCard({
                 )}
               </>
             ) : (
-              "No record yet"
+              "No one-on-one yet"
             )}
           </span>
           {atLifeline && (
@@ -68,7 +68,7 @@ export function DiscipleCard({
             <LessonLine study={next} label={lastOneOnOne ? "Next for you two" : "To begin with"} end={<Chevron />} />
           </Link>
         )}
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-two gap-2.5">
           <Button size="sm" variant={loud ? "default" : "outline"} onClick={onWeMet} aria-haspopup="dialog" aria-label={`We met: ${name}`}>
             We met
           </Button>

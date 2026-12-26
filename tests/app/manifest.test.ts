@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import manifest from "@/app/manifest"
+import nextConfig from "@/next.config.mjs"
 import { GET as launchPicture } from "@/app/install/launch/route"
 
 /** A phone that finds one wrong size in here doesn't install the app, and doesn't say why. */
@@ -24,6 +25,17 @@ describe("what a phone is told about the app", () => {
     expect(sizes()).toEqual(["192x192", "512x512"])
     expect(sizes("maskable")).toEqual(["192x192", "512x512"])
     expect(sizes("monochrome")).toEqual(["512x512"])
+  })
+
+  it("stands in the head of every page, for every phone", () => {
+    // Next sends it later, in the body, to whoever isn't in this list. Phones don't look there.
+    for (const phone of [
+      "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
+    ]) {
+      expect(nextConfig.htmlLimitedBots).toEqual(expect.any(RegExp))
+      expect(nextConfig.htmlLimitedBots!.test(phone)).toBe(true)
+    }
   })
 
   it("stays the same app, whatever its first page is called later", () => {

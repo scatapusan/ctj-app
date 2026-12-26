@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { EventPrint } from "@/components/brand/event-print"
 import { Chevron } from "@/components/public/check-in/event-row"
+import { cn } from "@/lib/utils"
 
 /** Between events, or when we couldn't ask. The two must not read the same. */
 export function NoEvent({ loaded }: { loaded: boolean }) {
@@ -11,13 +12,14 @@ export function NoEvent({ loaded }: { loaded: boolean }) {
         width={360}
         height={196}
         pivotAt={[0.84, 0.16]}
-        className="h-[clamp(9rem,42vw,13rem)] border-b-2 border-foreground"
+        // When we couldn't ask, people may well be at the door, so the buttons under this come first.
+        className={cn("border-b-2 border-foreground lg:h-52", loaded ? "h-[clamp(9rem,42vw,13rem)]" : "h-[clamp(6.25rem,min(42vw,18vh),13rem)]")}
       />
       <div className="px-4 pb-5 pt-4">
         <h1 className="title-xl">{loaded ? "Nothing on right now." : "Are you here?"}</h1>
         <p className="mt-2 text-[17px] font-semibold text-muted-foreground">
           {loaded
-            ? "The next event isn't set yet. Watch the group chat!"
+            ? "The next event isn't set yet. It'll be here as soon as it is, and in our group chat."
             : "We couldn't load today's event. Tap I'm here to try again, or go to a leader at the door."}
         </p>
       </div>

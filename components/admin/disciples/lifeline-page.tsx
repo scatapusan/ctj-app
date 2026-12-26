@@ -10,16 +10,16 @@ import { AddPeople, PersonInLifeline } from "@/components/admin/disciples/lifeli
 import { ChangeLifeline } from "@/components/admin/disciples/lifeline-form"
 import { leadHref, LessonLine, PickLesson, studyHref } from "@/components/admin/disciples/lesson"
 import { NeedsUpdate } from "@/components/admin/disciples/needs-update"
-import { PastMeetings } from "@/components/admin/disciples/past-meetings"
+import { PastMeetings, useMeetings } from "@/components/admin/disciples/past-meetings"
 import { useDisciples } from "@/components/admin/disciples/use-disciples"
 import { useFocusAfter } from "@/components/admin/disciples/use-focus-after"
 import { useLifelines } from "@/components/admin/disciples/use-lifelines"
 import { useWeMet } from "@/components/admin/disciples/use-we-met"
-import { readBefore } from "@/components/admin/disciples/we-met-sheet"
-import { byName, howManyThere, onDay, whoLeads } from "@/components/admin/disciples/words"
+import { byName, howManyThere, onDay, whenRead, whoLeads, youOrThey } from "@/components/admin/disciples/words"
 import { Chevron, PersonLine } from "@/components/admin/person-line"
 import { BackLink, PageHeader } from "@/components/admin/shell"
 import { EventPrint } from "@/components/brand/event-print"
+import { KeepForLater } from "@/components/public/offline/keep-for-later"
 import { PassageName } from "@/components/public/study/passage-name"
 import { Button } from "@/components/ui/button"
 import { CopyText } from "@/components/ui/copy-text"
@@ -29,8 +29,8 @@ import { Sheet } from "@/components/ui/sheet"
 import { Loading, Skeleton } from "@/components/ui/skeleton"
 import { SteadyTaps } from "@/components/ui/steady-taps"
 import { Tag } from "@/components/ui/tag"
-import type { DisciplePerson, DisciplesResponse, Lifeline, Met } from "@/lib/api-types"
-import { LATEST, leads, lifelineInvite, meetsOn, nextMeets, ROLES, whatTheyRead } from "@/lib/discipling-rules"
+import type { DisciplePerson, DisciplesResponse, Lifeline, LifelineWithMeetings } from "@/lib/api-types"
+import { leads, lifelineInvite, meetsOn, nextMeets, ROLES, whatTheyRead } from "@/lib/discipling-rules"
 import { addDays } from "@/lib/manila"
 
 const BACK = { href: "/admin/disciples?view=lifelines", label: "Lifelines" }
@@ -92,13 +92,14 @@ function OneLifeline({
   origin,
   disciples,
 }: {
-  lifeline: Lifeline & { met: Met[] }
+  lifeline: LifelineWithMeetings
   data: DisciplesResponse
   origin: string
   disciples: ReturnType<typeof useDisciples>
 }) {
   const leader = useConsole()
-  const weMet = useWeMet(disciples)
+  const meetings = useMeetings(lifeline)
+  const weMet = useWeMet(disciples, meetings.tell)
   const save = useLifelines(disciples)
   const { confirm, confirmDialog } = useConfirm()
   const [open, setOpen] = useState<"change" | "reading" | "add" | null>(null)
@@ -107,6 +108,9 @@ function OneLifeline({
 
   const { today, studies } = data
   const { active, met, name } = lifeline
+  const who = youOrThey(lifeline, leader.memberId)
+  const subject = who === "you" ? "You" : "They"
+  const readOn = (studyId: string) => whenRead(studyId, lifeline, { today, me: leader.memberId })
   const tonight = met.find((one) => one.day === today)
   const read = tonight && whatTheyRead(tonight, studies)
   const people = whoIsInIt(lifeline, data)
@@ -114,13 +118,13 @@ function OneLifeline({
   // Once today's is on file, the message is about the next one.
   const next = nextMeets(lifeline, tonight ? addDays(today, 1) : today)
   const isToday = active && meetsOn(lifeline, today)
-  // Just started: the people who come are what's missing, before there is anything to record.
-  const isNew = people.length < 2 && met.length === 0
+  // Only whoever leads it. Until the others are in it there's nobody to meet with, or to send anything to.
+  const nobodyYet = active && people.length < 2
 
   async function close() {
     const sure = await confirm({
       title: `Close ${name}?`,
-      body: "It goes off everyone's lists. Who was in it and when you met stay on file, and you can open it again.",
+      body: `It goes off everyone's lists. Who was in it and when ${who} met stay on file, and you can open it again.`,
       confirmLabel: "Close it",
       cancelLabel: "Keep it open",
       tone: "default",
@@ -148,10 +152,10 @@ function OneLifeline({
             )}
             {tonight && (
               <p className="mt-1.5 text-[17px] font-bold">
-                You met today. {howManyThere(tonight.people.length)}
+                {subject} met today. {howManyThere(tonight.people.length)}
                 {read && (
                   <>
-                    , and you read <PassageName passage={read} />
+                    , and {who} read <PassageName passage={read} />
                   </>
                 )}
                 .
@@ -162,20 +166,26 @@ function OneLifeline({
                 <Button size="lg" className="w-full sm:w-auto sm:px-10" onClick={() => void save(lifeline, { active: true }, `${name} is open again`)}>
                   Open it again
                 </Button>
-              ) : tonight ? (
-                mayChange(tonight, leader) && (
-                  <Button variant="outline" onClick={() => weMet.open({ earlier: tonight })} aria-haspopup="dialog">
-                    Change who was there
+              ) : nobodyYet ? (
+                <>
+                  <p className="mb-3 text-[17px]">Who comes to it? Add them first. Then you can record when {who} meet.</p>
+                  <Button size="lg" className="w-full sm:w-auto sm:px-12" onClick={() => setOpen("add")} aria-haspopup="dialog">
+                    Add people
                   </Button>
-                )
+                </>
+              ) : tonight ? (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  {mayChange(tonight, leader, lifeline) && (
+                    <Button variant="outline" onClick={() => weMet.open({ earlier: tonight })} aria-haspopup="dialog">
+                      Change who was there
+                    </Button>
+                  )}
+                  <Button variant="link" size="sm" className="px-0" onClick={() => weMet.open({ lifelineId: lifeline.id })} aria-haspopup="dialog">
+                    Record another day
+                  </Button>
+                </div>
               ) : (
-                <Button
-                  size="lg"
-                  variant={isNew ? "outline" : "default"}
-                  className="w-full sm:w-auto sm:px-12"
-                  onClick={() => weMet.open({ lifelineId: lifeline.id })}
-                  aria-haspopup="dialog"
-                >
+                <Button size="lg" className="w-full sm:w-auto sm:px-12" onClick={() => weMet.open({ lifelineId: lifeline.id })} aria-haspopup="dialog">
                   We met
                 </Button>
               )}
@@ -183,14 +193,14 @@ function OneLifeline({
           </div>
         </header>
 
-        {active && (
+        {active && !nobodyYet && (
           <section aria-labelledby="reading">
             <div className="mb-2.5 flex items-center justify-between gap-3">
               <h2 id="reading" className="title-lg">
-                What you&apos;re reading
+                What {who}&apos;re reading
               </h2>
               {studies.length > 0 && (
-                <Button variant="outline" size="sm" onClick={() => setOpen("reading")} aria-haspopup="dialog" aria-label="Change what you're reading">
+                <Button variant="outline" size="sm" onClick={() => setOpen("reading")} aria-haspopup="dialog" aria-label={`Change what ${who}'re reading`}>
                   {study ? "Change" : "Choose"}
                 </Button>
               )}
@@ -198,8 +208,11 @@ function OneLifeline({
             {study ? (
               <div className="panel p-3">
                 <Link href={studyHref(study)} className="-m-1 block rounded-xl p-1 hover:bg-secondary">
-                  <LessonLine study={study} label={own ? "Chosen for this Lifeline" : "This week's lesson"} note={readBefore(study.id, lifeline, [], today)} end={<Chevron />} />
+                  <LessonLine study={study} label={own ? "Chosen for this Lifeline" : "This week's lesson"} note={readOn(study.id)} end={<Chevron />} />
                 </Link>
+                {/* Tonight they may be at a house without signal. */}
+                <KeepForLater path={studyHref(study)} />
+                <KeepForLater path={leadHref(study)} />
                 <Button asChild variant="outline" size="sm" className="mt-3 w-full">
                   <Link href={leadHref(study)}>Lead this lesson</Link>
                 </Button>
@@ -222,7 +235,7 @@ function OneLifeline({
           </section>
         )}
 
-        {active && (
+        {active && !nobodyYet && (
           <section aria-labelledby="group-chat">
             <h2 id="group-chat" className="sr-only">
               For the group chat
@@ -242,8 +255,8 @@ function OneLifeline({
             <h2 id="who" tabIndex={-1} className="title-lg outline-none">
               Who&apos;s in it <span className="tabular-nums text-muted-foreground">{people.length}</span>
             </h2>
-            {active && (
-              <Button variant={isNew ? "default" : "outline"} size="sm" onClick={() => setOpen("add")} aria-haspopup="dialog">
+            {active && !nobodyYet && (
+              <Button variant="outline" size="sm" onClick={() => setOpen("add")} aria-haspopup="dialog">
                 Add people
               </Button>
             )}
@@ -263,15 +276,18 @@ function OneLifeline({
           )}
         </section>
 
-        <PastMeetings
-          lifeline={lifeline}
-          data={data}
-          onChange={(earlier) => {
-            // For when it turns out not to have happened, and its row goes.
-            focusAfter("past")
-            weMet.open({ earlier })
-          }}
-        />
+        {!(nobodyYet && met.length === 0) && (
+          <PastMeetings
+            lifeline={lifeline}
+            meetings={meetings}
+            data={data}
+            onChange={(earlier) => {
+              // For when it turns out not to have happened, and its row goes.
+              focusAfter("past")
+              weMet.open({ earlier })
+            }}
+          />
+        )}
 
         {active && (
           <Button variant="link" size="sm" className="px-1 text-muted-foreground" onClick={() => void close()}>
@@ -290,7 +306,7 @@ function OneLifeline({
         </SteadyTaps>
       )}
       {open === "reading" && (
-        <Sheet open onClose={() => setOpen(null)} title="What will you read?">
+        <Sheet open onClose={() => setOpen(null)} title={`What will ${who} read?`}>
           <div className="space-y-5">
             {own && (
               <Button
@@ -298,7 +314,7 @@ function OneLifeline({
                 className="w-full"
                 onClick={() => {
                   setOpen(null)
-                  void save(lifeline, { studyId: null }, "You're reading this week's lesson again")
+                  void save(lifeline, { studyId: null }, `${subject}'re reading this week's lesson again`)
                 }}
               >
                 This week&apos;s lesson, like everyone
@@ -307,10 +323,10 @@ function OneLifeline({
             <PickLesson
               studies={studies}
               current={study?.id ?? null}
-              note={(one) => readBefore(one.id, lifeline, [], today)}
+              note={(one) => readOn(one.id)}
               onPick={(one) => {
                 setOpen(null)
-                if (one.id !== study?.id) void save(lifeline, { studyId: one.id }, `You're reading ${one.title}`)
+                if (one.id !== study?.id) void save(lifeline, { studyId: one.id }, `${subject}'re reading ${one.title}`)
               }}
             />
           </div>
@@ -347,10 +363,10 @@ function whoIsInIt(lifeline: Lifeline, data: DisciplesResponse) {
 }
 
 /** 'Last there Dec 19'. Only the latest meetings are known here, so it doesn't say more than that. */
-function lastThere({ memberId }: DisciplePerson, { met }: { met: Met[] }, today: string): string {
+function lastThere({ memberId }: DisciplePerson, { met, earlier }: LifelineWithMeetings, today: string): string {
   const last = met.find((one) => one.people.includes(memberId))
   if (last) return `Last there ${onDay(last.day, today)}`
-  return met.length < LATEST ? "No record yet" : "No record lately"
+  return earlier ? "No record lately" : "No record yet"
 }
 
 function PageLoading() {

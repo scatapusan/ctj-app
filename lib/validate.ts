@@ -14,6 +14,8 @@ export function isUuid(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
 }
 
+export const onlyUuids = (value: unknown): string[] => (Array.isArray(value) ? value.filter(isUuid) : [])
+
 /** Every free-text member field, with a limit far above any honest answer. */
 const TEXT_FIELDS: Record<string, { label: string; max: number }> = {
   first_name: { label: "First name", max: 80 },

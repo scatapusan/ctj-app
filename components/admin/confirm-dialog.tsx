@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { DIALOG_BOX, onAMessage } from "@/components/ui/sheet"
 import { useCoversThePage } from "@/lib/open-sheets"
 import { useBackToClose } from "@/lib/use-back-to-close"
+import { useCursorBack } from "@/lib/use-cursor-back"
 import { cn } from "@/lib/utils"
 
 /**
@@ -31,7 +32,12 @@ export interface ConfirmOptions {
   cancelLabel?: string
   /** 'destructive' for anything that loses data or cannot be undone. */
   tone?: ConfirmTone
+  /** It comes up by itself, a moment after the tap it's about, and maybe right under the next one. */
+  byItself?: boolean
 }
+
+/** Nobody has read a question sooner. */
+const A_MOMENT_MS = 700
 
 type Pending = ConfirmOptions
 
@@ -80,6 +86,7 @@ export function useConfirm() {
       confirmLabel={pending.confirmLabel}
       cancelLabel={pending.cancelLabel}
       tone={pending.tone}
+      byItself={pending.byItself}
       onConfirm={() => settle(true)}
       onCancel={() => settle(false)}
     />
@@ -94,11 +101,13 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = "Cancel",
   tone = "destructive",
+  byItself = false,
   onConfirm,
   onCancel,
 }: ConfirmOptions & { onConfirm: () => void; onCancel: () => void }) {
   const cancel = useRef<HTMLButtonElement>(null)
-  const opener = useRef<Element | null>(null)
+  const giveCursorBack = useCursorBack(true)
+  const [since] = useState(() => performance.now())
   useBackToClose(true, { canClose: true, onClose: onCancel })
   useCoversThePage(true)
 
@@ -110,16 +119,15 @@ export function ConfirmDialog({
           role="alertdialog"
           onOpenAutoFocus={(event) => {
             event.preventDefault()
-            opener.current = document.activeElement
             cancel.current?.focus()
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus()
+            giveCursorBack()
           }}
           onInteractOutside={(event) => onAMessage(event) && event.preventDefault()}
           className={cn(
-            "sheet-in fixed inset-x-0 bottom-0 z-[70] mx-auto w-full max-w-md space-y-5 overflow-y-auto rounded-t-2xl border-2 border-b-0 border-foreground bg-background px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-6 outline-none sm:rounded-2xl sm:border-b-2",
+            "sheet-in fixed inset-x-0 bottom-0 z-[70] mx-auto w-full max-w-md space-y-5 overflow-y-auto rounded-t-2xl border-2 border-b-0 border-foreground bg-background px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-6 outline-none sm:rounded-2xl sm:border-b-2",
             DIALOG_BOX,
           )}
           {...(body ? {} : { "aria-describedby": undefined })}
@@ -138,7 +146,11 @@ export function ConfirmDialog({
             <Button ref={cancel} variant="outline" onClick={onCancel} className="w-full sm:w-auto">
               {cancelLabel}
             </Button>
-            <Button variant={tone === "destructive" ? "destructive" : "default"} onClick={onConfirm} className="w-full sm:w-auto">
+            <Button
+              variant={tone === "destructive" ? "destructive" : "default"}
+              onClick={() => (!byItself || performance.now() - since > A_MOMENT_MS) && onConfirm()}
+              className="w-full sm:w-auto"
+            >
               {confirmLabel}
             </Button>
           </div>

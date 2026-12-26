@@ -37,7 +37,7 @@ export function BookList({ onPick }: { onPick: (book: Book) => void }) {
           {shelves.map(({ about, from, to, spine }) => (
             <div key={about} className="mt-3">
               <h3 className="mb-2 text-[15px] font-bold text-muted-foreground">{about}</h3>
-              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <ul className="grid grid-cols-two gap-2 sm:grid-cols-3">
                 {booksFrom(from, to).map((book) => (
                   <li key={book.code}>
                     <Link
@@ -52,7 +52,7 @@ export function BookList({ onPick }: { onPick: (book: Book) => void }) {
                       className="flex h-full min-h-[52px] items-stretch overflow-hidden rounded-lg border-2 border-foreground bg-card font-bold leading-tight hover:bg-secondary active:bg-secondary"
                     >
                       <span aria-hidden="true" className={cn("w-2.5 shrink-0 border-r-2 border-foreground", spine)} />
-                      <span className="self-center px-2.5 py-1.5">{book.name}</span>
+                      <span className="min-w-0 self-center break-words px-2.5 py-1.5">{book.name}</span>
                     </Link>
                   </li>
                 ))}
@@ -97,7 +97,7 @@ function ChapterNumber({ on, children }: { on: boolean; children: number }) {
   return (
     <span
       className={cn(
-        "flex min-h-[52px] items-center justify-center rounded-lg border-2 text-lg font-extrabold tabular-nums",
+        "flex min-h-[52px] items-center justify-center rounded-lg border-2 text-[min(1.125rem,24px)] font-extrabold tabular-nums",
         on || pending ? "border-foreground bg-primary" : "border-border bg-card hover:border-foreground active:bg-secondary",
       )}
     >

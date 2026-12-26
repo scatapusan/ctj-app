@@ -26,8 +26,9 @@ function build(opts?: ToastOptions): ExternalToast | undefined {
 }
 
 export const toast = {
+  /** Gives back its id, to take it down early. */
   success(message: string, opts?: ToastOptions) {
-    sonnerToast.success(message, build(opts))
+    return sonnerToast.success(message, build(opts))
   },
   error(message: string, opts?: ToastOptions) {
     sonnerToast.error(message, build(opts))
@@ -38,8 +39,8 @@ export const toast = {
   info(message: string, opts?: ToastOptions) {
     sonnerToast(message, build(opts))
   },
-  /** Take down whatever is up. */
-  dismiss() {
-    sonnerToast.dismiss()
+  /** Take down this one, or whatever is up. */
+  dismiss(id?: string | number) {
+    sonnerToast.dismiss(id)
   },
 }

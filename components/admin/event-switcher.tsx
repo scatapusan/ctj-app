@@ -91,7 +91,7 @@ function EventRow({ event, chosen, onChoose }: { event: ConsoleEvent; chosen: bo
     >
       <DatePlate day={event.day} size="sm" className="w-14 shrink-0 text-center" />
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 font-extrabold leading-tight">{event.name}</span>
+        <span className="line-clamp-3 font-extrabold leading-tight">{event.name}</span>
         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
           {event.phase === "today" ? <Tag tone="new">Today</Tag> : relativeDay(event.day)}
           {countPhrases(event).map((phrase) => (
@@ -160,7 +160,7 @@ export function EventSwitcher({ events, event, choose }: Pick<ChosenEvent, "even
       >
         <DatePlate day={event.day} size="sm" className="w-14 shrink-0 text-center" />
         <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 font-extrabold leading-tight">{event.name}</span>
+          <span className="line-clamp-3 font-extrabold leading-tight">{event.name}</span>
           <span className="mt-0.5 block text-sm text-muted-foreground">{relativeDay(event.day)}</span>
         </span>
         <span className="shrink-0 text-[15px] font-bold underline underline-offset-4">Change</span>
