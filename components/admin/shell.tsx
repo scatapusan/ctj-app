@@ -127,7 +127,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
           href={href}
           aria-current={here ? "page" : undefined}
           className={cn(
-            "flex min-h-12 items-center gap-3 rounded-lg px-3.5 font-extrabold",
+            "flex min-h-12 items-center gap-3 rounded-lg px-3.5 font-extrabold [@media(max-height:900px)]:min-h-10",
             here ? "bg-primary text-foreground" : "text-on-ink hover:bg-ink-line hover:text-background",
           )}
         >
@@ -138,7 +138,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
     )
   }
   const quietAction =
-    "flex min-h-11 w-full items-center gap-3 rounded-lg px-3.5 text-[15px] font-bold text-on-ink hover:bg-ink-line hover:text-background"
+    "flex min-h-11 w-full items-center gap-3 rounded-lg px-3.5 text-[15px] font-bold text-on-ink hover:bg-ink-line hover:text-background [@media(max-height:900px)]:min-h-9"
 
   return (
     <div
@@ -164,22 +164,24 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
           </span>
         </Link>
         <nav aria-label="Leader console">
-          <ul className="space-y-1">{MAIN.map(sideLink)}</ul>
-          <ul className="mt-4 space-y-1 border-t-2 border-ink-line pt-4">{more.map(sideLink)}</ul>
+          <ul className="space-y-0.5">{MAIN.map(sideLink)}</ul>
+          <ul className="mt-3 space-y-0.5 border-t-2 border-ink-line pt-3">{more.map(sideLink)}</ul>
         </nav>
-        <div className="mt-auto space-y-0.5 border-t-2 border-ink-line pt-4">
-          <button type="button" onClick={() => setChangingPin(true)} className={quietAction}>
-            <KeyRound className="size-[18px]" strokeWidth={2.5} aria-hidden="true" />
-            Change my PIN
-          </button>
-          <Link href="/" className={quietAction}>
-            <SquareArrowOutUpRight className="size-[18px]" strokeWidth={2.5} aria-hidden="true" />
-            Public site
-          </Link>
-          <button type="button" onClick={signOut} aria-busy={leaving} className={quietAction}>
-            <LogOut className="size-[18px]" strokeWidth={2.5} aria-hidden="true" />
-            {leaving ? "Signing out" : "Sign out"}
-          </button>
+        <div className="mt-auto pt-3">
+          <div className="space-y-0.5 border-t-2 border-ink-line pt-3">
+            <button type="button" onClick={() => setChangingPin(true)} className={quietAction}>
+              <KeyRound className="size-[18px]" strokeWidth={2.5} aria-hidden="true" />
+              Change my PIN
+            </button>
+            <Link href="/" className={quietAction}>
+              <SquareArrowOutUpRight className="size-[18px]" strokeWidth={2.5} aria-hidden="true" />
+              Public site
+            </Link>
+            <button type="button" onClick={signOut} aria-busy={leaving} className={quietAction}>
+              <LogOut className="size-[18px]" strokeWidth={2.5} aria-hidden="true" />
+              {leaving ? "Signing out" : "Sign out"}
+            </button>
+          </div>
         </div>
       </aside>
 

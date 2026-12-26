@@ -5,12 +5,12 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { disciplerOf, lifelinesOf, walkingWith } from "@/components/admin/disciples/changes"
 import { DisciplerFor, LifelineFor } from "@/components/admin/disciples/choose"
-import { personHref } from "@/components/admin/disciples/disciple-card"
 import { NamesPanel } from "@/components/admin/disciples/names-people-wrote"
 import { useFocusAfter } from "@/components/admin/disciples/use-focus-after"
 import type { useLifelines } from "@/components/admin/disciples/use-lifelines"
 import type { useLinks } from "@/components/admin/disciples/use-links"
 import { theNames } from "@/components/admin/disciples/words"
+import { personHref } from "@/components/admin/people/person-href"
 import { callName, Chevron, lastHere, PersonLine } from "@/components/admin/person-line"
 import { replaceInAddress } from "@/components/admin/use-opened"
 import { Button } from "@/components/ui/button"
@@ -133,7 +133,7 @@ export function Everyone({
             <ul ref={rows} className="panel divide-y-2 divide-muted overflow-hidden">
               {found.slice(0, query ? undefined : shown).map((person) => (
                 <li key={person.memberId} className="flex items-center gap-1 pr-3 hover:bg-secondary">
-                  <Link href={personHref(person.memberId)} prefetch={false} className="block min-w-0 flex-1 py-2.5 pl-3.5 pr-1 -outline-offset-4">
+                  <Link href={personHref(person.memberId, "everyone")} prefetch={false} className="block min-w-0 flex-1 py-2.5 pl-3.5 pr-1 -outline-offset-4">
                     <PersonLine person={person} detail={detail(person)} end={show === "everybody" && <Chevron />} />
                   </Link>
                   {show !== "everybody" && (

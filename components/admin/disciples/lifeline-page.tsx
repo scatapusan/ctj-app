@@ -9,7 +9,6 @@ import { WhenPlate } from "@/components/admin/disciples/lifeline-card"
 import { AddPeople, PersonInLifeline } from "@/components/admin/disciples/lifeline-people"
 import { ChangeLifeline } from "@/components/admin/disciples/lifeline-form"
 import { leadHref, LessonLine, PickLesson, studyHref } from "@/components/admin/disciples/lesson"
-import { Refs } from "@/components/admin/disciples/met-row"
 import { NeedsUpdate } from "@/components/admin/disciples/needs-update"
 import { PastMeetings } from "@/components/admin/disciples/past-meetings"
 import { useDisciples } from "@/components/admin/disciples/use-disciples"
@@ -21,12 +20,14 @@ import { byName, howManyThere, onDay, whoLeads } from "@/components/admin/discip
 import { Chevron, PersonLine } from "@/components/admin/person-line"
 import { BackLink, PageHeader } from "@/components/admin/shell"
 import { EventPrint } from "@/components/brand/event-print"
+import { PassageName } from "@/components/public/study/passage-name"
 import { Button } from "@/components/ui/button"
 import { CopyText } from "@/components/ui/copy-text"
 import { Empty } from "@/components/ui/empty"
 import { LoadError, StaleNote } from "@/components/ui/load-error"
 import { Sheet } from "@/components/ui/sheet"
 import { Loading, Skeleton } from "@/components/ui/skeleton"
+import { SteadyTaps } from "@/components/ui/steady-taps"
 import { Tag } from "@/components/ui/tag"
 import type { DisciplePerson, DisciplesResponse, Lifeline, Met } from "@/lib/api-types"
 import { LATEST, leads, lifelineInvite, meetsOn, nextMeets, ROLES, whatTheyRead } from "@/lib/discipling-rules"
@@ -150,7 +151,7 @@ function OneLifeline({
                 You met today. {howManyThere(tonight.people.length)}
                 {read && (
                   <>
-                    , and you read <Refs>{read}</Refs>
+                    , and you read <PassageName passage={read} />
                   </>
                 )}
                 .
@@ -282,7 +283,12 @@ function OneLifeline({
       {open === "change" && (
         <ChangeLifeline lifeline={lifeline} onClose={() => setOpen(null)} onSave={(values) => void save(lifeline, values, `${values.name ?? name} was changed`)} />
       )}
-      {open === "add" && <AddPeople lifeline={lifeline} data={data} save={save} change={disciples.change} onClose={() => setOpen(null)} />}
+      {open === "add" && (
+        // Tapping someone twice, to be sure, mustn't take them out again.
+        <SteadyTaps>
+          <AddPeople lifeline={lifeline} data={data} save={save} change={disciples.change} onClose={() => setOpen(null)} />
+        </SteadyTaps>
+      )}
       {open === "reading" && (
         <Sheet open onClose={() => setOpen(null)} title="What will you read?">
           <div className="space-y-5">

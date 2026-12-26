@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { PinDeclined, useConsole, useLeaderData } from "@/components/admin/console"
 import { AdminActions } from "@/components/admin/people/admin-actions"
 import { Details } from "@/components/admin/people/details"
@@ -13,9 +13,11 @@ import { forgetPerson, readView, recallPeople } from "@/components/admin/people/
 import { MakeMember } from "@/components/admin/people/make-member"
 import { Milestones } from "@/components/admin/people/milestones"
 import { PersonHeader, type HeaderPerson } from "@/components/admin/people/person-header"
+import { wayBack } from "@/components/admin/people/person-href"
 import { ReachOut } from "@/components/admin/people/reach-out"
 import { TheirYear } from "@/components/admin/people/their-year"
 import { callName, Chevron } from "@/components/admin/person-line"
+import { BackLink } from "@/components/admin/shell"
 import { Button } from "@/components/ui/button"
 import { Empty } from "@/components/ui/empty"
 import { LoadError, StaleNote } from "@/components/ui/load-error"
@@ -41,6 +43,7 @@ const fromDetail = ({ member, group, age }: PersonDetail): HeaderPerson => ({
 /** Everything about one person, on one page. */
 export function PersonPage({ id }: { id: string }) {
   const router = useRouter()
+  const back = wayBack(useSearchParams().get("from"))
   const { isAdmin, memberId: leaderId } = useConsole()
   const { data: detail, error, failure, reload, setData } = useLeaderData<PersonDetail>(`/api/admin/members/${encodeURIComponent(id)}`)
   const gone = failure?.status === 404
@@ -77,7 +80,7 @@ export function PersonPage({ id }: { id: string }) {
 
   return (
     <>
-      <BackToPeople />
+      {back ? <BackLink {...back} /> : <BackToPeople />}
       {person ? <PersonHeader person={person} detail={detail} /> : !error ? <HeaderSkeleton /> : <h1 className="title-xl">{gone ? "Not on file" : "Their page"}</h1>}
 
       {error && detail && (

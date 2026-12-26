@@ -10,6 +10,8 @@ vi.mock("@/lib/toast", () => {
   return { toast: { success: note("success"), error: note("error"), info: note("info"), warning: note("warning") } }
 })
 vi.mock("next/navigation", async () => (await import("../helpers/navigation")).navigation)
+// Nothing has a place on the screen in here, so every tap would be a second tap on the same spot.
+vi.mock("@/components/ui/steady-taps", () => ({ SteadyTaps: ({ children }: { children: React.ReactNode }) => children }))
 
 import { LifelinePage } from "@/components/admin/disciples/lifeline-page"
 import type { DisciplesResponse, Lifeline } from "@/lib/api-types"

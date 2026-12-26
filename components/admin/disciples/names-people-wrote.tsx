@@ -3,7 +3,6 @@
 import Link from "next/link"
 import { useConsole } from "@/components/admin/console"
 import { walkingWith, type Change } from "@/components/admin/disciples/changes"
-import { personHref } from "@/components/admin/disciples/disciple-card"
 import { NameRows, WhichOne, Wrote } from "@/components/admin/disciples/name-rows"
 import { byDiscipler, keyOf, sortOut, useSeen, type Seen } from "@/components/admin/disciples/sort-names"
 import type { useLifelines } from "@/components/admin/disciples/use-lifelines"
@@ -11,6 +10,7 @@ import type { useLinks } from "@/components/admin/disciples/use-links"
 import { theNames } from "@/components/admin/disciples/words"
 import { WrittenLifelineCard } from "@/components/admin/disciples/written-lifeline-card"
 import { pairOf } from "@/components/admin/disciples/written-names"
+import { personHref } from "@/components/admin/people/person-href"
 import { callName, Chevron, PersonLine } from "@/components/admin/person-line"
 import { BackLink } from "@/components/admin/shell"
 import { Disclosure } from "@/components/ui/disclosure"
@@ -25,7 +25,8 @@ const namesIn = (count: number) => (count === 1 ? "1 name" : `${count} names`)
 
 /** On Everyone, for as long as there's something to connect. After the first week it's gone by itself. */
 export function NamesPanel({ data }: { data: DisciplesResponse }) {
-  const { sure, unsure, lifelines, unknown } = sortOut(data)
+  const { memberId } = useConsole()
+  const { sure, unsure, lifelines, unknown } = sortOut(data, memberId)
   const left = sure.length + unsure.length + lifelines.length
   if (left + unknown.length === 0) return null
   return (
@@ -53,7 +54,8 @@ export function NamesPeopleWrote({
   changeLifeline: ChangeLifeline
   change: (apply: Change) => void
 }) {
-  const { sure, unsure, lifelines, unknown } = sortOut(data)
+  const { memberId } = useConsole()
+  const { sure, unsure, lifelines, unknown } = sortOut(data, memberId)
   const groups = byDiscipler(useSeen(sure, keyOf))
   const questions = useSeen(unsure, keyOf)
   const theirLifelines = useSeen(lifelines, (group) => group.leader.memberId)
@@ -121,7 +123,7 @@ export function NamesPeopleWrote({
               {unknown.map((name) => (
                 <li key={keyOf(name)}>
                   <Link
-                    href={personHref(name.writer.memberId)}
+                    href={personHref(name.writer.memberId, "names")}
                     prefetch={false}
                     className="flex items-center justify-between gap-3 px-3.5 py-3 text-[15px] -outline-offset-4 hover:bg-secondary"
                   >
@@ -147,7 +149,7 @@ export function NamesPeopleWrote({
 /** On Mine: the people who wrote this leader's name as their Lifeline leader. */
 export function MyWrittenLifeline({ data, changeLifeline, change }: { data: DisciplesResponse; changeLifeline: ChangeLifeline; change: (apply: Change) => void }) {
   const { memberId } = useConsole()
-  const mine = sortOut(data).lifelines.filter((group) => group.leader.memberId === memberId)
+  const mine = sortOut(data, memberId).lifelines.filter((group) => group.leader.memberId === memberId)
   const [group] = useSeen(mine, (one) => one.leader.memberId)
   if (!group) return null
   return (
@@ -160,7 +162,7 @@ export function MyWrittenLifeline({ data, changeLifeline, change }: { data: Disc
 /** On Mine: the ones about this leader, where it's quickest to say yes. `hoping` for those they hope to disciple. */
 export function NamesAboutMe({ data, links, hoping = false }: { data: DisciplesResponse; links: Links; hoping?: boolean }) {
   const { memberId } = useConsole()
-  const mine = sortOut(data).sure.filter((name) => (name.as === "prospect") === hoping && pairOf(name, name.people[0]).discipler.memberId === memberId)
+  const mine = sortOut(data, memberId).sure.filter((name) => (name.as === "prospect") === hoping && pairOf(name, name.people[0]).discipler.memberId === memberId)
   const names = useSeen(mine, keyOf)
   if (names.length === 0) return null
   const byMe = names.filter(({ item }) => item.writer.memberId === memberId).length

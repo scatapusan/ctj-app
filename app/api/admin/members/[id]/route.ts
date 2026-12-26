@@ -148,6 +148,12 @@ export async function GET(_request: Request, { params }: Params) {
         : null,
       sheet: isSheetsConfigured(),
     }
+    // Nobody is told that someone hopes to disciple them, and leaders are somebody's hope too.
+    const { memberId } = guard.session
+    if (detail.discipling) {
+      if (id === memberId) detail.discipling.hopedBy = []
+      detail.discipling.hopesFor = detail.discipling.hopesFor.filter((one) => one.memberId !== memberId)
+    }
     return NextResponse.json(detail, NO_STORE)
   } catch (error) {
     console.error("person detail error:", error)

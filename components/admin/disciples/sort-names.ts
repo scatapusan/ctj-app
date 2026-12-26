@@ -17,10 +17,11 @@ interface Sorted {
 const sorted = new WeakMap<DisciplesResponse, Sorted>()
 
 /** Every name, matched with everyone. Mine asks for it three times over, and phones are slow, so it's done once for each answer. */
-export function sortOut(data: DisciplesResponse): Sorted {
+export function sortOut(data: DisciplesResponse, me: string): Sorted {
   const before = sorted.get(data)
   if (before) return before
-  const names = writtenNames(data)
+  // Someone hopes to disciple this very leader. That's not for them to read here.
+  const names = writtenNames(data).filter(({ as, people }) => as !== "prospect" || !people.some((person) => person.memberId === me))
   const people = names.filter((name) => name.as !== "lifeline leader")
   const now = {
     sure: people.filter((name) => name.sure),

@@ -87,7 +87,8 @@ export async function GET() {
       enabled,
       today,
       people,
-      links,
+      // Nobody is told that someone hopes to disciple them, and leaders are somebody's hope too.
+      links: links.filter((link) => link.kind === "disciple" || link.discipleId !== guard.session.memberId),
       lifelines: lifelines.map((lifeline) => ({ ...lifeline, met: met.filter((one) => one.lifelineId === lifeline.id).slice(0, LATEST) })),
       studies: library.studies.filter((study) => study.published).map(toBrief),
       thisWeekId: library.thisWeekId,

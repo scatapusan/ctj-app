@@ -85,6 +85,19 @@ describe("a person's page", () => {
   it("tells leaders who hopes to disciple them, and who they hope for", async () => {
     expect((await of("Timothy")).hopedBy).toMatchObject([{ name: "Paolo Marasigan" }])
     expect((await of("Paolo")).hopesFor).toMatchObject([{ name: "Timothy Garcia-Uy" }])
+  })
+
+  it("doesn't tell a leader who opens their own page", async () => {
+    const paolo = await id("Paolo")
+    await app.sql("insert into disciples (discipler_id, disciple_id, kind) values ($1, $2, 'prospect')", [await id("Andrea"), paolo])
     expect((await of("Paolo")).hopedBy).toEqual([])
+    // Nor on Andrea's page, nor in what the Disciples page is made from.
+    expect((await of("Andrea")).hopesFor.map((one) => one.name)).toEqual(["Bianca Soriano"])
+    expect((await everything()).links.filter((link) => link.discipleId === paolo)).toEqual([])
+    clearCookies()
+    await login(request("POST", { email: "admin@example.com", pin: "2468" }))
+    expect((await of("Paolo")).hopedBy).toMatchObject([{ name: "Andrea Villanueva" }])
+    expect((await everything()).links.filter((link) => link.discipleId === paolo)).toHaveLength(1)
+    await app.sql("delete from disciples where disciple_id = $1", [paolo])
   })
 })

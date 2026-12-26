@@ -15,7 +15,7 @@ export function PlanCards({ plans }: { plans: PlanBrief[] }) {
   const ticks = usePlanTicks()
   const next = (plan: PlanBrief) => (ticks[plan.slug]?.length ? nextDay(plan.days, ticks[plan.slug]) : null)
   return (
-    <ul className="scrollbar-none -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:px-0">
+    <ul className="scrollbar-none -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 lg:mx-0 lg:grid lg:grid-cols-2 lg:gap-4 lg:overflow-visible lg:px-0">
       {[...plans]
         .sort((a, b) => Number(next(b) !== null) - Number(next(a) !== null))
         .map((plan) => (

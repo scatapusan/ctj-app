@@ -10,6 +10,7 @@ import { howManyThere, youAnd } from "@/components/admin/disciples/words"
 import { LoadError } from "@/components/ui/load-error"
 import { Sheet } from "@/components/ui/sheet"
 import { Loading } from "@/components/ui/skeleton"
+import { SteadyTaps } from "@/components/ui/steady-taps"
 import { ApiFailure, messageOf } from "@/lib/api-client"
 import type { DisciplesResponse, Met } from "@/lib/api-types"
 import { meetsOn, nextForTwo, nextMeets, whatTheyRead } from "@/lib/discipling-rules"
@@ -164,30 +165,33 @@ export function useWeMet(
     // Yesterday's is out of date: it says "today" about another day.
     const again = known?.day === data.today ? known : null
     return (
-      <WeMetSheet
-        key={keyOf(about)}
-        data={data}
-        begin={() => again?.draft ?? ("earlier" in about ? toDraft(about.earlier) : blank(about, data, me))}
-        correcting={"earlier" in about}
-        problem={again?.problem ?? null}
-        onSave={(draft) => {
-          setAbout(null)
-          void save(draft, about)
-        }}
-        onRemove={() => {
-          setAbout(null)
-          if ("earlier" in about) void remove(about.earlier)
-        }}
-        onJoined={(lifeline, person) => void changeLifeline(lifeline, { join: [{ memberId: person.memberId, role: "member" }] })}
-        onAdded={(lifeline, person) => {
-          change(withPerson(person))
-          change(withLifeline(lifeline.id, { join: [{ memberId: person.memberId, role: "member" }] }))
-        }}
-        onClose={(draft) => {
-          setAbout(null)
-          if (draft) kept.set(keyOf(about), { draft, problem: null, day: data.today })
-        }}
-      />
+      // Tapping a face twice, to be sure, mustn't take them out again.
+      <SteadyTaps>
+        <WeMetSheet
+          key={keyOf(about)}
+          data={data}
+          begin={() => again?.draft ?? ("earlier" in about ? toDraft(about.earlier) : blank(about, data, me))}
+          correcting={"earlier" in about}
+          problem={again?.problem ?? null}
+          onSave={(draft) => {
+            setAbout(null)
+            void save(draft, about)
+          }}
+          onRemove={() => {
+            setAbout(null)
+            if ("earlier" in about) void remove(about.earlier)
+          }}
+          onJoined={(lifeline, person) => void changeLifeline(lifeline, { join: [{ memberId: person.memberId, role: "member" }] })}
+          onAdded={(lifeline, person) => {
+            change(withPerson(person))
+            change(withLifeline(lifeline.id, { join: [{ memberId: person.memberId, role: "member" }] }))
+          }}
+          onClose={(draft) => {
+            setAbout(null)
+            if (draft) kept.set(keyOf(about), { draft, problem: null, day: data.today })
+          }}
+        />
+      </SteadyTaps>
     )
   }
 

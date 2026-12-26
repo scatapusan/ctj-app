@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { whoHasIt } from "@/components/admin/follow-up/words"
+import { personHref } from "@/components/admin/people/person-href"
 import { callName, Chevron } from "@/components/admin/person-line"
 import { Sheet } from "@/components/ui/sheet"
 import type { CarePerson, FollowUpAction } from "@/lib/api-types"
@@ -92,7 +93,7 @@ export function MoreSheet({
           </li>
         ))}
         <li className="mt-1 border-t-2 border-foreground pt-1">
-          <Link href={`/admin/members/${person?.memberId}`} className={row}>
+          <Link href={personHref(person?.memberId ?? "", "follow-ups")} className={row}>
             Open profile
             <Chevron />
           </Link>

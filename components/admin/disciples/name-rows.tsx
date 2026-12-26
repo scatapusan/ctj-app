@@ -88,15 +88,12 @@ function OneName({ name, open, data, links }: { name: WrittenName; open: boolean
         )}
       </div>
       {open ? (
-        <Button size="sm" onClick={() => connect(name.people[0])} aria-label={`Yes, connect ${called}`}>
+        // Not the same button as Undo, which comes up in its place: people tap twice to be sure.
+        <Button key="yes" size="sm" onClick={() => connect(name.people[0])} aria-label={`Yes, connect ${called}`}>
           Yes
         </Button>
       ) : (
-        undo && (
-          <Button size="sm" variant="link" className="px-1" onClick={undo} aria-label={`Undo: ${called}`}>
-            Undo
-          </Button>
-        )
+        undo && <Undo key="undo" label={`Undo: ${called}`} onClick={undo} />
       )}
       {searching && <SomeoneElse name={name} data={data} onPick={connect} onClose={() => setSearching(false)} />}
     </li>
@@ -167,23 +164,27 @@ export function WhichOne({ name, open, data, links }: { name: WrittenName; open:
 
 const verb = (hoping: boolean, me: boolean) => (hoping ? `${me ? "hope" : "hopes"} to disciple` : me ? "disciple" : "disciples")
 
+/** The button that was tapped is gone, and this one is where it was. The cursor goes along. */
+function Undo({ label, onClick }: { label?: string; onClick: () => void }) {
+  const button = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (document.activeElement === document.body) button.current?.focus({ preventScroll: true })
+  }, [])
+  return (
+    <Button ref={button} variant="link" size="sm" className="shrink-0 px-1" onClick={onClick} aria-label={label}>
+      Undo
+    </Button>
+  )
+}
+
 /** What a tap did, in the place where the question was. */
 export function Done({ children, onUndo }: { children: React.ReactNode; onUndo?: () => void }) {
-  const undo = useRef<HTMLButtonElement>(null)
-  // The button that was tapped is gone, and this one is where it was.
-  useEffect(() => {
-    if (document.activeElement === document.body) undo.current?.focus({ preventScroll: true })
-  }, [])
   return (
     <div className="mt-1.5 flex min-h-11 items-center justify-between gap-3">
       <p role="status" className="title-md min-w-0 break-words">
         {children}
       </p>
-      {onUndo && (
-        <Button ref={undo} variant="link" size="sm" className="shrink-0 px-1" onClick={onUndo}>
-          Undo
-        </Button>
-      )}
+      {onUndo && <Undo onClick={onUndo} />}
     </div>
   )
 }

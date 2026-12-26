@@ -1,8 +1,12 @@
-import { Refs } from "@/components/admin/disciples/met-row"
-import { EventPrint } from "@/components/brand/event-print"
+import { useState } from "react"
 import { Chevron } from "@/components/admin/person-line"
+import { EventPrint } from "@/components/brand/event-print"
+import { PassageName } from "@/components/public/study/passage-name"
 import { Button } from "@/components/ui/button"
+import { SearchField } from "@/components/ui/search-field"
 import type { StudyBrief } from "@/lib/api-types"
+import { fold } from "@/lib/search"
+import { inSeries } from "@/lib/studies/series"
 import { cn } from "@/lib/utils"
 
 /** The page people read together, and the one for whoever is leading. */
@@ -32,7 +36,7 @@ export function LessonLine({
         {label && <span className="block text-sm font-bold text-muted-foreground">{label}</span>}
         <span className="line-clamp-2 break-words font-extrabold leading-tight">{study.title}</span>
         <span className="block text-sm leading-snug text-muted-foreground">
-          <Refs>{study.passage}</Refs>
+          <PassageName passage={study.passage} />
         </span>
         {note && <span className="block text-sm font-bold leading-snug">{note}</span>}
       </span>
@@ -41,29 +45,34 @@ export function LessonLine({
   )
 }
 
-/** Series together, in the library's order. */
-function bySeries(studies: StudyBrief[]): [string | null, StudyBrief[]][] {
-  const groups = new Map<string | null, StudyBrief[]>()
-  for (const study of studies) groups.set(study.series, [...(groups.get(study.series) ?? []), study])
-  return [...groups]
+/** Every word typed begins a word in its title, passage or series. */
+function matches({ title, passage, series }: StudyBrief, typed: string): boolean {
+  const words = fold(`${title} ${passage} ${series ?? ""}`).split(" ")
+  return fold(typed)
+    .split(" ")
+    .every((word) => words.some((own) => own.startsWith(word)))
 }
 
-/** The church's own library, to choose from. */
-export function PickLesson({
+/** The church's own library, to choose from. Series together, in the library's order. */
+export function PickLesson<T extends StudyBrief>({
   studies,
   current,
   note,
   onPick,
 }: {
-  studies: StudyBrief[]
+  studies: T[]
   current: string | null
-  /** When they read this one before: 'You read this on Dec 12'. */
-  note: (study: StudyBrief) => string | null
-  onPick: (study: StudyBrief) => void
+  /** Something worth knowing before picking it: 'You read this on Dec 12'. */
+  note: (study: T) => string | null
+  onPick: (study: T) => void
 }) {
+  const [typed, setTyped] = useState("")
+  const found = inSeries(studies.filter((study) => matches(study, typed)))
   return (
     <div className="space-y-5">
-      {bySeries(studies).map(([series, lessons]) => (
+      <SearchField label="Search lessons" placeholder="Title or passage" value={typed} onValueChange={setTyped} />
+      {found.length === 0 && <p className="text-muted-foreground">No lesson like that is on the Study page.</p>}
+      {found.map(({ series, lessons }) => (
         <section key={series ?? ""}>
           <h3 className="title-md mb-1.5">{series ?? "More lessons"}</h3>
           <ul className="space-y-2">

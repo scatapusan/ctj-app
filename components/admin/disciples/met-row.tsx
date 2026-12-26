@@ -1,16 +1,6 @@
-import { Fragment } from "react"
 import { EventPrint } from "@/components/brand/event-print"
+import { PassageName } from "@/components/public/study/passage-name"
 import { cn } from "@/lib/utils"
-
-/** 'John 8:12; 9:1-11', which breaks between the references and not inside one. */
-export function Refs({ children }: { children: string }) {
-  return children.split("; ").map((ref, i) => (
-    <Fragment key={ref}>
-      {i > 0 && "; "}
-      <span className="whitespace-nowrap">{ref}</span>
-    </Fragment>
-  ))
-}
 
 /** One time people met: the lesson's own print, the day, and what they read. */
 export function MetRow({
@@ -43,7 +33,7 @@ export function MetRow({
         {study && <p className="font-bold">{study.title}</p>}
         {passage && (
           <p>
-            <Refs>{passage}</Refs>
+            <PassageName passage={passage} />
           </p>
         )}
         {under && <p className="mt-0.5 text-sm text-muted-foreground">{under}</p>}

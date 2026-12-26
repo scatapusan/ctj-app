@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 import Link from "next/link"
 import { whoHasIt, whyThem } from "@/components/admin/follow-up/words"
+import { personHref } from "@/components/admin/people/person-href"
 import { callName, PersonLine } from "@/components/admin/person-line"
 import { Button } from "@/components/ui/button"
 import type { CarePerson, FollowUpAction } from "@/lib/api-types"
@@ -96,7 +97,7 @@ export function PersonCard({
           </Button>
         ) : (
           <Button variant="ghost" size="sm" asChild className="ml-auto px-3">
-            <Link href={`/admin/members/${person.memberId}`} aria-label={`Open ${name}'s profile`}>
+            <Link href={personHref(person.memberId, "follow-ups")} aria-label={`Open ${name}'s profile`}>
               Profile
             </Link>
           </Button>

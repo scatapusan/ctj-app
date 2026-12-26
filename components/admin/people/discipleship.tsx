@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation"
 import { useConsole } from "@/components/admin/console"
 import { mayChange, personIn } from "@/components/admin/disciples/changes"
 import { DisciplerFor, LifelineFor } from "@/components/admin/disciples/choose"
-import { personHref } from "@/components/admin/disciples/disciple-card"
 import { lifelineHref } from "@/components/admin/disciples/lifeline-card"
 import { MetRow } from "@/components/admin/disciples/met-row"
 import { useDisciples } from "@/components/admin/disciples/use-disciples"
@@ -14,6 +13,7 @@ import { useLifelines } from "@/components/admin/disciples/use-lifelines"
 import { useLinks } from "@/components/admin/disciples/use-links"
 import { useWeMet } from "@/components/admin/disciples/use-we-met"
 import { andList, onDay } from "@/components/admin/disciples/words"
+import { personHref } from "@/components/admin/people/person-href"
 import { stillOnlyWritten } from "@/components/admin/people/still-only-written"
 import { callName, Chevron } from "@/components/admin/person-line"
 import { Button } from "@/components/ui/button"
@@ -67,6 +67,8 @@ export function Discipleship({
   const lifelines = now.lifelines.filter((one) => one.active)
   const wrote = stillOnlyWritten(detail.member, now)
   const isMe = id === me
+  // Nobody is told that someone hopes to disciple them, and leaders are somebody's hope too.
+  const hoping = isMe ? [] : [...hopedBy].sort((a, b) => Number(b.memberId === me) - Number(a.memberId === me))
   const you = (one: { memberId: string; name: string }) => (one.memberId === me ? "You" : one.name)
 
   return (
@@ -100,9 +102,9 @@ export function Discipleship({
             </div>
           </>
         )}
-        {hopedBy.length > 0 && (
+        {hoping.length > 0 && (
           <p className="mt-2 text-[15px] text-muted-foreground">
-            {andList(hopedBy.map(you))} {hopedBy.length === 1 && hopedBy[0].memberId !== me ? "hopes" : "hope"} to disciple them. Only leaders see this.
+            {andList(hoping.map(you))} {hoping.length === 1 && hoping[0].memberId !== me ? "hopes" : "hope"} to disciple them. Only leaders see this.
           </p>
         )}
       </Part>

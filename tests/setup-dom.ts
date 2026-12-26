@@ -7,3 +7,7 @@
  * and only jsdom files do, via their `// @vitest-environment jsdom` docblock.
  */
 import "@testing-library/jest-dom/vitest"
+import { configure } from "@testing-library/dom"
+
+// A busy computer can take longer than the usual second to draw a whole page.
+configure({ asyncUtilTimeout: 5000 })

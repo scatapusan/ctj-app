@@ -94,6 +94,17 @@ describe("a person's page", () => {
     ]))
   })
 
+  it("says who hopes to disciple them, but not to a leader on their own page", async () => {
+    const links = [...DATA.links, { disciplerId: "hannah", discipleId: "timothy", kind: "prospect" as const }, { disciplerId: "hannah", discipleId: "paolo", kind: "prospect" as const }]
+    await open(detailOf("timothy"), { ...DATA, links })
+    await once(() => expect(part()).toHaveTextContent("You and Hannah Pascual hope to disciple them."))
+    cleanup()
+    await open(detailOf("paolo"), { ...DATA, links })
+    await once(() => expect(within(part()).getByRole("link", { name: /Joshua Magno/ })).toBeInTheDocument())
+    expect(part()).not.toHaveTextContent(/hope to disciple|hopes to disciple/)
+    expect(within(part()).queryByRole("button", { name: "We met" })).not.toBeInTheDocument()
+  })
+
   it("puts whoever they wrote first when someone else will do it", async () => {
     await open(detailOf("elijah", { discipler_name: "Hannah" }), { ...DATA, people: PEOPLE.map((one) => (one.memberId === "elijah" ? { ...one, wrote: { ...one.wrote, discipler: "ate hannah" } } : one)) })
     await tap("Someone else")

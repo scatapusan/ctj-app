@@ -10,6 +10,8 @@ vi.mock("@/lib/toast", () => {
   return { toast: { success: note("success"), error: note("error"), info: note("info"), warning: note("warning") } }
 })
 vi.mock("next/navigation", async () => (await import("../helpers/navigation")).navigation)
+// Nothing has a place on the screen in here, so every tap would be a second tap on the same spot.
+vi.mock("@/components/ui/steady-taps", () => ({ SteadyTaps: ({ children }: { children: React.ReactNode }) => children }))
 
 import { Disciples } from "@/components/admin/disciples/disciples"
 import { LifelinePage } from "@/components/admin/disciples/lifeline-page"
@@ -112,6 +114,9 @@ describe("a Lifeline's page", () => {
     await userEvent.click(within(dialog()).getByRole("button", { name: /Chloe/ }))
     await userEvent.click(within(dialog()).getByRole("button", { name: /Timothy/ }))
     expect(dialog()).toHaveTextContent("Added: Chloe and Tim")
+    // They keep their place in the list, ticked, so the next name is where it was.
+    const rows = () => within(dialog()).getAllByRole("listitem").map((row) => row.querySelector("button")!.getAttribute("aria-pressed"))
+    expect(rows()).toEqual(["true", "false", "true"])
     // On slow signal the second waits for the first, so they can't land the wrong way round.
     expect(server.saved).toHaveLength(1)
     first()
@@ -119,8 +124,12 @@ describe("a Lifeline's page", () => {
       { join: [{ memberId: "chloe", role: "member" }] },
       { join: [{ memberId: "timothy", role: "member" }] },
     ]))
+    // Tapped by mistake: once more takes them out.
+    await userEvent.click(within(dialog()).getByRole("button", { name: /Timothy/ }))
+    await once(() => expect(server.saved.at(-1)!.body).toEqual({ leave: ["timothy"] }))
+    expect(rows()[2]).toBe("false")
     await tap("Done", dialog())
-    expect(screen.getByRole("heading", { name: "Who's in it 6" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Who's in it 5" })).toBeInTheDocument()
   })
 
   it("takes in someone who isn't on file yet, without them having been anywhere", async () => {

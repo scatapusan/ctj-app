@@ -277,6 +277,9 @@ function Tips() {
         <strong className="font-extrabold">You don&apos;t need every answer.</strong> &quot;Good question, let&apos;s look at the passage again&quot; is a good answer.
       </li>
       <li>
+        <strong className="font-extrabold">One person talking a lot?</strong> Say, &quot;Thanks. Who else?&quot; Nobody wants to read? Read it yourself.
+      </li>
+      <li>
         <strong className="font-extrabold">Short on time?</strong> Skip a question. Three good talks beat six quick ones.
       </li>
     </ul>

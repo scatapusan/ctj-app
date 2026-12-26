@@ -87,4 +87,4 @@ npx tsc --noEmit && npm run lint && npm run build
 - **NIV and Tagalog are links.** The Berean Bible (BSB) is in the public domain, so the app holds its text. Those two belong to their publishers, so the app opens them on YouVersion and never keeps a copy.
 - **`1234` means "no PIN yet".** It opens nothing.
 
-More: [`docs/leaders-guide.md`](docs/leaders-guide.md) for leaders, at the door and with the people they disciple, and [`docs/update-december-2026.md`](docs/update-december-2026.md) for putting the December 2026 update live.
+More: [`docs/leaders-guide.md`](docs/leaders-guide.md) for leaders, at the door and with the people they disciple, [`docs/for-the-pastor.md`](docs/for-the-pastor.md) for whoever reads the lessons before they go out, and [`docs/update-december-2026.md`](docs/update-december-2026.md) for putting the December 2026 update live.

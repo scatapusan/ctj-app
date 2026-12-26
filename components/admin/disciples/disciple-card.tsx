@@ -1,15 +1,14 @@
 import Link from "next/link"
 import { LessonLine, studyHref } from "@/components/admin/disciples/lesson"
-import { Refs } from "@/components/admin/disciples/met-row"
 import { onDay } from "@/components/admin/disciples/words"
+import { personHref } from "@/components/admin/people/person-href"
 import { callName, Chevron, PersonName } from "@/components/admin/person-line"
+import { PassageName } from "@/components/public/study/passage-name"
 import { PersonAvatar } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import type { DisciplePerson, DisciplesResponse } from "@/lib/api-types"
 import { nextForTwo, whatTheyRead } from "@/lib/discipling-rules"
 import { SEMINARS } from "@/lib/insights"
-
-export const personHref = (memberId: string) => `/admin/members/${memberId}`
 
 /** One disciple: when you last met, what you read, and what's next. The top of the card opens their page. */
 export function DiscipleCard({
@@ -36,7 +35,7 @@ export function DiscipleCard({
 
   return (
     <article className="panel overflow-hidden">
-      <Link href={personHref(person.memberId)} className="flex items-start gap-3.5 px-4 pb-3 pt-4 -outline-offset-4 hover:bg-secondary">
+      <Link href={personHref(person.memberId, "disciples")} className="flex items-start gap-3.5 px-4 pb-3 pt-4 -outline-offset-4 hover:bg-secondary">
         <PersonAvatar name={`${name} ${person.lastName}`} photoUrl={person.photoUrl} seed={person.memberId} className="size-14 text-lg" />
         <span className="min-w-0 flex-1">
           <h3>
@@ -48,7 +47,7 @@ export function DiscipleCard({
                 Met {onDay(lastOneOnOne.day, data.today)}
                 {read && (
                   <>
-                    , <Refs>{read}</Refs>
+                    , <PassageName passage={read} />
                   </>
                 )}
               </>

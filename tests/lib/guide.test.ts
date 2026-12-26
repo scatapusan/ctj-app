@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { type Block, parseGuide, readGuide, type Words } from "@/lib/guide"
+import { HELP_LINES } from "@/lib/help-lines"
+import { PLANS } from "@/lib/studies/plans"
 
 const said = (words: Words) => words.map((part) => (typeof part === "string" ? part : "bold" in part ? part.bold : part.text)).join("")
 const all = (blocks: Block[]) =>
@@ -53,5 +55,22 @@ one paragraph.
       // Stars, hashes, backticks, brackets, bars, or a dash at the start of a line.
       for (const line of lines) expect(line, name).not.toMatch(/\*\*|^#|`|\]\(|^\||^- /)
     }
+  })
+})
+
+describe("where to get help", () => {
+  const numbers = HELP_LINES.flatMap(({ lines }) => lines.map((line) => line.number))
+
+  it("is the same in the guide as under every lesson", async () => {
+    const section = (await readGuide()).sections.find(({ id }) => id === "if-someone-tells-you-something-serious")!
+    const bold = section.blocks.flatMap((block) => (block.kind === "list" ? block.items.flat() : [])).flatMap((part) => (typeof part === "object" && "bold" in part ? [part.bold] : []))
+    expect(bold.filter((text) => /^[\d ]+$/.test(text)).sort()).toEqual([...numbers].sort())
+  })
+
+  it("has no other number anywhere in the reading plans", () => {
+    const said = PLANS.flatMap(({ about, days }) => [about, ...days.map(({ note }) => note ?? "")]).join(" ")
+    const named = [...said.matchAll(/\bcall (0\d{3} \d{3} \d{4}|\d{3,4})\b/g)].map(([, number]) => number)
+    expect(named.length).toBeGreaterThan(1)
+    for (const number of named) expect(numbers).toContain(number)
   })
 })

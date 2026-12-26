@@ -1,11 +1,13 @@
 "use client"
 
 import { useDeferredValue, useMemo, useState } from "react"
+import { Tick } from "@/components/admin/door/door-row"
 import { Chevron, PersonLine } from "@/components/admin/person-line"
 import { SearchField } from "@/components/ui/search-field"
 import { Sheet } from "@/components/ui/sheet"
 import type { DisciplePerson } from "@/lib/api-types"
 import { searchPeople } from "@/lib/search"
+import { cn } from "@/lib/utils"
 
 /** Enough to look through. For anyone else, a few letters are quicker. */
 const AT_FIRST = 20
@@ -17,14 +19,14 @@ interface PickPersonProps {
   suggested?: DisciplePerson[]
   detail: (person: DisciplePerson) => React.ReactNode
   onPick: (person: DisciplePerson) => void
-  /** At the end of each row, when a tap does it at once instead of leading on. */
-  end?: React.ReactNode
+  /** For choosing several: who has been. They stay where they are, and a second tap takes them out again. */
+  chosen?: Set<string>
   /** Under the list, and in place of it when nobody fits. */
   otherwise?: (typed: string, found: number) => React.ReactNode
 }
 
 /** Choose one person by searching everyone. */
-export function PickPerson({ people, suggested = people, detail, onPick, end = <Chevron />, otherwise }: PickPersonProps) {
+export function PickPerson({ people, suggested = people, detail, onPick, chosen, otherwise }: PickPersonProps) {
   const [search, setSearch] = useState("")
   const query = useDeferredValue(search).trim()
   const found = useMemo(() => (query ? searchPeople(people, query) : suggested), [people, suggested, query])
@@ -42,6 +44,7 @@ export function PickPerson({ people, suggested = people, detail, onPick, end = <
             <li key={person.memberId}>
               <button
                 type="button"
+                aria-pressed={chosen?.has(person.memberId)}
                 onClick={() => {
                   onPick(person)
                   // Where several can be added, the next one is somebody else.
@@ -49,7 +52,7 @@ export function PickPerson({ people, suggested = people, detail, onPick, end = <
                 }}
                 className="block w-full px-3.5 py-2.5 -outline-offset-4 hover:bg-secondary"
               >
-                <PersonLine person={person} detail={detail(person)} end={end} />
+                <PersonLine person={person} detail={detail(person)} end={chosen ? <Mark on={chosen.has(person.memberId)} /> : <Chevron />} />
               </button>
             </li>
           ))}
@@ -58,6 +61,21 @@ export function PickPerson({ people, suggested = people, detail, onPick, end = <
       {!query && people.length > shown.length && <p className="px-1 text-[15px] text-muted-foreground">Someone else? Type a few letters of their name.</p>}
       {otherwise?.(query, found.length)}
     </div>
+  )
+}
+
+/** Dashed until they're chosen, then solid with a tick. */
+function Mark({ on }: { on: boolean }) {
+  return (
+    <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-full border-2 border-foreground", on ? "bg-foreground text-primary" : "border-dashed")}>
+      {on ? (
+        <Tick className="size-4" />
+      ) : (
+        <svg viewBox="0 0 16 16" className="size-3.5">
+          <path d="M8 2.5v11M2.5 8h11" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+        </svg>
+      )}
+    </span>
   )
 }
 

@@ -10,6 +10,8 @@ vi.mock("@/lib/toast", () => {
   return { toast: { success: note("success"), error: note("error"), info: note("info"), warning: note("warning") } }
 })
 vi.mock("next/navigation", async () => (await import("../helpers/navigation")).navigation)
+// Nothing has a place on the screen in here, so every tap would be a second tap on the same spot.
+vi.mock("@/components/ui/steady-taps", () => ({ SteadyTaps: ({ children }: { children: React.ReactNode }) => children }))
 
 import { Disciples } from "@/components/admin/disciples/disciples"
 import type { DisciplesResponse } from "@/lib/api-types"
@@ -44,7 +46,7 @@ describe("my disciples", () => {
     expect(josh).toHaveTextContent(/Came to Lifeline Dec 19/)
     expect(josh).toHaveTextContent(/Next for you two.*Coming home.*Luke 15:11-24/)
     expect(josh).toHaveTextContent("Next seminar: REACH")
-    expect(within(josh).getByRole("link", { name: /Joshua/ })).toHaveAttribute("href", "/admin/members/joshua")
+    expect(within(josh).getByRole("link", { name: /Joshua/ })).toHaveAttribute("href", "/admin/members/joshua?from=disciples")
     expect(card(/Ezekiel Tan/)).toHaveTextContent(/No record yet.*To begin with.*Who is this man/)
   })
 
@@ -136,8 +138,12 @@ describe("names people wrote", () => {
     const panel = () => screen.getByRole("heading", { name: "Do you disciple them?" }).closest("section")!
     expect(panel()).toHaveTextContent('Wrote "kuya pao"')
     expect(panel()).toHaveTextContent(/Some are under 18, or have no birthday on file/)
-    await tap("Yes, connect Eli")
+    const yes = screen.getByRole("button", { name: "Yes, connect Eli" })
+    await userEvent.click(yes)
     expect(panel()).toHaveTextContent("Connected")
+    // Undo comes up in its place. If it were the same button, tapping twice to be sure would undo it.
+    expect(yes).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Undo: Eli" })).toHaveFocus()
     expect(card(/Elijah Quiambao/)).toBeInTheDocument()
     await tap("Undo: Eli")
     await once(() => expect(server.saved.map(({ method }) => method)).toEqual(["POST", "DELETE"]))
@@ -155,6 +161,18 @@ describe("names people wrote", () => {
     // It stays there, with the next name still under the thumb.
     await tap("Yes, connect Eli")
     expect(order().slice(-3)).toEqual(["Do you disciple them?", "Your disciples", "Hoping to disciple"])
+  })
+
+  it("don't tell a leader that someone hopes to disciple them", async () => {
+    window.history.replaceState(null, "", "/admin/disciples?view=names")
+    const andrea = aPerson("Andrea", "Villanueva", { wrote: { discipler: null, disciples: null, prospects: "Kuya Pao, Chloe", lifelineLeader: null } })
+    const data = everything({ people: [andrea, ...PEOPLE.map((one) => ({ ...one, wrote: { discipler: null, disciples: null, prospects: null, lifelineLeader: null } }))] })
+    await open(data)
+    expect(screen.getByText("1 name to connect. Say yes to what you know is right.")).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent("Kuya Pao")
+    cleanup()
+    await open({ ...data }, { memberId: "andrea" })
+    expect(document.body).toHaveTextContent('You wrote "Kuya Pao"')
   })
 
   it("that fit two people are a choice between them", async () => {
@@ -195,7 +213,7 @@ describe("names people wrote", () => {
     ]))
     expect(screen.getByText("All connected.")).toBeInTheDocument()
     // Nobody on file fits, so there is nothing to say yes to. It's listed apart.
-    expect(screen.getByRole("link", { name: /Mateo wrote "Kuya Nonoy" as their discipler/ })).toHaveAttribute("href", "/admin/members/mateo")
+    expect(screen.getByRole("link", { name: /Mateo wrote "Kuya Nonoy" as their discipler/ })).toHaveAttribute("href", "/admin/members/mateo?from=names")
   })
 })
 

@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useConsole } from "@/components/admin/console"
 import { ContactSheet } from "@/components/admin/contact-sheet"
 import { disciplerOf, lifelinesOf, personIn, soonestFirst, walkingWith, type Change } from "@/components/admin/disciples/changes"
-import { DiscipleCard, personHref } from "@/components/admin/disciples/disciple-card"
+import { DiscipleCard } from "@/components/admin/disciples/disciple-card"
 import { MyLifeline } from "@/components/admin/disciples/my-lifeline"
 import { MyWrittenLifeline, NamesAboutMe } from "@/components/admin/disciples/names-people-wrote"
 import { PickPersonSheet } from "@/components/admin/disciples/pick-person"
@@ -14,6 +14,7 @@ import type { useLifelines } from "@/components/admin/disciples/use-lifelines"
 import type { useLinks } from "@/components/admin/disciples/use-links"
 import type { useWeMet } from "@/components/admin/disciples/use-we-met"
 import { byName } from "@/components/admin/disciples/words"
+import { personHref } from "@/components/admin/people/person-href"
 import { callName, lastHere, PersonLine } from "@/components/admin/person-line"
 import { replaceInAddress } from "@/components/admin/use-opened"
 import { EventPrint } from "@/components/brand/event-print"
@@ -184,7 +185,7 @@ function Hoped({ person, detail, onStart, onRemove }: { person: DisciplePerson; 
   const name = callName(person)
   return (
     <li className="rounded-xl border-2 border-dashed border-foreground bg-card">
-      <Link href={personHref(person.memberId)} className="block rounded-[10px] px-3 pt-3 hover:text-accent">
+      <Link href={personHref(person.memberId, "disciples")} className="block rounded-[10px] px-3 pt-3 hover:text-accent">
         <PersonLine person={person} detail={detail} />
       </Link>
       <div className="flex items-center gap-2 px-3 pb-3 pt-2.5">

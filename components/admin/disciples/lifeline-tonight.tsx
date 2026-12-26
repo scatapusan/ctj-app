@@ -5,10 +5,10 @@ import { useConsole } from "@/components/admin/console"
 import { mayChange } from "@/components/admin/disciples/changes"
 import { LessonLine, studyHref } from "@/components/admin/disciples/lesson"
 import { lifelineHref, WhenPlate } from "@/components/admin/disciples/lifeline-card"
-import { Refs } from "@/components/admin/disciples/met-row"
 import { howManyThere } from "@/components/admin/disciples/words"
 import { Chevron } from "@/components/admin/person-line"
 import { EventPrint } from "@/components/brand/event-print"
+import { PassageName } from "@/components/public/study/passage-name"
 import { Button } from "@/components/ui/button"
 import type { LifelineToday } from "@/lib/api-types"
 import { lifelineInvite, whatTheyRead } from "@/lib/discipling-rules"
@@ -64,7 +64,7 @@ export function LifelineTonight({
             You met. {howManyThere(met.people.length)}
             {read && (
               <>
-                , and you read <Refs>{read}</Refs>
+                , and you read <PassageName passage={read} />
               </>
             )}
             .

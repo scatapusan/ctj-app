@@ -70,8 +70,8 @@ describe("someone's circle, on their own page", () => {
       })),
     )
     expect(hannah.disciples).toMatchObject([
-      { memberId: id("Faith"), name: "Faith M.", minor: true, lastMet: { what: "Luke 15:11-24" }, next: { slug: "can-i-be-sure" } },
-      { memberId: id("Kyla"), name: "Kyla E.", minor: true, lastMet: { what: "Luke 15:11-24" }, next: { slug: "can-i-be-sure" } },
+      { memberId: id("Faith"), name: "Faith M.", minor: true, lastMet: { what: "Romans 5:6-11" }, next: { slug: "can-i-be-sure" } },
+      { memberId: id("Kyla"), name: "Kyla E.", minor: true, lastMet: { what: "Romans 5:6-11" }, next: { slug: "can-i-be-sure" } },
     ])
     expect(hannah.thisWeek?.slug).toBe("the-vine")
   })
@@ -158,8 +158,8 @@ describe("recording a meeting without being a leader", () => {
       after = said.circle
     }
     expect(after!.disciples.map((one) => [one.lastMet, one.next!.slug])).toEqual([
-      [{ day: today, what: next!.passage }, "talking-with-god"],
-      [{ day: today, what: next!.passage }, "talking-with-god"],
+      [{ day: today, what: next!.passage }, "the-helper"],
+      [{ day: today, what: next!.passage }, "the-helper"],
     ])
     // What it answered with is what's there.
     expect(await circle("Hannah")).toEqual(after)
@@ -185,7 +185,7 @@ describe("recording a meeting without being a leader", () => {
     expect(status).toBe(200)
     expect(body.circle.lifelines[0].lastMet).toEqual({ day, what: "John 15:1-8" })
     // It was the Lifeline's, not something between Hannah and one of them.
-    expect((await circle("Hannah")).disciples.map((one) => one.lastMet?.what)).toEqual(["Luke 15:11-24", "Luke 15:11-24"])
+    expect((await circle("Hannah")).disciples.map((one) => one.lastMet?.what)).toEqual(["Romans 5:6-11", "Romans 5:6-11"])
     expect((await circle("Kyla")).lifelines[0].lastMet).toEqual({ day, what: "John 15:1-8" })
     expect((await meeting(meetup))[0]).toMatchObject({ lifeline_id: parang, led_by: id("Hannah"), created_by: id("Hannah") })
     await undo("Hannah", meetup)

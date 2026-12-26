@@ -583,6 +583,10 @@ export async function startShim({ pool, port = 0, quiet = true }) {
     }
   })
 
+  // Node hangs up after five quiet seconds. The app might be sending something on
+  // that line at the same moment, and see it fail.
+  server.keepAliveTimeout = 0
+
   await new Promise((resolve, reject) => {
     server.once("error", reject)
     server.listen(port, "127.0.0.1", resolve)

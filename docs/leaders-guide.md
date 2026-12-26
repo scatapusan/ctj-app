@@ -148,7 +148,7 @@ What helps the most is that you come back. An hour every week or two is plenty.
 4. Ask what you can pray for, and pray right there.
 5. Pick the next day before you go. Then tap **We met**.
 
-Not sure where to begin? **First steps** has seven lessons made for two people. The app shows you which one is next.
+Not sure where to begin? **First steps** has eight lessons made for two people. The app shows you which one is next.
 
 **If they're under 18**, or you don't know their birthday:
 
@@ -159,15 +159,18 @@ Not sure where to begin? **First steps** has seven lessons made for two people. 
 
 ## If someone tells you something serious
 
-They're being hurt, or they want to hurt themselves. Or nobody said anything, and you only have a bad feeling. Stay calm and listen. Say, "Thank you for telling me. I'll help you find help." Don't ask for all the details, and don't handle it alone.
+They may say that they're being hurt, or that they want to hurt themselves. Or nobody said anything, and you only have a bad feeling.
 
-**Tell your pastor the same day**, in person or in a call, not in a chat. If it's about a pastor or a leader, tell someone else you trust, or call one of these yourself:
+1. **Listen.** Go somewhere quieter, where people can still see you. Say, "Thank you for telling me. It's not your fault. I'll get you help." Pray with them if they want that. Don't tell them to forgive, or to go home and obey.
+2. **Don't promise to keep it secret.** Don't ask for details, and don't talk to the person they named. Don't tell the group either, not even as a prayer request.
+3. **Tell your pastor right away**, in person or in a call, not in a chat. If it's about a pastor or a leader, tell another adult you trust, or call one of these numbers yourself.
+4. **Don't leave them alone** until an adult who can keep them safe is there. If home isn't safe tonight, call before they go.
 
-- **911** when someone is in danger right now
-- **1383** (Makabata) or **163** (Bantay Bata, from 7 AM to 7 PM) when a child is being hurt
-- **1553** or **0917 899 8727** (National Center for Mental Health) when someone wants to hurt themselves
+- Someone is in danger right now: **911**
+- A child is being hurt: **1383** (Makabata), or **163** (Bantay Bata, from 7 AM to 7 PM)
+- Someone wants to hurt themselves: **0917 899 8727**, or **1553** from a landline (National Center for Mental Health)
 
-The same numbers are under the leader's notes of every lesson.
+If a number doesn't connect, try the next one, or call 911. The same steps and numbers are under the leader's notes of every lesson.
 
 ## Common questions
 

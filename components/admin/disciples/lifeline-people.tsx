@@ -3,11 +3,11 @@
 import { useState } from "react"
 import Link from "next/link"
 import { lifelinesOf, personIn, withLifeline, withPerson, type Change } from "@/components/admin/disciples/changes"
-import { personHref } from "@/components/admin/disciples/disciple-card"
 import { PickPersonSheet } from "@/components/admin/disciples/pick-person"
 import { OrSomeoneNew, SomeoneNew } from "@/components/admin/disciples/someone-new"
 import type { useLifelines } from "@/components/admin/disciples/use-lifelines"
 import { theNames } from "@/components/admin/disciples/words"
+import { personHref } from "@/components/admin/people/person-href"
 import { callName, Chevron, lastHere } from "@/components/admin/person-line"
 import { Button } from "@/components/ui/button"
 import { Sheet } from "@/components/ui/sheet"
@@ -33,8 +33,10 @@ export function AddPeople({
   /** What was in the search box when somebody wasn't in the list. */
   const [typed, setTyped] = useState<string | null>(null)
   const inIt = new Set(lifeline.people.map((person) => person.memberId))
-  const others = data.people.filter((person) => !inIt.has(person.memberId))
-  const lifelineOf = (person: DisciplePerson) => lifelinesOf(data.lifelines, person.memberId)[0]
+  const lifelineOf = (person: DisciplePerson) => lifelinesOf(data.lifelines, person.memberId).find((one) => one.id !== lifeline.id)
+  // Who was in it as this opened isn't listed. Whoever comes in now stays in the list, so it doesn't move under the thumb.
+  const [before] = useState(inIt)
+  const others = data.people.filter((person) => !before.has(person.memberId))
   const here = added.filter((person) => inIt.has(person.memberId))
 
   function add(person: DisciplePerson) {
@@ -72,9 +74,12 @@ export function AddPeople({
       onClose={onClose}
       people={others}
       suggested={others.filter((person) => !lifelineOf(person))}
-      detail={(person) => (lifelineOf(person) ? `In ${lifelineOf(person).name}` : lastHere(person.lastSeen, data.today))}
-      end={<Plus />}
-      onPick={add}
+      detail={(person) => {
+        const other = lifelineOf(person)
+        return other ? `In ${other.name}` : lastHere(person.lastSeen, data.today)
+      }}
+      chosen={inIt}
+      onPick={(person) => (inIt.has(person.memberId) ? void save(lifeline, { leave: [person.memberId] }) : add(person))}
       otherwise={(typedSoFar, found) => <OrSomeoneNew typed={typedSoFar} found={found} onNew={() => setTyped(typedSoFar)} />}
       footer={
         <Button size="lg" className="w-full" variant={here.length > 0 ? "default" : "outline"} onClick={onClose}>
@@ -95,12 +100,6 @@ export function AddPeople({
     </PickPersonSheet>
   )
 }
-
-const Plus = () => (
-  <svg viewBox="0 0 16 16" aria-hidden="true" className="size-5 shrink-0">
-    <path d="M8 2.5v11M2.5 8h11" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-  </svg>
-)
 
 const DOES: Record<LifelineRole, { label: string; said: (name: string) => string }> = {
   leader: { label: "Leads it", said: (name) => `${name} leads it now` },
@@ -161,7 +160,7 @@ export function PersonInLifeline({
           </button>
         </li>
         <li className="mt-1 border-t-2 border-foreground pt-1">
-          <Link href={personHref(person.memberId)} className={row}>
+          <Link href={personHref(person.memberId, `lifeline-${lifeline.id}`)} className={row}>
             Open their page
             <Chevron />
           </Link>
