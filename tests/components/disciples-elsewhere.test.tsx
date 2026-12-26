@@ -91,6 +91,18 @@ describe("a person's page", () => {
     expect(within(part()).queryByRole("button", { name: /^Remove: Dec.22/ })).toBeNull()
   })
 
+  it("has every talk, a few at first", async () => {
+    const talks = Array.from({ length: 9 }, (_, i) => ({ id: `t${i}`, day: `2026-11-${20 - i}`, how: "talked" as const, by: null }))
+    await open({ ...detailOf("joshua"), talks })
+    await once(() => expect(within(part()).getByRole("button", { name: "Show each talk" })).toBeInTheDocument())
+    await tap("Show each talk", part())
+    expect(part()).toHaveTextContent(/Nov 15/)
+    expect(part()).not.toHaveTextContent(/Nov 14/)
+    await tap("Show all 9", part())
+    expect(part()).toHaveTextContent(/Nov 12/)
+    expect(within(part()).queryByRole("button", { name: /^Show all 9/ })).toBeNull()
+  })
+
   it("says who disciples them, their Lifeline, and when they met and what they read", async () => {
     await open(detailOf("joshua"))
     expect(within(part()).getByRole("link", { name: "You" })).toHaveAttribute("href", "/admin/members/paolo")

@@ -43,7 +43,7 @@ export async function loadTalks(supabase: SupabaseClient, today: string): Promis
   })
 }
 
-/** The last few with one person, newest first. */
+/** Every one with this person, newest first. */
 export async function talksWith(supabase: SupabaseClient, memberId: string): Promise<TalkRow[]> {
   const { data, error } = await supabase
     .from("talks")
@@ -51,7 +51,7 @@ export async function talksWith(supabase: SupabaseClient, memberId: string): Pro
     .eq("member_id", memberId)
     .order("talked_on", { ascending: false })
     .order("created_at", { ascending: false })
-    .limit(20)
+    .limit(1000)
     .returns<TalkRow[]>()
   if (isMissing(error)) return []
   if (error) throw new Error(error.message)

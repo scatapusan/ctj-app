@@ -33,7 +33,7 @@ export function Tray({
   const target = "grid place-items-center rounded-xl border-2 border-dashed border-border py-1"
   const landing = "border-solid border-foreground bg-primary"
   return (
-    <div className="safe-bottom sheet-in fixed inset-x-0 bottom-0 z-50 border-t-2 border-foreground bg-background px-3 pb-3 pt-2.5">
+    <div className="sheet-in fixed inset-x-0 bottom-0 z-50 border-t-2 border-foreground bg-background px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-2.5">
       <p className="mb-2 text-center text-[15px] font-extrabold">Drop {nameOf(person)} on someone</p>
       <ul data-tray className={cn("mx-auto grid max-h-[46vh] max-w-xl gap-1.5 overflow-hidden", small ? "grid-cols-6" : "grid-cols-5")}>
         {choices.map((one) => (

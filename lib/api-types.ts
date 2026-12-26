@@ -271,7 +271,7 @@ export interface PersonDetail {
   /** Still on the starter PIN: they'll choose one the first time they open their profile. */
   pinUnset: boolean
   followUps: { action: FollowUpAction; by: string; at: string }[]
-  /** The last times a leader noted that they talked with them, newest first. */
+  /** Every time a leader noted that they talked with them, newest first. */
   talks: TalkedWith[]
   /** Null until the discipleship update is applied. */
   discipling: PersonDiscipling | null

@@ -63,8 +63,8 @@ export function WholeBibleCard() {
   if (can === "off" || (can === "no" && isInstalled())) return null
   return (
     // The second tap of a quick two would land on Cancel, which takes the place of Keep it.
-    <SteadyTaps>
-      <section aria-labelledby="whole-bible" className={`rounded-xl border-2 border-foreground px-4 pb-3.5 pt-3 ${whole ? "bg-card" : "border-dashed"}`}>
+    <section aria-labelledby="whole-bible" className={`rounded-xl border-2 border-foreground px-4 pb-3.5 pt-3 ${whole ? "bg-card" : "border-dashed"}`}>
+      <SteadyTaps>
         <h2 id="whole-bible" className="title-md">
           {whole ? "The whole Bible is on this phone" : "Keep the whole Bible on this phone"}
         </h2>
@@ -99,8 +99,8 @@ export function WholeBibleCard() {
           )}
         </div>
         {confirmDialog}
-      </section>
-    </SteadyTaps>
+      </SteadyTaps>
+    </section>
   )
 }
 

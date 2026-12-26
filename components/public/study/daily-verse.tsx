@@ -31,12 +31,13 @@ function inkPrint(reference: string): string {
 
 export function DailyVerse({ verse: { reference, href, words } }: { verse: VerseForToday }) {
   return (
-    <section className="on-ink overflow-hidden rounded-2xl bg-foreground text-background">
+    // A printer leaves out the ink behind it, so on paper its words are ink themselves.
+    <section className="on-ink overflow-hidden rounded-2xl bg-foreground text-background print:border-2 print:border-foreground print:bg-background print:text-foreground">
       <div className="px-5 pb-5 pt-4">
-        <h2 className="text-[15px] font-bold text-on-ink">Verse for today</h2>
+        <h2 className="text-[15px] font-bold text-on-ink print:text-foreground">Verse for today</h2>
         <blockquote
           className={cn(
-            "mt-2.5 break-words font-black tracking-[-0.02em] text-primary",
+            "mt-2.5 break-words font-black tracking-[-0.02em] text-primary print:text-foreground",
             // Never so big that a word like "transgressions" doesn't fit on a phone.
             words.length < 90
               ? "text-[min(2rem,11.5vw)] leading-[1.06]"

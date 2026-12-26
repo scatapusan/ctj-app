@@ -11,6 +11,8 @@ import type { TalkedWith } from "@/lib/api-types"
 import { manilaDay } from "@/lib/manila"
 import { toast } from "@/lib/toast"
 
+const AT_FIRST = 6
+
 /** Every talk on record, behind a button. One that was noted by mistake can go. */
 export function Talks({
   talks,
@@ -22,7 +24,7 @@ export function Talks({
 }) {
   const { call, memberId: me, isAdmin } = useConsole()
   const { confirm, confirmDialog } = useConfirm()
-  const [open, setOpen] = useState(false)
+  const [showing, setShowing] = useState(0)
   const today = manilaDay()
   const inWords = ({ day, how, by }: TalkedWith) => [onDay(day, today), howTheyTalked(how, by && (by.memberId === me ? "you" : by.name))].filter(Boolean).join(", ")
 
@@ -44,9 +46,9 @@ export function Talks({
   if (talks.length === 0) return null
   return (
     <>
-      {open ? (
+      {showing > 0 && (
         <ul className="mt-2.5 divide-y-2 divide-muted border-t-2 border-muted text-[15px]">
-          {talks.map((talk) => (
+          {talks.slice(0, showing).map((talk) => (
             <li key={talk.id} className="flex min-h-11 items-center justify-between gap-3">
               <span className="min-w-0 break-words font-bold first-letter:uppercase">{inWords(talk)}</span>
               {(isAdmin || talk.by?.memberId === me) && (
@@ -57,9 +59,10 @@ export function Talks({
             </li>
           ))}
         </ul>
-      ) : (
-        <Button variant="ghost" size="sm" className="-ml-2 mt-1 px-2 underline underline-offset-4" onClick={() => setOpen(true)}>
-          Show each talk
+      )}
+      {showing < talks.length && (
+        <Button variant="ghost" size="sm" className="-ml-2 mt-1 px-2 underline underline-offset-4" onClick={() => setShowing(showing === 0 ? AT_FIRST : Infinity)}>
+          {showing === 0 ? "Show each talk" : `Show all ${talks.length}`}
         </Button>
       )}
       {confirmDialog}

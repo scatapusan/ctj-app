@@ -288,3 +288,13 @@ describe("a quick second tap", () => {
     expect(undone).toHaveBeenCalledTimes(1)
   })
 })
+
+describe("the tab bar", () => {
+  it("has labels that stop growing before they run into each other", () => {
+    openPage()
+    for (const label of ["Home", "Door", "People", "Disciples", "More"]) {
+      // Five of them on a phone that's 360 wide, for someone whose letters are twice as big.
+      expect(within(tabs()).getByText(label).closest("a, button"), label).toHaveClass("text-[min(0.75rem,15px)]")
+    }
+  })
+})
