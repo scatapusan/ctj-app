@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event"
 import { ConsoleProvider } from "@/components/admin/console"
 import { AddLeaderSheet } from "@/components/admin/people/add-leader-sheet"
 
-const HANNAH = { memberId: "hannah", name: "Hannah Pascual", nickname: null, age: 19, email: "hannah@example.com", lastSeen: null }
+const HANNAH = { memberId: "hannah", name: "Hannah Pascual", nickname: null, age: 19, email: "hannah@example.com", leads: false, lastSeen: null }
 const KYLA = { ...HANNAH, memberId: "kyla", name: "Kyla Pascual", age: 15, email: "kyla@example.com" }
 
 let sent: Record<string, unknown>[]
@@ -59,6 +59,15 @@ describe("adding a leader who may be on file already", () => {
     await tap("Give them access")
     expect(sent[1]).toMatchObject({ memberId: "hannah", confirm: true, changeEmail: true })
     expect(await screen.findByText(/with hannah.p@gmail.com/)).toBeInTheDocument()
+  })
+
+  it("says what happens to their PIN: a new one, unless they lead already", async () => {
+    for (const [leads, words] of [[false, /They get a new PIN\..+If they had a PIN for their own page, it stops working\./], [true, /They keep the PIN they have\.$/]] as const) {
+      answers = [{ status: 409, body: { code: "EXISTS", person: { ...HANNAH, leads } } }]
+      await type("hannah@example.com")
+      expect(screen.getByText(words)).toBeInTheDocument()
+      cleanup()
+    }
   })
 
   it("says when the person picked from the list is under 18", async () => {

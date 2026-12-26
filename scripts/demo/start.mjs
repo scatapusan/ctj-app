@@ -6,9 +6,11 @@
  *   npm run demo -- --prod            serve the production build (run `npm run build` first)
  *   npm run demo -- --backend         only the fake Supabase, on port 54321
  *   npm run demo -- --skip 20261225   leave out migrations whose file name matches
+ *   npm run demo -- --no-mail         as on a server where email isn't set up
  *
- * It never talks to the real Supabase project or to Google Sheets: every
- * setting that would point there is overridden below, even if .env.local has it.
+ * It never talks to the real Supabase project, to Google Sheets or to Gmail:
+ * every setting that would point there is overridden below, even if .env.local
+ * has it.
  */
 import { spawn } from "node:child_process"
 import { startBackend } from "./backend.mjs"
@@ -25,6 +27,7 @@ const port = Number(option("port", 3000))
 const backend = await startBackend({
   port: Number(option("backend-port", 54321)),
   skipMigrations: option("skip", "").split(",").filter(Boolean),
+  mail: !flag("no-mail"),
   quiet: !flag("verbose"),
 })
 
@@ -35,6 +38,7 @@ console.log(`
   Leader sign-in       http://localhost:${port}/admin/login
     Admin              admin@example.com   PIN 2468
     Core leader        core@example.com    PIN 1357
+    Codes by email     ${flag("no-mail") ? "off" : `arrive at ${backend.url}/mail`}
   Member check-in      http://localhost:${port}
     Try                hannah.pascual@example.com
 `)
@@ -54,6 +58,7 @@ if (!flag("backend")) {
       GOOGLE_SERVICE_ACCOUNT_EMAIL: "",
       GOOGLE_PRIVATE_KEY: "",
       GOOGLE_SHEET_OWNER_EMAIL: "",
+      ...backend.mailSettings,
     },
   })
   app.on("exit", (code) => shutdown(code ?? 0))

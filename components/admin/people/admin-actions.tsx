@@ -7,6 +7,7 @@ import { PinDeclined, useConsole } from "@/components/admin/console"
 import { ADMIN_CAN, CORE_CAN, MinorWarning } from "@/components/admin/people/add-leader-sheet"
 import type { MemberPatch } from "@/components/admin/people/fields"
 import { NewPinSheet, type SignIn } from "@/components/admin/people/new-pin-sheet"
+import { TellLeaderSheet, type NewLeader } from "@/components/admin/people/tell-leader-sheet"
 import { Button } from "@/components/ui/button"
 import { ApiFailure, messageOf } from "@/lib/api-client"
 import type { PersonDetail, SheetCopy } from "@/lib/api-types"
@@ -36,10 +37,11 @@ export function AdminActions({
   onDeleted: () => void
 }) {
   const router = useRouter()
-  const { call, memberId: leaderId } = useConsole()
+  const { call, memberId: leaderId, proof } = useConsole()
   const { confirm, confirmDialog } = useConfirm()
   const [doing, setDoing] = useState<Doing | null>(null)
   const [signIn, setSignIn] = useState<SignIn | null>(null)
+  const [toTell, setToTell] = useState<NewLeader | null>(null)
 
   const { member, minor, age, pinUnset } = detail
   const { is_admin: admin, is_youth_ya_core: core } = member
@@ -76,11 +78,17 @@ export function AdminActions({
             <div className="space-y-3">
               <p>{role === "admin" ? ADMIN_CAN : CORE_CAN}</p>
               {minor && <MinorWarning name={name} age={age} />}
-              <p>
-                {pinUnset
-                  ? "They've never chosen a PIN, so they get a new one now. You'll see it once, to give to them."
-                  : `They sign in with ${member.email} and the PIN they already have.`}
-              </p>
+              {proof.codes ? (
+                <p>
+                  They sign in with a code we send to <strong className="break-words font-extrabold">{member.email}</strong>. Make sure that&apos;s
+                  theirs. Whoever can open that inbox can open everyone&apos;s details.
+                </p>
+              ) : keeps ? (
+                <p>They go on signing in with {member.email} and the PIN they have.</p>
+              ) : (
+                <p>They sign in with {member.email} and a new PIN. You&apos;ll see it once, to give to them.</p>
+              )}
+              {!keeps && !pinUnset && <p>The PIN they had for their own page stops working. A leader&apos;s opens much more.</p>}
             </div>
           ),
           confirmLabel: `Give ${label} access`,
@@ -108,6 +116,7 @@ export function AdminActions({
         if (myself) return window.location.assign("/admin")
         onChange(role === "admin" ? { is_admin: value } : { is_youth_ya_core: value })
         if (pin) setSignIn({ name, pin, email: member.email })
+        else if (value && proof.codes && !keeps) setToTell({ name, email: member.email })
         else toast.success(value ? `${name} has ${label} access` : `${name}'s ${label} access is removed`)
       },
     )
@@ -201,7 +210,13 @@ export function AdminActions({
             {!myself && (
               <Action
                 title="PIN"
-                text={pinUnset ? "They haven't chosen one yet." : "For when they forget theirs."}
+                text={
+                  proof.codes && (core || admin)
+                    ? "They can choose one themselves with a code. This is for when their email doesn't work."
+                    : pinUnset
+                      ? "They haven't chosen one yet."
+                      : "For when they forget theirs."
+                }
                 button="Reset"
                 label="Reset PIN"
                 busy={doing === "pin"}
@@ -228,6 +243,14 @@ export function AdminActions({
         onDone={() => {
           setSignIn(null)
           // They have a PIN now, whatever they had before.
+          void reload()
+        }}
+      />
+      <TellLeaderSheet
+        leader={toTell}
+        onDone={() => {
+          setToTell(null)
+          // They have no PIN now, whatever they had before.
           void reload()
         }}
       />

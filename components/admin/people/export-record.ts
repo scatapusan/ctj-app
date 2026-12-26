@@ -6,6 +6,7 @@ import { ROLES } from "@/lib/discipling-rules"
 import { SEMINARS } from "@/lib/insights"
 import { fullDay, isDay, manilaDay, momentLabel } from "@/lib/manila"
 import { formatMobile } from "@/lib/mobile"
+import { saveFile } from "@/lib/save-file"
 import { fold } from "@/lib/search"
 
 const cell = (text: string) => `"${notAFormula(text).replace(/"/g, '""')}"`
@@ -73,12 +74,7 @@ export function recordAsCsv(detail: PersonDetail, today: string = manilaDay()): 
 
 export function saveRecord(detail: PersonDetail) {
   const { first_name, last_name } = detail.member
+  const name = `${fold(`${first_name} ${last_name}`).replace(/ /g, "-") || "record"}-${manilaDay()}.csv`
   // The mark at the start is what makes Excel read ñ correctly.
-  const url = URL.createObjectURL(new Blob(["\ufeff", recordAsCsv(detail)], { type: "text/csv;charset=utf-8" }))
-  const link = document.createElement("a")
-  link.href = url
-  link.download = `${fold(`${first_name} ${last_name}`).replace(/ /g, "-") || "record"}-${manilaDay()}.csv`
-  link.click()
-  // Some phones are still reading it when click() returns.
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  return saveFile(new File(["\ufeff", recordAsCsv(detail)], name, { type: "text/csv;charset=utf-8" }))
 }

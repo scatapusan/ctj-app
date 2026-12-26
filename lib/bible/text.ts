@@ -1,36 +1,19 @@
 import { bookByCode, type Book } from "@/lib/bible/books"
+import { chapterOf, type BookFile, type ChapterText } from "@/lib/bible/chapter"
 import { formatRefs, parseRefs, type Ref } from "@/lib/bible/refs"
 
 export { asQuote } from "@/lib/bible/quote"
+export type { ChapterText, Verse } from "@/lib/bible/chapter"
 
 /**
  * The Berean Bible (BSB), kept in content/bible. Server only: one book is up to
- * 220 KB, and a phone is only ever sent the verses it shows.
+ * 220 KB, and a phone is only sent the verses it shows, unless somebody asks to
+ * keep the whole Bible on it (app/bible/data).
  */
-
-interface BookFile {
-  chapters: { v: string[]; p?: number[]; poem?: boolean; title?: string }[]
-}
-
-export interface Verse {
-  n: number
-  text: string
-  /** Begins a paragraph. */
-  starts: boolean
-}
-
-export interface ChapterText {
-  number: number
-  /** A psalm's own heading, such as "A Psalm of David." */
-  title: string | null
-  /** Set out in lines instead of paragraphs. */
-  poem: boolean
-  verses: Verse[]
-}
 
 const files = new Map<string, Promise<BookFile>>()
 
-function open(code: string): Promise<BookFile> {
+export function openBook({ code }: Book): Promise<BookFile> {
   let file = files.get(code)
   if (!file) {
     file = import(`../../content/bible/${code}.json`).then((loaded) => loaded.default as BookFile)
@@ -39,18 +22,7 @@ function open(code: string): Promise<BookFile> {
   return file
 }
 
-export async function readChapter(book: Book, number: number): Promise<ChapterText | null> {
-  const chapter = (await open(book.code)).chapters[number - 1]
-  if (!chapter) return null
-  const starts = new Set(chapter.p)
-  return {
-    number,
-    title: chapter.title ?? null,
-    poem: chapter.poem === true,
-    // Verses the oldest manuscripts don't have are left out, and the numbers skip them.
-    verses: chapter.v.map((text, i) => ({ n: i + 1, text, starts: starts.has(i + 1) })).filter((verse) => verse.text),
-  }
-}
+export const readChapter = async (book: Book, number: number): Promise<ChapterText | null> => chapterOf(await openBook(book), number)
 
 /** The words of one stretch, chapter by chapter. Null when it isn't in the Bible: John 3:99. */
 export async function readPassage(ref: Ref): Promise<ChapterText[] | null> {

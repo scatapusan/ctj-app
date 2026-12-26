@@ -12,12 +12,12 @@ import { join } from "node:path"
 export type Words = (string | { bold: string } | { href: string; text: string })[]
 
 export type Block =
-  | { kind: "heading"; text: string }
+  | { kind: "heading"; id: string; text: string }
   | { kind: "words"; words: Words }
   | { kind: "list"; ordered: boolean; items: Words[] }
 
 export interface Section {
-  /** As in a link to it: 'leading-a-lesson-for-the-first-time'. */
+  /** As in a link to it: 'leading-a-lesson-for-the-first-time'. A smaller heading has one too. */
   id: string
   title: string
   blocks: Block[]
@@ -51,7 +51,7 @@ const ITEM = /^(?:-|(\d+)\.) (.*)$/
 
 function toBlock(lines: string[]): Block {
   const heading = lines[0].match(/^### (.*)$/)
-  if (heading) return { kind: "heading", text: heading[1] }
+  if (heading) return { kind: "heading", id: idOf(heading[1]), text: heading[1] }
   const first = lines[0].match(ITEM)
   if (!first) return { kind: "words", words: toWords(lines.join(" ")) }
   return { kind: "list", ordered: first[1] !== undefined, items: lines.map((line) => toWords(line.match(ITEM)?.[2] ?? line)) }

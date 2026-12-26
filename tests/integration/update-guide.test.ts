@@ -29,6 +29,10 @@ it("names every update the old app hasn't had, in the order they were made", () 
 
 it("checks what it says it checks, and gets the answers it promises", async () => {
   expect(await checked()).toMatchObject({ strangers_can_add_people: "true", follow_ups_ready: "false", disciples_and_lessons_ready: "false" })
+  // As it would be if June's update had never run.
+  await app.sql("grant update on public.members to anon")
+  expect(await checked()).toMatchObject({ strangers_can_open_people: "true" })
+  await app.sql("revoke update on public.members from anon")
   // Twice, as somebody will.
   for (const file of [...files, ...files]) await run(file)
   const { members_without_a_pin: unset, ...rest } = await checked()
@@ -46,6 +50,7 @@ it("can take the third one out, and put it back", async () => {
   await app.sql(wayBack)
   expect(await checked()).toMatchObject({ disciples_and_lessons_ready: "false", follow_ups_ready: "true" })
   expect(await app.sql("select count(*) from events")).toEqual(before)
+  expect(await app.sql("select to_regclass('public.prayers') as prayers")).toEqual([{ prayers: null }])
   await run(files[2])
   expect(await checked()).toMatchObject({ disciples_and_lessons_ready: "true", strangers_can_see_meetings: "false" })
   expect(await app.sql("select * from studies")).toEqual([])

@@ -1,8 +1,8 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import { notFound } from "next/navigation"
 import { BackLink } from "@/components/public/bible/back-link"
 import { Elsewhere } from "@/components/public/bible/elsewhere"
-import { StayWithoutSignal } from "@/components/public/bible/stay-without-signal"
 import { TappablePassage } from "@/components/public/bible/tappable"
 import { TextSize } from "@/components/public/bible/text-size"
 import { PublicShell } from "@/components/public/shell"
@@ -37,36 +37,42 @@ export default async function PlanDayPage({ params }: Props) {
   const { plan, day, reading } = found
   const passages = (await readPassages(reading.passage))!
   return (
-    <StayWithoutSignal>
-      <PublicShell
-        tab="study"
-        wide
-        back={<BackLink href={`/study/plans/${plan.slug}`}>{plan.title}</BackLink>}
-        action={<TextSize />}
-        className="mx-auto w-full lg:max-w-2xl"
-      >
-        <p className="font-bold text-accent">
-          Day {day} of {plan.days.length}
-        </p>
-        <h1 className="title-xl mb-5 mt-1">{reading.passage}</h1>
-        <TappablePassage book={passages[0].ref.book} parts={passages.flatMap(({ parts }) => parts)} />
-        {reading.note && (
-          <section className="mt-8 rounded-2xl border-2 border-foreground bg-card px-4 py-4">
-            <h2 className="font-extrabold">Good to know</h2>
-            <p className="mt-1 text-[1.0625rem] leading-snug">{reading.note}</p>
-          </section>
-        )}
-        <section className="mt-8 rounded-2xl bg-secondary px-4 py-4">
-          <h2 className="font-extrabold">Think about it</h2>
-          <p className="mt-1 text-[1.1875rem] font-semibold leading-snug">{reading.ask}</p>
+    <PublicShell
+      tab="study"
+      wide
+      back={<BackLink href={`/study/plans/${plan.slug}`}>{plan.title}</BackLink>}
+      action={<TextSize />}
+      className="mx-auto w-full lg:max-w-2xl"
+    >
+      <p className="font-bold text-accent">
+        Day {day} of {plan.days.length}
+      </p>
+      <h1 className="title-xl mb-5 mt-1">{reading.passage}</h1>
+      <TappablePassage book={passages[0].ref.book} parts={passages.flatMap(({ parts }) => parts)} />
+      {reading.note && (
+        <section className="mt-8 rounded-2xl border-2 border-foreground bg-card px-4 py-4">
+          <h2 className="font-extrabold">Good to know</h2>
+          <p className="mt-1 text-[1.0625rem] leading-snug">{reading.note}</p>
         </section>
-        <div className="mt-6">
-          <PlanDayRead {...briefly(plan)} day={day} />
-        </div>
-        <div className="mt-8">
-          <Elsewhere refs={passages.map(({ ref }) => ref)} />
-        </div>
-      </PublicShell>
-    </StayWithoutSignal>
+      )}
+      <section className="mt-8 rounded-2xl bg-secondary px-4 py-4">
+        <h2 className="font-extrabold">Think about it</h2>
+        <p className="mt-1 text-[1.1875rem] font-semibold leading-snug">{reading.ask}</p>
+      </section>
+      <div className="mt-6">
+        <PlanDayRead {...briefly(plan)} day={day} />
+      </div>
+      {plan.hard && (
+        <p className="mt-8">
+          <span className="font-bold">Is it more than a hard day?</span>{" "}
+          <Link href={`/study/plans/${plan.slug}#help`} className="link">
+            Here&apos;s where to get help
+          </Link>
+        </p>
+      )}
+      <div className="mt-8">
+        <Elsewhere refs={passages.map(({ ref }) => ref)} />
+      </div>
+    </PublicShell>
   )
 }

@@ -10,6 +10,7 @@ import { ComingUp, EventNow, NothingPlanned } from "@/components/admin/home/even
 import { LifelinesToday } from "@/components/admin/home/lifelines-today"
 import { Birthdays, SayHello } from "@/components/admin/home/people-panels"
 import { callName, Chevron } from "@/components/admin/person-line"
+import { PrayersToRead } from "@/components/admin/prayers/waiting"
 import { TurnoutStrip } from "@/components/brand/year-strip"
 import { LoadError, StaleNote } from "@/components/ui/load-error"
 import { Loading, Skeleton } from "@/components/ui/skeleton"
@@ -67,7 +68,7 @@ export function Home({ origin }: { origin: string }) {
     )
   }
 
-  const { today, focus, next, last, year, followUps, birthdays, lifelinesToday, checks } = data
+  const { today, focus, next, last, year, followUps, birthdays, lifelinesToday, prayers, checks } = data
   // Not something to tidy up one day, so it doesn't wait at the bottom with the rest.
   const security = checks.find((check) => check.id === "security")
   const toTidy = checks.filter((check) => check !== security)
@@ -98,12 +99,14 @@ export function Home({ origin }: { origin: string }) {
           hasPeople ? "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_auto_1fr]" : "max-w-2xl",
         )}>
         <div className="min-w-0 space-y-5">
+          {prayers.serious && <PrayersToRead prayers={prayers} />}
           {!eventFirst && lifelines}
           <div className="space-y-3">
             {focus ? <EventNow focus={focus} today={today} /> : <NothingPlanned />}
             {focusIsOver && next && <ComingUp event={next} today={today} />}
           </div>
           {eventFirst && lifelines}
+          {!prayers.serious && <PrayersToRead prayers={prayers} />}
         </div>
 
         {hasPeople && (

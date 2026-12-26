@@ -2,6 +2,10 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+vi.mock("next/headers", async () => {
+  const { jar } = await import("./app")
+  return { cookies: async () => jar }
+})
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 
 import { startApp } from "./app"
@@ -53,7 +57,12 @@ describe("on the front page", () => {
     const here = screen.getByRole("link", { name: "I'm here" })
     expect(within(lesson()!).getByRole("link", { name: /The vine\s*John 15:1-11/ })).toHaveAttribute("href", "/study/the-vine")
     expect(comesAfter(lesson()!, here)).toBe(true)
-    expect(comesAfter(await hasTodaysVerse(), here)).toBe(true)
+    const verse = await hasTodaysVerse()
+    expect(comesAfter(verse, here)).toBe(true)
+    // And a way in for whoever never looks at the tabs.
+    const pray = screen.getByRole("link", { name: /^Can we pray for you\?/ })
+    expect(pray).toHaveAttribute("href", "/pray")
+    expect(comesAfter(pray, verse)).toBe(true)
   })
 
   it("is the lesson the leaders chose last, and never one that isn't shown yet", async () => {

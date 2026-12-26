@@ -41,7 +41,7 @@ export const FIELDS: DetailField[] = [
   { key: "birthdate", label: "Birthday", group: "about", edit: "core", kind: "birthday" },
 
   { key: "contact_number", label: "Cellphone number", group: "contact", edit: "core", kind: "phone" },
-  { key: "email", label: "Email", group: "contact", edit: "admin", kind: "email", required: true, hint: "They check in with this, so ask how it's spelled." },
+  { key: "email", label: "Email", group: "contact", edit: "admin", kind: "email", required: true, hint: "They check in with this, and a leader signs in with it. Ask how it's spelled." },
   { key: "facebook_link", label: "Facebook", group: "contact", edit: "core", kind: "facebook" },
   { key: "address", label: "Address", group: "contact", edit: "core", kind: "long" },
 

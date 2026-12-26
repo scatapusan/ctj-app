@@ -20,6 +20,10 @@ export function whatHappened({ by, action, person, event }: Pick<LogEntry, "by" 
       return `${by} deleted an event`
     case "delete_lesson":
       return `${by} deleted a lesson`
+    case "delete_prayer":
+      return `${by} deleted a prayer`
+    case "delete_prayers":
+      return `${by} deleted several prayers at once`
     case "cancel_registration":
       return `${by} cancelled a sign-up: ${who}, ${what}`
     case "grant_admin":
@@ -32,6 +36,8 @@ export function whatHappened({ by, action, person, event }: Pick<LogEntry, "by" 
       return `${by} removed ${who} as a core leader`
     case "reset_pin":
       return `${by} reset the PIN of ${who}`
+    case "new_pin":
+      return `${by} chose a new PIN with a code from their email`
     case "change_email":
       return `${by} changed the email of ${who}`
     case "invite_leader":

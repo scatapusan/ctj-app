@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next"
 import localFont from "next/font/local"
+import { catchInstallPrompt } from "@/components/public/install/catch-prompt"
+import { InTheApp } from "@/components/public/install/in-the-app"
 import { LostFilesBar, watchForLostFiles } from "@/components/public/lost-files"
+import { KeepPages } from "@/components/public/offline/keep-pages"
 import { Toaster } from "@/components/ui/toaster"
 import { siteUrl } from "@/lib/site"
 import "./globals.css"
@@ -22,6 +25,8 @@ export const metadata: Metadata = {
   description,
   applicationName: "CTJ Marikina",
   appleWebApp: { capable: true, title: "CTJ Marikina", statusBarStyle: "default" },
+  // Next only writes the new name for this. An iPhone needs the old one before it shows our picture while the app starts.
+  other: { "apple-mobile-web-app-capable": "yes" },
   formatDetection: { telephone: false },
   openGraph: {
     type: "website",
@@ -44,12 +49,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en-PH">
       <head>
-        <script dangerouslySetInnerHTML={{ __html: watchForLostFiles }} />
+        <script dangerouslySetInnerHTML={{ __html: `${watchForLostFiles};${catchInstallPrompt}` }} />
       </head>
       <body className={`${gabarito.variable} font-sans`}>
         <LostFilesBar />
         {children}
         <Toaster />
+        <KeepPages />
+        <InTheApp />
       </body>
     </html>
   )

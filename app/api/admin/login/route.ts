@@ -1,23 +1,29 @@
 import { NextResponse } from "next/server"
-import { pinMark, writeSession, type AdminRole } from "@/lib/admin-session"
+import type { SupabaseClient } from "@supabase/supabase-js"
+import { leaderWithEmail, signIn, type Leader } from "@/lib/leader-check"
+import { canSendMail } from "@/lib/mail"
 import { isPinShape, UNSET_PIN } from "@/lib/pin"
+import { countTry, forgetTries, triesAtSignIn } from "@/lib/pin-gate"
 import { verifyPinServer } from "@/lib/pin-server"
 import { getClientIp } from "@/lib/rate-limit"
+import { forgetCode } from "@/lib/sign-in-code"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
-import { clearThrottle, throttle, tooMany } from "@/lib/throttle"
+import { throttle, tooMany } from "@/lib/throttle"
 import { isEmail } from "@/lib/validate"
 
 /**
- * Leader sign-in: email and PIN.
+ * Leader sign-in: email and PIN. The other way in is a code (code/route.ts).
  *
  * Every refusal says the same thing, whether the email is unknown, belongs to
  * someone who isn't a leader, or the PIN is wrong. Anything more would tell a
- * stranger whose emails are on file.
+ * stranger whose emails are on file. It takes as long, too: comparing a PIN is
+ * slow on purpose, so somebody's is compared either way.
  *
  * A four-digit PIN has only ten thousand combinations, so tries are counted for
  * each email and for each address.
  */
 const REFUSED = "That email and PIN don't match. Check both, or ask an admin."
+const COULDNT = () => NextResponse.json({ error: "Couldn't sign you in just now. Please try again." }, { status: 503 })
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
@@ -33,42 +39,36 @@ export async function POST(request: Request) {
   }
 
   const supabase = createRouteHandlerClient()
-  const byEmail = { scope: "login", id: email, limit: 8, windowSeconds: 15 * 60 }
+  const byEmail = triesAtSignIn(email)
   const [forIp, forEmail] = await Promise.all([
     throttle(supabase, { scope: "login-ip", id: getClientIp(request), limit: 40, windowSeconds: 15 * 60 }),
-    throttle(supabase, byEmail),
+    countTry(supabase, byEmail),
   ])
-  if (!forEmail.ok) return tooMany(forEmail)
+  if (!forEmail.ok) return tooMany(forEmail, "tries", canSendMail() ? "sign in with a code" : "ask an admin for a new PIN")
   if (!forIp.ok) return tooMany(forIp)
 
-  const { data: member, error } = await supabase
-    .from("members")
-    .select("id, email, is_admin, is_youth_ya_core, pin")
-    .eq("email", email)
-    .maybeSingle()
-  if (error) {
-    console.error("sign-in lookup error:", error.message)
-    return NextResponse.json({ error: "Couldn't sign you in just now. Please try again." }, { status: 503 })
+  let leader: Leader | null
+  let anyone: string
+  try {
+    ;[leader, anyone] = await Promise.all([leaderWithEmail(supabase, email), someoneWithPin(supabase)])
+  } catch (error) {
+    console.error("sign-in lookup error:", error)
+    return COULDNT()
   }
+  if (leader?.pin === UNSET_PIN) leader = null
 
-  const role: AdminRole | null = member?.is_admin ? "admin" : member?.is_youth_ya_core ? "core" : null
-  if (!member || !role || member.pin === UNSET_PIN) {
-    return NextResponse.json({ error: REFUSED }, { status: 401 })
-  }
+  const valid = await verifyPinServer(supabase, leader?.id ?? anyone, pin)
+  if (valid === null) return COULDNT()
+  if (!valid || !leader) return NextResponse.json({ error: REFUSED }, { status: 401 })
 
-  const valid = await verifyPinServer(supabase, member.id, pin)
-  if (valid === null) {
-    return NextResponse.json({ error: "Couldn't sign you in just now. Please try again." }, { status: 503 })
-  }
-  if (!valid) return NextResponse.json({ error: REFUSED }, { status: 401 })
+  await forgetTries(supabase, byEmail)
+  await signIn(leader, "pin")
+  await forgetCode()
+  return NextResponse.json({ ok: true, role: leader.role })
+}
 
-  await clearThrottle(supabase, byEmail)
-  await writeSession({
-    memberId: member.id,
-    email: member.email,
-    role,
-    pinAt: Math.floor(Date.now() / 1000),
-    pinMark: pinMark(member.id, member.pin),
-  })
-  return NextResponse.json({ ok: true, role })
+async function someoneWithPin(supabase: SupabaseClient): Promise<string> {
+  const { data, error } = await supabase.from("members").select("id").neq("pin", UNSET_PIN).limit(1).maybeSingle()
+  if (error) throw new Error(error.message)
+  return data?.id ?? "00000000-0000-0000-0000-000000000000"
 }

@@ -1,6 +1,7 @@
 "use client"
 
 import { useRef, useState } from "react"
+import { isIPhoneApp } from "@/components/public/install/this-phone"
 import { Button } from "@/components/ui/button"
 import { FilterChips } from "@/components/ui/choice"
 import { Sheet } from "@/components/ui/sheet"
@@ -38,6 +39,8 @@ export function PictureSheet({ verse, open, onClose }: { verse: string; open: bo
   const [phone] = useState(() => ({
     insideAnApp: INSIDE_AN_APP.test(navigator.userAgent),
     canShare: Boolean(navigator.canShare?.({ files: [new File([], "a.png", { type: "image/png" })] })),
+    // There it would open in place of the app, with no way back.
+    canSave: !isIPhoneApp(),
   }))
 
   function loaded() {
@@ -70,10 +73,10 @@ export function PictureSheet({ verse, open, onClose }: { verse: string; open: bo
           <div className="flex gap-3">
             {phone.canShare && (
               <Button size="lg" className="flex-1" disabled={state !== "ready"} onClick={share}>
-                Share
+                {phone.canSave ? "Share" : "Save or share"}
               </Button>
             )}
-            {state === "ready" ? (
+            {!phone.canSave ? null : state === "ready" ? (
               <Button size="lg" variant={phone.canShare ? "outline" : "default"} className="flex-1" asChild>
                 <a href={address} download={fileName(verse)}>
                   Save

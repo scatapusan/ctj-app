@@ -4,6 +4,7 @@
  */
 import type { AgeGroup, CareKind, MilestoneKey } from "@/lib/insights"
 import type { LoggedAction } from "@/lib/leader-log"
+import type { PrayersWaiting } from "@/lib/prayer-types"
 import type { Member } from "@/lib/types"
 
 // ---- Public check-in -------------------------------------------------------------
@@ -134,6 +135,8 @@ export interface LeaderToBe {
   age: number | null
   /** What they check in with now. Null for a guest, who has none. */
   email: string | null
+  /** A core leader already, about to be an admin. They keep their PIN. */
+  leads: boolean
 }
 
 export interface PersonBrief {
@@ -226,6 +229,7 @@ export interface HomeResponse {
   birthdays: { until: string; untilEvent: string | null; people: BirthdayItem[] }
   /** Lifelines this leader leads that meet today. */
   lifelinesToday: LifelineToday[]
+  prayers: PrayersWaiting
   /** Things an admin should tidy. Empty for core leaders. */
   checks: { id: string; text: string; href?: string }[]
 }

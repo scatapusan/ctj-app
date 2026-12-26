@@ -177,6 +177,20 @@ describe("a chapter", () => {
 })
 
 describe("a reading plan's pages", () => {
+  it("say where to get help beside the psalms for hard days, and nowhere else", async () => {
+    for (const { slug, hard } of PLANS) {
+      render(await PlanPage({ params: Promise.resolve({ slug }) }))
+      expect(screen.queryAllByRole("link", { name: "911" }), slug).toHaveLength(hard ? 1 : 0)
+      cleanup()
+      await day(slug, "1")
+      const way = screen.queryByRole("link", { name: "Here's where to get help" })
+      if (hard) expect(way).toHaveAttribute("href", `/study/plans/${slug}#help`)
+      else expect(way, slug).toBeNull()
+      cleanup()
+    }
+    expect(PLANS.filter(({ hard }) => hard).map(({ slug }) => slug)).toEqual(["psalms-for-hard-days"])
+  })
+
   it("are there for every plan and every day, and nothing else", async () => {
     expect(generateStaticParams()).toHaveLength(PLANS.length)
     for (const { slug, title, days } of PLANS) {

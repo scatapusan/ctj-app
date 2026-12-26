@@ -16,6 +16,8 @@ export interface Plan {
   title: string
   about: string
   days: PlanDay[]
+  /** Someone who picks this one may be in real trouble, so it says where to get help. */
+  hard?: true
 }
 
 type Rows = [passage: string, ask: string, note?: string][]
@@ -130,6 +132,7 @@ export const PLANS: Plan[] = [
   },
   {
     slug: "psalms-for-hard-days",
+    hard: true,
     title: "Psalms for hard days",
     about: "Ten prayers for when you don't have the words. If it's too heavy to carry alone, tell someone you trust, or call 0917 899 8727.",
     days: days([

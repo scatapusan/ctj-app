@@ -153,7 +153,27 @@ describe("my circle", () => {
     await openMyPage()
     expect(screen.getByText("Bea S. leads it.")).toBeInTheDocument()
     expect(screen.getByText("The day changes. Ask Bea S. when it meets next.")).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: /We met/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /We met|Tell the group/ })).not.toBeInTheDocument()
+  })
+
+  it("gives whoever leads one the words for its group chat, about the next time", async () => {
+    const share = vi.fn()
+    Object.defineProperty(navigator, "share", { value: share, configurable: true })
+    const reading = "We're reading John 15:1-11: http://localhost:3000/study/the-vine"
+    for (const [more, when] of [
+      [{}, "Lifeline on Monday, 6 PM, at Parang covered court."],
+      [{ day: 6 }, "Lifeline tonight, 6 PM, at Parang covered court."],
+      // They've met already.
+      [{ day: 6, lastMet: { day: TODAY, what: null } }, "Lifeline next Saturday, 6 PM, at Parang covered court."],
+      [{ day: null, startTime: null, place: null }, "Lifeline this week."],
+    ] as const) {
+      circle = hannahs({ lifelines: [parang(more)] })
+      await openMyPage()
+      await userEvent.click(screen.getByRole("button", { name: "Tell the group" }))
+      expect(share).toHaveBeenLastCalledWith({ title: undefined, text: `${when} ${reading}` })
+      cleanup()
+    }
+    Reflect.deleteProperty(navigator, "share")
   })
 
   it("reminds whoever disciples a minor about parents, and never says an age", async () => {

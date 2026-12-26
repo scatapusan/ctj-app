@@ -40,7 +40,8 @@ export default async function StudyPage() {
         <div className="min-w-0 lg:sticky lg:top-8">{thisWeek ? <ThisWeek lesson={toBrief(thisWeek)} /> : <h1 className="title-xl">Study</h1>}</div>
         <div className="min-w-0 space-y-8">
           {library === null && (
-            <div role="alert" className="rounded-2xl border-2 border-destructive bg-card px-5 py-4">
+            // Marked for public/sw.js, so that no phone keeps the page like this.
+            <div data-not-loaded="" role="alert" className="rounded-2xl border-2 border-destructive bg-card px-5 py-4">
               <p className="font-bold">We couldn&apos;t load the lessons.</p>
               {/* This same address, asked for afresh. */}
               <a href="" className="link inline-flex min-h-11 items-center">

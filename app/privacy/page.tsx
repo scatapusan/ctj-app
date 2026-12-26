@@ -75,6 +75,21 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
           Nothing. You don&apos;t have to say who you are to open the Bible, a lesson or a reading plan. The days you tick and the place where
           you stopped stay on your phone. We don&apos;t get them, and no leader can see them.
         </p>
+        <h3>When you ask for prayer</h3>
+        <p>
+          The words, the day, and whether they&apos;re for everyone or only for the leaders. <strong>Nobody can find out who wrote them</strong>: not
+          the leaders, not an admin, and not us. We don&apos;t keep a name, an email, the address of your phone or the time. Your words are sent
+          without the cookie that remembers you, so the app isn&apos;t told whose phone it is. Please leave out other people&apos;s names too.
+        </p>
+        <p>
+          When someone taps &ldquo;I prayed&rdquo;, we count it, and only the phone that wrote the prayer sees how many did. If your words sound as if
+          you need help today, the page shows who you can call, and leaders read yours first. It goes by a list of words. It still doesn&apos;t know
+          who you are.
+        </p>
+        <p>
+          So that nobody can send hundreds, we count how many came from one internet address and one phone that day. That count isn&apos;t tied to any
+          prayer, and it&apos;s deleted after a day or two.
+        </p>
       </>
     ),
   },
@@ -106,7 +121,7 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
           <strong>All our core leaders and admins</strong>, not only your own leader. Once signed in, they can see names, photos, who is
           Youth or YA, birthdays that are coming up, seminars, who came to which event, who disciples whom, who is in which Lifeline, and when
           they met and what they read. To open someone&apos;s profile, phone numbers, address or retreat answers, or to download a list of them,
-          they need to have typed their PIN within the last 12 hours.
+          they need to have typed their PIN, or a code sent to their email, within the last 12 hours.
         </p>
         <p>
           <strong>Admins</strong> can also give or remove leader access, reset PINs and delete records.
@@ -122,6 +137,11 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
         </p>
         <p>
           <strong>You</strong>, with your own PIN.
+        </p>
+        <p>
+          <strong>Anyone who opens the Pray page</strong> sees the prayers that are for everyone, once a leader has read them. The ones that are only
+          for the leaders are seen by core leaders and admins, after they&apos;ve typed their PIN. A leader who takes a name out of a prayer, or keeps
+          one off the page, tells the phone that wrote it.
         </p>
         <p>
           <strong>Someone who types your email or cellphone number</strong> sees your first name and the first letter of your last name. For an
@@ -172,7 +192,12 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
             photos, what you answered for a retreat, or when you met with anyone.
           </li>
           <li>
-            <strong>Vercel</strong> runs the app, so what you send passes through it.
+            <strong>Gmail</strong>, also from Google, sends the code when a leader signs in with one. Nothing is in it but the code, and it only
+            goes to the leader&apos;s own email.
+          </li>
+          <li>
+            <strong>Vercel</strong> runs the app, so what you send passes through it. Like the host of any website, it can note for a short time that a
+            phone opened a page. What you wrote on the Pray page isn&apos;t in those notes.
           </li>
         </ul>
         <p>
@@ -212,7 +237,8 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
       <>
         <ul>
           <li>
-            <strong>For leaders:</strong> one cookie keeps them signed in. When there&apos;s no signal at the door, the check-ins they tap wait on
+            <strong>For leaders:</strong> one cookie keeps them signed in. If they sign in with a code, two more remember for ten minutes that
+            it was sent. When there&apos;s no signal at the door, the check-ins they tap wait on
             their phone until it&apos;s back. A lesson they&apos;re still writing is kept there too.
           </li>
           <li>
@@ -225,8 +251,18 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
             when you send the form or close the tab.
           </li>
           <li>
-            <strong>When you read:</strong> the days you ticked in a reading plan, the last chapter you opened and how big you like the letters.
-            They stay in this browser until you clear its data, and nobody else sees them.
+            <strong>When you read:</strong> the days you ticked in a reading plan, the last chapter you opened, how big you like the letters, and
+            copies of the pages you read, so that they open without signal. If you ask for it, the whole Bible too. They stay in this browser until
+            you clear its data, and nobody else sees them. Your own page and the leaders&apos; pages are never kept like that.
+          </li>
+          <li>
+            <strong>The app:</strong> your phone remembers the first day you came here, so that we only offer the app to people who come back. If
+            you&apos;d rather not have it, a cookie remembers that for half a year.
+          </li>
+          <li>
+            <strong>When you ask for prayer:</strong> a key to each one you wrote, so you can add an update or take it down, and which ones you&apos;ve
+            prayed for. Whoever uses this phone can open them under &ldquo;Yours&rdquo;. If you don&apos;t want that, uncheck &ldquo;Remember it on
+            this phone&rdquo; before you send, or tap &ldquo;Forget them on this phone&rdquo;.
           </li>
         </ul>
         <p>Nothing here is for ads, and we don&apos;t use tracking or analytics.</p>
@@ -243,7 +279,7 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
         <li>When someone stops being a leader, their access ends right away.</li>
         <li>
           The app logs when a leader downloads an event&apos;s list or photos, copies everything to the Google Sheet, changes who has access,
-          resets a PIN, changes an email, or deletes a person, an event, a sign-up, a lesson or a retreat&apos;s photos. Admins can read that log.
+          resets a PIN, chooses a new one with a code, changes an email, or deletes a person, an event, a sign-up, a lesson, a prayer or a retreat&apos;s photos. Admins can read that log.
         </li>
       </ul>
     ),
@@ -253,7 +289,11 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
     title: "How long we keep it, and how to have it deleted",
     body: (
       <>
-        <p>We keep your details until you ask us to delete them, or until the ministry no longer needs them. Nothing is deleted on a timer.</p>
+        <p>
+          We keep your details until you ask us to delete them, or until the ministry no longer needs them. They aren&apos;t deleted on a timer.
+          Prayers are: 30 days after the last word about one, it&apos;s gone. You can take yours down before that, from the phone you wrote it on.
+          If that phone has forgotten it, show a leader which one it is, and they can delete it.
+        </p>
         <p>
           To have everything deleted, email <Contact />. An admin will delete your profile, attendance, retreat answers and photos from the
           app, who you walked with and when you met, and your rows in the Google Sheet. Google keeps earlier versions of that sheet, which only
@@ -279,7 +319,7 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
           <li>have your details blocked or deleted;</li>
           <li>
             complain to the National Privacy Commission at{" "}
-            <a href="https://privacy.gov.ph" className="link">
+            <a href="https://privacy.gov.ph" target="_blank" rel="noopener noreferrer" className="link">
               privacy.gov.ph
             </a>
             , and claim damages if misuse of your details harmed you.
@@ -332,6 +372,7 @@ export default function PrivacyPage() {
               <li>We keep your name, birthday, how to reach you, which events you came to, and who walks with you.</li>
               <li>All our core leaders and admins can see it. The public can&apos;t.</li>
               <li>What you read in the Bible on your own stays on your phone. What you talk about with your discipler isn&apos;t kept at all.</li>
+              <li>What you write on the Pray page has no name on it, and nobody can find out that it was you.</li>
               <li>If you&apos;re under 18, the app points leaders to your parent or guardian, not to you.</li>
               <li>We don&apos;t sell it, and there are no ads or tracking.</li>
               <li>

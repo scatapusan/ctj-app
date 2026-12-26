@@ -8,8 +8,10 @@ import { PersonAvatar } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { messageOf } from "@/lib/api-client"
 import type { MyCircle, MyDisciple, MyLifeline } from "@/lib/api-types"
-import { meetsOn, WEEKDAYS } from "@/lib/discipling-rules"
+import { lifelineInvite, meetsOn, nextMeets, WEEKDAYS } from "@/lib/discipling-rules"
 import { timeShort, whenWas } from "@/lib/event-texts"
+import { addDays } from "@/lib/manila"
+import { tellTheGroup } from "@/lib/tell-the-group"
 
 /** 'Bea S. and Kyla E.', with each initial on the same line as its name. */
 const list = (people: { name: string }[], type: "conjunction" | "disjunction" = "conjunction") =>
@@ -125,6 +127,13 @@ function LifelineCard({
   onMet: (id: string) => void
 }) {
   const { id, name, place, leads, leaders, people, study, lastMet } = lifeline
+  /** For the group chat, about the next time. */
+  const invite = () =>
+    lifelineInvite(lifeline, {
+      day: nextMeets(lifeline, lastMet?.day === today ? addDays(today, 1) : today),
+      today,
+      reading: study && { passage: study.passage, link: `${window.location.origin}/study/${study.slug}` },
+    })
   return (
     <section aria-labelledby={`lifeline-${id}`} className="panel overflow-hidden">
       <div className="relative">
@@ -155,9 +164,14 @@ function LifelineCard({
           </Link>
         )}
         {leads && (
-          <Button id={`open-met-${id}`} size="lg" className="mt-3 w-full" aria-haspopup="dialog" onClick={() => onMet(id)}>
-            We met
-          </Button>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <Button id={`open-met-${id}`} size="lg" className="flex-1 px-4" aria-haspopup="dialog" onClick={() => onMet(id)}>
+              We met
+            </Button>
+            <Button size="lg" variant="outline" className="flex-1 px-4" onClick={() => void tellTheGroup(invite(), "Try again in Chrome or Safari.")}>
+              Tell the group
+            </Button>
+          </div>
         )}
         <div className="mt-3.5 space-y-1 text-[15px]">
           {lastMet && <p>{sentence(`Last met ${lastTime(lastMet, today)}`)}</p>}

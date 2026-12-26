@@ -226,7 +226,8 @@ function parseMultipart(buffer, contentType) {
   return best
 }
 
-export async function startShim({ pool, port = 0, quiet = true }) {
+/** `mailbox` is shown at /mail, on the same address (mail.mjs). */
+export async function startShim({ pool, port = 0, quiet = true, mailbox = null }) {
   /** bucket/path -> { data, contentType } */
   const objects = new Map()
   const secret = crypto.randomBytes(16).toString("hex")
@@ -565,6 +566,8 @@ export async function startShim({ pool, port = 0, quiet = true }) {
         await handleTable(req, res, url.pathname.slice("/rest/v1/".length), url.searchParams, body)
       } else if (url.pathname.startsWith("/storage/v1/")) {
         await handleStorage(req, res, url.pathname.slice("/storage/v1/".length), url.searchParams, body)
+      } else if (url.pathname === "/mail" && mailbox) {
+        mailbox.show(req, res)
       } else {
         sendJson(res, 404, { message: "not found" })
       }

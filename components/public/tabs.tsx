@@ -1,16 +1,18 @@
 "use client"
 
 import Link from "next/link"
-import { BookOpen, House, MessagesSquare, UserRound, type LucideIcon } from "lucide-react"
+import { BookOpen, House, MessagesSquare, UserRound } from "lucide-react"
+import { PrayingHands } from "@/components/brand/praying-hands"
 import { useKeyboardUp } from "@/lib/use-keyboard-up"
 import { cn } from "@/lib/utils"
 
-export type PublicTab = "home" | "study" | "bible" | "me"
+export type PublicTab = "home" | "study" | "bible" | "pray" | "me"
 
-const TABS: { key: PublicTab; href: string; label: string; icon: LucideIcon }[] = [
+const TABS: { key: PublicTab; href: string; label: string; icon: React.ComponentType<React.SVGProps<SVGSVGElement>> }[] = [
   { key: "home", href: "/", label: "Home", icon: House },
   { key: "study", href: "/study", label: "Study", icon: MessagesSquare },
   { key: "bible", href: "/bible", label: "Bible", icon: BookOpen },
+  { key: "pray", href: "/pray", label: "Pray", icon: PrayingHands },
   { key: "me", href: "/me", label: "My page", icon: UserRound },
 ]
 
@@ -31,7 +33,7 @@ export function PublicTabs({ current }: { current: PublicTab }) {
         typing && "hidden",
       )}
     >
-      <ul className="mx-auto grid max-w-md grid-cols-4">
+      <ul className="mx-auto grid max-w-md grid-cols-5">
         {TABS.map(({ key, href, label, icon: Icon }) => (
           <li key={key}>
             <Link

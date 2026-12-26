@@ -11,6 +11,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import net from "node:net"
 import os from "node:os"
+import { startMailbox } from "./mail.mjs"
 import { startShim } from "./postgrest-shim.mjs"
 import { seed } from "./seed.mjs"
 
@@ -30,12 +31,14 @@ function freePort() {
 
 /**
  * @param {object} [options]
- * @param {number} [options.port] port for the Supabase shim (0 = any free port)
+ * @param {number} [options.port] port for the Supabase shim (0 = any free port).
+ *   The mail server gets the one a thousand higher
  * @param {string[]} [options.skipMigrations] file name fragments to leave out,
  *   for checking that the app still works before a migration has been applied
+ * @param {boolean} [options.mail] false for a server where nobody has set up email
  * @param {boolean} [options.quiet]
  */
-export async function startBackend({ port = 0, skipMigrations = [], quiet = true } = {}) {
+export async function startBackend({ port = 0, skipMigrations = [], mail = true, quiet = true } = {}) {
   const pgPort = await freePort()
   // Named, not created: embedded-postgres makes the folder itself, and has to own
   // it because it runs the server as a separate user when started by root.
@@ -84,7 +87,8 @@ export async function startBackend({ port = 0, skipMigrations = [], quiet = true
     applied.push(file)
   }
 
-  const shim = await startShim({ pool, port, quiet })
+  const mailbox = mail ? await startMailbox(port && port + 1000) : null
+  const shim = await startShim({ pool, port, quiet, mailbox })
   const summary = await seed(client, shim)
   client.release()
 
@@ -94,7 +98,17 @@ export async function startBackend({ port = 0, skipMigrations = [], quiet = true
     shim,
     applied,
     summary,
+    /** What the app needs to send here, instead of the settings for a real mail server. */
+    mailSettings: {
+      MAIL_URL: mailbox?.url ?? "",
+      MAIL_FROM: mailbox ? "ctj.marikina@example.com" : "",
+      GMAIL_ADDRESS: "",
+      GMAIL_APP_PASSWORD: "",
+    },
+    /** Every email so far, oldest first. */
+    letters: mailbox?.letters ?? [],
     async stop() {
+      await mailbox?.close()
       await shim.close()
       await pool.end().catch(() => {})
       await server.stop().catch(() => {})

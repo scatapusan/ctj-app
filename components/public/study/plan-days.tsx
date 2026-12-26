@@ -5,6 +5,7 @@ import { useId } from "react"
 import { useConfirm } from "@/components/admin/confirm-dialog"
 import { OnTheWay } from "@/components/public/bible/on-the-way"
 import { Chevron } from "@/components/public/check-in/event-row"
+import { KeepForLater } from "@/components/public/offline/keep-for-later"
 import { PlanDone } from "@/components/public/study/plan-done"
 import { nextDay, startAgain, tick, usePlanTicks } from "@/components/public/study/plan-ticks"
 import { Button } from "@/components/ui/button"
@@ -40,6 +41,7 @@ export function PlanDays({ plan, passages, others }: { plan: PlanBrief; passages
 
   return (
     <div className="space-y-8">
+      {next && <KeepForLater path={`${page}/${next}`} />}
       {next ? (
         <Button size="xl" className="w-full flex-col gap-0.5 py-3" asChild>
           <Link href={`${page}/${next}`} prefetch={false}>

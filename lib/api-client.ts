@@ -34,12 +34,14 @@ export interface ApiOptions {
   body?: unknown
   signal?: AbortSignal
   timeoutMs?: number
+  /** "omit" when the server mustn't even be told who this phone remembers. */
+  credentials?: "omit"
 }
 
 const NO_SIGNAL = "No signal. Check your connection and try again."
 
 export async function api<T = Record<string, unknown>>(url: string, options: ApiOptions = {}): Promise<T> {
-  const { method = "GET", body, signal, timeoutMs = 15_000 } = options
+  const { method = "GET", body, signal, timeoutMs = 15_000, credentials = "same-origin" } = options
   const attempts = method === "GET" ? 2 : 1
 
   for (let attempt = 1; ; attempt++) {
@@ -51,7 +53,7 @@ export async function api<T = Record<string, unknown>>(url: string, options: Api
       const form = typeof FormData !== "undefined" && body instanceof FormData
       const response = await fetch(url, {
         method,
-        credentials: "same-origin",
+        credentials,
         headers: body !== undefined && !form ? { "Content-Type": "application/json" } : undefined,
         body: body === undefined ? undefined : form ? (body as FormData) : JSON.stringify(body),
         signal: timer.signal,

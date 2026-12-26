@@ -28,11 +28,12 @@ const nextConfig = {
   poweredByHeader: false,
   // Nothing here uses next/image. Off, so its endpoint isn't there to attack.
   images: { unoptimized: true },
-  // What's read from disk while the app runs: the fonts for the pictures people
-  // share, and the leaders' guide. Without this they'd be left out of what gets deployed.
+  // What's read from disk while the app runs: the fonts for the pictures it draws,
+  // and the leaders' guide. Without this they'd be left out of what gets deployed.
   outputFileTracingIncludes: {
     "/og": ["./app/fonts/*.ttf"],
     "/verse": ["./app/fonts/*.ttf"],
+    "/install/launch": ["./app/fonts/*.ttf"],
     "/admin/guide": ["./docs/leaders-guide.md"],
   },
   async headers() {
@@ -46,6 +47,11 @@ const nextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
+      },
+      {
+        // What's kept for when there's no signal. Every phone looks for a new one each time, so it can be switched off the same day.
+        source: "/sw.js",
+        headers: [{ key: "Cache-Control", value: "no-cache" }],
       },
       {
         // Names, addresses, phone numbers: never in a shared or browser cache.

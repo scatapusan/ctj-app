@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { EventPrint } from "@/components/brand/event-print"
+import { KeepForLater } from "@/components/public/offline/keep-for-later"
 import { Opening } from "@/components/public/study/opening"
 import { PassageName } from "@/components/public/study/passage-name"
 import { PassagePlate } from "@/components/public/study/passage-plate"
@@ -10,6 +11,7 @@ import type { StudyBrief } from "@/lib/api-types"
 export function ThisWeek({ lesson: { slug, title, passage, bigIdea } }: { lesson: StudyBrief }) {
   return (
     <article className="panel overflow-hidden">
+      <KeepForLater path={`/study/${slug}`} />
       <div className="relative border-b-2 border-foreground">
         <EventPrint seed={slug} width={360} height={196} pivotAt={[0.84, 0.16]} className="h-[clamp(9rem,42vw,13rem)]" />
         <PassagePlate passage={passage} className="absolute bottom-4 left-4" />

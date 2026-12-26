@@ -1,12 +1,15 @@
 # The leaders' guide
 
-Everything here works on your own phone. Open the site, tap **Leaders** at the top, and sign in with your email and PIN. You stay signed in for 100 days. When you open someone's personal details it asks for your PIN again. That's to protect them if you lose your phone.
+Everything here works on your own phone. Open the site, tap **Leaders** at the top, and type your email. Tap **Email me a code**, and type the six digits from the email. Your PIN works too. (If it only asks for a PIN, codes aren't set up here yet.)
 
-Add the site to your home screen so it opens like an app. On iPhone: Share, then Add to Home Screen. On Android: the three dots, then Add to Home screen.
+You stay signed in for 100 days. When you open someone's personal details it asks for your PIN again, or sends you a new code. That's to protect them if you lose your phone. Keep a lock on it: whoever can open your email can open the rest.
+
+**Put it on your phone.** At the bottom of the front page, tap **Put this app on your phone**. It shows you how, for the phone you have. On an iPhone you sign in once more after that, because the app and Safari don't share it.
 
 - [Fellowships](#fellowships): the door, and the days before and after
 - [Disciples](#disciples) and [Lifelines](#lifelines)
 - [Lessons](#lessons)
+- [Praying together](#praying-together): prayers without names
 - [Leading a lesson for the first time](#leading-a-lesson-for-the-first-time)
 - [Meeting with one person](#meeting-with-one-person)
 - [If someone tells you something serious](#if-someone-tells-you-something-serious)
@@ -34,7 +37,7 @@ Know what you'll be reading? Say so in the event's form. Whoever checks in can t
 - **Type a few letters** to find someone: a nickname, a first name, or both, like "be san" for Bea Santiago.
 - **Not on the list? Tap New face.** First and last name is enough. Everything else can wait until they've sat down.
 - **It might ask "Is this them?"** That means someone with a name like that, or the same number, is already on file. If it's them, tap **That's them**, so they don't end up on the list twice.
-- **No signal?** Keep tapping. The phone holds on to the check-ins and sends them by itself when there's signal again, whatever page of the app you're on. Until then, stay on the door: the other pages can't open.
+- **No signal?** Keep tapping. The phone holds on to the check-ins and sends them by itself when there's signal again, whatever page of the app you're on. Until then, stay on the door: once it's closed, it needs signal to open again. If it does close, nothing you tapped is lost.
 - Two or three leaders can do this at the same time. You'll see each other's taps.
 
 Look out for the small tags. **New** means it's their first time here. **Birthday** means theirs has come since the last event. Say something.
@@ -98,6 +101,7 @@ On their profiles, people typed who disciples them and who leads their Lifeline.
 - **Start a Lifeline**, under **Disciples**, **Lifelines**: who leads it, its name, the day, the time and the place. Then tap **Add people**.
 - **On the day**, yours is on **Home** and at the top of **Disciples**. **Tell the group** gives you the message for the group chat.
 - **Afterwards, tap We met**, and then who was there, or **Everyone was there**. Did somebody else come? Tap **Someone else was there**. Someone brand new can be added right there. A name is enough.
+- **You don't have to be a core leader to lead one.** Whoever leads or helps lead a Lifeline has **We met** and **Tell the group** on their own page, under **My page**.
 - **You read this week's lesson**, like everyone. To read something else, open your Lifeline and tap **Change**.
 - **When it stops**, open it and tap **Close this Lifeline**. Who was in it and when you met stays on file.
 
@@ -111,8 +115,31 @@ Someone who was at a Lifeline lately isn't on the list of people you haven't see
 - **Ready-made lessons** were drafted with AI, so nobody sees one until a leader has read it. Read it to the end. Then tap **Add to our library**, or **Change it first**. If you aren't sure about something it says, ask the pastor.
 - **Write a lesson** starts an empty one. Only the title and the passage are needed.
 - **The Bible here is the Berean Bible**, in English. For NIV or Tagalog, tap the link under the passage. It opens YouVersion.
+- **No signal where you meet?** Open the lesson once while you have signal. After that it opens without, and so does **Lead it**. For every chapter, open **Bible** and tap **Keep it**. That's 1.3 MB, once.
 
 What people read by themselves, and the days they tick in a reading plan, stay on their own phone. You can't see it, and that's on purpose.
+
+## Praying together
+
+Anyone can open **Pray** and write something to pray for, or to thank God for. They don't sign in, and nobody can find out who wrote it: not you, not an admin, not whoever looks after the app. Please don't guess either. That promise is why people dare to write.
+
+- **One of us reads each prayer first.** When some are waiting, it says so on **Home**, and beside **Prayers**, under **More**. Most take one tap: **Put it on the wall**. Try to look every day.
+- **It names someone?** Tap **Take out a name**, write "a friend" instead, and change nothing else. If all of it is about one person, keep it with the leaders.
+- **Some are only for the leaders**, because whoever wrote them chose that. They're under **With leaders**. Pray for them, and don't pass them on.
+- **Someone sent forty as a joke?** Tap **Delete several at once**.
+- **For the surgery, the retreat or the exams**, open **On the wall** and tap **Write one from the leaders**. Everyone sees it at once, and it stays on top for a week.
+- **When you're together**, open **Pray** and tap **Pray through them**. It shows one at a time in big letters, on a phone or on the TV.
+
+Whoever wrote one can see where it is and how many people prayed, and add how it went, on the phone they wrote it on. An iPhone may forget it after a week without opening the app. A prayer goes away 30 days after the last word about it.
+
+### When a prayer sounds serious
+
+The app puts these on top and marks them, but it only knows certain words. Read every one yourself.
+
+1. Tap **This sounds serious**. The prayer stays off the wall. The phone that wrote it shows who to call, and asks them to come to one of us. There's no other way to answer someone without a name.
+2. **Tell your pastor the same day**, as in [If someone tells you something serious](#if-someone-tells-you-something-serious).
+3. **Say it from the front**, without the words they used: "If something is too heavy to carry alone, come to one of us. You're not in trouble."
+4. **Look after everyone** when you're together. Ask how they are, and wait for the answer.
 
 ## Leading a lesson for the first time
 
@@ -120,7 +147,7 @@ You don't have to be a teacher. You ask the questions, people talk, and the pass
 
 **The day before**, take fifteen minutes:
 
-1. Open the lesson under **Study**, and read the passage twice.
+1. Open the lesson under **Study**, and read the passage twice. Now it also opens where there's no signal.
 2. Answer each question yourself. If you have nothing to say to one, skip it tomorrow.
 3. Read **For whoever is leading**, at the end of the lesson.
 4. Pray for each person by name, and send the link to the group chat.
@@ -170,11 +197,17 @@ They may say that they're being hurt, or that they want to hurt themselves. Or n
 - A child is being hurt: **1383** (Makabata), or **163** (Bantay Bata, from 7 AM to 7 PM)
 - Someone wants to hurt themselves: **0917 899 8727**, or **1553** from a landline (National Center for Mental Health)
 
-If a number doesn't connect, try the next one, or call 911. The same steps and numbers are under the leader's notes of every lesson.
+If a number doesn't connect, try the next one, or call 911. The same steps and numbers are under the leader's notes of every lesson, and the **Pray** page shows the numbers to whoever writes something serious.
 
 ## Common questions
 
-**Someone forgot their PIN, or has a new email.** They don't need a PIN to check in, only to open their own page. An admin can fix either one, on their page in **People**.
+**I forgot my own PIN.** Sign in with a code. Then open **More**, and tap **Change my PIN**. Right after a code, it doesn't ask for the old one. If codes aren't set up here, ask an admin for a new PIN.
+
+**My code doesn't come, or doesn't work.** Look in Spam too. It only goes to the email we have for you, and an admin can tell you which one that is. It works for 10 minutes, in the browser where you asked for it: if you opened the site inside Messenger, go back there to type it. If you asked twice, only the newest one works.
+
+**Someone asks me for my code.** Never give it, not even to another leader. It opens every child's address.
+
+**Someone forgot their PIN, or has a new email.** They don't need a PIN to check in, only to open their own page. An admin can fix either one, on their page in **People**. Only an admin can change the email of a leader, because that's where the codes go. The leader then signs in again, with the new one.
 
 **Someone's birthday or number is wrong.** Open their page in **People**, and tap **Edit** beside it.
 
@@ -185,6 +218,12 @@ If a number doesn't connect, try the next one, or call 911. The same steps and n
 **I recorded the wrong day, or the wrong people.** Open the Lifeline, find it under **When you met**, and tap **Change**. Whoever recorded it can do that, and so can an admin.
 
 **A member asks who can see all this.** Leaders see who disciples whom, and when people met. Nobody sees what they read by themselves. It's all on the site's privacy page, at the bottom of every page.
+
+**How do I get the app on everybody's phone?** Open **More**, then **Put the app on a phone**. It shows how for every kind of phone. On a laptop, open the public site and click the link at the very bottom. There it has a QR code to scan, and a poster for the wall.
+
+**The app shows something old.** Close it, and open it again when you have signal. It always gets the newest version by itself.
+
+**Who wrote this prayer?** Nobody can tell you, and that's on purpose. If you're worried, see [When a prayer sounds serious](#when-a-prayer-sounds-serious).
 
 **The event isn't there.** Any leader can add one: **Events**, then **New event**. "Same as last time" does most of the work.
 

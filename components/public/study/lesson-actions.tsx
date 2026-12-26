@@ -1,9 +1,11 @@
 "use client"
 
 import Link from "next/link"
+import { KeepForLater } from "@/components/public/offline/keep-for-later"
 import { Opening } from "@/components/public/study/opening"
 import { Button } from "@/components/ui/button"
 import type { StudyBrief } from "@/lib/api-types"
+import { print } from "@/lib/save-file"
 import { shareText } from "@/lib/share"
 import { lessonForFriend, lessonPath } from "@/lib/studies/texts"
 import { toast } from "@/lib/toast"
@@ -17,6 +19,8 @@ export function LessonActions({ lesson }: { lesson: Pick<StudyBrief, "slug" | "t
   }
   return (
     <div className="flex flex-wrap gap-2.5 print:hidden">
+      {/* Whoever leads may be somewhere without signal by then. */}
+      <KeepForLater path={`${lessonPath(lesson.slug)}/lead`} />
       <Button variant="outline" size="sm" asChild>
         <Link href={`${lessonPath(lesson.slug)}/lead`}>
           <Opening />
@@ -26,7 +30,7 @@ export function LessonActions({ lesson }: { lesson: Pick<StudyBrief, "slug" | "t
       <Button variant="outline" size="sm" onClick={share}>
         Share
       </Button>
-      <Button variant="outline" size="sm" onClick={() => window.print()}>
+      <Button variant="outline" size="sm" onClick={print}>
         Print
       </Button>
     </div>

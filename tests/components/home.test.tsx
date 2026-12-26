@@ -57,6 +57,7 @@ const homeWith = (patch: Partial<HomeResponse> = {}): HomeResponse => ({
   followUps: { waiting: 1, people: [person("m1", "Bibi")] },
   birthdays: { until: "2027-01-25", untilEvent: null, people: [] },
   lifelinesToday: [],
+  prayers: { waiting: 0, serious: false },
   checks: [],
   ...patch,
 })

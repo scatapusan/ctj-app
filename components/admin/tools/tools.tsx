@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useConsole, useLeaderData } from "@/components/admin/console"
 import { PageHeader } from "@/components/admin/shell"
+import { EmailCodes } from "@/components/admin/tools/email-codes"
 import { GoogleSheet } from "@/components/admin/tools/google-sheet"
 import { LeaderLog } from "@/components/admin/tools/leader-log"
 import { OldApp } from "@/components/admin/tools/old-app"
@@ -75,6 +76,9 @@ function AdminTools() {
             <GoogleSheet />
           </Part>
         )}
+        <Part id="email-codes" title="Codes by email">
+          <EmailCodes />
+        </Part>
       </div>
       <Part id="leader-log" title="What leaders did">
         <LeaderLog />

@@ -13,10 +13,11 @@ export interface HelpLine {
   number: string
 }
 
-export const HELP_LINES: { when: string; lines: HelpLine[] }[] = [
-  { when: "Someone is in danger right now", lines: [{ who: "Emergency", number: "911" }] },
+export const HELP_LINES: { when: string; /** The same, said to the one it's about. */ toYou: string; lines: HelpLine[] }[] = [
+  { when: "Someone is in danger right now", toYou: "You're in danger right now", lines: [{ who: "Emergency", number: "911" }] },
   {
     when: "A child is being hurt",
+    toYou: "Someone is hurting you",
     lines: [
       { who: "Makabata", number: "1383" },
       { who: "Bantay Bata", hours: "7\u00a0AM to 7\u00a0PM", number: "163" },
@@ -24,6 +25,7 @@ export const HELP_LINES: { when: string; lines: HelpLine[] }[] = [
   },
   {
     when: "Someone wants to hurt themselves",
+    toYou: "You want to hurt yourself",
     lines: [
       { who: "National Center for Mental Health", number: "0917 899 8727" },
       { who: "The same, from a landline", number: "1553" },

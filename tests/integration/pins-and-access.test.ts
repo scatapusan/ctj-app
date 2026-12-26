@@ -143,6 +143,65 @@ describe("guessing PINs", () => {
     }
     expect(statuses.filter((status) => status === 429).length).toBeGreaterThan(0)
   })
+
+  /** Fifteen minutes on, at another server. A day's count goes on. */
+  async function later() {
+    __resetRateLimit()
+    await app.sql("update auth_throttle set window_ends_at = now() where window_ends_at < now() + interval '1 hour'")
+  }
+  /** Forty wrong ones, as fast as it lets anybody. */
+  async function guessAllDay(guess: () => Promise<{ status: number }>) {
+    await app.sql("delete from auth_throttle")
+    for (let i = 0; i < 40; i++) {
+      if (i % 8 === 0) await later()
+      expect((await guess()).status).toBe(401)
+    }
+    await later()
+  }
+
+  it("is over for the day after forty tries, until an admin gives them another", async () => {
+    const who = await member("email = 'marco.salonga@example.com'")
+    await app.sql("update members set pin = '7351' where id = $1", [who.id])
+    const open = async (pin: string) => reply(await openProfile(request("POST", { memberId: who.id, pin })))
+    await guessAllDay(() => open("0101"))
+    // Even the right one.
+    expect(await open("7351")).toEqual({ status: 429, body: { error: "Too many tries. Please wait 24 hours, or ask a leader for a new PIN." } })
+
+    await signIn(ADMIN)
+    const { body } = await reply(await changePerson(request("PATCH", { action: "resetPin" }), withId(who.id)))
+    expect((await open(body.pin)).status).toBe(200)
+  })
+
+  it("is over for the day at the leader sign-in, and in the console, in the same way", async () => {
+    const core = await member(`email = '${CORE.email}'`)
+    await signIn(CORE)
+    const phone = cookieValue("ctj_admin")!
+    const instead = "Too many tries. Please wait 24 hours, or ask an admin for a new PIN."
+    const confirm = (pin: string) => confirmPin(request("POST", { pin }))
+
+    await guessAllDay(() => signIn({ email: CORE.email, pin: "0101" }))
+    expect(await signIn(CORE)).toEqual({ status: 429, body: { error: instead } })
+    await guessAllDay(() => confirm("0101"))
+    expect(await reply(await confirm(CORE.pin))).toEqual({ status: 429, body: { error: instead } })
+
+    clearCookies()
+    await signIn(ADMIN)
+    const { body } = await reply(await changePerson(request("PATCH", { action: "resetPin" }), withId(core.id)))
+    expect((await signIn({ email: CORE.email, pin: body.pin })).status).toBe(200)
+    expect((await confirm(body.pin)).status).toBe(200)
+    await app.sql("update members set pin = $1 where id = $2", [CORE.pin, core.id])
+    jar.set("ctj_admin", phone)
+  })
+
+  it("starts from nothing again once they get it right", async () => {
+    const who = await member("email = 'marco.salonga@example.com'")
+    await app.sql("update members set pin = '7351' where id = $1", [who.id])
+    await app.sql("delete from auth_throttle")
+    const open = (pin: string) => openProfile(request("POST", { memberId: who.id, pin }))
+    await open("0101")
+    expect((await open("7351")).status).toBe(200)
+    expect(await app.sql("select key from auth_throttle where key like 'pin:%' or key like 'pin-day:%'")).toEqual([])
+  })
 })
 
 describe("leader sign-in", () => {
@@ -241,22 +300,45 @@ describe("personal details need a recent PIN", () => {
 })
 
 describe("inviting a leader", () => {
-  it("asks before giving an existing member access, and keeps their PIN", async () => {
+  it("asks before giving an existing member access, and then the PIN they had is over", async () => {
     await signIn(ADMIN)
     const kid = await member("email = 'kyla.evangelista@example.com'")
+    // Hers, and her friends know it. Or a friend chose it: her birthday and the end of her number are enough.
     await app.sql("update members set pin = '7351' where id = $1", [kid.id])
-    const before = (await member(`id = '${kid.id}'`)).pin
 
     const first = await reply(await invite(request("POST", { email: kid.email, role: "core" })))
     expect(first.status).toBe(409)
-    expect(first.body).toMatchObject({ code: "EXISTS", person: { name: "Kyla Evangelista", age: expect.any(Number) } })
+    expect(first.body).toMatchObject({ code: "EXISTS", person: { name: "Kyla Evangelista", age: expect.any(Number), leads: false } })
     const [{ is_youth_ya_core }] = await app.sql("select is_youth_ya_core from members where id = $1", [kid.id])
     expect(is_youth_ya_core).toBe(false)
 
     const second = await reply(await invite(request("POST", { email: kid.email, role: "core", confirm: true })))
-    expect(second).toMatchObject({ status: 200, body: { pin: null } })
-    expect((await member(`id = '${kid.id}'`)).pin).toBe(before)
-    await app.sql("update members set is_youth_ya_core = false where id = $1", [kid.id])
+    expect(second).toMatchObject({ status: 200, body: { pin: expect.stringMatching(/^\d{6}$/) } })
+    expect((await signIn({ email: kid.email, pin: "7351" })).status).toBe(401)
+    expect((await openProfile(request("POST", { memberId: kid.id, pin: "7351" }))).status).toBe(401)
+    expect((await signIn({ email: kid.email, pin: second.body.pin })).status).toBe(200)
+
+    // From core leader to admin, it's a leader's PIN already.
+    await signIn(ADMIN)
+    const asked = await reply(await invite(request("POST", { email: kid.email, role: "admin" })))
+    expect(asked.body.person).toMatchObject({ leads: true })
+    const third = await reply(await invite(request("POST", { email: kid.email, role: "admin", confirm: true })))
+    expect(third).toMatchObject({ status: 200, body: { pin: null } })
+    expect((await signIn({ email: kid.email, pin: second.body.pin })).body).toMatchObject({ role: "admin" })
+    await app.sql("update members set is_youth_ya_core = false, is_admin = false where id = $1", [kid.id])
+  })
+
+  it("does the same from their own page", async () => {
+    await signIn(ADMIN)
+    const who = await member("email = 'marco.salonga@example.com'")
+    await app.sql("update members set pin = '7351' where id = $1", [who.id])
+    const give = async (action: string) => (await reply(await changePerson(request("PATCH", { action, value: true }), withId(who.id)))).body
+    const { pin } = await give("toggleCore")
+    expect(pin).toMatch(/^\d{6}$/)
+    expect(await give("toggleAdmin")).toEqual({ ok: true })
+    expect((await signIn({ email: who.email, pin: "7351" })).status).toBe(401)
+    expect((await signIn({ email: who.email, pin })).body).toMatchObject({ role: "admin" })
+    await app.sql("update members set is_youth_ya_core = false, is_admin = false where id = $1", [who.id])
   })
 
   it("gives someone new a random PIN that works", async () => {

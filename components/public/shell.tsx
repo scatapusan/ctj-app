@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { Mark } from "@/components/brand/mark"
+import { StayWithoutSignal } from "@/components/public/bible/stay-without-signal"
 import { StillLoading } from "@/components/public/still-loading"
 import { PublicLinks, PublicTabs, type PublicTab } from "@/components/public/tabs"
 import { cn } from "@/lib/utils"
@@ -28,7 +29,7 @@ export function PublicShell({
   children: React.ReactNode
 }) {
   return (
-    <div className={cn("mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 print:block print:max-w-none", wide && "lg:max-w-5xl lg:px-8")}>
+    <StayWithoutSignal className={cn("mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 print:block print:max-w-none", wide && "lg:max-w-5xl lg:px-8")}>
       <header className="flex h-16 shrink-0 items-center justify-between gap-3">
         {back ?? (
           <Link href="/" className="flex min-h-11 items-center gap-2.5 rounded-lg">
@@ -57,12 +58,21 @@ export function PublicShell({
         )}
       >
         <p>Come To Jesus Community Church of Marikina</p>
+        {tab && (
+          <Link
+            href="/install"
+            prefetch={false}
+            className="mr-5 inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground [@media(display-mode:standalone)]:hidden"
+          >
+            Put this app on your phone
+          </Link>
+        )}
         <Link href="/privacy" prefetch={false} className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">
           Privacy policy
         </Link>
       </footer>
       {tab && <PublicTabs current={tab} />}
-    </div>
+    </StayWithoutSignal>
   )
 }
 

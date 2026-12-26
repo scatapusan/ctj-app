@@ -24,7 +24,7 @@ In Supabase, open **SQL Editor**. Then, for each file, in this order:
 |---|---|---|---|
 | 1 | [`20261225090000_pin_and_access_security.sql`](../supabase/migrations/20261225090000_pin_and_access_security.sql) | Strangers can't add people anymore, and nobody can read a PIN | The hole stays open. Don't leave this one for later |
 | 2 | [`20261225090100_follow_ups_and_event_details.sql`](../supabase/migrations/20261225090100_follow_ups_and_event_details.sql) | Follow-ups, the count when you close the door, an event's time and place, and the log of who downloaded or deleted something | Follow-ups can't remember who reached out, the count isn't kept, and events have no time or place |
-| 3 | [`20261226090000_discipleship_and_bible_study.sql`](../supabase/migrations/20261226090000_discipleship_and_bible_study.sql) | Disciples, Lifelines, "We met", your own library of lessons, this week's lesson, and what you're studying at an event | **Disciples** and **Lessons** say that they're waiting for it. The Bible and the reading plans work without it |
+| 3 | [`20261226090000_discipleship_and_bible_study.sql`](../supabase/migrations/20261226090000_discipleship_and_bible_study.sql) | Disciples, Lifelines, "We met", your own library of lessons, this week's lesson, what you're studying at an event, and prayers without names | **Disciples** and **Lessons** say that they're waiting for it, and **Pray** says that it's coming. The Bible and the reading plans work without it |
 
 Supabase may ask if you're sure. That's expected: the first file replaces an old function, and the other two make new tables, which they close to strangers themselves. Say yes. All three can be run twice without harm, and if you happened to do them in another order, that's fine too.
 
@@ -40,6 +40,8 @@ select
   to_regclass('public.follow_ups') is not null as follow_ups_ready,
   to_regclass('public.meetup_people') is not null as disciples_and_lessons_ready,
   coalesce(has_table_privilege('anon', to_regclass('public.meetup_people'), 'select'), false) as strangers_can_see_meetings,
+  coalesce(has_table_privilege('anon', to_regclass('public.prayers'), 'select'), false) as strangers_can_open_prayers,
+  has_table_privilege('anon', 'public.members', 'select, update') as strangers_can_open_people,
   (select count(*) from public.members where pin = '1234' and not is_guest) as members_without_a_pin;
 ```
 
@@ -51,7 +53,11 @@ select
 | `follow_ups_ready` | `true` |
 | `disciples_and_lessons_ready` | `true` |
 | `strangers_can_see_meetings` | `false` |
+| `strangers_can_open_prayers` | `false` |
+| `strangers_can_open_people` | `false` |
 | `members_without_a_pin` | a number around 61 |
+
+If `strangers_can_open_people` is `true`, an update from June never ran. Run [`20260626120100_rls_lockdown.sql`](../supabase/migrations/20260626120100_rls_lockdown.sql) the same way, now, and check again. Until then anyone who knows how can read and change people's details.
 
 If `emails_with_capitals` isn't `0`, that many people are on file twice under one email. This says who:
 
@@ -67,7 +73,9 @@ The old app keeps working in the meantime. The one thing people may notice is th
 
 Merge the branch on GitHub and let Vercel deploy it. No new settings are needed.
 
-Then look at it on your phone. The front page now has **Home**, **Study**, **Bible** and **My page** along the bottom. Tap **Leaders** and sign in. If an update from step 2 is missing, **Home** tells you which one.
+Then look at it on your phone. The front page now has **Home**, **Study**, **Bible**, **Pray** and **My page** along the bottom. Tap **Leaders** and sign in. If an update from step 2 is missing, **Home** tells you which one.
+
+While you're there, scroll to the bottom of the front page and tap **Put this app on your phone**. Was the old one on your home screen? Take it off. That one was only a bookmark.
 
 Every leader signs in once more. After that they stay signed in for 100 days on their own phone, and are only asked for their PIN again before opening someone's personal details.
 
@@ -92,9 +100,10 @@ From the first day, people will open **Study** and look at their own page. Until
 3. **Connect the names people wrote.** On their profiles, 32 people wrote who disciples them, 24 who leads their Lifeline, 14 their disciples, and 9 who they hope to disciple. Until now that was only text. Open **Disciples**, **Everyone**, and tap **Names people wrote**. The app says who each one probably is, and you tap **Yes** if that's right. Ask when you aren't sure. Nobody gets a message about it, but they'll see their discipler on their own page.
 4. **Set up the Lifelines**, in **Disciples**, **Lifelines**: the name, the day, the time, the place, who leads and who is in it.
 5. **Tell whoever leads or disciples someone.** Send them [the leaders' guide](leaders-guide.md). Those who aren't core leaders find their own people on **My page**, once they've chosen a PIN.
-6. **Tell everyone**, once there's a lesson to read. Something like this, with the link to the site:
+6. **Agree who reads the prayers.** On **Pray**, anyone can ask for prayer without saying who they are, and nobody sees it until a core leader has read it. Someone should look every day, because now and then one of them can't wait. Read [Praying together](leaders-guide.md#praying-together) with your core leaders first, and write the first one yourselves: **More**, **Prayers**, **On the wall**, **Write one from the leaders**.
+7. **Tell everyone**, once there's a lesson to read. Something like this, with the link to the site:
 
-   > There's something new in our app! Tap Study to read this week's lesson, or Bible to open any chapter. You don't need to sign in. And on My page you can see your Lifeline, and who walks with you.
+   > There's something new in our app! Tap Study to read this week's lesson, or Bible to open any chapter. You don't need to sign in. Tap Pray to ask for prayer, without your name. And on My page you can see your Lifeline, and who walks with you. To put it on your phone, tap the link at the very bottom.
 
    Parents should hear about it too: the church now keeps who disciples their child, and when they met. The privacy page, at the bottom of the site, says exactly what.
 
@@ -103,14 +112,40 @@ From the first day, people will open **Study** and look at their own page. Until
 - Set the event up in **Events**, with its time and place. **Same as last time** fills most of it in.
 - In **Events**, open **One QR for every event** and print the door poster. It works for every fellowship. No printer? **Save as picture** and send it to someone who has one.
 - In the event's form, say what you'll be studying. Everyone who checks in can then open it with one tap.
+- There's a second poster, for putting the app on people's phones. Open the site on a laptop, scroll to the bottom, click **Put this app on your phone** and print it there. Whoever scans it is shown how, for the phone they have.
 - Send leaders [the leaders' guide](leaders-guide.md). To let them practice, ask whoever looks after the app to run `npm run demo`.
 - On the night, before people start going home, count the room, tap **Close the door** and type the number in. That count is what lets the app tell "wasn't there" from "nobody tapped them in".
+
+## Let leaders sign in with a code
+
+You can skip this, or do it later. It takes about ten minutes.
+
+Leaders sign in once every few months. By then they've forgotten their PIN, and they need an admin while people are waiting at the door. With this, they type their email and get six digits in their inbox. Their PIN still works too. Until you've set it up there's only the PIN, and the app doesn't mention codes.
+
+1. **Pick a Gmail for it.** The codes will come from there, so use the church's, not your own. A new one, only for this, is best: the app password you'll make in step 3 can open that whole mailbox.
+2. **Turn on 2-Step Verification.** Sign in to that Gmail on a laptop, open [myaccount.google.com/security](https://myaccount.google.com/security), tap **2-Step Verification** and follow the steps. It asks for a phone number. Use the number of someone who'll still be around next year.
+3. **Make an app password.** Open [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords), type a name like `CTJ app`, and tap **Create**. Google shows you 16 letters. It does that only once, so leave the window open. (If it says you can't, step 2 isn't done yet, or the account belongs to a school or an office. Use an ordinary Gmail.)
+4. **Put both in Vercel.** Open the project, then **Settings**, **Environment Variables**. Add these two, for **Production**, and save:
+   - `GMAIL_ADDRESS` is the whole address, like `ctj.marikina@gmail.com`
+   - `GMAIL_APP_PASSWORD` is the 16 letters. The spaces don't matter
+5. **Deploy again.** Until then nothing changes. Open **Deployments**, tap the three dots beside the one on top, and choose **Redeploy**.
+6. **Send a test.** In the app, open **More**, then **Admin tools**. Under **Codes by email** it now says **On**. Tap **Send a test to my email**. Not there after a minute? Look in Spam. If something is wrong, it says what to do.
+7. **Check your leaders' emails.** A code only goes to the email on their page in **People**. Whoever can open that inbox can open everyone's details, so make sure that each one is right, and really theirs. Only an admin can change them.
+8. **Every admin keeps a PIN as well.** It's the spare key for a day when no email goes out. Someone who never had one signs in with a code, opens **More** and taps **Choose a PIN**.
+
+Those 16 letters are as good as a password. They belong in Vercel, and nowhere else.
+
+**When somebody changes the password of that Gmail**, Google throws the app password away. Codes stop, and leaders are told to use their PIN, which still works. Do steps 3 to 6 again: put the new letters in place of the old ones.
+
+**To stop using codes**, delete the two settings and deploy again. Leaders who never chose a PIN then need one from an admin.
 
 ## What people will notice
 
 - **Members who never chose a PIN** (about 61 of 77) choose one the first time they open their own page. They confirm their birthday and the last four digits of the number we have. If we don't have both, an admin gives them their first PIN, from their page in **People**. Checking in never needs a PIN.
 - **Study and Bible are new, and open to everyone.** Nobody has to sign in to read, and no leader sees what anyone reads there.
+- **Pray is new, and open to everyone.** Prayers there have no name, and we can't find out who wrote one, not even for a parent who asks. They go away after 30 days.
 - **Their own page starts with their Lifeline and who disciples them**, once you've connected them. The box where they typed those names is gone by then.
+- **It can be an app now.** Whoever comes back to the front page gets a small card that offers it, once. On an Android phone it takes one tap, and an iPhone gets pictures of where to tap. It opens beside their other apps, and what they've read opens again without signal.
 - **Totals go down a little.** People who signed up for the retreat and weren't marked used to be counted as having come. Now they aren't.
 
 ## If something goes wrong
@@ -120,18 +155,22 @@ In Vercel, open **Deployments**, find the one from before, and choose **Instant 
 - **Anyone who tapped "I'm coming" is told they're already in, and they aren't.** On the old **Check-in** screen, pick the event. They're under **Pre-registered**. Tap **Mark attended** for each one who's really there.
 - **PINs of 5 to 8 digits don't fit.** The old app has four boxes, so people who chose a longer one can't open their own profile. Checking in still works, and so does signing in as a leader.
 - **Don't use "Reset PIN".** It gives people `1234`, which opens nothing now.
-- **Disciples, Lifelines, lessons and the Bible aren't in the old app.** Links to them don't open. What you recorded is still there when the new app is back.
+- **Disciples, Lifelines, lessons, prayers and the Bible aren't in the old app.** Links to them don't open. What you recorded is still there when the new app is back.
+
+Whoever put the app on their phone still has it. It opens whichever version is live.
 
 After a rollback, Vercel doesn't put new versions live by itself. When the new app is ready again, find it in **Deployments** and choose **Promote to Production**.
 
 ### Taking out the third database update
 
-You shouldn't need this. The old app doesn't notice the update, and the new one is fine with nobody using it. But if the church decides not to keep who disciples whom, this deletes it for good: every Lifeline, every meeting, and every lesson in your library.
+You shouldn't need this. The old app doesn't notice the update, and the new one is fine with nobody using it. But if the church decides not to keep who disciples whom, this deletes it for good: every Lifeline, every meeting, every lesson in your library, and every prayer.
 
 ```sql
 drop table if exists public.meetup_people, public.meetups, public.lifeline_people, public.lifelines, public.disciples;
 alter table public.events drop column if exists study_id, drop column if exists passage;
 drop table if exists public.studies;
+drop table if exists public.prayer_updates, public.prayers;
+drop function if exists public.pray_for(uuid, boolean);
 drop function if exists public.set_discipler(uuid, uuid, uuid);
 drop function if exists public.save_meetup(uuid, date, uuid[], uuid, uuid, uuid, text, uuid);
 ```

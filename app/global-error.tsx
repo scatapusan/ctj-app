@@ -34,6 +34,11 @@ export default function GlobalError() {
         >
           Try again
         </button>
+        {/* An installed app has no address bar to get away with. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a href="/" style={{ minHeight: 48, display: "grid", placeItems: "center", color: "#1F2B4D", fontWeight: 700 }}>
+          Go to the home page
+        </a>
       </body>
     </html>
   )

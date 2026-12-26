@@ -1,10 +1,11 @@
 import { HELP_LINES, telHref } from "@/lib/help-lines"
+import { cn } from "@/lib/utils"
 
 /**
  * What to do when someone in the group says something serious. It goes under the
  * notes of every lesson, the leaders' own included, so nobody has to remember to
  * write it there. It gets read at nine in the evening by someone whose hands are
- * shaking: four steps, then the numbers. On a phone, a tap on one calls it.
+ * shaking: four steps, then the numbers.
  */
 export function SomethingSerious() {
   return (
@@ -31,17 +32,34 @@ export function SomethingSerious() {
           tonight, call before they go.
         </li>
       </ol>
-      <dl className="mt-4 space-y-3 border-t-2 border-muted pt-3">
-        {HELP_LINES.map(({ when, lines }) => (
+      <div className="mt-4 border-t-2 border-muted pt-3">
+        <WhoToCall />
+      </div>
+    </section>
+  )
+}
+
+/** Who to call. On a phone, a tap on a number calls it. */
+export function WhoToCall({ toYou = false }: { /** For the one it's about, and not for a leader. */ toYou?: boolean }) {
+  return (
+    <>
+      <dl className="space-y-3">
+        {HELP_LINES.map(({ when, toYou: aboutYou, lines }) => (
           <div key={when}>
-            <dt className="font-extrabold">{when}</dt>
+            <dt className="font-extrabold">{toYou ? aboutYou : when}</dt>
             {lines.map(({ who, hours, number }) => (
-              <dd key={number} className="flex items-center justify-between gap-4">
+              <dd key={number} className={cn("flex items-center justify-between gap-4", toYou && "py-1")}>
                 <span className="min-w-0 py-1 leading-snug text-muted-foreground">
                   {who}
                   {hours && <span className="whitespace-nowrap">, {hours}</span>}
                 </span>
-                <a href={telHref(number)} className="link inline-flex min-h-11 shrink-0 items-center font-extrabold tabular-nums">
+                <a
+                  href={telHref(number)}
+                  className={cn(
+                    "inline-flex min-h-11 shrink-0 items-center font-extrabold tabular-nums",
+                    toYou ? "rounded-full border-2 border-foreground bg-card px-4 text-lg hover:bg-secondary" : "link",
+                  )}
+                >
                   {number}
                 </a>
               </dd>
@@ -50,6 +68,6 @@ export function SomethingSerious() {
         ))}
       </dl>
       <p className="mt-2 text-[15px] text-muted-foreground">If a number doesn&apos;t connect, try the next one, or call 911.</p>
-    </section>
+    </>
   )
 }

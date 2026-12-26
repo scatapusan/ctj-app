@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -316,6 +317,7 @@ export async function seed(client, shim) {
   }
 
   await seedDiscipleship(client, { members, today, tonight, newYear })
+  await seedPrayers(client, { members, today })
 
   return { members: members.length + GUESTS.length, events: events.length, todayEventId: tonight.id }
 }
@@ -430,4 +432,70 @@ async function seedDiscipleship(client, { members, today, tonight, newYear }) {
   for (let i = 0; i < 2; i++) await meet({ leader: "Paolo", on: day(4 - i * 2, 4), lesson: first[i], people: ["Gabriel"] })
   for (let i = 0; i < 3; i++) await meet({ leader: "Hannah", on: day(5 - i * 2, 6), lesson: first[i], people: ["Kyla", "Faith"] })
   await meet({ leader: "Andrea", on: day(1, 2), lesson: null, people: ["Hannah"] })
+}
+
+/** Prayers without names in every state there is, once their migration has run. All made up, like everyone here. */
+async function seedPrayers(client, { members, today }) {
+  const { rows: migrated } = await client.query("select to_regclass('public.prayers') is not null as ready")
+  if (!migrated[0].ready) return
+  const reader = members.find((member) => member.first_name === "Andrea").id
+  const daysAgo = (n) => addDays(today, -n)
+
+  const prayers = [
+    // On the wall
+    { ago: 1, words: "For the New Year Fellowship: that we begin the year close to God, and that everyone who comes feels at home.", place: "wall", fromLeaders: true, prayed: 11 },
+    { ago: 0, words: "For my lola's operation on Monday. She's scared, and so am I.", place: "wall", prayed: 4 },
+    { ago: 1, words: "Sana po makapasa ako sa UPCAT. Kinakabahan na po ako.", place: "wall", prayed: 7 },
+    { ago: 1, words: "Nakauwi na po si papa after two years abroad! Thank You, Lord!", kind: "thanks", place: "wall", prayed: 9 },
+    {
+      ago: 12,
+      words: "My dad lost his job. Please pray that he finds a new one before the school year ends.",
+      place: "wall",
+      prayed: 14,
+      updates: [
+        { ago: 6, words: "May interview na po siya sa Friday.", place: "wall" },
+        { ago: 2, words: "He starts on Monday! Salamat po sa lahat ng nag-pray.", answered: true, place: "wall" },
+      ],
+    },
+    { ago: 3, words: "For my little brother. He has dengue, and he's only five.", place: "wall", prayed: 12, updates: [{ ago: 1, words: "Bumababa na po ang lagnat niya. Please keep praying.", place: "wall" }] },
+    {
+      ago: 5,
+      words: "Things are hard at home. My parents argue about money almost every night, and my sister and I just stay in our room and turn the music up. Please pray that they'll talk to each other like before, and that I'll know what to say to my sister when she cries.",
+      place: "wall",
+      prayed: 8,
+    },
+    { ago: 8, words: "For courage to say sorry to my best friend.", place: "wall", prayed: 5, updates: [{ ago: 0, words: "We talked yesterday. Okay na kami!", answered: true }] },
+    { ago: 10, words: "Another birthday. Thank You for my life, Lord.", kind: "thanks", place: "wall", prayed: 6 },
+    // Nobody has read these yet
+    { ago: 0, words: "Nakapasa po ako sa lahat ng subjects ko! Thank You, Lord!", kind: "thanks" },
+    { ago: 0, words: "Please pray for my seatmate Trina. Her mom is in the hospital, and she's always crying in class." },
+    { ago: 1, words: "Lagi po akong sinasaktan ng kuya ko pag wala sina mama. Hindi ko po alam kung kanino ako magsasabi.", audience: "leaders" },
+    // With the leaders
+    { ago: 4, words: "I keep going back to something I know is wrong, and I'm ashamed of it. Please pray that I can stop.", audience: "leaders", place: "leaders" },
+    { ago: 6, words: "For Jericho from our street and his family. Everyone's talking about what his father did.", place: "leaders", reason: "names" },
+    { ago: 2, words: "Ayoko na po. Pagod na pagod na po ako sa lahat.", place: "leaders", reason: "help" },
+  ]
+
+  for (const [i, prayer] of prayers.entries()) {
+    const { ago, words, kind = "ask", audience = "everyone", place = "waiting", reason = null, fromLeaders = false, prayed = 0, updates = [] } = prayer
+    // The same every time, so an answered one keeps its print. The keys are for trying out "Yours".
+    const id = `9${String(i * 7919).padStart(7, "0")}-0000-4000-8000-000000000000`
+    const key = `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`
+    const lastWord = daysAgo(Math.min(ago, ...updates.map((update) => update.ago)))
+    await client.query(
+      `insert into public.prayers (id, kind, words, audience, place, reason, from_leaders, key_hash, prayed, read_by, written_on, last_day)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [
+        id, kind, words, audience, place, reason, fromLeaders, createHash("sha256").update(key).digest("hex"), prayed,
+        place === "waiting" ? null : reader, ymd(daysAgo(ago)), ymd(addDays(lastWord, 30)),
+      ],
+    )
+    for (const update of updates) {
+      const read = update.place === "wall"
+      await client.query(
+        "insert into public.prayer_updates (prayer_id, words, answered, place, read_by, written_on) values ($1, $2, $3, $4, $5, $6)",
+        [id, update.words, update.answered ?? false, update.place ?? "waiting", read ? reader : null, ymd(daysAgo(update.ago))],
+      )
+    }
+  }
 }

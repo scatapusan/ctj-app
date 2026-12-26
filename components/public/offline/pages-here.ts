@@ -1,0 +1,37 @@
+"use client"
+
+import type { StudyBrief } from "@/lib/api-types"
+import { bookBySlug } from "@/lib/bible/books"
+import { formatRef, wholeChapter } from "@/lib/bible/refs"
+
+/** What public/sw.js has kept on this phone, to choose from. What was opened last comes first. */
+export interface PagesHere {
+  chapters: { href: string; name: string }[]
+  lessons: Pick<StudyBrief, "slug" | "title" | "passage">[]
+  /** Addresses of plans and of their days. */
+  plans: string[]
+  /** The page with all the books. */
+  books: boolean
+}
+
+/** A lesson says what it's called at the top of its page, for the browser's tab. */
+async function lessonIn(cache: Cache, path: string) {
+  const page = new DOMParser().parseFromString(await (await cache.match(path))!.text(), "text/html")
+  const about = page.querySelector<HTMLMetaElement>("meta[name=description]")?.content ?? ""
+  return { slug: path.split("/")[2], title: page.title.replace(/ · CTJCC Marikina$/, ""), passage: about.split(". ")[0] }
+}
+
+export async function pagesHere(): Promise<PagesHere> {
+  const name = (await caches.keys()).find((one) => one.startsWith("ctj-pages"))
+  if (!name) return { chapters: [], lessons: [], plans: [], books: false }
+  const cache = await caches.open(name)
+  const paths = (await cache.keys()).map(({ url }) => new URL(url).pathname).reverse()
+  const chapters = paths.flatMap((href) => {
+    const [, slug, number] = /^\/bible\/([a-z0-9-]+)\/(\d+)$/.exec(href) ?? []
+    const book = bookBySlug(slug)
+    return book ? [{ href, name: formatRef(wholeChapter(book, Number(number))) }] : []
+  })
+  // The others are a tap away, on the Study page.
+  const lessons = await Promise.all(paths.filter((path) => /^\/study\/[a-z0-9-]+$/.test(path)).slice(0, 5).map((path) => lessonIn(cache, path)))
+  return { chapters, lessons, plans: paths.filter((path) => path.startsWith("/study/plans/")), books: paths.includes("/bible") }
+}

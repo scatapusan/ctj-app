@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { OnTheWay } from "@/components/public/bible/on-the-way"
+import { KeepForLater } from "@/components/public/offline/keep-for-later"
 import { PlanDone } from "@/components/public/study/plan-done"
 import { nextDay, tick, usePlanTicks } from "@/components/public/study/plan-ticks"
 import { Button } from "@/components/ui/button"
@@ -29,6 +30,8 @@ export function PlanDayRead({ plan, day, others }: { plan: PlanBrief; day: numbe
 
   return (
     <SteadyTaps>
+      {/* Tomorrow's, perhaps on the way to school. */}
+      {next && <KeepForLater path={`${page}/${next}`} />}
       <div ref={box} tabIndex={-1} className="space-y-4 outline-none">
         {!ticked.includes(day) ? (
           <Button size="xl" className="w-full" onClick={() => tap(true)}>

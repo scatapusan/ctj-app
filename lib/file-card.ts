@@ -94,14 +94,21 @@ export async function fileCard(
    */
   async function save(id: string): Promise<Filed | null> {
     const filledIn = Object.fromEntries(Object.entries(values).filter(([, value]) => value !== null))
-    const { data, error } = await supabase
-      .from("members")
-      .update({ ...filledIn, ...(email && { email, is_guest: false }) })
-      .eq("id", id)
-      .select(MEMBER_COLUMNS)
-      .single<Member>()
-    // They've added an email now, and it's somebody else's.
-    if (error?.code === "23505") return null
+    const write = (row: object) => supabase.from("members").update(row).eq("id", id)
+    if (email) {
+      // Not on a leader's record. Sign-in codes go to that address, so only an
+      // admin sets it. Asked of the database in the same breath as the change.
+      const { data, error } = await write({ ...filledIn, email, is_guest: false })
+        .eq("is_admin", false)
+        .eq("is_youth_ya_core", false)
+        .select(MEMBER_COLUMNS)
+        .maybeSingle<Member>()
+      // They've added an email now, and it's somebody else's.
+      if (error?.code === "23505") return null
+      if (error) throw new Error(error.message)
+      if (data) return { member: data, how: "again" }
+    }
+    const { data, error } = await write(filledIn).select(MEMBER_COLUMNS).single<Member>()
     if (error) throw new Error(error.message)
     return { member: data, how: "again" }
   }

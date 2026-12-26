@@ -1,12 +1,15 @@
 # CTJ Marikina
 
-The app of the Youth and Young Adults of Come To Jesus Community Church of Marikina. It has three jobs:
+The app of the Youth and Young Adults of Come To Jesus Community Church of Marikina. It has four jobs:
 
 - **Gather.** Young people say they're coming, check in at the door with one tap, and sign up for retreats. Leaders run the door from their phones, see who is new and who hasn't been around, and know whom to message.
 - **Disciple.** Who walks with whom, which Lifelines meet when, and when people last met and what they read. Leaders see it in the console, and everyone sees their own part on My page.
 - **Study.** The church's own lessons, for a group around a table or for two people, with the Bible, reading plans and verses to share. Open to everyone, without signing in.
+- **Pray.** Anyone can ask for prayer or thank God without saying who they are. A leader reads each one before anybody else does.
 
 Admins also set up events, manage who has access, and look after the records.
+
+It's a website that people can put on their phone like an app, on Android and on iPhone. What they've read opens again without signal, and so does the whole Bible for whoever asks for it.
 
 Built with Next.js 15, React 19, Tailwind and Supabase. Runs on Vercel.
 
@@ -18,6 +21,8 @@ npm run demo
 ```
 
 This starts the whole app on http://localhost:3000 with made-up people and a throwaway database. The sign-ins it prints are for the demo only. Nothing you do in it reaches the real ministry's data, so this is the way to try a change, show someone around, or practice for the door.
+
+Leaders' sign-in codes really go out by email there, to a mailbox of the demo's own. It prints the address where you can read them. `npm run demo -- --no-mail` shows the app as it is where nobody has set up email.
 
 `npm run demo -- --skip 20261226` runs it without the newest database update, and `--skip 20261225,20261226` without the last three, to check that the app still copes when they haven't been applied.
 
@@ -32,6 +37,8 @@ Copy `.env.example` to `.env.local` and fill it in. On Vercel, set the same name
 | `ADMIN_SESSION_SECRET` | A long random string that signs leaders' sign-ins and the "remember me" cookie. Changing it signs everybody out |
 | `GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY` | Optional. The Google Sheet that new check-ins are copied to |
 | `GOOGLE_SHEET_OWNER_EMAIL` | Optional. Who a sheet made by the app is shared with |
+| `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | Optional. The Gmail that leaders' sign-in codes come from, and an app password for it. The steps are in [`docs/update-december-2026.md`](docs/update-december-2026.md) |
+| `MAIL_URL`, `MAIL_FROM` | Optional. Any other mail server instead, like `smtps://user:password@host`, and the address it sends from |
 | `NEXT_PUBLIC_SITE_URL` | Optional. The site's address, for link previews when it isn't hosted on Vercel |
 
 To start a new Google Sheet, set the service account's two settings, then sign in to the site as an admin and run `await (await fetch("/api/sheets/init", { method: "POST" })).json()` in the browser's console. It makes the sheet, shares it with `GOOGLE_SHEET_OWNER_EMAIL`, and answers with the id for `GOOGLE_SHEET_ID`. Once that is set, **Admin tools** can copy everything to it.
@@ -64,16 +71,33 @@ npx tsc --noEmit && npm run lint && npm run build
 |---|---|
 | `app/page.tsx`, `app/attend`, `app/retreat`, `app/me` | What young people see |
 | `app/study`, `app/bible`, `app/verse` | Lessons and reading plans, the Bible, and the pictures of a verse |
+| `app/pray` | Prayers without names |
 | `app/admin` | The leader console |
 | `app/api` | The server routes. Each file starts with what it does and who may call it |
+| `app/install`, `components/public/install` | How to put the app on a phone, for each phone and browser |
+| `public/sw.js`, `components/public/offline`, `app/offline` | What opens without signal, and what people see in place of the rest |
 | `lib/insights.ts` | The rules about people: who is new, who hasn't been around, when a list can be trusted |
 | `lib/discipling.ts`, `lib/discipling-rules.ts` | Who walks with whom, when they met, and what they could read next |
 | `lib/my-circle.ts` | What a member sees of that on My page, and nothing more |
+| `lib/sign-in-code.ts`, `lib/mail.ts` | The codes leaders sign in with, why a stranger learns nothing by trying, and how they're sent |
 | `lib/bible`, `lib/studies` | The Bible text and how references are read, the church's library, the ready-made lessons and the reading plans |
+| `lib/prayers.ts`, `lib/prayer-words.ts` | Prayers without names: what the server keeps and never keeps, what may be in one, and which words bring up where to get help |
 | `content` | The words themselves: the Bible and the ready-made lessons. See [`content/README.md`](content/README.md) |
 | `lib/manila.ts` | Every date and time. The server's clock is in UTC, eight hours behind Marikina, so nothing else should work out what day it is |
 | `components/ui`, `components/brand` | The shared pieces. See `docs/design-tokens.md` |
 | `scripts/demo` | The demo |
+
+## On people's phones
+
+`public/sw.js` is what makes pages open without signal. It's short, so read all of it before you change any of it.
+
+- **With signal, every page comes from the network.** Whatever you put live is what people get the next time they open a page. Only when there's no answer for four seconds does a phone show the copy it has.
+- **It only keeps what's on its list**: the Bible, lessons, reading plans and `/install`. Someone's own page, check-ins, the console and everything under `/api` are never kept, and `tests/lib/without-signal.test.ts` holds it to that. A new page that people should be able to read without signal goes on that list. A page that says something about a person never does.
+- **It can't be seen with `npm run dev`.** Use `npm run build` and then `npm run demo -- --prod`.
+
+**To switch it off for everyone**, change `const ON = true` to `false` at the top of `public/sw.js`, and put that live. Each phone deletes everything it kept and carries on as an ordinary website, the next time it opens any page. Don't delete the file instead: phones would go on with the one they have.
+
+If you change the words in `content/bible`, give `BIBLE_VERSION` in `lib/bible/chapter.ts` another name. Phones that keep the whole Bible then get it again.
 
 ## Rules worth keeping
 
@@ -82,9 +106,12 @@ npx tsc --noEmit && npm run lint && npm run build
 - **Not on the list isn't the same as not there.** Someone only counts as missing from a fellowship if the room was counted that night and the list nearly matched.
 - **No free-text notes about a young person.** Anything sensitive belongs in a conversation with the pastor, not in a database. The app keeps that two people met, on which day and what they read. There is nowhere to write what they said.
 - **A hope stays with the leaders.** Who hopes to disciple whom is never sent to a member's page.
-- **What someone reads is theirs.** Reading plans and the last chapter opened are kept in the browser, and never sent anywhere.
+- **What someone reads is theirs.** Reading plans, the last chapter opened and the pages that open without signal are kept on the phone, and never sent anywhere.
+- **Nobody can find out who wrote a prayer.** Not the leaders, and not us. The routes under `app/api/prayers` never look at a cookie, and nothing is stored or logged about who sent one, from where, or at what time. If a feature needs any of that, it doesn't get built.
+- **A leader reads every prayer first.** The page is open to the whole internet, and to children.
 - **Nothing drafted with AI is public until a leader adds it.** Ready-made lessons become lessons of the church only after somebody has read them.
 - **NIV and Tagalog are links.** The Berean Bible (BSB) is in the public domain, so the app holds its text. Those two belong to their publishers, so the app opens them on YouVersion and never keeps a copy.
 - **`1234` means "no PIN yet".** It opens nothing.
+- **Only an admin changes a leader's email.** Sign-in codes go there, so whoever sets it decides who can open everyone's details. `tests/integration/leader-emails.test.ts` goes through every place that can write one.
 
 More: [`docs/leaders-guide.md`](docs/leaders-guide.md) for leaders, at the door and with the people they disciple, [`docs/for-the-pastor.md`](docs/for-the-pastor.md) for whoever reads the lessons before they go out, and [`docs/update-december-2026.md`](docs/update-december-2026.md) for putting the December 2026 update live.

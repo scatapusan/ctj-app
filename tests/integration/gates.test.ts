@@ -22,8 +22,13 @@ const routes = ["admin", "sheets"].flatMap((area) =>
     .filter((file) => file.endsWith("route.ts"))
     .map((file) => relative(ROOT, join(ROOT, area, file))),
 )
-/** Open to the signed-out by design. */
-const PUBLIC = new Set(["admin/login/route.ts", "admin/logout/route.ts", "admin/me/route.ts"])
+/**
+ * Open to the signed-out by design. login/code sends a code to a leader's email,
+ * and takes it: like the PIN, that's how someone gets signed in. It gives a
+ * stranger the same answer for every email, and counts how often anyone asks and
+ * guesses (lib/sign-in-code.ts, sign-in-code.test.ts).
+ */
+const PUBLIC = new Set(["admin/login/route.ts", "admin/login/code/route.ts", "admin/logout/route.ts", "admin/me/route.ts"])
 /** For admins only. A core leader must be refused. */
 const ADMIN_ONLY = [
   "POST admin/invite/route.ts",
@@ -35,9 +40,14 @@ const ADMIN_ONLY = [
   "DELETE admin/attendance/photos/route.ts",
   "GET admin/repairs/route.ts",
   "GET admin/log/route.ts",
+  "GET admin/mail/route.ts",
+  "POST admin/mail/route.ts",
   "POST admin/repairs/route.ts",
 ]
-/** Names and nothing else, so no PIN is asked. Everything not listed here must want a recent one. */
+/**
+ * Names and nothing else, so no PIN is asked. Everything not listed here must want
+ * a recent one. (new-pin wants more: a code from their email, minutes ago.)
+ */
 const NAMES_ONLY = new Set([
   "GET admin/checkin/route.ts",
   "POST admin/checkin/route.ts",
@@ -50,11 +60,15 @@ const NAMES_ONLY = new Set([
   "DELETE admin/events/[id]/door/route.ts",
   "GET admin/events/[id]/recap/route.ts",
   "GET admin/home/route.ts",
+  "GET admin/prayers/waiting/route.ts",
   "GET admin/members/route.ts",
   "POST admin/members/route.ts",
   "GET admin/follow-ups/route.ts",
   "POST admin/follow-ups/route.ts",
+  // How a leader gives their PIN, or a code sent to their own email instead.
   "POST admin/confirm-pin/route.ts",
+  "POST admin/confirm-pin/code/route.ts",
+  "PUT admin/confirm-pin/code/route.ts",
   "GET admin/disciples/route.ts",
   "POST admin/disciples/route.ts",
   "DELETE admin/disciples/route.ts",

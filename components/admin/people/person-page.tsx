@@ -65,10 +65,10 @@ export function PersonPage({ id }: { id: string }) {
     [setData],
   )
 
-  const exportRecord = useCallback(() => {
+  const exportRecord = useCallback(async () => {
     if (!detail) return
-    saveRecord(detail)
-    toast.success("Record saved to this device", {
+    const saved = await saveRecord(detail)
+    toast.success(saved ? "Record saved to this device" : "Take care of that file", {
       description: "It has personal details. Send it only to them or their parent, then delete it.",
     })
   }, [detail])

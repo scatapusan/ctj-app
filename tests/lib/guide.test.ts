@@ -36,13 +36,24 @@ one paragraph.
           title: "Before you're there",
           blocks: [
             { kind: "words", words: ["Two lines of one paragraph."] },
-            { kind: "heading", text: "At the door" },
+            { kind: "heading", id: "at-the-door", text: "At the door" },
             { kind: "list", ordered: true, items: [["Open ", { bold: "Door" }, "."], ["Smile."]] },
             { kind: "list", ordered: false, items: [["See ", { text: "the site", href: "https://example.com" }, "."]] },
           ],
         },
       ],
     })
+  })
+
+  it("has every part that another part links to", async () => {
+    const { intro, sections } = await readGuide()
+    const blocks = [...intro, ...sections.flatMap((section) => section.blocks)]
+    const words = blocks.flatMap((block) => (block.kind === "list" ? block.items.flat() : block.kind === "words" ? block.words : []))
+    const links = words.flatMap((part) => (typeof part === "object" && "href" in part && part.href.startsWith("#") ? [part.href.slice(1)] : []))
+    const ids = [...sections.map(({ id }) => id), ...blocks.flatMap((block) => (block.kind === "heading" ? [block.id] : []))]
+    expect(links.length).toBeGreaterThan(1)
+    for (const link of links) expect(ids).toContain(link)
+    expect(new Set(ids).size).toBe(ids.length)
   })
 
   it("shows the real one whole, with nothing left the way it was typed", async () => {

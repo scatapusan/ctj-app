@@ -82,7 +82,7 @@
     outline: 3px solid hsl(var(--ring));
     outline-offset: 2px;
   }
-  .on-ink :focus-visible {
+  .on-ink :focus-visible:not(.outline-none) {
     outline-color: hsl(var(--primary));
   }
 

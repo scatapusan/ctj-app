@@ -12,6 +12,7 @@ import { addDays } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
 import { birthdayWindow, briefs, careList, loadFollowUps } from "@/lib/people"
 import { UNSET_PIN } from "@/lib/pin"
+import { countWaiting, loadPrayers } from "@/lib/prayers"
 import { loadRoster } from "@/lib/roster"
 import { loadLibrary, toBrief } from "@/lib/studies/library"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
@@ -55,7 +56,7 @@ async function toTidyUp(
   if (!connects) {
     checks.push({
       id: "discipleship",
-      text: `The discipleship and Bible study update hasn't run yet. Disciples, Lifelines and lessons switch on once it does. ${STEPS}`,
+      text: `The discipleship and Bible study update hasn't run yet. Disciples, Lifelines, lessons and the Pray page switch on once it does. ${STEPS}`,
     })
   }
   // Asked for a month. If they didn't come there is nothing to mark, and later nobody remembers.
@@ -118,11 +119,12 @@ export async function GET() {
 
   const supabase = createRouteHandlerClient()
   try {
-    const [roster, followUps, { lifelines, met }, library] = await Promise.all([
+    const [roster, followUps, { lifelines, met }, library, { prayers }] = await Promise.all([
       loadRoster(supabase),
       loadFollowUps(supabase),
       loadDiscipling(supabase),
       loadLibrary(supabase),
+      loadPrayers(supabase),
     ])
     const { today, timeline } = roster
     const events = consoleEvents(roster)
@@ -200,6 +202,7 @@ export async function GET() {
       followUps: { waiting: waiting.length, people: waiting.slice(0, 3) },
       birthdays: { ...window, people: birthdays },
       lifelinesToday,
+      prayers: countWaiting(prayers),
       checks,
     }
     return NextResponse.json(response)

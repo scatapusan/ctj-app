@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { PinDeclined, useConsole } from "@/components/admin/console"
 import { NewPinSheet, type SignIn } from "@/components/admin/people/new-pin-sheet"
+import { TellLeaderSheet, type NewLeader } from "@/components/admin/people/tell-leader-sheet"
 import { lastHere } from "@/components/admin/person-line"
 import { Button } from "@/components/ui/button"
 import { ChoiceGroup } from "@/components/ui/choice"
@@ -18,7 +19,9 @@ type Alike = LeaderToBe & MaybeSame
 
 /** Give someone a leader sign-in. If they may be on file already, it asks first. */
 export function AddLeaderSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: () => void }) {
+  const { proof } = useConsole()
   const [signIn, setSignIn] = useState<SignIn | null>(null)
+  const [toTell, setToTell] = useState<NewLeader | null>(null)
 
   return (
     <>
@@ -33,17 +36,19 @@ export function AddLeaderSheet({ open, onClose, onAdded }: { open: boolean; onCl
           onClose={onClose}
           onAdded={(next) => {
             onClose()
-            setSignIn(next)
+            if (proof.codes) setToTell(next)
+            else setSignIn(next)
             onAdded()
           }}
         />
       </Sheet>
       <NewPinSheet signIn={signIn} onDone={() => setSignIn(null)} />
+      <TellLeaderSheet leader={toTell} onDone={() => setToTell(null)} />
     </>
   )
 }
 
-function AddLeader({ onClose, onAdded }: { onClose: () => void; onAdded: (signIn: SignIn) => void }) {
+function AddLeader({ onClose, onAdded }: { onClose: () => void; onAdded: (signIn: SignIn & NewLeader) => void }) {
   const { call } = useConsole()
   const [email, setEmail] = useState("")
   const [firstName, setFirstName] = useState("")
@@ -231,9 +236,10 @@ function GiveAccess({
   onYes: (changeEmail: boolean) => void
   onBack: () => void
 }) {
+  const { proof } = useConsole()
   const [use, setUse] = useState<"saved" | "typed" | null>(null)
   const [asked, setAsked] = useState(false)
-  const { name, age, email } = person
+  const { name, age, email, leads } = person
   const access = role === "admin" ? "admin" : "core"
   // They sign in with it from now on, so guessing wrong locks them out.
   const whichEmail = picked && email !== null
@@ -256,7 +262,13 @@ function GiveAccess({
           : `That email belongs to ${name}, who ${age === null ? "has no birthday on file" : `is ${age}`}. Give them ${access} access?`}
       </h3>
       <p className="text-[15px] text-muted-foreground">
-        {role === "admin" ? ADMIN_CAN : CORE_CAN} If they&apos;ve chosen a PIN, they keep it.
+        {role === "admin" ? ADMIN_CAN : CORE_CAN}{" "}
+        {proof.codes
+          ? "They sign in with a code we send to their email, so make sure that it's really theirs."
+          : leads
+            ? "They keep the PIN they have."
+            : "They get a new PIN. You'll see it once, to give to them."}
+        {!leads && " If they had a PIN for their own page, it stops working."}
       </p>
       {(age === null || age < 18) && <MinorWarning name={name} age={age} />}
       {whichEmail && (

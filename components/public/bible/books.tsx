@@ -43,6 +43,7 @@ export function BookList({ onPick }: { onPick: (book: Book) => void }) {
                     <Link
                       href={refHref(wholeChapter(book, 1))}
                       prefetch={false}
+                      aria-haspopup={book.chapters > 1 ? "dialog" : undefined}
                       onClick={(event) => {
                         if (book.chapters === 1 || event.metaKey || event.ctrlKey || event.shiftKey) return
                         event.preventDefault()

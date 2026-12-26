@@ -126,6 +126,10 @@ function Room({ chosen, today, onChoose }: { chosen: ConsoleEvent; today: Consol
         </div>
 
         <div className="-ml-2 flex min-h-11 flex-wrap items-center gap-x-2 text-[15px] font-bold text-muted-foreground">
+          {/* The app has no Back of its own on an iPhone or a laptop. */}
+          <Link href="/admin" className="inline-flex min-h-11 items-center rounded-lg px-2 hover:bg-muted hover:text-foreground">
+            Close
+          </Link>
           {!empty && count !== null && (
             <button type="button" onClick={toggleNames} className="min-h-11 rounded-lg px-2 hover:bg-muted hover:text-foreground">
               {namesHidden ? "Show names" : "Hide names"}

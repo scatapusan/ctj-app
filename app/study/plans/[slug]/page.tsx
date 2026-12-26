@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { BackLink } from "@/components/public/bible/back-link"
-import { StayWithoutSignal } from "@/components/public/bible/stay-without-signal"
+import { GetHelp } from "@/components/public/pray/get-help"
 import { PublicShell } from "@/components/public/shell"
 import { PlanDays } from "@/components/public/study/plan-days"
 import { PlanPrint } from "@/components/public/study/plan-print"
@@ -24,17 +24,21 @@ export default async function PlanPage({ params }: Props) {
   const plan = planBySlug((await params).slug)
   if (!plan) notFound()
   return (
-    <StayWithoutSignal>
-      <PublicShell tab="study" wide back={<BackLink href="/study">Study</BackLink>} className="mx-auto w-full lg:max-w-2xl">
-        <article className="panel mb-6 overflow-hidden">
-          <PlanPrint slug={plan.slug} width={360} height={140} className="h-32 border-b-2 border-foreground" />
-          <div className="px-4 pb-5 pt-4">
-            <h1 className="title-xl">{plan.title}</h1>
-            <p className="mt-2 text-[17px] font-semibold text-muted-foreground">{plan.about}</p>
-          </div>
-        </article>
-        <PlanDays {...briefly(plan)} passages={plan.days.map((day) => day.passage)} />
-      </PublicShell>
-    </StayWithoutSignal>
+    <PublicShell tab="study" wide back={<BackLink href="/study">Study</BackLink>} className="mx-auto w-full lg:max-w-2xl">
+      <article className="panel mb-6 overflow-hidden">
+        <PlanPrint slug={plan.slug} width={360} height={140} className="h-32 border-b-2 border-foreground" />
+        <div className="px-4 pb-5 pt-4">
+          <h1 className="title-xl">{plan.title}</h1>
+          <p className="mt-2 text-[17px] font-semibold text-muted-foreground">{plan.about}</p>
+        </div>
+      </article>
+      <PlanDays {...briefly(plan)} passages={plan.days.map((day) => day.passage)} />
+      {plan.hard && (
+        <section id="help" className="mt-12">
+          <h2 className="title-lg mb-3">Is it more than a hard day?</h2>
+          <GetHelp />
+        </section>
+      )}
+    </PublicShell>
   )
 }

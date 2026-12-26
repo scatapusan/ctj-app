@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button"
 import { eventPath } from "@/lib/event-path"
 import { inviteForFriend, type EventForText } from "@/lib/event-texts"
+import { saveOnTap } from "@/lib/save-file"
 import { shareText } from "@/lib/share"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
@@ -30,7 +31,9 @@ export function ShareAndSave({
         Invite a friend
       </Button>
       <Button size="lg" variant="outline" asChild>
-        <a href={`/calendar?event=${event.id}`}>Add to calendar</a>
+        <a href={`/calendar?event=${event.id}`} onClick={saveOnTap}>
+          Add to calendar
+        </a>
       </Button>
     </div>
   )

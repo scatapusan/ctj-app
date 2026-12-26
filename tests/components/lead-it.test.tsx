@@ -62,6 +62,8 @@ describe("leading a lesson", () => {
     // Whoever hears the screen instead of seeing it is told each new step.
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus()
     expect(screen.getByText(VERSE.text)).toBeInTheDocument()
+    // While they still remember it.
+    expect(screen.getByRole("link", { name: "My page" })).toHaveAttribute("href", "/me")
   })
 
   it("leaves out what the lesson doesn't have", () => {

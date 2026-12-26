@@ -11,3 +11,6 @@ import { configure } from "@testing-library/dom"
 
 // A busy computer can take longer than the usual second to draw a whole page.
 configure({ asyncUtilTimeout: 5000 })
+
+// jsdom has no screen, so it can't be asked about one. Every page asks whether it's the installed app.
+if (typeof window !== "undefined") window.matchMedia ??= (query) => ({ matches: false, media: query }) as MediaQueryList

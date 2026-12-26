@@ -6,11 +6,16 @@ import { Chevron, EventRow } from "@/components/public/check-in/event-row"
 import { FreshDay } from "@/components/public/check-in/fresh-day"
 import { NoEvent } from "@/components/public/check-in/no-event"
 import { EventHero } from "@/components/public/event-hero"
+import { InstallCard } from "@/components/public/install/install-card"
+import { KeepForLater } from "@/components/public/offline/keep-for-later"
+import { CanWePray } from "@/components/public/pray/way-in"
 import { PublicShell } from "@/components/public/shell"
 import { DailyVerse, verseFor } from "@/components/public/study/daily-verse"
 import { Button } from "@/components/ui/button"
 import type { StudyBrief } from "@/lib/api-types"
+import { mayOffer } from "@/lib/install-offer"
 import { manilaDay } from "@/lib/manila"
+import { rememberedIds } from "@/lib/people-cookie"
 import { getPublicEvents, howManyGoing, type PublicEvent } from "@/lib/public-events"
 import { getThisWeek } from "@/lib/studies/public"
 import { cn } from "@/lib/utils"
@@ -35,8 +40,10 @@ export default async function Home() {
   const today = manilaDay()
   // Asked for at once, but nobody waits for it: "I'm here" is on its way before the answer is.
   const lesson = getThisWeek()
-  const [events, verse] = await Promise.all([getPublicEvents(today), verseFor(today)])
+  const [events, verse, offer, remembered] = await Promise.all([getPublicEvents(today), verseFor(today), mayOffer(), rememberedIds()])
   const main = events && mainEvent(events, today)
+  /** People are at the door. Nothing else gets their attention, or their signal. */
+  const onToday = events === null || events.some((event) => event.window === "open")
   const nothingOn = events !== null && !main
   const howMany = main?.window === "upcoming" ? await howManyGoing(main.id) : null
   const more = events?.filter((event) => event !== main && event.day >= today).slice(0, 4) ?? []
@@ -93,20 +100,23 @@ export default async function Home() {
 
       <div className="mt-10 grid gap-8 lg:grid-cols-2 lg:items-start lg:gap-12">
         <Suspense fallback={null}>
-          <ThisWeek chosen={lesson} />
+          <ThisWeek chosen={lesson} keep={!onToday} />
         </Suspense>
         <DailyVerse verse={verse} />
+        <CanWePray className="lg:col-span-2" />
       </div>
+      {offer && <InstallCard remembered={remembered.length > 0} busy={onToday} />}
     </PublicShell>
   )
 }
 
 /** The lesson the leaders chose for this week, once they've chosen one. */
-function ThisWeek({ chosen }: { chosen: Promise<StudyBrief | null> }) {
+function ThisWeek({ chosen, keep }: { chosen: Promise<StudyBrief | null>; /** Have it here for when there's no signal. */ keep: boolean }) {
   const lesson = use(chosen)
   if (!lesson) return null
   return (
     <section>
+      {keep && <KeepForLater path={`/study/${lesson.slug}`} />}
       <h2 className="title-lg">This week&apos;s lesson</h2>
       <Link
         href={`/study/${lesson.slug}`}

@@ -8,7 +8,17 @@ import { PinField } from "@/components/ui/pin-field"
 import { api, ApiFailure, messageOf } from "@/lib/api-client"
 import { isPinShape } from "@/lib/pin"
 
-export function SignInForm({ next }: { next: string }) {
+/** Signing in with an email and a PIN. */
+export function PinForm({
+  email: known,
+  focus,
+  onDone,
+}: {
+  email: string
+  /** They've just tapped their way here, so start in the first empty box. */
+  focus: boolean
+  onDone: () => void
+}) {
   const email = useRef<HTMLInputElement>(null)
   const pinField = useRef<HTMLInputElement>(null)
   const [pin, setPin] = useState("")
@@ -39,8 +49,7 @@ export function SignInForm({ next }: { next: string }) {
     setBusy(true)
     try {
       await api("/api/admin/login", { method: "POST", body: { email: typedEmail, pin: typedPin } })
-      // A full load: the console starts clean, and phones offer to save the PIN.
-      window.location.replace(next)
+      onDone()
     } catch (failure) {
       setError(messageOf(failure))
       setBusy(false)
@@ -61,10 +70,19 @@ export function SignInForm({ next }: { next: string }) {
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
+          defaultValue={known}
+          autoFocus={focus && !known}
         />
       </Field>
       <Field label="PIN" error={missing.pin}>
-        <PinField ref={pinField} name="pin" value={pin} onValueChange={setPin} autoComplete="current-password" />
+        <PinField
+          ref={pinField}
+          name="pin"
+          value={pin}
+          onValueChange={setPin}
+          autoComplete="current-password"
+          autoFocus={focus && known !== ""}
+        />
       </Field>
       <FormError>{error}</FormError>
       <Button type="submit" size="xl" className="w-full" busy={busy} busyLabel="Signing in">

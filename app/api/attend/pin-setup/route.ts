@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { readSession } from "@/lib/admin-session"
 import { isTheirBirthday } from "@/lib/imported"
 import { mobileKey, mobileKeys } from "@/lib/mobile"
 import { newPinProblem, UNSET_PIN } from "@/lib/pin"
@@ -23,7 +24,8 @@ import { isUuid } from "@/lib/validate"
  *
  * POST { memberId, mobile? }                        -> { needed, asks, askLeader }
  *      `mobile` is what they've just found themselves with. When it's the very
- *      number we'd ask about, `asks` leaves it out
+ *      number we'd ask about, `asks` leaves it out. `inConsole` comes along for
+ *      a leader who is signed in here: they can choose one over there
  * POST { memberId, birthdate, mobileLast4, newPin } -> { ok }
  */
 const NO_MATCH = "That doesn't match what we have. Check it, or ask a leader to help."
@@ -79,7 +81,8 @@ export async function POST(request: Request) {
     const typed = mobileKey(typeof body.mobile === "string" ? body.mobile : null)
     const justTyped = proof !== null && typed !== null && proof.numbers.includes(typed)
     const asks = !proof ? [] : justTyped ? ["birthdate"] : ["birthdate", proof.ask]
-    return NextResponse.json({ needed, asks, askLeader: needed && !proof })
+    const inConsole = needed && (await readSession())?.memberId === member.id
+    return NextResponse.json({ needed, asks, askLeader: needed && !proof, ...(inConsole && { inConsole }) })
   }
 
   if (!needed) return NextResponse.json({ error: "You already have a PIN." }, { status: 409 })
@@ -89,7 +92,7 @@ export async function POST(request: Request) {
 
   const person = { scope: "pin-setup", id: member.id, limit: 5, windowSeconds: 60 * 60 }
   const address = { scope: "pin-setup-ip", id: ip, limit: 30, windowSeconds: 15 * 60 }
-  const refused = await tooManyGuesses(supabase, { person, address })
+  const refused = await tooManyGuesses(supabase, { person: [person], address })
   if (refused) return refused
 
   if (!isTheirBirthday(body.birthdate, proof.birthday) || !proof.numbers.some((number) => number.slice(-4) === body.mobileLast4)) {

@@ -6,9 +6,9 @@ import type { LeaderToBe, MaybeSame } from "@/lib/api-types"
 import { pushMemberToSheets } from "@/lib/attend-sheets"
 import { logAction } from "@/lib/leader-log"
 import { ageOn } from "@/lib/manila"
+import { pinForNewLeader } from "@/lib/new-leader"
 import { describeLookalikes, findLookalikes, isGuestEmail } from "@/lib/new-person"
-import { UNSET_PIN } from "@/lib/pin"
-import { randomPin } from "@/lib/pin-server"
+import { forgetAllTries } from "@/lib/pin-gate"
 import { fullName } from "@/lib/roster"
 import { MEMBER_COLUMNS } from "@/lib/supabase"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
@@ -17,17 +17,18 @@ import { cleanMemberInput, isEmail, isUuid } from "@/lib/validate"
 
 const COULDNT = () => NextResponse.json({ error: "Couldn't do that just now. Please try again." }, { status: 500 })
 
-const COLUMNS = "id, email, first_name, last_name, nickname, birthdate, pin, is_admin, is_youth_ya_core, is_guest"
+const COLUMNS = "id, email, first_name, last_name, nickname, birthdate, is_admin, is_youth_ya_core, is_guest"
 type OnFile = Pick<
   Member,
   "id" | "email" | "first_name" | "last_name" | "nickname" | "birthdate" | "is_admin" | "is_youth_ya_core" | "is_guest"
-> & { pin: string }
+>
 
 const leaderToBe = (person: OnFile): LeaderToBe => ({
   memberId: person.id,
   name: fullName(person),
   age: ageOn(person.birthdate),
   email: person.is_guest ? null : person.email,
+  leads: person.is_admin || person.is_youth_ya_core,
 })
 
 /** People on file with a name like this one, the likeliest first. */
@@ -58,7 +59,8 @@ async function whoItMightBe(supabase: SupabaseClient, firstName: string, lastNam
  *        confirm: true                          yes, whoever has that email
  *        confirm: true, memberId, changeEmail   yes, this person; use the typed email from now on?
  *        sure: true                             no, someone new
- *   -> { ok, email, role, pin }                 pin is null when they keep the one they have
+ *   -> { ok, email, role, pin }                 pin is null when this server can email them a code,
+ *                                               and for a core leader made an admin, who keeps theirs
  */
 export async function POST(request: Request) {
   const guard = await requireFreshPin("admin")
@@ -101,9 +103,12 @@ export async function POST(request: Request) {
         { status: 409 },
       )
     }
-    // They keep the PIN they chose. Only someone who never chose one gets a new one.
-    if (existing.pin === UNSET_PIN) pin = randomPin(6)
-    const patch: Record<string, unknown> = { ...flags, is_guest: false, ...(pin ? { pin } : {}) }
+    const patch: Record<string, unknown> = { ...flags, is_guest: false }
+    if (!leaderToBe(existing).leads) {
+      const start = pinForNewLeader()
+      patch.pin = start.pin
+      pin = start.toPassOn
+    }
     // A guest has no email of their own, so there is none to keep.
     const newEmail = email !== existing.email && (existing.is_guest || body.changeEmail === true)
     if (newEmail) Object.assign(patch, { email, updated_at: new Date().toISOString() })
@@ -120,6 +125,7 @@ export async function POST(request: Request) {
       return COULDNT()
     }
     saved = data
+    if (patch.pin) await forgetAllTries(supabase, saved)
     if (newEmail) await logAction(guard.session, "change_email", { subjectId: existing.id })
   } else {
     const { values, problem } = cleanMemberInput(
@@ -141,10 +147,11 @@ export async function POST(request: Request) {
         return COULDNT()
       }
     }
-    pin = randomPin(6)
+    const start = pinForNewLeader()
+    pin = start.toPassOn
     const { data, error } = await supabase
       .from("members")
-      .insert({ email, first_name: firstName, last_name: lastName, pin, ...flags })
+      .insert({ email, first_name: firstName, last_name: lastName, pin: start.pin, ...flags })
       .select(MEMBER_COLUMNS)
       .single<Member>()
     if (error) {

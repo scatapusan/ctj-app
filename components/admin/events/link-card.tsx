@@ -4,6 +4,7 @@ import { useState } from "react"
 import { fileNameFor } from "@/components/admin/events/planning"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { saveOnTap } from "@/lib/save-file"
 import { copyText } from "@/lib/share"
 import { toast } from "@/lib/toast"
 
@@ -62,7 +63,7 @@ export function LinkCard({
         </Button>
         {state === "ready" && (
           <Button size="sm" variant="outline" asChild>
-            <a href={picture} download={`${fileNameFor(name)}.png`}>
+            <a href={picture} download={`${fileNameFor(name)}.png`} onClick={saveOnTap}>
               Save the picture
             </a>
           </Button>

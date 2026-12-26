@@ -16,12 +16,14 @@ import { usePageCovered } from "@/lib/open-sheets"
 export function Toaster() {
   const covered = usePageCovered()
   const top = "max(12px, env(safe-area-inset-top))"
+  // The tab bar is taller on an iPhone, by the line at the bottom of its screen.
+  const bottom = "calc(88px + env(safe-area-inset-bottom))"
   return (
     <SteadyTaps>
       <Sonner
         position={covered ? "top-center" : "bottom-center"}
-        offset={{ bottom: 88, top }}
-        mobileOffset={{ bottom: 88, top, left: 12, right: 12 }}
+        offset={{ bottom, top }}
+        mobileOffset={{ bottom, top, left: 12, right: 12 }}
         gap={8}
         toastOptions={{
           unstyled: true,

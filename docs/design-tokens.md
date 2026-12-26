@@ -69,12 +69,23 @@ The font has no peso sign, check mark, cross, star, arrow or non-breaking hyphen
 
 - **Print** (`components/brand/event-print.tsx`). A tread pattern worked out from the event's id, so the same event looks the same on the home page, the pass, the poster and the link preview. A lesson has its own from its address (`the-vine`), and a Lifeline from its id. Under 1 KB, nothing to upload. Text never sits straight on it, only on a solid plate.
 - **Pass** (`pass.tsx`). What you get for showing up. Dashed and unstamped when you've only signed up; solid with PRESENT when you've arrived.
+- **A prayer that was answered** gets a print of its own. The others don't: on the wall, that's how you see the good news from across the room. White asks, cream gives thanks, ink is from the leaders.
 - **Lace** (`lace.tsx`). The four seminars, and steps in a form. A skipped one stays open. Nothing is locked.
 - **Year strip** (`year-strip.tsx`). For leaders, turnout at each event, with a dashed top for people who were in the room but not on the list. For a member, the events they came to, and nothing about the ones they didn't.
 
 ## Getting around
 
-**Home, Study, Bible, My page** are along the bottom on a phone and along the top on a laptop, on the pages people wander through. They're gone while someone checks in, signs up or leads a lesson: there, the only thing to press is the next step. The console has its own five.
+**Home, Study, Bible, Pray, My page** are along the bottom on a phone and along the top on a laptop, on the pages people wander through. They're gone while someone checks in, signs up, writes a prayer or leads a lesson: there, the only thing to press is the next step. The console has its own five.
+
+## On somebody's phone
+
+The icon is the CTJ disc on ink that goes right to the edge, so whatever shape a phone cuts out of it, there's a ring around the yellow. While the app starts, the same disc is on paper.
+
+An installed app has no address bar and, on an iPhone, no Back button. So every page has its own way back, even the big screen. Files leave through the share sheet there (`lib/save-file.ts`).
+
+**Pictures of a phone** (`components/public/install/pictures.tsx`) show one end of it, because that says where to look. Everything is gray lines, except for the one thing to tap: that's yellow, with the shadow our own buttons have.
+
+**Without signal**, dashed lines again mean "not there": the bars on `/offline`, and the whole Bible before somebody keeps it.
 
 ## Words
 

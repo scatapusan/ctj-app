@@ -17,17 +17,19 @@ import {
   LogOut,
   MonitorPlay,
   MoreHorizontal,
+  Smartphone,
   SquareArrowOutUpRight,
   UsersRound,
   Wrench,
-  type LucideIcon,
 } from "lucide-react"
 import { ChangePinSheet } from "@/components/admin/change-pin-sheet"
 import { useConsole } from "@/components/admin/console"
 import { useSendLeftovers, WaitingLine } from "@/components/admin/door/waiting-line"
+import { WaitingCount } from "@/components/admin/prayers/waiting"
 import { useKeyboardUp } from "@/lib/use-keyboard-up"
 import { useSteadyTaps } from "@/components/admin/use-steady-taps"
 import { Mark } from "@/components/brand/mark"
+import { PrayingHands } from "@/components/brand/praying-hands"
 import { Sheet } from "@/components/ui/sheet"
 import { api, messageOf } from "@/lib/api-client"
 import { useCoversThePage } from "@/lib/open-sheets"
@@ -39,7 +41,7 @@ import { cn } from "@/lib/utils"
 interface Destination {
   href: string
   label: string
-  icon: LucideIcon
+  icon: React.ComponentType<React.SVGProps<SVGSVGElement>>
 }
 
 /** Always under the thumb: two for the day itself, and two for every other day. */
@@ -49,10 +51,12 @@ const MAIN: Destination[] = [
   { href: "/admin/members", label: "People", icon: UsersRound },
   { href: "/admin/disciples", label: "Disciples", icon: HeartHandshake },
 ]
+const PRAYERS = "/admin/prayers"
 const MORE: Destination[] = [
   { href: "/admin/events", label: "Events", icon: CalendarDays },
   { href: "/admin/studies", label: "Lessons", icon: BookOpenText },
   { href: "/admin/follow-up", label: "Follow-ups", icon: HandHeart },
+  { href: PRAYERS, label: "Prayers", icon: PrayingHands },
   { href: "/admin/attendance", label: "Records", icon: ClipboardList },
   { href: "/admin/games", label: "Groups and draws", icon: Dices },
   { href: "/admin/live", label: "Big screen", icon: MonitorPlay },
@@ -66,7 +70,7 @@ const tooLong = () => new Promise<false>((resolve) => setTimeout(() => resolve(f
 export function ConsoleShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { isAdmin, email } = useConsole()
+  const { isAdmin, email, proof } = useConsole()
   const [moreOpen, setMoreOpen] = useState(false)
   const [changingPin, setChangingPin] = useState(false)
   const [leaving, setLeaving] = useState(false)
@@ -133,6 +137,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
         >
           <Icon className="size-5" strokeWidth={2.5} aria-hidden="true" />
           {label}
+          {href === PRAYERS && <WaitingCount inSidebar />}
         </Link>
       </li>
     )
@@ -155,8 +160,8 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
         Skip to content
       </a>
 
-      <aside className="on-ink fixed inset-y-0 left-0 hidden w-60 flex-col overflow-y-auto bg-foreground px-4 py-5 text-background lg:flex print:hidden">
-        <Link href="/admin" className="mb-6 flex items-center gap-3 rounded-lg px-1">
+      <aside className="on-ink fixed inset-y-0 left-0 hidden w-60 flex-col overflow-y-auto bg-foreground px-4 py-4 text-background lg:flex print:hidden">
+        <Link href="/admin" className="mb-4 flex items-center gap-3 rounded-lg px-1">
           <Mark />
           <span className="font-extrabold leading-tight">
             CTJCC Marikina
@@ -171,7 +176,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
           <div className="space-y-0.5 border-t-2 border-ink-line pt-3">
             <button type="button" onClick={() => setChangingPin(true)} className={quietAction}>
               <KeyRound className="size-[18px]" strokeWidth={2.5} aria-hidden="true" />
-              Change my PIN
+              {proof.hasPin ? "Change my PIN" : "Choose a PIN"}
             </button>
             <Link href="/" className={quietAction}>
               <SquareArrowOutUpRight className="size-[18px]" strokeWidth={2.5} aria-hidden="true" />
@@ -247,6 +252,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
               >
                 <item.icon className="size-6" strokeWidth={2.4} aria-hidden="true" />
                 {item.label}
+                {item.href === PRAYERS && <WaitingCount />}
               </Link>
             </li>
           ))}
@@ -261,11 +267,15 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
             className="flex min-h-12 w-full items-center gap-3.5 rounded-xl px-3 font-bold hover:bg-muted"
           >
             <KeyRound className="size-5" strokeWidth={2.4} aria-hidden="true" />
-            Change my PIN
+            {proof.hasPin ? "Change my PIN" : "Choose a PIN"}
           </button>
           <Link href="/" className="flex min-h-12 items-center gap-3.5 rounded-xl px-3 font-bold hover:bg-muted">
             <SquareArrowOutUpRight className="size-5" strokeWidth={2.4} aria-hidden="true" />
             Public site
+          </Link>
+          <Link href="/install" className="flex min-h-12 items-center gap-3.5 rounded-xl px-3 font-bold hover:bg-muted">
+            <Smartphone className="size-5" strokeWidth={2.4} aria-hidden="true" />
+            Put the app on a phone
           </Link>
           <button
             type="button"

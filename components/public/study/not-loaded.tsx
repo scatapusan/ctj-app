@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button"
 export function LessonNotLoaded() {
   return (
     <PublicShell tab="study" action={null} className="flex flex-col justify-center gap-5">
-      <div>
+      {/* So that no phone keeps this in place of the lesson: public/sw.js looks for it. */}
+      <div data-not-loaded="">
         <h1 className="title-xl">We couldn&apos;t load this lesson.</h1>
         <p className="mt-2 text-muted-foreground">The link is fine. Please try again in a minute.</p>
       </div>

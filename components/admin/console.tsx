@@ -6,6 +6,7 @@ import { StillLoading } from "@/components/public/still-loading"
 import { Button } from "@/components/ui/button"
 import { Sheet } from "@/components/ui/sheet"
 import { api, ApiFailure, messageOf, type ApiOptions } from "@/lib/api-client"
+import type { Proof } from "@/lib/sign-in-code"
 
 export interface Leader {
   memberId: string
@@ -15,6 +16,9 @@ export interface Leader {
 
 interface ConsoleValue extends Leader {
   isAdmin: boolean
+  proof: Proof
+  /** They've typed a code, or chosen a PIN. */
+  proved: (now: Partial<Proof>) => void
   /**
    * Call a leader API route. If the route wants a recent PIN, this asks for one
    * and carries on, so no screen has to know which routes do. If the leader
@@ -47,12 +51,24 @@ export class PinDeclined extends ApiFailure {
   }
 }
 
+const PIN_ONLY: Proof = { codes: false, hasPin: true, mayChoosePin: false }
+
 /**
  * Who is signed in comes from the server with the page itself. The console used
  * to ask after loading, start everyone as "not an admin", and rearrange its
  * buttons under people's fingers when the answer came.
  */
-export function ConsoleProvider({ leader, children }: { leader: Leader; children: React.ReactNode }) {
+export function ConsoleProvider({
+  leader,
+  proof: atFirst = PIN_ONLY,
+  children,
+}: {
+  leader: Leader
+  proof?: Proof
+  children: React.ReactNode
+}) {
+  const [proof, setProof] = useState(atFirst)
+  const proved = useCallback((now: Partial<Proof>) => setProof((before) => ({ ...before, ...now })), [])
   const [asking, setAsking] = useState(false)
   const [ended, setEnded] = useState(false)
   // Several calls can hit the PIN wall at once; they all wait on one dialog.
@@ -110,8 +126,8 @@ export function ConsoleProvider({ leader, children }: { leader: Leader; children
 
   const { memberId, email, role } = leader
   const value = useMemo<ConsoleValue>(
-    () => ({ memberId, email, role, isAdmin: role === "admin", call, saves }),
-    [memberId, email, role, call],
+    () => ({ memberId, email, role, isAdmin: role === "admin", proof, proved, call, saves }),
+    [memberId, email, role, proof, proved, call],
   )
 
   return (

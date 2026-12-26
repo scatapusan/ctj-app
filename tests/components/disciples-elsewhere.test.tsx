@@ -225,7 +225,7 @@ describe("home", () => {
     attended: 0, registered: 0, headcount: null, doorClosedAt: null, doorClosedBy: null, complete: false, studyId: null, passage: null, ...more,
   })
   const home = (more: object = {}) => ({
-    today: "2026-12-26", focus: null, next: null, last: null, year: [], followUps: { waiting: 0, people: [] }, birthdays: { until: "2027-01-25", untilEvent: null, people: [] }, checks: [],
+    today: "2026-12-26", focus: null, next: null, last: null, year: [], followUps: { waiting: 0, people: [] }, birthdays: { until: "2027-01-25", untilEvent: null, people: [] }, checks: [], prayers: { waiting: 0, serious: false },
     lifelinesToday: [{ id: "concepcion", name: "Concepcion Lifeline", startTime: "19:00:00", place: "Paolo's house", study: STUDIES[3], ownStudy: false, met: null }],
     ...more,
   }) as unknown as HomeResponse

@@ -5,7 +5,7 @@ import { Bookshelf } from "@/components/public/bible/bookshelf"
 import { CarryOn } from "@/components/public/bible/carry-on"
 import { Find } from "@/components/public/bible/find"
 import { BookFound, SearchResults } from "@/components/public/bible/results"
-import { StayWithoutSignal } from "@/components/public/bible/stay-without-signal"
+import { WholeBibleCard } from "@/components/public/offline/whole-bible-card"
 import { PublicShell } from "@/components/public/shell"
 import { findBook } from "@/lib/bible/books"
 import { parseRefs, refsHref } from "@/lib/bible/refs"
@@ -35,22 +35,21 @@ export default async function BiblePage(props: Props) {
   const { q, part } = await asked(props)
   if (!q) {
     return (
-      <StayWithoutSignal>
-        <PublicShell tab="bible" wide>
-          <h1 className="title-xl mb-4">Bible</h1>
-          <div className="space-y-5 lg:max-w-2xl">
-            <Find q="" longest={LONGEST} />
-            <CarryOn />
-          </div>
-          <div className="mt-9">
-            <Bookshelf />
-          </div>
-          <p className="mt-9 text-sm text-muted-foreground">
-            The words are from the Berean Bible (BSB), which is free for everyone. At the end of a chapter you can open the same one in the NIV or in
-            Tagalog.
-          </p>
-        </PublicShell>
-      </StayWithoutSignal>
+      <PublicShell tab="bible" wide>
+        <h1 className="title-xl mb-4">Bible</h1>
+        <div className="space-y-5 lg:max-w-2xl">
+          <Find q="" longest={LONGEST} />
+          <CarryOn />
+          <WholeBibleCard />
+        </div>
+        <div className="mt-9">
+          <Bookshelf />
+        </div>
+        <p className="mt-9 text-sm text-muted-foreground">
+          The words are from the Berean Bible (BSB), which is free for everyone. At the end of a chapter you can open the same one in the NIV or in
+          Tagalog.
+        </p>
+      </PublicShell>
     )
   }
 
@@ -61,15 +60,13 @@ export default async function BiblePage(props: Props) {
   const beyond = named ? null : findBook(q.replace(/[\d\s:.,;–-]+$/, ""))
 
   return (
-    <StayWithoutSignal>
-      <PublicShell tab="bible" wide back={<BackLink href="/bible">All the books</BackLink>}>
-        <h1 className="sr-only">Find a verse</h1>
-        <div className="space-y-7 lg:max-w-2xl">
-          <Find key={q} q={q} longest={LONGEST} />
-          {named && <BookFound book={named} />}
-          {beyond ? <BookFound book={beyond} beyond /> : <SearchResults q={q} part={part} results={await searchBible(q, part)} />}
-        </div>
-      </PublicShell>
-    </StayWithoutSignal>
+    <PublicShell tab="bible" wide back={<BackLink href="/bible">All the books</BackLink>}>
+      <h1 className="sr-only">Find a verse</h1>
+      <div className="space-y-7 lg:max-w-2xl">
+        <Find key={q} q={q} longest={LONGEST} />
+        {named && <BookFound book={named} />}
+        {beyond ? <BookFound book={beyond} beyond /> : <SearchResults q={q} part={part} results={await searchBible(q, part)} />}
+      </div>
+    </PublicShell>
   )
 }

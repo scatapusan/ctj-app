@@ -13,15 +13,7 @@ import { Button } from "@/components/ui/button"
 import type { LifelineToday } from "@/lib/api-types"
 import { lifelineInvite, whatTheyRead } from "@/lib/discipling-rules"
 import { manilaClock } from "@/lib/manila"
-import { shareText } from "@/lib/share"
-import { toast } from "@/lib/toast"
-
-/** The reminder for its group chat, by the phone's share sheet, or copied where there isn't one. */
-async function tellTheGroup(text: string) {
-  const result = await shareText(text)
-  if (result === "copied") toast.success("Message copied", { description: "Paste it in the group chat." })
-  if (result === "failed") toast.error("Couldn't copy it", { description: "Open the Lifeline and copy the message from there." })
-}
+import { tellTheGroup } from "@/lib/tell-the-group"
 
 /**
  * A Lifeline on the day it meets, the biggest thing on the page. Before it
@@ -93,7 +85,10 @@ export function LifelineTonight({
                 variant={started ? "outline" : "default"}
                 className="flex-1 px-4"
                 onClick={() =>
-                  void tellTheGroup(lifelineInvite(lifeline, { day: today, today, reading: study && { passage: study.passage, link: origin + studyHref(study) } }))
+                  void tellTheGroup(
+                    lifelineInvite(lifeline, { day: today, today, reading: study && { passage: study.passage, link: origin + studyHref(study) } }),
+                    "Open the Lifeline and copy the message from there.",
+                  )
                 }
               >
                 Tell the group

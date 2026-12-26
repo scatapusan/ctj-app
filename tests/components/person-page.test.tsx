@@ -238,6 +238,18 @@ describe("admin actions", () => {
     expect(changes[0]).toEqual({ url: "/api/admin/members/bob", method: body ? "PATCH" : "DELETE", body })
   })
 
+  it("says that their old PIN is over when they become a leader, and not when they lead already", async () => {
+    await open("bob")
+    await tap("Give core access")
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(/a new PIN\. You'll see it once.+The PIN they had for their own page stops working\./)
+    cleanup()
+    people.bob = person("bob", "Bob", "Reyes", {}, { is_youth_ya_core: true })
+    await open("bob")
+    await tap("Give admin access")
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(/and the PIN they have\./)
+    expect(screen.getByRole("alertdialog")).not.toHaveTextContent(/stops working/)
+  })
+
   it("says plainly when the person is under 18", async () => {
     await open("kyla")
     await tap("Give core access")

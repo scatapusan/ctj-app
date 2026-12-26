@@ -1,21 +1,33 @@
 "use client"
 
+import { opensWithoutSignal } from "@/components/public/offline/worker"
+import { isBack, noSignal } from "@/lib/signal"
 import { toast } from "@/lib/toast"
 
 /**
- * Around a page to read. Without signal, a link swaps it for the browser's own
- * "no internet" page, and the words someone was reading are gone. So the page
+ * The frame around every public page. Without signal, a tap opens what's on this phone.
+ * Anything else would only take away the words someone was reading, so the page
  * stays, and says why.
  */
-export function StayWithoutSignal({ children }: { children: React.ReactNode }) {
-  function stay(event: React.MouseEvent) {
-    // A picture that's already here can still be saved.
-    if (navigator.onLine || !(event.target as Element).closest("a[href]:not([download])")) return
+export function StayWithoutSignal({ className, children }: { className?: string; children: React.ReactNode }) {
+  async function tapped(event: React.MouseEvent) {
+    if (!noSignal()) return
+    // Not for a picture that's already here, or a link that only opens something on this page.
+    const link = (event.target as Element).closest<HTMLAnchorElement>("a[href]:not([download]):not([aria-haspopup])")
+    // Calling someone works without internet.
+    if (!link || !link.protocol.startsWith("http")) return
+    const { origin, pathname, search } = window.location
+    const ours = link.origin === origin
+    // One that opens in a tab of its own leaves this page alone.
+    if (ours && (link.target || (link.pathname === pathname && link.search === search))) return
+
     event.preventDefault()
-    toast.info("No signal", { description: "You can keep reading here. Other pages open when it's back." })
+    if (ours && (await opensWithoutSignal(link.pathname + link.search))) window.location.assign(link.href)
+    else if (await isBack()) link.click()
+    else toast.info("No signal", { description: "You can stay on this page. That one opens when it's back." })
   }
   return (
-    <div className="contents" onClickCapture={stay}>
+    <div className={className} onClickCapture={tapped}>
       {children}
     </div>
   )

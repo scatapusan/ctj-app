@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import Link from "next/link"
 import { NewPinField } from "@/components/public/me/new-pin-field"
 import { openProfile, type Profile } from "@/components/public/me/profile"
 import { useIsHere } from "@/components/public/retreat/use-is-here"
@@ -21,6 +22,8 @@ interface PinStatus {
   needed: boolean
   asks: Ask[]
   askLeader: boolean
+  /** A leader who came in with a code, on this phone. They can choose one themselves, in the console. */
+  inConsole?: true
 }
 
 type OnOpen = (pin: string, profile: Profile) => void
@@ -68,6 +71,22 @@ export function AskPin({
     )
   }
   if (!status.needed) return <EnterPin memberId={memberId} note={note} onOpen={onOpen} onUnset={check} />
+  if (status.inConsole) {
+    return (
+      <div className="rounded-2xl border-2 border-dashed border-foreground px-4 py-4">
+        <h2 className="title-md">Choose your PIN first</h2>
+        <p className="mt-1 text-[15px]">
+          You&apos;re signed in as a leader, so you can do that yourself. Open the leaders&apos; pages, tap More, then Choose a PIN. After
+          that, come back here.
+        </p>
+        <Button asChild variant="outline" className="mt-3.5">
+          <Link href="/admin" prefetch={false}>
+            Open the leaders&apos; pages
+          </Link>
+        </Button>
+      </div>
+    )
+  }
   if (status.askLeader) {
     return (
       <div className="rounded-2xl border-2 border-dashed border-foreground px-4 py-4">

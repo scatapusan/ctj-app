@@ -1,25 +1,103 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { useConsole } from "@/components/admin/console"
+import { CodeBox } from "@/components/admin/login/code-box"
+import { useMyCode } from "@/components/admin/login/use-my-code"
 import { Button } from "@/components/ui/button"
 import { Field, FormError } from "@/components/ui/field"
 import { PinField } from "@/components/ui/pin-field"
 import { Sheet } from "@/components/ui/sheet"
 import { api, messageOf } from "@/lib/api-client"
 
-/** "Your PIN first." Opens personal details for the next twelve hours. */
+/**
+ * "Your PIN first." Opens personal details for the next twelve hours. A code
+ * sent to their own email does the same, for someone who forgot their PIN or
+ * never chose one.
+ */
 export function PinDialog({ open, onDone, onCancel }: { open: boolean; onDone: () => void; onCancel: () => void }) {
+  const { proof } = useConsole()
+  const code = useMyCode(open)
+  /** They have a code to type, and would rather type their PIN. */
+  const [usePin, setUsePin] = useState(false)
+  useEffect(() => {
+    if (open) setUsePin(false)
+  }, [open])
+
+  if (code.sent && !usePin) {
+    return (
+      <Sheet open={open} onClose={onCancel} title="Check your email" size="sm">
+        <CodeBox
+          sent={code.sent}
+          label="Open"
+          busyLabel="Checking"
+          onSend={code.send}
+          onCheck={async (typed) => {
+            await code.check(typed)
+            onDone()
+          }}
+        >
+          {proof.hasPin && (
+            <Button variant="outline" size="sm" onClick={() => setUsePin(true)}>
+              My PIN instead
+            </Button>
+          )}
+        </CodeBox>
+      </Sheet>
+    )
+  }
+
+  if (!proof.hasPin && proof.codes) {
+    return (
+      <Sheet
+        open={open}
+        onClose={onCancel}
+        title="First, a code"
+        description="This opens people's personal details, so we'll email you a code to be sure it's you. You won't be asked again for 12 hours."
+        size="sm"
+      >
+        <div className="space-y-4">
+          <FormError>{code.error}</FormError>
+          <Button className="w-full" autoFocus busy={code.sending} busyLabel="Sending" onClick={code.ask}>
+            Email me a code
+          </Button>
+        </div>
+      </Sheet>
+    )
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onCancel}
+      title="Your PIN first"
+      description="This opens people's personal details, so type your PIN. You won't be asked again for 12 hours."
+      size="sm"
+    >
+      <TypePin onDone={onDone} />
+      {proof.codes && (
+        <div className="mt-3 space-y-3">
+          <FormError>{code.error}</FormError>
+          <Button
+            variant="outline"
+            className="w-full"
+            busy={code.sending}
+            busyLabel="Sending"
+            onClick={() => (code.sent ? setUsePin(false) : void code.ask())}
+          >
+            {code.sent ? "Type the code instead" : "Forgot it? Email me a code"}
+          </Button>
+        </div>
+      )}
+    </Sheet>
+  )
+}
+
+function TypePin({ onDone }: { onDone: () => void }) {
   const [pin, setPin] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const box = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (open) {
-      setPin("")
-      setError(null)
-    }
-  }, [open])
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -39,22 +117,14 @@ export function PinDialog({ open, onDone, onCancel }: { open: boolean; onDone: (
   }
 
   return (
-    <Sheet
-      open={open}
-      onClose={onCancel}
-      title="Your PIN first"
-      description="This opens people's personal details, so type your PIN. You won't be asked again for 12 hours."
-      size="sm"
-    >
-      <form onSubmit={submit} className="space-y-4">
-        <Field label="Your PIN">
-          <PinField ref={box} value={pin} onValueChange={setPin} autoComplete="current-password" autoFocus />
-        </Field>
-        <FormError>{error}</FormError>
-        <Button type="submit" className="w-full" busy={busy} busyLabel="Checking" disabled={pin.length < 4}>
-          Open
-        </Button>
-      </form>
-    </Sheet>
+    <form onSubmit={submit} className="space-y-4">
+      <Field label="Your PIN">
+        <PinField ref={box} value={pin} onValueChange={setPin} autoComplete="current-password" autoFocus />
+      </Field>
+      <FormError>{error}</FormError>
+      <Button type="submit" className="w-full" busy={busy} busyLabel="Checking" disabled={pin.length < 4}>
+        Open
+      </Button>
+    </form>
   )
 }

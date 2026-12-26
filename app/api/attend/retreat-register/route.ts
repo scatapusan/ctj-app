@@ -348,7 +348,7 @@ async function checkBirthday(
 ): Promise<NextResponse | null> {
   const person = { scope: "retreat-birthday", id: member.id, limit: 6, windowSeconds: 60 * 60 }
   const address = { scope: "retreat-birthday-ip", id: ip, limit: 30, windowSeconds: 15 * 60 }
-  const refused = await tooManyGuesses(supabase, { person, address })
+  const refused = await tooManyGuesses(supabase, { person: [person], address })
   if (refused) return refused
 
   const signedUpWith = signUp.birthdate?.slice(0, 10)

@@ -9,17 +9,8 @@ import { FormError } from "@/components/ui/field"
 import { Sheet } from "@/components/ui/sheet"
 import type { ConsoleEvent } from "@/lib/api-types"
 import { messageOf } from "@/lib/api-client"
+import { saveFrom } from "@/lib/save-file"
 import { toast } from "@/lib/toast"
-
-/** An ordinary download, by an ordinary link: the browser shows its progress and puts it where downloads go. */
-function download(url: string) {
-  const link = document.createElement("a")
-  link.href = url
-  link.download = ""
-  document.body.append(link)
-  link.click()
-  link.remove()
-}
 
 interface FilesSheetProps {
   open: boolean
@@ -57,15 +48,13 @@ export function FilesSheet({ open, onClose, event, people, photos, onPhotosDelet
   const downloadList = () =>
     run("list", async () => {
       await call(`/api/admin/attendance?eventId=${event.id}`)
-      download(`/api/admin/attendance/export?eventId=${event.id}`)
-      toast.success("Downloading the list")
+      if (await saveFrom(`/api/admin/attendance/export?eventId=${event.id}`)) toast.success("Downloading the list")
     })
 
   const downloadPhotos = () =>
     run("photos", async () => {
       const { count } = await call<{ count: number }>(`/api/admin/attendance/photos?eventId=${event.id}&probe=1`)
-      download(`/api/admin/attendance/photos?eventId=${event.id}`)
-      toast.success(`Downloading ${plural(count, "photo")}`)
+      if (await saveFrom(`/api/admin/attendance/photos?eventId=${event.id}`)) toast.success(`Downloading ${plural(count, "photo")}`)
     })
 
   async function deletePhotos() {

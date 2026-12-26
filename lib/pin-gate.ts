@@ -2,12 +2,46 @@ import { NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { checkPin } from "@/lib/pin-server"
 import { getClientIp } from "@/lib/rate-limit"
-import { clearThrottle, peekThrottle, throttle, tooMany } from "@/lib/throttle"
+import { clearThrottle, peekThrottle, throttle, tooMany, type ThrottleResult } from "@/lib/throttle"
 
 /** The code the profile screens watch for to offer "choose your PIN". */
 export const PIN_NOT_SET = "PIN_NOT_SET"
 
 type Limit = Parameters<typeof throttle>[1]
+
+/**
+ * Ten thousand PINs have four digits. At ten tries every fifteen minutes, a
+ * script gets through them all in a week and a half. So a day has a limit too:
+ * nobody forgets their own PIN forty times, and a script would need most of a year.
+ */
+const tries = (scope: string, id: string, limit: number): Limit[] => [
+  { scope, id, limit, windowSeconds: 15 * 60 },
+  { scope: `${scope}-day`, id, limit: 40, windowSeconds: 24 * 60 * 60 },
+]
+/** At their own page, whichever part of it asks. */
+const triesAtMyPage = (memberId: string) => tries("pin", memberId, 10)
+export const triesAtSignIn = (email: string) => tries("login", email, 8)
+/** At "Your PIN first", in the console. */
+export const triesAtDetails = (memberId: string) => tries("confirm-pin", memberId, 8)
+
+/** Count one try against each limit, the short one first. The last answer is the refusal, if there is one. */
+export async function countTry(supabase: SupabaseClient, limits: Limit[]): Promise<ThrottleResult> {
+  let result: ThrottleResult = { ok: true, retryAfter: 0 }
+  for (const limit of limits) {
+    result = await throttle(supabase, limit)
+    if (!result.ok) return result
+  }
+  return result
+}
+
+/** They got it right, so earlier slips don't add up. */
+export async function forgetTries(supabase: SupabaseClient, limits: Limit[]): Promise<void> {
+  await Promise.all(limits.map((limit) => clearThrottle(supabase, limit)))
+}
+
+/** An admin has just given them a new PIN. It has to work now, however often the old one was tried. */
+export const forgetAllTries = (supabase: SupabaseClient, { id, email }: { id: string; email: string }) =>
+  forgetTries(supabase, [...triesAtMyPage(id), ...triesAtSignIn(email), ...triesAtDetails(id)])
 
 /**
  * Whether someone has had too many goes at guessing a PIN or a birthday.
@@ -20,19 +54,19 @@ type Limit = Parameters<typeof throttle>[1]
  */
 export async function tooManyGuesses(
   supabase: SupabaseClient,
-  { person, address }: { person: Limit; address: Limit },
+  { person, address, instead }: { person: Limit[]; address: Limit; /** What to do in place of waiting all day. */ instead?: string },
 ): Promise<NextResponse | null> {
   // First, so that tries from an address that's shut don't use up anybody's own.
   const room = await peekThrottle(supabase, address)
   if (!room.ok) return tooMany(room)
-  const own = await throttle(supabase, person)
-  return own.ok ? null : tooMany(own)
+  const own = await countTry(supabase, person)
+  return own.ok ? null : tooMany(own, "tries", instead)
 }
 
 /**
  * One gate for everything a member does with their own PIN, with one shared
- * allowance: ten wrong tries in fifteen minutes, per person, whichever door is
- * being tried and from wherever. Returns null when the PIN is right.
+ * allowance, per person, whichever door is being tried and from wherever.
+ * Returns null when the PIN is right.
  */
 export async function pinGate(
   supabase: SupabaseClient,
@@ -40,14 +74,14 @@ export async function pinGate(
   memberId: string,
   pin: string,
 ): Promise<NextResponse | null> {
-  const person = { scope: "pin", id: memberId, limit: 10, windowSeconds: 15 * 60 }
+  const person = triesAtMyPage(memberId)
   const address = { scope: "pin-ip", id: getClientIp(request), limit: 60, windowSeconds: 15 * 60 }
-  const refused = await tooManyGuesses(supabase, { person, address })
+  const refused = await tooManyGuesses(supabase, { person, address, instead: "ask a leader for a new PIN" })
   if (refused) return refused
 
   const result = await checkPin(supabase, memberId, pin)
   if (result === "ok") {
-    await clearThrottle(supabase, person)
+    await forgetTries(supabase, person)
     return null
   }
   if (result === "unset") {

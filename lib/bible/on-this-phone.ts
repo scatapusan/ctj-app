@@ -6,8 +6,10 @@ import { useSyncExternalStore } from "react"
  * What this phone keeps about someone's reading: where they were, how big they
  * like the letters, the days of a plan they've ticked. It's theirs. It stays
  * here, it's never sent anywhere, and no leader can see it.
+ *
+ * And for the Pray page, which has more to say about it: components/public/pray/on-this-phone.ts.
  */
-export type Kept = "ctj-bible" | "ctj-text-size" | "ctj-plans"
+export type Kept = "ctj-bible" | "ctj-text-size" | "ctj-plans" | "ctj-prayers" | "ctj-prayed" | "ctj-prayed-to-tell" | "ctj-prayers-today"
 
 /** For phones that refuse to keep anything. It still works until the page is closed. */
 const untilClosed = new Map<Kept, string>()

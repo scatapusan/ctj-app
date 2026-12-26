@@ -1,0 +1,279 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react"
+import Link from "next/link"
+import userEvent from "@testing-library/user-event"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { FakeCaches } from "../helpers/worker"
+
+const phone = vi.hoisted(() => ({ opens: [] as string[] }))
+vi.mock("@/components/public/offline/worker", () => ({
+  worker: async () => ({}),
+  keepOnPhone: async () => {},
+  opensWithoutSignal: async (address: string) => phone.opens.includes(address),
+}))
+vi.mock("next/navigation", async () => (await import("../helpers/navigation")).navigation)
+
+import { Find } from "@/components/public/bible/find"
+import { Reader } from "@/components/public/offline/reader"
+import { WithoutSignal } from "@/components/public/offline/without-signal"
+import { PublicShell } from "@/components/public/shell"
+import { SomethingSerious } from "@/components/public/study/something-serious"
+import { Toaster } from "@/components/ui/toaster"
+import { BOOKS, bookByCode } from "@/lib/bible/books"
+import { BIBLE_VERSION } from "@/lib/bible/chapter"
+import { openBook } from "@/lib/bible/text"
+import { heardBack } from "@/lib/signal"
+import { planBriefs } from "@/lib/studies/plans"
+import { router } from "../helpers/navigation"
+
+let caches: FakeCaches
+/** Where our code sent the browser. The one in here can't go anywhere. */
+let went: string[]
+let online: boolean
+
+beforeEach(() => {
+  caches = new FakeCaches()
+  phone.opens = []
+  went = []
+  online = false
+  vi.stubGlobal("caches", caches)
+  vi.stubGlobal("fetch", vi.fn(async () => { if (!online) throw new TypeError("Failed to fetch"); return new Response() }))
+  vi.spyOn(navigator, "onLine", "get").mockImplementation(() => online)
+  const instead: Partial<Location> = { assign: (address) => void went.push(String(address)), reload: () => void went.push("again") }
+  const { location } = window
+  vi.stubGlobal("location", new Proxy({}, { get: (_, name) => instead[name as "assign"] ?? Reflect.get(location, name) }))
+  Element.prototype.scrollIntoView = () => {}
+  vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} })
+  window.scrollTo = () => {}
+})
+afterEach(() => {
+  cleanup()
+  heardBack(true)
+  window.localStorage.clear()
+  window.history.replaceState(null, "", "/")
+  router.push.mockReset()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+/** A page kept on the phone, the way public/sw.js keeps it. */
+const keep = async (path: string, title = path, about = "") =>
+  (await caches.open("ctj-pages-1")).put(path, new Response(`<html><head><title>${title} · CTJCC Marikina</title><meta name="description" content="${about}"></head></html>`))
+const keepBook = async (code: string) => {
+  const book = bookByCode(code)
+  await (await caches.open("ctj-bible")).put(`/bible/data/${BIBLE_VERSION}/${book.slug}`, Response.json(await openBook(book)))
+}
+const links = () => within(screen.getByRole("main")).queryAllByRole("link").map((link) => link.getAttribute("href"))
+
+describe("a tap without signal", () => {
+  /** Whether the tap got through to the browser. */
+  async function tap(name: string) {
+    let through = false
+    const end = (event: Event) => {
+      through = !event.defaultPrevented
+      event.preventDefault()
+    }
+    document.addEventListener("click", end)
+    await userEvent.click(screen.getByRole("link", { name }))
+    document.removeEventListener("click", end)
+    return through
+  }
+  const page = (
+    <>
+      <PublicShell>
+        <Link href="/bible/john/4">John 4</Link>
+        <a href="/me">My details</a>
+        <a href="#delete">Further down</a>
+        <a href="/study/the-vine" target="_blank">
+          In a tab of its own
+        </a>
+        <a href="https://www.bible.com/bible/111/JHN.3.NIV" target="_blank" rel="noreferrer">
+          NIV
+        </a>
+        <SomethingSerious />
+      </PublicShell>
+      <Toaster />
+    </>
+  )
+
+  it("stays on the page and says why, when that one isn't here", async () => {
+    render(page)
+    expect(await tap("My details")).toBe(false)
+    expect(await screen.findByText("No signal")).toBeInTheDocument()
+    expect(await tap("NIV")).toBe(false)
+  })
+
+  it("goes to what's on the phone, without a word", async () => {
+    phone.opens = ["/bible/john/4"]
+    render(page)
+    expect(await tap("John 4")).toBe(false)
+    await waitFor(() => expect(went).toEqual([`${window.location.origin}/bible/john/4`]))
+    expect(screen.queryByText("No signal")).toBeNull()
+  })
+
+  it("never gets between somebody and a number to call", async () => {
+    render(page)
+    expect(await tap("911")).toBe(true)
+    expect(await tap("1553")).toBe(true)
+  })
+
+  it("leaves alone what doesn't take this page away", async () => {
+    render(page)
+    expect(await tap("Further down")).toBe(true)
+    expect(await tap("In a tab of its own")).toBe(true)
+  })
+
+  it("asks once more when the phone is connected, and goes on by itself if there's an answer", async () => {
+    online = true
+    heardBack(false)
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
+    render(page)
+    expect(await tap("My details")).toBe(false)
+    await waitFor(() => expect(clicked).toHaveBeenCalledTimes(1))
+    // Back to normal: the next one isn't held up.
+    expect(await tap("My details")).toBe(true)
+  })
+})
+
+describe("searching the Bible without signal", () => {
+  async function look(typed: string) {
+    render(
+      <>
+        <Find q="" longest={200} />
+        <Toaster />
+      </>,
+    )
+    await userEvent.type(screen.getByRole("searchbox"), `${typed}{Enter}`)
+  }
+
+  it("needs signal for a word, and says so", async () => {
+    await look("love")
+    expect(await screen.findByText("You can search when it's back.")).toBeInTheDocument()
+    expect(router.push).not.toHaveBeenCalled()
+  })
+
+  it("opens a passage that's on the phone", async () => {
+    phone.opens = ["/bible/john/15?v=5"]
+    await look("jn 15:5")
+    await waitFor(() => expect(went).toEqual(["/bible/john/15?v=5"]))
+    expect(screen.queryByText("You can search when it's back.")).toBeNull()
+  })
+})
+
+describe("the page in place of one that isn't here", () => {
+  const open = async (address: string) => {
+    window.history.replaceState(null, "", address)
+    render(<WithoutSignal plans={planBriefs} />)
+    await act(async () => {})
+  }
+
+  it.each([
+    ["/", /At church now\? Go to a leader at the door/],
+    ["/attend?event=1", /Checking in needs signal.*They'll check you in/],
+    ["/me", /Your own page needs signal/],
+    ["/admin/checkin", /write down who comes/],
+    ["/bible?q=love", /Finding a verse needs signal/],
+    ["/bible/john/4", /This chapter isn't on this phone yet/],
+    ["/study/the-way", /This lesson isn't on this phone yet/],
+    ["/privacy", /This page needs signal to open/],
+  ])("says what %s needs", async (address, why) => {
+    await open(address)
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("No signal right now.")
+    expect(screen.getByRole("main")).toHaveTextContent(why)
+  })
+
+  it("links to nothing that wouldn't open, and says how to have something next time", async () => {
+    await open("/me")
+    expect(links()).toEqual([])
+    expect(screen.getByText(/open the Bible here and tap Keep it/)).toBeInTheDocument()
+  })
+
+  it("has what's on this phone, by name, the last one first", async () => {
+    await keep("/offline")
+    await keep("/bible/offline")
+    await keep("/study")
+    await keep("/bible/psalms/23", "Psalm 23")
+    await keep("/bible/john/3", "John 3")
+    await keep("/study/the-vine", "The vine", "John 15:1-11. Stay close to Jesus, and good things will grow.")
+    await keep("/study/the-vine/lead", "Leading The vine")
+    await keep("/study/plans/start-here", "Start here")
+    await keep("/study/plans/start-here/2", "Day 2")
+    window.localStorage.setItem("ctj-plans", JSON.stringify({ "start-here": [1] }))
+    await open("/")
+    await screen.findByRole("heading", { name: "But you can read" })
+    expect(links()).toEqual(["/study/the-vine", "/study/plans/start-here/2", "/bible/john/3", "/bible/psalms/23"])
+    expect(screen.getByRole("link", { name: /The vine\s*John 15:1-11/ })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /Start here\s*Day 2 is next/ })).toBeInTheDocument()
+  })
+
+  it("offers the whole Bible once all of it is here, instead of a few chapters", async () => {
+    for (const { slug } of BOOKS) await (await caches.open("ctj-bible")).put(`/bible/data/${BIBLE_VERSION}/${slug}`, new Response("{}"))
+    await keep("/bible/john/3", "John 3")
+    window.localStorage.setItem("ctj-bible", "Mark 5")
+    await open("/")
+    // Its page with all the books may not be here, but every chapter is.
+    expect(await screen.findByRole("link", { name: /The whole Bible\s*You were at Mark 5/ })).toHaveAttribute("href", "/bible/mark/5")
+    expect(screen.queryByRole("link", { name: "John 3" })).toBeNull()
+  })
+
+  it("tells a leader that check-ins from the door are safe", async () => {
+    window.localStorage.setItem("ctj-door-1", JSON.stringify({ a: "2026-12-26T07:00:00Z", b: "2026-12-26T07:01:00Z" }))
+    await open("/admin/checkin")
+    expect(screen.getByText(/^2 check-ins are safe on this phone\. They're sent as soon as you open the leaders' pages with signal\.$/)).toBeInTheDocument()
+  })
+
+  it("looks before it loads the page again, and says when there's still nothing", async () => {
+    await open("/me")
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }))
+    expect(await screen.findByText("Still no signal.")).toBeInTheDocument()
+    expect(went).toEqual([])
+    online = true
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }))
+    await waitFor(() => expect(went).toEqual(["again"]))
+  })
+
+  it("goes to the page they asked for by itself, once there's really something behind the Wi-Fi", async () => {
+    vi.useFakeTimers()
+    await open("/me")
+    // Connected, but nothing answers. Some phones say this just before they lose it again.
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    online = true
+    window.dispatchEvent(new Event("online"))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(went).toEqual([])
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(went).toEqual(["again"])
+  })
+})
+
+describe("a chapter from the phone itself", () => {
+  const open = (address: string) => {
+    window.history.replaceState(null, "", address)
+    render(<Reader notHere={<p>It isn&apos;t here</p>} />)
+  }
+
+  it("looks the way it always does, address and all", async () => {
+    await keepBook("JHN")
+    open("/bible/john/3?v=16-18")
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/^John 3/)
+    expect(screen.getByRole("main")).toHaveTextContent("For God so loved the world")
+    expect(screen.getByRole("link", { name: "Next: John 4" })).toHaveAttribute("href", "/bible/john/4")
+    expect(screen.getByRole("link", { name: "Previous: John 2" })).toHaveAttribute("href", "/bible/john/2")
+    const marked = () => [...document.querySelectorAll<HTMLElement>("[data-verse].bg-secondary")].map((one) => one.dataset.verse)
+    await waitFor(() => expect(marked()).toEqual(["16", "17", "18"]))
+    expect(screen.getByRole("button", { name: "Bigger text" })).toBeInTheDocument()
+    expect(document.title).toBe("John 3 · CTJCC Marikina")
+    await userEvent.click(screen.getByRole("button", { name: "Verse 17" }))
+    expect(screen.getByRole("region", { name: "John 3:17, chosen" })).toBeInTheDocument()
+  })
+
+  it("says so for a book that hasn't come yet, and a chapter there isn't", async () => {
+    await keepBook("JHN")
+    for (const address of ["/bible/mark/1", "/bible/john/22", "/bible/hezekiah/1", "/bible/1-john/1"]) {
+      open(address)
+      expect(await screen.findByText("It isn't here"), address).toBeInTheDocument()
+      cleanup()
+    }
+  })
+})

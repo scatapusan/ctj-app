@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { requireFreshPin } from "@/lib/admin-auth"
+import { writeSession } from "@/lib/admin-session"
 import { afterResponse } from "@/lib/after-response"
 import type { PersonDetail } from "@/lib/api-types"
 import { pushMemberToSheets, removeFromSheets } from "@/lib/attend-sheets"
@@ -10,10 +11,12 @@ import { ageGroup, came, onRecord, treatAsMinor, type MilestoneKey } from "@/lib
 import { logAction } from "@/lib/leader-log"
 import { addDays, ageOn } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
+import { pinForNewLeader } from "@/lib/new-leader"
 import { isGuestEmail } from "@/lib/new-person"
 import { loadFollowUps } from "@/lib/people"
 import { removePhotos, signPhoto } from "@/lib/photos"
 import { UNSET_PIN } from "@/lib/pin"
+import { forgetAllTries } from "@/lib/pin-gate"
 import { randomPin } from "@/lib/pin-server"
 import { fullName, loadRoster } from "@/lib/roster"
 import { loadLibrary } from "@/lib/studies/library"
@@ -25,6 +28,7 @@ import { cleanMemberInput, isEmail, isUuid } from "@/lib/validate"
 type Params = { params: Promise<{ id: string }> }
 
 const GONE = () => NextResponse.json({ error: "That person is no longer on file." }, { status: 404 })
+const ALREADY_MEMBER = () => NextResponse.json({ error: "They're already a member." }, { status: 409 })
 const NO_STORE = { headers: { "Cache-Control": "no-store, private" } }
 
 const MILESTONES: MilestoneKey[] = [
@@ -167,8 +171,12 @@ export async function GET(_request: Request, { params }: Params) {
  *   setMilestone   { milestone, value }   core and admin
  *   updateDetails  { fields }             core and admin (names and email: admin)
  *   makeMember     { email }              core and admin; a guest becomes a member
- *   toggleAdmin / toggleCore { value }    admin
+ *   toggleAdmin / toggleCore { value }    admin; a new leader starts with a new PIN,
+ *                                         or with none where codes go out by email
  *   resetPin                              admin; returns the new PIN, once
+ *
+ * A leader signs in with a code sent to their email, so whoever sets that email
+ * decides who opens the console: only ever an admin, and it's in the log.
  */
 export async function PATCH(request: Request, { params }: Params) {
   const guard = await requireFreshPin("admin", "core")
@@ -187,7 +195,7 @@ export async function PATCH(request: Request, { params }: Params) {
   const supabase = createRouteHandlerClient()
   const { data: member, error: readError } = await supabase
     .from("members")
-    .select("id, email, pin, is_admin, is_youth_ya_core, is_guest")
+    .select("id, email, is_admin, is_youth_ya_core, is_guest")
     .eq("id", id)
     .maybeSingle()
   if (readError) {
@@ -195,6 +203,7 @@ export async function PATCH(request: Request, { params }: Params) {
     return NextResponse.json({ error: "Couldn't save that. Please try again." }, { status: 500 })
   }
   if (!member) return GONE()
+  const leads = member.is_admin || member.is_youth_ya_core
 
   let patch: Record<string, unknown> = {}
   let newPin: string | null = null
@@ -230,13 +239,19 @@ export async function PATCH(request: Request, { params }: Params) {
       if (!isEmail(email) || isGuestEmail(email)) {
         return NextResponse.json({ error: "Type their email, so they can check in with it." }, { status: 400 })
       }
-      if (!member.is_guest) return NextResponse.json({ error: "They're already a member." }, { status: 409 })
+      if (!member.is_guest) return ALREADY_MEMBER()
+      if (leads && !admin) {
+        return NextResponse.json({ error: "They're a leader, so only an admin can set their email." }, { status: 403 })
+      }
       patch = { email, is_guest: false }
       break
     }
     case "toggleAdmin":
     case "toggleCore": {
       const value = body.value === true
+      if (value && member.is_guest) {
+        return NextResponse.json({ error: "They're a guest, with no email to sign in with. Make them a member first." }, { status: 409 })
+      }
       if (action === "toggleAdmin" && !value) {
         // Without this the last admin can lock everyone out of the console.
         const { count } = await supabase.from("members").select("id", { count: "exact", head: true }).eq("is_admin", true)
@@ -245,12 +260,16 @@ export async function PATCH(request: Request, { params }: Params) {
         }
       }
       patch = { [action === "toggleAdmin" ? "is_admin" : "is_youth_ya_core"]: value }
-      // A new leader who never chose a PIN couldn't sign in. Give them one.
-      if (value && member.pin === UNSET_PIN) newPin = randomPin(6)
+      if (value && !leads) {
+        const start = pinForNewLeader()
+        patch.pin = start.pin
+        newPin = start.toPassOn
+      }
       break
     }
     case "resetPin":
-      newPin = randomPin(member.is_admin || member.is_youth_ya_core ? 6 : 4)
+      newPin = randomPin(leads ? 6 : 4)
+      patch = { pin: newPin }
       break
     default:
       return NextResponse.json({ error: "Unknown action." }, { status: 400 })
@@ -260,12 +279,10 @@ export async function PATCH(request: Request, { params }: Params) {
   // has edited still need putting right (see /api/admin/repairs), and this date
   // is how they are told apart: recording a seminar mustn't look like an edit.
   if (action === "updateDetails" || action === "makeMember") patch.updated_at = new Date().toISOString()
-  if (newPin) patch.pin = newPin
 
-  const { data: saved, error } = await supabase
-    .from("members")
-    .update(patch)
-    .eq("id", id)
+  const theirs = supabase.from("members").update(patch).eq("id", id)
+  // Still a guest as it's saved: an admin may be making them a leader this very second, with another email.
+  const { data: saved, error } = await (action === "makeMember" ? theirs.eq("is_guest", true) : theirs)
     .select(MEMBER_COLUMNS)
     .maybeSingle<Member>()
   if (error?.code === "23505") {
@@ -275,12 +292,15 @@ export async function PATCH(request: Request, { params }: Params) {
     console.error(`person ${action} error:`, error.message)
     return NextResponse.json({ error: "Couldn't save that. Please try again." }, { status: 500 })
   }
-  if (!saved) return GONE()
+  if (!saved) return action === "makeMember" ? ALREADY_MEMBER() : GONE()
+  if (patch.pin) await forgetAllTries(supabase, saved)
 
   if (action === "toggleAdmin") await logAction(session, body.value === true ? "grant_admin" : "remove_admin", { subjectId: id })
   if (action === "toggleCore") await logAction(session, body.value === true ? "grant_core" : "remove_core", { subjectId: id })
   if (action === "resetPin") await logAction(session, "reset_pin", { subjectId: id })
-  if (action === "updateDetails" && patch.email) await logAction(session, "change_email", { subjectId: id })
+  if (patch.email && (action === "updateDetails" || leads)) await logAction(session, "change_email", { subjectId: id })
+  // A leader with a new email signs in again everywhere. Not here, for an admin who has just changed their own.
+  if (patch.email && id === session.memberId) await writeSession({ ...session, email: saved.email })
   if (!saved.is_guest) afterResponse(() => pushMemberToSheets(saved, member.email as string))
 
   // The one time a PIN is ever sent: to the admin who has to pass it on.

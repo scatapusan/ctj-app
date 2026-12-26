@@ -5,6 +5,7 @@ import { layoutPoster, PAGE, type Measure, type PosterContent, type PosterLayout
 import { fileNameFor } from "@/components/admin/events/planning"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { print, saveFile } from "@/lib/save-file"
 import { toast } from "@/lib/toast"
 
 const INK = "#1F2B4D"
@@ -127,14 +128,8 @@ export function Poster({ content, children }: { content: PosterContent; children
     if (!layout) return
     setSaving(true)
     try {
-      const address = URL.createObjectURL(await drawPicture(layout))
-      const link = document.createElement("a")
-      link.href = address
-      link.download = `${fileNameFor(title)}.png`
-      link.click()
-      // Safari reads the file after the click, so it can't be thrown away at once.
-      setTimeout(() => URL.revokeObjectURL(address), 60_000)
-      toast.success("Picture saved", { description: "Look in your downloads." })
+      const picture = new File([await drawPicture(layout)], `${fileNameFor(title)}.png`, { type: "image/png" })
+      if (await saveFile(picture)) toast.success("Picture saved", { description: "Look in your downloads." })
     } catch {
       toast.error("Couldn't save the picture", { description: "Take a screenshot of the poster instead." })
     } finally {
@@ -145,7 +140,7 @@ export function Poster({ content, children }: { content: PosterContent; children
   return (
     <div className="grid gap-5 print:block lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-10">
       <div className="grid grid-cols-2 gap-3 print:hidden lg:col-start-2 lg:grid-cols-1 lg:justify-items-start">
-        <Button size="lg" className="px-3 lg:px-8" disabled={!layout} onClick={() => window.print()}>
+        <Button size="lg" className="px-3 lg:px-8" disabled={!layout} onClick={print}>
           Print
         </Button>
         <Button

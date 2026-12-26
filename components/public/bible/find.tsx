@@ -2,7 +2,10 @@
 
 import { useRouter } from "next/navigation"
 import { useTransition } from "react"
+import { opensWithoutSignal } from "@/components/public/offline/worker"
 import { fieldClass } from "@/components/ui/input"
+import { parseRefs, refsHref } from "@/lib/bible/refs"
+import { isBack, noSignal } from "@/lib/signal"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 
@@ -11,12 +14,17 @@ export function Find({ q, longest }: { q: string; longest: number }) {
   const router = useRouter()
   const [looking, startLooking] = useTransition()
 
-  function find(event: React.FormEvent<HTMLFormElement>) {
+  async function find(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!navigator.onLine) return toast.info("No signal", { description: "You can search when it's back." })
     const field = event.currentTarget.elements.namedItem("q") as HTMLInputElement
     // Puts the keyboard away. It lies over what's found.
     field.blur()
+    if (noSignal()) {
+      // Only the server can search, but a passage may be on this phone.
+      const refs = parseRefs(field.value)
+      if (refs && (await opensWithoutSignal(refsHref(refs)))) return window.location.assign(refsHref(refs))
+      if (!(await isBack())) return toast.info("No signal", { description: "You can search when it's back." })
+    }
     startLooking(() => router.push(`/bible?${new URLSearchParams({ q: field.value })}`))
   }
 

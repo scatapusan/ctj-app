@@ -1,17 +1,19 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useState } from "react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { EventPrint } from "@/components/brand/event-print"
+import { asBigAsFits } from "@/components/public/as-big-as-fits"
 import { SomethingSerious } from "@/components/public/study/something-serious"
 import { StepLace } from "@/components/public/study/step-lace"
 import { StillLoading } from "@/components/public/still-loading"
+import { useOneAtATime } from "@/components/public/use-one-at-a-time"
 import { Button } from "@/components/ui/button"
 import { Sheet } from "@/components/ui/sheet"
 import type { Study } from "@/lib/api-types"
 import { shareText } from "@/lib/share"
 import { toast } from "@/lib/toast"
-import { useWakeLock } from "@/lib/use-wake-lock"
 import { cn } from "@/lib/utils"
 
 type Step =
@@ -39,21 +41,9 @@ const SURFACE: Partial<Record<Step["kind"], string>> = {
   pray: "on-ink bg-foreground text-background",
 }
 
-/** As big as fits. It's read out at arm's length, or from a laptop across the room. */
-function sizeFor({ length }: string): string {
-  if (length <= 75) return "text-[clamp(2.5rem,5.6vw,4.5rem)] leading-[1.12]"
-  if (length <= 150) return "text-[clamp(2rem,4.6vw,3.75rem)] leading-[1.18]"
-  if (length <= 300) return "text-[clamp(1.5rem,3.4vw,2.75rem)] leading-[1.3]"
-  return "text-[clamp(1.25rem,2.4vw,2rem)] leading-[1.4]"
-}
-
 /**
  * For whoever is holding the phone, perhaps for the first time: one thing at a
  * time, big enough to read out, and the screen stays on.
- *
- * The step is in the address (?at=), so the phone's Back goes one step back, and
- * a phone that dropped the page while they were in Messenger opens it again at
- * the question they were on.
  */
 export function LeadIt({
   lesson,
@@ -72,67 +62,19 @@ export function LeadIt({
   notes: React.ReactNode
 }) {
   const router = useRouter()
-  const params = useSearchParams()
   const steps = stepsOf(lesson)
   const last = steps.length - 1
-  const at = Math.min(Math.max(Math.trunc(Number(params.get("at"))) || 0, 0), last)
-  const step = steps[at]
   const [sheet, setSheet] = useState<"passage" | "notes" | null>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
-  useWakeLock()
-
-  // The second half of a double tap mustn't skip a question. Any slower, and they're looking ahead.
-  const movedAt = useRef(-Infinity)
-  function tooSoon() {
-    const now = performance.now()
-    if (now - movedAt.current < 400) return true
-    movedAt.current = now
-    return false
-  }
-
-  // Our own steps behind this one, kept with it by the browser, through a reload too.
-  const behind = () => (window.history.state as { lead?: number } | null)?.lead ?? 0
-  function next() {
-    if (at === last || tooSoon()) return
-    window.history.pushState({ lead: behind() + 1 }, "", `?at=${at + 1}`)
-  }
-  function back() {
-    if (at === 0 || tooSoon()) return
-    if (behind() > 0) window.history.back()
-    else window.history.replaceState(null, "", `?at=${at - 1}`)
-  }
-
-  // Back past all of them, to the page this was opened from. If it was opened by
-  // itself there's nothing there, we're still here a moment later, and it's the lesson.
-  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(leaving.current), [])
-  function close() {
-    if (tooSoon()) return
-    window.history.go(-behind() - 1)
-    leaving.current = setTimeout(() => router.replace(`/study/${lesson.slug}`), 500)
-  }
-
-  const shown = useRef(at)
-  useEffect(() => {
-    if (shown.current === at) return
-    shown.current = at
+  const { at, heading, next, back, close } = useOneAtATime({
+    name: "at",
+    first: 0,
+    last,
+    paused: sheet !== null,
     // Back on an older phone turns the page behind an open sheet.
-    setSheet(null)
-    heading.current?.focus({ preventScroll: true })
-    window.scrollTo({ top: 0 })
-  }, [at])
-
-  // For a laptop on a table or a TV.
-  useEffect(() => {
-    if (sheet) return
-    function onKey(event: KeyboardEvent) {
-      if (event.altKey || event.ctrlKey || event.metaKey) return
-      if (event.key === "ArrowRight") next()
-      if (event.key === "ArrowLeft") back()
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
+    onMove: () => setSheet(null),
+    onLeave: () => router.replace(`/study/${lesson.slug}`),
   })
+  const step = steps[at]
 
   const tapTo = (move: () => void) => (event: React.MouseEvent) => {
     event.preventDefault()
@@ -188,7 +130,7 @@ export function LeadIt({
             <h1 ref={heading} tabIndex={-1} className="title-lg outline-none lg:text-[1.75rem]">
               {step.title}
             </h1>
-            <p className={cn("mt-3 whitespace-pre-line break-words font-extrabold tracking-[-0.01em]", sizeFor(step.text))}>{step.text}</p>
+            <p className={cn("mt-3 whitespace-pre-line break-words font-extrabold tracking-[-0.01em]", asBigAsFits(step.text))}>{step.text}</p>
             {step.hint && <p className={cn("mt-4 text-[17px]", quiet)}>{step.hint}</p>}
           </>
         )}
@@ -312,6 +254,13 @@ function Done({ heading, lesson: { slug, title, passage }, verse }: { heading: H
       <Button variant="outline" size="lg" onClick={share}>
         Send the lesson to everyone
       </Button>
+      <p className="text-[17px]">
+        Is this your Lifeline, or someone you disciple? Open{" "}
+        <Link href="/me" prefetch={false} className="link">
+          My page
+        </Link>{" "}
+        and tap <strong className="font-extrabold">We met</strong>.
+      </p>
     </div>
   )
 }

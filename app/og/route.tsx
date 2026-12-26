@@ -10,6 +10,7 @@ import { findLesson } from "@/lib/studies/public"
 /**
  * The picture a link shows in the group chat: ?event= has the event's print, its
  * name and its date, and ?study= the lesson's print, its title and its passage.
+ * ?pray is for the Pray page.
  * Without one a shared link is a line of gray text.
  *
  * Never a photo of anyone, and never who is going.
@@ -26,6 +27,7 @@ interface Card {
 }
 
 const CHURCH: Card = { seed: "ctj-marikina", name: "Come and join us!", details: "Check in, see what's next, sign up", plate: null }
+const PRAY: Card = { seed: "pray", name: "Let's pray for each other", details: "Ask for prayer, or thank God. Without your name.", plate: null }
 const STUDY: Card = { seed: "the-word", name: "Study the Bible with us", details: "Lessons, reading plans and the whole Bible", plate: null }
 
 /** Null when there's no such event for the public, undefined when we couldn't look. */
@@ -72,7 +74,7 @@ export async function GET(request: Request) {
   const found = slug ? await lessonCard(slug) : id ? await eventCard(id) : null
   const [black, bold] = await Promise.all([font("Gabarito-Black.ttf"), font("Gabarito-Bold.ttf")])
 
-  const { seed, name, details, plate } = found ?? (slug === null ? CHURCH : STUDY)
+  const { seed, name, details, plate } = found ?? (params.has("pray") ? PRAY : slug === null ? CHURCH : STUDY)
   const print = treadSvg(seed, { width: 440, height: 630, tile: 42, pivot: 0.74, pivotAt: [0.62, 0.26] })
   const [above, big = "", below] = plate ?? []
 

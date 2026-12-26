@@ -1,0 +1,245 @@
+// @vitest-environment jsdom
+import { readFileSync } from "node:fs"
+import { useState } from "react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { cleanup, render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { ChangePinSheet } from "@/components/admin/change-pin-sheet"
+import { ConsoleProvider, useConsole } from "@/components/admin/console"
+import { AddLeaderSheet } from "@/components/admin/people/add-leader-sheet"
+import { EmailCodes } from "@/components/admin/tools/email-codes"
+import { AskPin } from "@/components/public/me/ask-pin"
+import { SENT_COOKIE } from "@/lib/code-sent"
+import type { Proof } from "@/lib/sign-in-code"
+
+/** A code instead of a PIN, for a leader who is signed in already. */
+const PAOLO = "paolo@example.com"
+const MY_CODE = "/api/admin/confirm-pin/code"
+const WITH_CODES: Proof = { codes: true, hasPin: true, mayChoosePin: false }
+
+let sent: { method: string; url: string; body: unknown }[]
+let answer: (request: { method: string; url: string; body: unknown }) => { status?: number; body: unknown }
+
+beforeEach(() => {
+  sent = []
+  answer = () => ({ body: { ok: true } })
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === "/api/admin/me") return new Response(JSON.stringify({ authenticated: true }))
+    const request = { method: init?.method ?? "GET", url, body: init?.body ? JSON.parse(String(init.body)) : null }
+    sent.push(request)
+    const { status = 200, body } = answer(request)
+    return new Response(JSON.stringify(body), { status })
+  })
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  document.cookie = `${SENT_COOKIE}=; path=/; max-age=0`
+})
+
+const inConsole = (proof: Partial<Proof>, children: React.ReactNode, role: "core" | "admin" = "core") =>
+  render(
+    <ConsoleProvider leader={{ memberId: "me", email: PAOLO, role }} proof={{ ...WITH_CODES, ...proof }}>
+      {children}
+    </ConsoleProvider>,
+  )
+const tap = (name: string | RegExp) => userEvent.click(screen.getByRole("button", { name }))
+const box = () => screen.getByLabelText("6-digit code")
+const asked = (method: string, url: string) => sent.filter((one) => one.method === method && one.url === url)
+
+describe("\"Your PIN first\"", () => {
+  /** Something with people's details in it. The server wants to know who's asking first. */
+  function Details() {
+    const { call } = useConsole()
+    const [shown, setShown] = useState("closed")
+    return <button onClick={() => void call<{ name: string }>("/api/admin/members/hannah").then(({ name }) => setShown(name))}>{shown}</button>
+  }
+  let proven = false
+  beforeEach(() => {
+    proven = false
+    answer = ({ method, url }) => {
+      if (url === "/api/admin/members/hannah") return proven ? { body: { name: "Hannah" } } : { status: 401, body: { error: "Enter your PIN to open this.", code: "PIN_NEEDED" } }
+      if (method === "PUT") proven = true
+      return { body: { ok: true } }
+    }
+  })
+
+  it("takes a code sent to their own email, and carries on with what they were opening", async () => {
+    inConsole({}, <Details />)
+    await tap("closed")
+    expect(await screen.findByLabelText("Your PIN")).toBeInTheDocument()
+    await tap("Forgot it? Email me a code")
+    // The server knows who they are. The page doesn't say where it should go.
+    expect(asked("POST", MY_CODE)).toEqual([{ method: "POST", url: MY_CODE, body: null }])
+    expect(screen.getByText(/We sent a code to/)).toHaveTextContent(PAOLO)
+    expect(box()).toHaveFocus()
+    await userEvent.type(box(), "482913")
+    expect(asked("PUT", MY_CODE)[0].body).toEqual({ code: "482913" })
+    expect(await screen.findByRole("button", { name: "Hannah" })).toBeInTheDocument()
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("starts with the code for someone who never chose a PIN", async () => {
+    inConsole({ hasPin: false }, <Details />)
+    await tap("closed")
+    expect(await screen.findByRole("dialog", { name: "First, a code" })).toBeInTheDocument()
+    expect(screen.queryByLabelText(/PIN/)).toBeNull()
+    expect(sent.filter(({ url }) => url === MY_CODE)).toEqual([])
+    await tap("Email me a code")
+    expect(box()).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "My PIN instead" })).toBeNull()
+  })
+
+  it("is back at the box if the page was thrown away while they looked for the email", async () => {
+    document.cookie = `${SENT_COOKIE}=${encodeURIComponent(`${Math.floor(Date.now() / 1000)} ${PAOLO}`)}; path=/`
+    inConsole({}, <Details />)
+    await tap("closed")
+    expect(await screen.findByLabelText("6-digit code")).toHaveFocus()
+    // They remembered it after all, and then they didn't.
+    await tap("My PIN instead")
+    expect(screen.getByLabelText("Your PIN")).toHaveFocus()
+    await tap("Type the code instead")
+    expect(box()).toBeInTheDocument()
+    expect(asked("POST", MY_CODE)).toEqual([])
+  })
+
+  it("doesn't take a code that's on its way to somebody else for theirs", async () => {
+    document.cookie = `${SENT_COOKIE}=${encodeURIComponent(`${Math.floor(Date.now() / 1000)} bea@example.com`)}; path=/`
+    inConsole({}, <Details />)
+    await tap("closed")
+    expect(await screen.findByLabelText("Your PIN")).toBeInTheDocument()
+  })
+
+  it("says so when it can't be sent, with the PIN still there", async () => {
+    const usual = answer
+    answer = (request) => (request.url === MY_CODE ? { status: 503, body: { error: "We can't send emails right now. Use your PIN, or ask an admin." } } : usual(request))
+    inConsole({}, <Details />)
+    await tap("closed")
+    await screen.findByLabelText("Your PIN")
+    await tap("Forgot it? Email me a code")
+    expect(await screen.findByRole("alert")).toHaveTextContent("We can't send emails right now.")
+    expect(screen.getByLabelText("Your PIN")).toBeInTheDocument()
+  })
+
+  it("is only about the PIN where email isn't set up", async () => {
+    inConsole({ codes: false }, <Details />)
+    await tap("closed")
+    expect(await screen.findByLabelText("Your PIN")).toBeInTheDocument()
+    expect(screen.getByRole("dialog")).not.toHaveTextContent(/code/i)
+  })
+})
+
+describe("a new PIN", () => {
+  const Sheet = () => {
+    const [open, setOpen] = useState(true)
+    return (
+      <>
+        <ChangePinSheet open={open} onClose={() => setOpen(false)} />
+        <p>{open ? "sheet open" : "sheet closed"}</p>
+      </>
+    )
+  }
+
+  it("needs nothing else right after a code", async () => {
+    inConsole({ hasPin: false, mayChoosePin: true }, <Sheet />)
+    expect(screen.getByRole("dialog", { name: "Choose a PIN" })).toBeInTheDocument()
+    expect(screen.queryByLabelText("Current PIN")).toBeNull()
+    await userEvent.type(screen.getByLabelText("New PIN"), "1111")
+    await tap("Save PIN")
+    expect(screen.getByText(/too easy to guess/).closest("[aria-live=assertive]")).not.toBeNull()
+    expect(sent).toEqual([])
+    await userEvent.clear(screen.getByLabelText("New PIN"))
+    await userEvent.type(screen.getByLabelText("New PIN"), "739155")
+    await tap("Save PIN")
+    expect(await screen.findByText("sheet closed")).toBeInTheDocument()
+    expect(sent).toEqual([{ method: "POST", url: "/api/admin/new-pin", body: { newPin: "739155" } }])
+  })
+
+  it("asks for another code when the last one was too long ago, and says why", async () => {
+    answer = ({ url }) =>
+      url === "/api/admin/new-pin" ? { status: 401, body: { error: "Your code was a while ago. Ask for a new one first.", code: "CODE_NEEDED" } } : { body: { ok: true } }
+    inConsole({ mayChoosePin: true }, <Sheet />)
+    await userEvent.type(screen.getByLabelText("New PIN"), "739155")
+    await tap("Save PIN")
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your code was a while ago. Ask for a new one first.")
+    await tap("Email me a code")
+    await userEvent.type(box(), "482913")
+    expect(await screen.findByLabelText("New PIN")).toHaveFocus()
+  })
+
+  it("takes a code when they forgot the old one", async () => {
+    inConsole({}, <Sheet />)
+    expect(screen.getByLabelText("Current PIN")).toBeInTheDocument()
+    await tap("I forgot my PIN")
+    expect(screen.getByRole("dialog", { name: "Forgot your PIN?" })).toBeInTheDocument()
+    await tap("Email me a code")
+    await userEvent.type(box(), "482913")
+    expect(await screen.findByRole("dialog", { name: "Choose a new PIN" })).toBeInTheDocument()
+    expect(screen.queryByLabelText("Current PIN")).toBeNull()
+  })
+
+  it("is up to an admin for someone without one, where email isn't set up", () => {
+    inConsole({ codes: false, hasPin: false }, <Sheet />)
+    expect(screen.getByRole("dialog", { name: "Choose a PIN" })).toHaveTextContent("Ask an admin to give you one.")
+    expect(screen.queryByRole("textbox")).toBeNull()
+  })
+})
+
+it("My page shows a leader without a PIN where to choose one", async () => {
+  answer = () => ({ body: { needed: true, asks: [], askLeader: true, inConsole: true } })
+  render(<AskPin memberId="me" onOpen={() => {}} />)
+  expect(await screen.findByRole("link", { name: "Open the leaders' pages" })).toHaveAttribute("href", "/admin")
+  expect(screen.queryByText(/You'll need a leader for this/)).toBeNull()
+})
+
+describe("adding a leader", () => {
+  it("gives the admin a message to send, with no PIN in it", async () => {
+    Element.prototype.scrollIntoView = () => {}
+    answer = () => ({ body: { ok: true, email: "tala@example.com", role: "core", pin: null } })
+    inConsole({}, <AddLeaderSheet open onClose={() => {}} onAdded={() => {}} />, "admin")
+    await userEvent.type(screen.getByLabelText("Email"), "tala@example.com")
+    await userEvent.type(screen.getByLabelText("First name"), "Tala")
+    await userEvent.type(screen.getByLabelText("Last name"), "Reyes")
+    await tap("Add leader")
+    const sheet = await screen.findByRole("dialog", { name: "Tala Reyes can sign in now" })
+    expect(sheet).toHaveTextContent(
+      `Open this, type your email (tala@example.com), and we'll send you a code: ${window.location.origin}/admin/login`,
+    )
+    expect(sheet).toHaveTextContent("If you had one before, it doesn't work anymore.")
+    // The port in the address is the only number.
+    expect(sheet).not.toHaveTextContent(/(?<!:)\b\d{4,8}\b/)
+  })
+})
+
+describe("Admin tools", () => {
+  const status = (more: object) => ({ on: false, from: null, missing: null, ...more })
+
+  it("sends a test, and says where to look for it", async () => {
+    answer = ({ method }) => (method === "POST" ? { body: { to: PAOLO } } : { body: status({ on: true, from: "ctj.marikina@gmail.com" }) })
+    inConsole({}, <EmailCodes />, "admin")
+    expect(await screen.findByText(/It comes from ctj.marikina@gmail.com/)).toBeInTheDocument()
+    await tap("Send a test to my email")
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(`Sent to ${PAOLO}. It should be there in a minute. If it isn't, look in Spam.`))
+  })
+
+  it("says what to do when it fails, and that PINs still work", async () => {
+    answer = ({ method }) =>
+      method === "POST" ? { status: 502, body: { error: "The mail server doesn't accept the app password." } } : { body: status({ on: true, from: "ctj.marikina@gmail.com" }) }
+    inConsole({}, <EmailCodes />, "admin")
+    await screen.findByText(/It comes from/)
+    await tap("Send a test to my email")
+    expect(await screen.findByRole("alert")).toHaveTextContent("The mail server doesn't accept the app password.")
+    expect(screen.getByText(/Until it works, leaders can sign in with their PIN/)).toHaveTextContent("Let leaders sign in with a code")
+  })
+
+  it("says where the steps are while it's off, or which half is missing", async () => {
+    answer = () => ({ body: status({}) })
+    inConsole({}, <EmailCodes />, "admin")
+    const [, guide, heading] = (await screen.findByText(/The steps are in/)).textContent!.match(/in (\S+\.md).*“(.+)”/)!
+    expect(readFileSync(guide, "utf8")).toContain(`\n## ${heading}\n`)
+    cleanup()
+    answer = () => ({ body: status({ missing: "GMAIL_APP_PASSWORD" }) })
+    inConsole({}, <EmailCodes />, "admin")
+    expect(await screen.findByText("GMAIL_APP_PASSWORD")).toBeInTheDocument()
+  })
+})

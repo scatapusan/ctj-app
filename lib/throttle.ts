@@ -78,15 +78,18 @@ export async function clearThrottle(supabase: SupabaseClient, rule: Pick<Rule, "
   }
 }
 
-/** "Try again in 40 seconds" / "in 12 minutes". */
+/** "Try again in 40 seconds" / "in 12 minutes" / "in 9 hours". */
 export function waitLabel(seconds: number): string {
   if (seconds < 90) return `${Math.max(1, Math.round(seconds))} seconds`
+  if (seconds > 2 * 60 * 60) return `${Math.ceil(seconds / 60 / 60)} hours`
   return `${Math.ceil(seconds / 60)} minutes`
 }
 
-export function tooMany(result: ThrottleResult, what = "tries"): NextResponse {
+/** `instead` is what they can do now. It's only said when the wait is too long to stand through. */
+export function tooMany(result: ThrottleResult, what = "tries", instead?: string): NextResponse {
+  const orElse = instead && result.retryAfter > 60 * 60 ? `, or ${instead}` : ""
   return NextResponse.json(
-    { error: `Too many ${what}. Please wait ${waitLabel(result.retryAfter)}.` },
+    { error: `Too many ${what}. Please wait ${waitLabel(result.retryAfter)}${orElse}.` },
     { status: 429, headers: { "Retry-After": String(result.retryAfter) } },
   )
 }
