@@ -111,6 +111,30 @@ describe("without signal", () => {
     expect(screen.getByText("The door still works. Other pages open when it's back.")).toBeInTheDocument()
   })
 
+  it("Back on an Android says the same, and only at the door", async () => {
+    const watchers: EventTarget[] = []
+    vi.stubGlobal("CloseWatcher", class extends EventTarget {
+      constructor() {
+        super()
+        watchers.push(this)
+      }
+      destroy() {
+        watchers.splice(watchers.indexOf(this), 1)
+      }
+    })
+    path = "/admin/checkin"
+    openPage()
+    expect(watchers).toHaveLength(0)
+    setOnline(false)
+    expect(watchers).toHaveLength(1)
+    act(() => void watchers.pop()!.dispatchEvent(new Event("close")))
+    expect(await screen.findByText("The door still works. Other pages open when it's back.")).toBeInTheDocument()
+    // And the next press too.
+    expect(watchers).toHaveLength(1)
+    setOnline(true)
+    expect(watchers).toHaveLength(0)
+  })
+
   it("doesn't promise a door on the other pages", async () => {
     openPage()
     setOnline(false)

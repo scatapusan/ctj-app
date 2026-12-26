@@ -90,6 +90,7 @@ export function FollowUp() {
       try {
         await call(`/api/admin/checkin?${new URLSearchParams({ attendanceId, attendedAt })}`, { method: "DELETE" })
         putBack()
+        toast.success(`${name} is off the list for ${event.name} again`)
       } catch (failure) {
         toast.error(`${name} is still on the list for ${event.name}`, { description: messageOf(failure) })
       }

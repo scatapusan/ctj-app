@@ -56,9 +56,9 @@ describe("someone who said they're coming", () => {
 
   it("is marked as here when they tap I'm new here instead", async () => {
     const memberId = await id("kyla.evangelista@example.com")
-    const [{ first_name, last_name, contact_number }] = await app.sql("select * from members where id = $1", [memberId])
+    const [mine] = await app.sql("select first_name, last_name, contact_number, birthdate::text from members where id = $1", [memberId])
     await saySo(memberId)
-    const { body } = await send(card({ first_name, last_name, contact_number, birthdate: "2011-01-01" }))
+    const { body } = await send(card(mine))
     expect(body).toMatchObject({ known: true, passes: [{ memberId, already: false, firstTime: false }] })
     expect(await rowFor(memberId)).toMatchObject({ status: "attended", attended_at: expect.any(Date) })
   })
@@ -83,6 +83,20 @@ describe("a card whose reply got lost", () => {
     // And if Ben's reply gets lost as well.
     expect((await send(ben)).body.passes[0]).toMatchObject({ firstName: "Ben", firstTime: true })
     expect((await called("Handover")).map((one) => one.first_name)).toEqual(["Ana", "Ben"])
+  })
+
+  it("doesn't let a friend with the same first name write over it", async () => {
+    const mark = card({ first_name: "Mark", last_name: "Overone", birthdate: "2004-01-02", contact_number: "0917 680 0001" })
+    const first = (await send(mark)).body.passes[0]
+    const friend = { ...mark, member: { first_name: "Mark", last_name: "Overtwo", birthdate: "2005-06-07", contact_number: "0917 680 0002" } }
+    const second = (await send(friend)).body.passes[0]
+    expect(second).toMatchObject({ firstTime: true, lastInitial: "O." })
+    expect(second.memberId).not.toBe(first.memberId)
+    // Both replies lost again, and still two people.
+    expect((await send(friend)).body.passes[0].memberId).toBe(second.memberId)
+    expect((await send(mark)).body.passes[0].memberId).toBe(first.memberId)
+    expect(await called("Overone")).toMatchObject([{ contact_number: "0917 680 0001" }])
+    expect(await called("Overtwo")).toMatchObject([{ contact_number: "0917 680 0002" }])
   })
 
   it("with an email, isn't mistaken for somebody we've known for years", async () => {

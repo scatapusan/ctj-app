@@ -3,7 +3,6 @@ import type { MaybeSame } from "@/lib/api-types"
 import { fetchAll } from "@/lib/fetch-all"
 import { isTheirBirthday } from "@/lib/imported"
 import { came } from "@/lib/insights"
-import { daysBetween } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
 import { numberKeys, shareNumber } from "@/lib/mobile"
 import { fold } from "@/lib/search"
@@ -98,6 +97,12 @@ function nearly(a: Named, b: Named): boolean {
   )
 }
 
+/** One birthday with a slip in it: the day, the month or the year is off, and the other two are right. */
+function oneMistakeApart(a: string, b: string): boolean {
+  const [one, other] = [a.slice(0, 10).split("-"), b.slice(0, 10).split("-")]
+  return one.filter((part, i) => part === other[i]).length >= 2
+}
+
 export interface Lookalike extends OnFile {
   /** Close enough that a leader should be asked. */
   alike: boolean
@@ -136,23 +141,16 @@ function compare(other: Known, typed: TypedPerson, { sameEmail = false } = {}): 
   const half = endsTheOther(them, onFile)
 
   const agrees = Boolean(typed.birthdate && other.birthdate) && isTheirBirthday(typed.birthdate, { ...other, birthdate: other.birthdate! })
-  // Null when one of them isn't known.
-  const daysApart = typed.birthdate && other.birthdate ? Math.abs(daysBetween(typed.birthdate, other.birthdate)) : null
-  // Too close together for brothers and sisters, so it's one birthday with a typo in it.
-  const mayAgree = daysApart === null || daysApart < 270
-  // A father and son can share a whole name and a phone.
-  const suffixes = suffixOf(typed.firstName, typed.lastName) !== suffixOf(other.first_name, other.last_name)
-  const generations = (daysApart !== null && daysApart > 12 * 365) || (suffixes && !agrees)
-  // John Paul and John Mark both write "John", and go by JP and JM.
-  const nicknames = [typed.nickname, other.nickname].map(tight)
-  const brothers = !mayAgree && nicknames.every(Boolean) && nicknames[0] !== nicknames[1]
-  const mayBe = !generations && !brothers
+  const mayAgree = agrees || !typed.birthdate || !other.birthdate || oneMistakeApart(typed.birthdate, other.birthdate)
+  // A father and son can share a whole name and a phone. And John Paul and John
+  // Mark may both write only "John", and go by JP and JM.
+  const suffixes = [suffixOf(typed.firstName, typed.lastName), suffixOf(other.first_name, other.last_name)]
+  const nicknames = [tight(typed.nickname), tight(other.nickname)]
+  const twoPeople = !agrees && (suffixes[0] !== suffixes[1] || (nicknames.every(Boolean) && nicknames[0] !== nicknames[1]))
 
   const same =
-    (mayBe && theirs && first && (surnameFits || agrees)) ||
-    (mayBe && surname && familyNumber && first) ||
-    (mayBe && theirs && partly && surnameFits && mayAgree) ||
-    (surname && (first || partly || half) && agrees)
+    (mayAgree && !twoPeople && ((theirs && surnameFits && (first || partly)) || (familyNumber && surname && first))) ||
+    (agrees && ((theirs && first) || (surname && (first || partly || half))))
   const agreeing = Number(agrees) * 8 + Number(surname) * 4 + Number(first) * 2 + Number(theirs || familyNumber) - Number(!mayAgree) * 4
   return { same, agreeing, alike: same || ownNumber || (surname && (half || nearly(them, onFile))) }
 }

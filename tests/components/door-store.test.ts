@@ -148,6 +148,19 @@ describe("when the answer to a mark gets lost", () => {
   })
 })
 
+describe("a door that was closed without signal", () => {
+  it("still has its list when the leader goes back to it, and loads it afresh when there is signal", async () => {
+    const paolo = await aPhone()
+    const online = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false)
+    paolo.door.close()
+    expect(paolo.door.get().people).toHaveLength(server.people.length)
+    online.mockReturnValue(true)
+    paolo.door.close()
+    expect(paolo.door.get().people).toBeNull()
+    online.mockRestore()
+  })
+})
+
 describe("a slip, put right on weak signal", () => {
   const nobodyBlamed = (door: DoorStore) => {
     expect(door.get().note).toBeNull()

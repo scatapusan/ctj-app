@@ -105,6 +105,26 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
+describe("a brother who types the family's number after his sister is in", () => {
+  it("can say that it isn't him, and goes on to his own card", async () => {
+    open()
+    const denise: KnownPerson = { ...bea, id: "denise", firstName: "Denise", state: "attended", attendedAt: `${today}T07:12:00.000Z`, arrival: 3 }
+    call.mockResolvedValueOnce({ people: [{ ...denise, core: false }], registration: null })
+    await userEvent.type(screen.getByLabelText("Email or cellphone number"), "0917 555 0470")
+    await userEvent.click(button("Find me"))
+    expect(await screen.findByRole("heading", { name: "You're in, Denise!" })).toBeInTheDocument()
+    await userEvent.click(button("That's not me"))
+    expect(await screen.findByRole("heading", { name: "Welcome! Tell us about yourself." })).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Your cellphone number/)).toHaveValue("0917 555 0470")
+  })
+
+  it("isn't asked of someone who has just checked in", async () => {
+    open()
+    await findAndCheckIn(bea, "bea@example.com")
+    expect(screen.queryByRole("button", { name: "That's not me" })).toBeNull()
+  })
+})
+
 describe("someone this phone remembers", () => {
   it("is greeted, and not checked in until they tap", async () => {
     open({ remembered: [bea] })

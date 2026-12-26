@@ -5,6 +5,7 @@ import { requireRole } from "@/lib/admin-auth"
 import { arrive, ArrivalFailed } from "@/lib/arrive"
 import { pushAttendanceToSheets } from "@/lib/attend-sheets"
 import { countByEvent, toConsoleEvent } from "@/lib/console-events"
+import { APP_OPENED } from "@/lib/imported"
 import { ageGroup, came, onRecord } from "@/lib/insights"
 import { addDays, arrivalStamp, manilaDay, nextBirthday, tappedAt } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
@@ -102,6 +103,7 @@ export async function GET(request: Request) {
         lastSeenOf.set(memberId, { name: held.name, day: held.event_date })
       }
     }
+    const firstTimers = new Set(roster.timeline.firstTimers(eventId))
     const greetFrom = addDays(before.at(-1)?.event_date ?? addDays(event.event_date, -30), 1)
     const signed = await signPhotos(supabase, people.map((person) => person.photo_url))
 
@@ -110,7 +112,6 @@ export async function GET(request: Request) {
       const attended = row ? came(row as { status?: string | null }) : false
       const birthday = person.birthdate ? nextBirthday(person.birthdate, greetFrom) : null
       const lastSeen = lastSeenOf.get(person.id) ?? null
-      const joinedForThis = row ? manilaDay(person.created_at) === manilaDay(row.checked_in_at as string) : false
       return {
         memberId: person.id,
         attendanceId: (row?.id as string | undefined) ?? null,
@@ -120,7 +121,8 @@ export async function GET(request: Request) {
         photoUrl: person.photo_url ? (signed.get(person.photo_url) ?? null) : null,
         group: ageGroup(person.birthdate, event.event_date),
         core: retreat ? row?.is_core === true : person.is_youth_ya_core,
-        isNew: !lastSeen && (person.is_guest === true || joinedForThis),
+        // For whoever isn't in yet, what it will be once they are.
+        isNew: attended ? firstTimers.has(person.id) : !lastSeen && (person.is_guest === true || person.created_at >= APP_OPENED),
         state: !row ? "none" : attended ? "attended" : "registered",
         attendedAt: attended ? ((row!.attended_at ?? row!.checked_in_at) as string) : null,
         lastSeen,

@@ -50,7 +50,7 @@ export function Bars({ state, marked, waiting, typing, onRetry, onProblemRead, o
     </div>
   )
   const justMarked = marked && (
-    <div className={cn("on-ink flex items-center gap-1 rounded-2xl bg-foreground py-2 pr-1.5 text-background", typing ? "pl-2" : "pl-4")}>
+    <div className={cn("on-ink flex items-center gap-1 rounded-2xl bg-foreground pr-1.5 text-background", typing ? "pl-2" : "py-2 pl-4")}>
       <div className="min-w-0 flex-1 py-0.5 leading-snug">
         <p className={cn("text-[17px] font-extrabold leading-tight", typing ? "truncate" : "line-clamp-2 break-words")}>{marked.title}</p>
         <p className="text-sm font-semibold tabular-nums text-on-ink">{marked.detail}</p>
@@ -97,7 +97,11 @@ export function Bars({ state, marked, waiting, typing, onRetry, onProblemRead, o
           data-bars
           // Without this a tap on Undo would put the keyboard away.
           onMouseDown={(event) => event.preventDefault()}
-          className={cn("absolute inset-x-0 bottom-0 flex flex-col justify-end bg-foreground p-2 lg:rounded-2xl", long && "top-0")}
+          // Always over the whole of what's under it: the count and its button, or all of the header.
+          className={cn(
+            "absolute -inset-x-4 -bottom-3.5 flex flex-col bg-foreground px-2 lg:inset-x-0 lg:bottom-0 lg:rounded-2xl lg:py-2",
+            long ? "-top-40 justify-end py-2 lg:top-0" : "top-0 justify-center lg:top-auto",
+          )}
         >
           {first}
         </div>

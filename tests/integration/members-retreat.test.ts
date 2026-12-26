@@ -130,13 +130,13 @@ describe("a thirteen-year-old with no phone and no email", () => {
     expect(await called("Ramos")).toHaveLength(1)
   })
 
-  it("leaves no wrong number on their record when it's corrected later", async () => {
+  it("has the right number on their record once it's corrected, so it finds them next time", async () => {
     const [person] = await called("Ramos")
     const retreat = { birthdate: "2013-04-04", category: "youth", guardian_name: "Lorna", guardian_contact: "0918 555 8888" }
     expect((await fix({ eventId: camp, memberId: person.id, retreat })).status).toBe(200)
     expect(await onList(person.id)).toMatchObject({ guardian_contact: "0918 555 8888" })
-    // Leaders look there first, so the old one mustn't be what they find.
-    expect((await called("Ramos"))[0].emergency_contact_number).toBeNull()
+    // Leaders look there first, and so does Find me: the old one mustn't be what they find.
+    expect((await called("Ramos"))[0].emergency_contact_number).toBe("0918 555 8888")
   })
 })
 

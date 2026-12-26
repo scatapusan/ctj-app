@@ -24,8 +24,12 @@ type Stage =
   | { at: "find"; query?: string; companion?: boolean }
   | { at: "confirm"; person: KnownPerson }
   | { at: "new"; typed: Typed }
-  /** `known` when they filled in the card for new people, and we had them on file. */
-  | { at: "pass"; passes: PassInfo[]; known?: { findBy: FindBy } }
+  /**
+   * `known` when they filled in the card for new people, and we had them on file.
+   * `foundWith` when they only looked themselves up, and whoever that number
+   * belongs to was in already: it may be a brother's or a sister's.
+   */
+  | { at: "pass"; passes: PassInfo[]; known?: { findBy: FindBy }; foundWith?: Typed }
 
 /** Sends one check-in. True once they're in; throws when the step should show why it failed. */
 export type SendCheckIn = (url: string, body: object, who: string) => Promise<boolean>
@@ -134,9 +138,9 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
     setCardNumber((number) => number + 1)
   }
 
-  function found(person: KnownPerson) {
+  function found(person: KnownPerson, typed: Typed) {
     if (person.state !== "attended") return go({ at: "confirm", person })
-    finish({ at: "pass", passes: [passOf(person)] })
+    finish({ at: "pass", passes: [passOf(person)], foundWith: typed })
   }
 
   function nextPerson() {
@@ -166,6 +170,8 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
             remembered={step.passes.map((pass) => pass.memberId).filter(isRemembered)}
             ownPhone={ownPhone}
             onForgotten={() => setOwnPhone(false)}
+            // The number can be the family's. The email is the other one's.
+            onNotMe={step.foundWith && (() => startCard({ email: "", mobile: step.foundWith!.mobile }))}
             onNextPerson={nextPerson}
           />
         ) : (
@@ -197,7 +203,7 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
                 <FindMe
                   eventId={event.id}
                   initialQuery={step.query}
-                  onFound={found}
+                  onFound={(person, _answers, typed) => found(person, typed)}
                   onNew={startCard}
                   newHint="First time here? You don't need an account. It takes about a minute."
                 />

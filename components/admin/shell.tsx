@@ -28,6 +28,8 @@ import { Mark } from "@/components/brand/mark"
 import { Sheet } from "@/components/ui/sheet"
 import { api, messageOf } from "@/lib/api-client"
 import { toast } from "@/lib/toast"
+import { useBackToClose } from "@/lib/use-back-to-close"
+import { useOffline } from "@/lib/use-offline"
 import { cn } from "@/lib/utils"
 
 interface Destination {
@@ -68,6 +70,14 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
   const { onClickCapture } = useSteadyTaps()
   useSendLeftovers()
 
+  const offline = useOffline()
+  const noSignal = () =>
+    toast.info("No signal", {
+      description: `${atTheDoor ? "The door still works." : "You can stay on this page."} Other pages open when it's back.`,
+    })
+  // Android's Back is a way out too, and without signal there's no way in again.
+  useBackToClose(offline && atTheDoor, { canClose: true, onClose: noSignal })
+
   /**
    * Without signal, going anywhere else swaps this page for the browser's own
    * "no internet" one, and there's no way back until the signal is.
@@ -76,9 +86,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
     const link = (event.target as Element).closest<HTMLAnchorElement>("a[href]:not([download]):not([href^='#'])")
     if (navigator.onLine || link?.origin !== window.location.origin) return
     event.preventDefault()
-    toast.info("No signal", {
-      description: `${atTheDoor ? "The door still works." : "You can stay on this page."} Other pages open when it's back.`,
-    })
+    noSignal()
   }
 
   async function signOut() {

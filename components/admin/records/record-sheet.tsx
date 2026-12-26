@@ -38,6 +38,8 @@ interface RecordSheetProps extends RecordActions {
   onMove: (id: string) => void
   onClose: () => void
   onOtherEvent: (eventId: string) => void
+  /** Where the keyboard goes when their row is gone from it. */
+  list: React.RefObject<HTMLElement | null>
 }
 
 /** Someone's row in the list behind. They're in the page twice, for phones and for laptops, with one of the two hidden. */
@@ -49,7 +51,7 @@ const rowOf = (id: string | null) =>
  * photo. Fetched when a leader opens them and dropped when they close, so the
  * list behind never holds a whole retreat's details.
  */
-export function RecordSheet({ id, event, listed, place, onMove, onClose, onOtherEvent, ...actions }: RecordSheetProps) {
+export function RecordSheet({ id, event, listed, place, onMove, onClose, onOtherEvent, list, ...actions }: RecordSheetProps) {
   const { data, error, reload, setData } = useLeaderData<{ record: FullRecord }>(id && `/api/admin/attendance/${id}`)
   // While Next loads, the last person's answers are still in hand. Never show them under the next name.
   const record = data?.record.id === id ? data.record : null
@@ -71,7 +73,7 @@ export function RecordSheet({ id, event, listed, place, onMove, onClose, onOther
     <Sheet
       open={id !== null}
       onClose={onClose}
-      focusAfter={() => rowOf(about.current)}
+      focusAfter={() => rowOf(about.current) ?? list.current}
       title={name}
       footer={
         place &&

@@ -214,6 +214,20 @@ describe("someone whose first event was a retreat", () => {
   })
 })
 
+describe("a recap", () => {
+  it("goes by the birthday they gave for that event, when their record has none", async () => {
+    await asCore()
+    const memberId = await id("grace.atienza@example.com")
+    await app.sql("update members set birthdate = null where id = $1", [memberId])
+    await mark(request("POST", { eventId: app.todayEventId, memberId }))
+    const before = await recapOf(app.todayEventId)
+    await app.sql("update attendance set birthdate = $1 where member_id = $2 and event_id = $3", [addDays(today, -20 * 365), memberId, app.todayEventId])
+    const after = await recapOf(app.todayEventId)
+    expect(after).toMatchObject({ noBirthday: before.noBirthday - 1, youth: before.youth + 1, noGuardian: before.noGuardian - 1 })
+    await app.sql("delete from attendance where member_id = $1 and event_id = $2", [memberId, app.todayEventId])
+  })
+})
+
 describe("a room counted after most people had gone home", () => {
   it("doesn't say who was missing", async () => {
     await asCore()

@@ -146,6 +146,18 @@ describe("a door that's open on another day's event", () => {
     expect(screen.queryByText(/is today\./)).toBeNull()
   })
 
+  it("doesn't point to itself just after midnight", async () => {
+    // The door knows it's yesterday's by now. The list of events was loaded before twelve.
+    page.instead = ({ url }) => {
+      if (!url.startsWith("/api/admin/checkin")) return null
+      const answer = christmas.answer("GET", url, null)
+      return { ...answer, json: { ...(answer.json as object), event: { ...christmas.event, phase: "past" } } }
+    }
+    await openDoor(`/admin/checkin?event=${CHRISTMAS}`)
+    expect(await screen.findByText(/Marks are saved under that day/)).toBeInTheDocument()
+    expect(screen.queryByText(/is today\./)).toBeNull()
+  })
+
   it("doesn't point to an event that's hidden", async () => {
     christmas.event.visible = false
     await openDoor(`/admin/checkin?event=${NOVEMBER}`)

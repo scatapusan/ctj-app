@@ -276,11 +276,9 @@ describe("the first-timer card", () => {
 
   it("doesn't make a second record for someone who typed a new email", async () => {
     const memberId = await id("hannah.pascual@example.com")
-    const [{ contact_number }] = await app.sql<{ contact_number: string }>("select contact_number from members where id = $1", [memberId])
+    const [mine] = await app.sql("select contact_number, birthdate::text from members where id = $1", [memberId])
     const { body } = await reply(
-      await register(
-        request("POST", card({ email: "hannah.new@example.com", member: { first_name: "Hannah", last_name: "Pascual", birthdate: "2000-01-01", contact_number } })),
-      ),
+      await register(request("POST", card({ email: "hannah.new@example.com", member: { first_name: "Hannah", last_name: "Pascual", ...mine } }))),
     )
     expect(body.known).toBe(true)
     expect(body.passes[0].memberId).toBe(memberId)

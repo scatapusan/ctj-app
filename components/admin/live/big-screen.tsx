@@ -28,7 +28,8 @@ export function BigScreen() {
   useWakeLock()
   useSendLeftovers()
 
-  if (event) return <Room key={event.id} chosen={event} today={todaysEvent(events)} onChoose={choose} />
+  // Just after midnight the list of events still has this one down as today's.
+  if (event) return <Room key={event.id} chosen={event} today={todaysEvent(events.filter((one) => one.id !== event.id))} onChoose={choose} />
   return (
     <main className="mx-auto max-w-lg px-4 py-12">
       <h1 className="title-xl mb-5">Big screen</h1>

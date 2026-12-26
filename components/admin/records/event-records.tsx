@@ -133,6 +133,7 @@ export function EventRecords({ event, filesOpen, onFilesClose, onOtherEvent, onC
         onMove={opened.swap}
         onClose={opened.close}
         onOtherEvent={onOtherEvent}
+        list={section}
         onCategory={(id, saved) => updateRecords((all) => all.map((record) => (record.id === id ? { ...record, ...saved } : record)))}
         onCancelled={(id) => {
           updateRecords((all) => all.filter((record) => record.id !== id))

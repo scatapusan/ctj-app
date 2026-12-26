@@ -46,6 +46,7 @@ export function Arrived({
   remembered,
   ownPhone,
   onForgotten,
+  onNotMe,
   onNextPerson,
 }: {
   event: PublicEvent
@@ -59,6 +60,8 @@ export function Arrived({
   /** This may well be their own phone, so ask if it should remember them. */
   ownPhone: boolean
   onForgotten: () => void
+  /** For someone who got here by looking up a number that may be the whole family's. */
+  onNotMe?: () => void
   onNextPerson: () => void
 }) {
   const line = intro(passes, known)
@@ -101,6 +104,11 @@ export function Arrived({
       <TimeToRead>
         <div className="mt-5 grid gap-2.5">
           {ownPhone && remembered.length === 0 && <RememberMe memberIds={passes.map((pass) => pass.memberId)} />}
+          {onNotMe && (
+            <Button size="lg" variant="outline" onClick={onNotMe}>
+              That&apos;s not me
+            </Button>
+          )}
           <Button size="lg" variant="outline" onClick={onNextPerson}>
             Check in someone else
           </Button>

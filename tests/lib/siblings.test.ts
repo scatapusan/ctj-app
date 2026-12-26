@@ -39,6 +39,16 @@ describe("brothers and sisters on one number", () => {
   })
 })
 
+describe("brothers who both write only John", () => {
+  it("are told apart by their birthdays", async () => {
+    expect(await same({ firstName: "John", birthdate: "2012-08-09" }, onFile("John", "2010-03-04"))).toBe(false)
+    // The day, the month or the year mistyped, and he's still himself.
+    for (const birthdate of ["2010-03-14", "2010-04-04", "2011-03-04"]) {
+      expect(await same({ firstName: "John", birthdate }, onFile("John", "2010-03-04")), birthdate).toBe(true)
+    }
+  })
+})
+
 describe("one person on one number", () => {
   it("is still found by the first of two names, or with a typo in the birthday", async () => {
     expect(await same({ firstName: "Hannah", birthdate: "2010-01-05" }, onFile("Hannah Grace", "2010-01-06"))).toBe(true)

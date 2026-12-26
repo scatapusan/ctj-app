@@ -46,7 +46,7 @@ export function NewFaceSheet({
   canSaveInviter: boolean
   onSaved: (person: DoorPerson) => void
   /** They were on file all along. */
-  onExisting: (memberId: string) => void
+  onExisting: (person: MaybeSame) => void
   onClose: () => void
 }) {
   const { call } = useConsole()
@@ -164,7 +164,7 @@ export function NewFaceSheet({
                   {lastHere(person.lastSeen)}.
                 </p>
               </div>
-              <Button size="sm" className="shrink-0" onClick={() => onExisting(person.memberId)} aria-label={`That's them: ${person.name}`}>
+              <Button size="sm" className="shrink-0" onClick={() => onExisting(person)} aria-label={`That's them: ${person.name}`}>
                 That&apos;s them
               </Button>
             </li>

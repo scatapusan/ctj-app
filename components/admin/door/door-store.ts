@@ -403,7 +403,7 @@ function createDoor(eventId: string, call: Call) {
       active = true
       void sendWaiting()
     },
-    /** What's waiting stays. The list doesn't: next time it's loaded afresh, and stands as it is. */
+    /** What's waiting stays. The list doesn't: next time it's loaded afresh, and stands as it is. Without signal it can't be, so then it's kept. */
     close() {
       active = false
       clearTimeout(retry)
@@ -411,7 +411,7 @@ function createDoor(eventId: string, call: Call) {
       already.clear()
       takenBack.clear()
       undoOnItsWay.clear()
-      publish({ event: null, people: null, error: null })
+      publish(navigator.onLine ? { event: null, people: null, error: null } : {})
     },
     sendWaiting,
     refresh,

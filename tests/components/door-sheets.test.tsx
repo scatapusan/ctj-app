@@ -116,6 +116,19 @@ describe("a new face", () => {
     expect(screen.queryByRole("dialog")).toBeNull()
   })
 
+  it("shows who's in, though they were put on file after this phone loaded its list", async () => {
+    await newFace("Rhian", "Selfie")
+    door.people.push(aPerson("rhian", "Rhian", "Selfie"))
+    page.instead = ({ url }) =>
+      url.endsWith("/new")
+        ? { status: 409, json: { error: "Someone like this is already on file.", code: "MAYBE_SAME", people: [{ memberId: "rhian", name: "Rhian Selfie", nickname: null, lastSeen: null }] } }
+        : null
+    checkIn()
+    tap(await screen.findByRole("button", { name: "That's them: Rhian Selfie" }))
+    expect(await screen.findByText("Rhian is here")).toBeInTheDocument()
+    expect(door.rows.has("rhian")).toBe(true)
+  })
+
   it("isn't asked about whoever invited them while there's nowhere to keep it", async () => {
     door.canSaveHeadcount = false
     await newFace("Zed", "Tester")

@@ -162,7 +162,8 @@ export async function seed(client, shim) {
     const birthday = addDays(today, birthdayOffset)
     const birthdate = new Date(Date.UTC(birthday.getUTCFullYear() - age - (birthdayOffset > 0 ? 1 : 0), birthday.getUTCMonth(), birthday.getUTCDate()))
     const seasoned = i < 24
-    const joined = pattern === "new" ? past[past.length - 1 - (i % 2)].date : addDays(today, -260 + (i % 40))
+    // The new faces came with their first event. Everyone else was brought over from the old app, all in one day.
+    const joined = pattern === "new" ? past[past.length - 1 - (i % 2)].date : new Date("2026-04-02T00:00:00Z")
 
     const row = {
       email: isAdmin ? "admin@example.com" : i === 1 ? "core@example.com" : `${first}.${last}`.toLowerCase().normalize("NFD").replace(/[^a-z.]/g, "") + "@example.com",

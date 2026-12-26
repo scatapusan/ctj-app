@@ -133,7 +133,8 @@ function EventDoor({
   const { people, marks, waiting } = state
   const event = state.event ?? chosen
   const retreat = event?.mode === "retreat"
-  const today = event && event.phase !== "today" ? todaysEvent(events) : null
+  // Just after midnight the list of events still has this one down as today's.
+  const today = event && event.phase !== "today" ? todaysEvent(events.filter((one) => one.id !== event.id)) : null
   const unsent = { marks: waiting.size, undos: state.undosWaiting }
   const others = useLeftOnPhone(eventId)
   const waitingNow = waitingWords({ marks: unsent.marks + others.marks, undos: unsent.undos + others.undos })
@@ -332,7 +333,7 @@ function EventDoor({
 
       <div className="min-w-0">
         <div ref={header} className="scrolls-when-short sticky top-0 z-20 bg-background">
-          <header className="on-ink relative bg-foreground px-4 pb-3.5 pt-[max(0.5rem,env(safe-area-inset-top))] text-background lg:bg-background lg:px-0 lg:pb-3 lg:pt-8 lg:text-foreground">
+          <header className="on-ink relative overflow-hidden bg-foreground px-4 pb-3.5 pt-[max(0.5rem,env(safe-area-inset-top))] text-background lg:overflow-visible lg:bg-background lg:px-0 lg:pb-3 lg:pt-8 lg:text-foreground">
             <div className="flex items-start justify-between gap-4">
               <h1 className="line-clamp-2 min-h-11 min-w-0 break-words pt-2.5 text-[17px] font-extrabold leading-snug lg:title-xl lg:pt-1">
                 {event?.name ?? "Door"}
@@ -349,20 +350,22 @@ function EventDoor({
                 </button>
               )}
             </div>
-            <div className="flex items-center gap-3 lg:hidden">
-              <Count value={count} className="h-14 text-[3.5rem]" />
-              <p className="min-w-0 flex-1 font-extrabold leading-tight">
-                here
-                {notYet !== null && <span className="block font-bold tabular-nums text-on-ink">{notYet} not yet</span>}
-              </p>
-              {addButton()}
+            <div className="relative lg:static">
+              <div className="flex items-center gap-3 lg:hidden">
+                <Count value={count} className="h-14 text-[3.5rem]" />
+                <p className="min-w-0 flex-1 font-extrabold leading-tight">
+                  here
+                  {notYet !== null && <span className="block font-bold tabular-nums text-on-ink">{notYet} not yet</span>}
+                </p>
+                {addButton()}
+              </div>
+              {event && event.phase !== "today" && (
+                <p className="mt-1.5 text-sm font-bold">
+                  {event.phase === "past" ? "This was on" : "This is on"} {shortDay(event.day)}. Marks are saved under that day.
+                </p>
+              )}
+              {typing && bars}
             </div>
-            {event && event.phase !== "today" && (
-              <p className="mt-1.5 text-sm font-bold">
-                {event.phase === "past" ? "This was on" : "This is on"} {shortDay(event.day)}. Marks are saved under that day.
-              </p>
-            )}
-            {typing && bars}
           </header>
           {today && !typing && (
             <div className="flex items-center justify-between gap-3 border-b-2 border-foreground bg-primary px-4 py-2 lg:rounded-xl lg:border-2">
@@ -383,7 +386,10 @@ function EventDoor({
               onKeyDown={(key) => {
                 if (key.key !== "Enter" || matches.length !== 1) return
                 key.preventDefault()
-                if (!key.repeat && !isHere(state, matches[0].memberId)) mark(matches[0])
+                if (key.repeat) return
+                // In already: nothing to do, but the next name typed still has to replace this one.
+                if (isHere(state, matches[0].memberId)) readyForNext()
+                else mark(matches[0])
               }}
             />
           </div>
@@ -468,13 +474,17 @@ function EventDoor({
             setSaid(`${callName(person)} is here`)
             backToSearch()
           }}
-          onExisting={(memberId) => {
+          onExisting={({ memberId, name }) => {
             setAdding(null)
             backToSearch()
             const person = byId.get(memberId)
-            if (!person) door.mark(memberId)
-            else if (isHere(state, memberId)) setOpenId(memberId)
-            else mark(person)
+            if (person && isHere(state, memberId)) return setOpenId(memberId)
+            if (person) return mark(person)
+            // Put on file since this phone loaded the list. The bar can say so once it has them.
+            door.mark(memberId)
+            setLast({ memberId })
+            setSaid(`${name} is here`)
+            void door.refresh({ full: true })
           }}
           onClose={() => setAdding(null)}
         />

@@ -319,14 +319,15 @@ async function changeSignUp(
   const oldPhoto = signUp.baby_photo_url
   if (oldPhoto && oldPhoto !== answers.baby_photo_url) await removePhotos(supabase, [oldPhoto])
 
-  // Nor should the number they've just corrected. Leaders look on the record
-  // first, and for someone found by their parent's number it's there too.
+  // Nor should the number they've just corrected. For someone with nothing of
+  // their own it's also on their record, and it's what will find them next time.
+  // They've proven the birthday, and it took the old number to get here.
   const oldNumber = signUp.guardian_contact
   const foundByParent = isGuestEmail(member.email) && !member.contact_number
   if (foundByParent && oldNumber !== answers.guardian_contact && member.emergency_contact_number === oldNumber) {
     const { error: recordError } = await supabase
       .from("members")
-      .update({ emergency_contact_name: null, emergency_contact_number: null })
+      .update({ emergency_contact_name: answers.guardian_name, emergency_contact_number: answers.guardian_contact })
       .eq("id", member.id)
     if (recordError) throw new Error(recordError.message)
   }

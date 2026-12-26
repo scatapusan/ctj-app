@@ -45,14 +45,6 @@ export async function fileCard(
 ): Promise<Filed | null> {
   const firstName = values.first_name as string
 
-  // Made from the card and the name on it. Sent again, it finds the same person.
-  // Under another name it's the next one, on a phone that was handed over.
-  const guest = guestEmail(idFor(clientId, firstName))
-  const filedUnder = email || guest
-  const sentBefore = await findMember(supabase, "email", guest)
-  if (sentBefore) return save(sentBefore.id)
-
-  // Have they been here before, as a guest or under another email?
   const typed = {
     firstName,
     lastName: values.last_name as string,
@@ -61,6 +53,20 @@ export async function fileCard(
     contactNumber: values.contact_number as string | null,
     guardianNumber,
   }
+
+  // Made from the card and the name on it. Sent again, it finds the same person.
+  // Under another name it's the next one, on a phone that was handed over.
+  let guest = guestEmail(idFor(clientId, firstName))
+  let sentBefore = await findMember(supabase, "email", guest)
+  if (sentBefore && !isSamePerson(sentBefore, typed)) {
+    // And that one has the same first name.
+    guest = guestEmail(idFor(clientId, `${firstName} ${typed.lastName} ${typed.birthdate}`))
+    sentBefore = await findMember(supabase, "email", guest)
+  }
+  if (sentBefore) return save(sentBefore.id)
+  const filedUnder = email || guest
+
+  // Have they been here before, as a guest or under another email?
   const lookalikes = await findLookalikes(supabase, typed).catch((error) => {
     // A possible duplicate is easier to fix later than a queue is now.
     console.error("returning guest check failed:", error)
@@ -133,6 +139,6 @@ export async function findMember(supabase: SupabaseClient, by: "id" | "email", v
 }
 
 /** The same every time for the same name on the same card. */
-function idFor(clientId: string, firstName: string): string {
-  return crypto.createHash("sha256").update(`${clientId} ${fold(firstName)}`).digest("hex").slice(0, 32)
+function idFor(clientId: string, name: string): string {
+  return crypto.createHash("sha256").update(`${clientId} ${fold(name)}`).digest("hex").slice(0, 32)
 }
