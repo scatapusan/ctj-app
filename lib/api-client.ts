@@ -1,4 +1,5 @@
 import { PhotoProblem } from "@/lib/shrink-photo"
+import { heardBack } from "@/lib/signal"
 
 /**
  * Talking to our own API from the browser, on the kind of signal people have
@@ -55,6 +56,7 @@ export async function api<T = Record<string, unknown>>(url: string, options: Api
         body: body === undefined ? undefined : form ? (body as FormData) : JSON.stringify(body),
         signal: timer.signal,
       })
+      heardBack(true)
       const data = (await response.json().catch(() => null)) as Record<string, unknown> | null
       if (!response.ok) {
         throw new ApiFailure(
@@ -72,6 +74,7 @@ export async function api<T = Record<string, unknown>>(url: string, options: Api
         await new Promise((resolve) => setTimeout(resolve, 800))
         continue
       }
+      heardBack(false)
       throw new ApiFailure(NO_SIGNAL, 0)
     } finally {
       clearTimeout(timeout)

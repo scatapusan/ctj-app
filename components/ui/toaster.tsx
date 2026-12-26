@@ -8,6 +8,7 @@ import { usePageCovered } from "@/lib/open-sheets"
  * An ink bar in the app's own font, above the tab bar. While a sheet is open it
  * shows at the top instead: a sheet's buttons are at the bottom, and it used to
  * lie across them with an Undo that pressed whatever was underneath.
+ * The door does the same, because its own Undo is down there.
  *
  * With two of them up, one takes the other's place the moment it's answered. The
  * second tap of a double tap mustn't undo that one too.
@@ -27,8 +28,9 @@ export function Toaster() {
           // An open sheet switches taps off for the rest of the page, this included.
           style: { pointerEvents: "auto" },
           classNames: {
+            // The ring is for the door, where it shows on ink. On a page nobody sees it.
             toast:
-              "on-ink flex w-full items-center gap-3 rounded-xl bg-foreground py-2.5 pl-4 pr-2.5 font-sans text-background sm:w-[24rem]",
+              "on-ink flex w-full items-center gap-3 rounded-xl bg-foreground py-2.5 pl-4 pr-2.5 font-sans text-background ring-2 ring-background sm:w-[24rem]",
             content: "min-w-0 flex-1 py-1",
             title: "text-base font-extrabold leading-snug",
             description: "mt-0.5 text-sm font-semibold leading-snug text-on-ink",

@@ -4,6 +4,7 @@ import { callName } from "@/components/admin/person-line"
 import { ApiFailure, messageOf } from "@/lib/api-client"
 import type { AttendanceState, ConsoleEvent, DoorMark, DoorPerson, DoorRefresh, DoorResponse } from "@/lib/api-types"
 import { arrivalStamp, clockTime, manilaDay } from "@/lib/manila"
+import { noSignal } from "@/lib/signal"
 
 /**
  * One event's door list on this phone.
@@ -411,7 +412,7 @@ function createDoor(eventId: string, call: Call) {
       already.clear()
       takenBack.clear()
       undoOnItsWay.clear()
-      publish(navigator.onLine ? { event: null, people: null, error: null } : {})
+      publish(noSignal() ? {} : { event: null, people: null, error: null })
     },
     sendWaiting,
     refresh,

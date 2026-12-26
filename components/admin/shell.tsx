@@ -27,9 +27,10 @@ import { useSteadyTaps } from "@/components/admin/use-steady-taps"
 import { Mark } from "@/components/brand/mark"
 import { Sheet } from "@/components/ui/sheet"
 import { api, messageOf } from "@/lib/api-client"
+import { useCoversThePage } from "@/lib/open-sheets"
+import { noSignal, useNoSignal } from "@/lib/signal"
 import { toast } from "@/lib/toast"
 import { useBackToClose } from "@/lib/use-back-to-close"
-import { useOffline } from "@/lib/use-offline"
 import { cn } from "@/lib/utils"
 
 interface Destination {
@@ -53,6 +54,9 @@ const MORE: Destination[] = [
 ]
 const ADMIN_ONLY: Destination = { href: "/admin/tools", label: "Admin tools", icon: Wrench }
 
+/** As long as anyone waits for a tab to open before tapping again. */
+const tooLong = () => new Promise<false>((resolve) => setTimeout(() => resolve(false), 1500))
+
 export function ConsoleShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
@@ -70,23 +74,28 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
   const { onClickCapture } = useSteadyTaps()
   useSendLeftovers()
 
-  const offline = useOffline()
-  const noSignal = () =>
+  const tellThemToStay = () =>
     toast.info("No signal", {
       description: `${atTheDoor ? "The door still works." : "You can stay on this page."} Other pages open when it's back.`,
     })
   // Android's Back is a way out too, and without signal there's no way in again.
-  useBackToClose(offline && atTheDoor, { canClose: true, onClose: noSignal })
+  useBackToClose(useNoSignal() && atTheDoor, { canClose: true, onClose: tellThemToStay })
+  // The bottom of the door is for Undo. Messages go to the top there.
+  useCoversThePage(atTheDoor)
 
   /**
    * Without signal, going anywhere else swaps this page for the browser's own
    * "no internet" one, and there's no way back until the signal is.
    */
-  function stayWithoutSignal(event: React.MouseEvent) {
-    const link = (event.target as Element).closest<HTMLAnchorElement>("a[href]:not([download]):not([href^='#'])")
-    if (navigator.onLine || link?.origin !== window.location.origin) return
+  async function stayWithoutSignal(event: React.MouseEvent) {
+    // A link that opens a tab of its own leaves this one alone.
+    const link = (event.target as Element).closest<HTMLAnchorElement>("a[href]:not([download]):not([target]):not([href^='#'])")
+    if (!noSignal() || link?.origin !== window.location.origin) return
     event.preventDefault()
-    noSignal()
+    // Connected, but the last request got no answer. It may be back by now, so ask before saying no.
+    const answered = navigator.onLine && (await Promise.race([api("/api/admin/me").then(() => true, () => false), tooLong()]))
+    if (answered) router.push(link.pathname + link.search)
+    else tellThemToStay()
   }
 
   async function signOut() {
@@ -129,7 +138,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
     <div
       onClickCapture={(event) => {
         onClickCapture(event)
-        if (!event.isPropagationStopped()) stayWithoutSignal(event)
+        if (!event.isPropagationStopped()) void stayWithoutSignal(event)
       }}
       className="min-h-dvh lg:pl-60 print:pl-0"
     >

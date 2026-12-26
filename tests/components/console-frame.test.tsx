@@ -3,13 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react"
 
 let path = "/admin"
+const push = vi.fn()
 vi.mock("next/navigation", () => ({
   usePathname: () => path,
-  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push, replace: vi.fn(), refresh: vi.fn() }),
 }))
 
 import { ConsoleShell } from "@/components/admin/shell"
 import { Toaster } from "@/components/ui/toaster"
+import { api } from "@/lib/api-client"
+import { heardBack } from "@/lib/signal"
 import { asLeader, aServer, page, sentTo, tap } from "../helpers/console-page"
 import { anEvent, aPerson, FakeDoor } from "../helpers/fake-door"
 
@@ -48,6 +51,8 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  push.mockReset()
+  act(() => heardBack(true))
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -133,6 +138,29 @@ describe("without signal", () => {
     expect(watchers).toHaveLength(1)
     setOnline(true)
     expect(watchers).toHaveLength(0)
+  })
+
+  it("counts Wi-Fi that has no internet behind it, until something gets through again", async () => {
+    path = "/admin/checkin"
+    openPage()
+    page.instead = () => "no signal"
+    await act(() => api("/api/admin/checkin", { method: "POST" }).catch(() => {}))
+    expect(window.navigator.onLine).toBe(true)
+
+    const home = within(tabs()).getByRole("link", { name: "Home" })
+    const swapped = vi.fn()
+    home.addEventListener("click", (event) => swapped(!event.defaultPrevented))
+    tap(home)
+    expect(await screen.findByText("The door still works. Other pages open when it's back.")).toBeInTheDocument()
+    expect(swapped).toHaveBeenLastCalledWith(false)
+    expect(push).not.toHaveBeenCalled()
+
+    // It's back, and nothing on this page has noticed yet.
+    page.instead = () => null
+    tap(home)
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/admin"))
+    tap(home)
+    expect(swapped).toHaveBeenLastCalledWith(true)
   })
 
   it("doesn't promise a door on the other pages", async () => {
