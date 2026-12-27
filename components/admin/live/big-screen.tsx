@@ -14,6 +14,7 @@ import { EventPrint } from "@/components/brand/event-print"
 import { Button } from "@/components/ui/button"
 import { Empty } from "@/components/ui/empty"
 import { LoadError } from "@/components/ui/load-error"
+import { ApiFailure } from "@/lib/api-client"
 import { isOver } from "@/lib/check-in-window"
 import type { ConsoleEvent } from "@/lib/api-types"
 import { anotherIsOn } from "@/lib/console-events"
@@ -127,10 +128,7 @@ function Room({ chosen, today, onChoose, origin }: { chosen: ConsoleEvent; today
         </div>
 
         <div className="-ml-2 flex min-h-11 flex-wrap items-center gap-x-2 text-[15px] font-bold text-muted-foreground">
-          {/* The app has no Back of its own on an iPhone or a laptop. What it leads to asks for a PIN: see close-the-rest.tsx. */}
-          <a href="/admin" onClick={leave} className="inline-flex min-h-11 items-center rounded-lg px-2 hover:bg-muted hover:text-foreground">
-            Close
-          </a>
+          <CloseButton />
           {!empty && count !== null && (
             <button type="button" onClick={toggleNames} className="min-h-11 rounded-lg px-2 hover:bg-muted hover:text-foreground">
               {namesHidden ? "Show names" : "Hide names"}
@@ -163,11 +161,33 @@ function Room({ chosen, today, onChoose, origin }: { chosen: ConsoleEvent; today
   )
 }
 
-/** Whoever taps "Close" may just be passing by. So the rest is closed first, also when somebody has typed a PIN beside it in the meantime. */
-async function leave(event: React.MouseEvent) {
-  event.preventDefault()
-  await closeTheRest().catch(() => {})
-  window.location.assign("/admin")
+/**
+ * The app has no Back of its own on an iPhone or a laptop. Whoever taps this may
+ * just be passing by, and a leader may have typed their PIN beside it to look
+ * something up. So the rest is closed first, and until that has worked, the big
+ * screen stays where it is.
+ */
+function CloseButton() {
+  const [state, setState] = useState<"ready" | "closing" | "failed">("ready")
+  async function leave() {
+    if (state === "closing") return
+    setState("closing")
+    try {
+      await closeTheRest()
+    } catch (failure) {
+      // Signed out on another tab: then there's only the sign-in page behind it.
+      if (!(failure instanceof ApiFailure && failure.status === 403)) return setState("failed")
+    }
+    window.location.assign("/admin")
+  }
+  return (
+    <>
+      <button type="button" onClick={() => void leave()} aria-disabled={state === "closing"} className="min-h-11 rounded-lg px-2 hover:bg-muted hover:text-foreground">
+        {state === "closing" ? "Closing" : "Close"}
+      </button>
+      <span role="status">{state === "failed" && "No signal, so it stays open. Try again."}</span>
+    </>
+  )
 }
 
 /** iPhones can't fill the screen with a web page, so the button isn't offered there. */

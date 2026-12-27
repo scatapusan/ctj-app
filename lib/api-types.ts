@@ -230,7 +230,7 @@ export interface WaitingDisciple extends PersonBrief {
 export interface HomeResponse {
   today: string
   /** Today's event, or the next one, or one whose door was never closed. */
-  focus: { event: ConsoleEvent; why: "today" | "unclosed" | "next" } | null
+  focus: { event: ConsoleEvent; why: "today" | "unclosed" | "next"; /** It has no start time, and could have one. */ noTime?: boolean } | null
   next: ConsoleEvent | null
   last: { event: ConsoleEvent; firstTimers: number; returning: number } | null
   year: YearPoint[]

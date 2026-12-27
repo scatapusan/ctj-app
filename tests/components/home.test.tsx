@@ -165,6 +165,18 @@ describe("how the last one went", () => {
   })
 })
 
+it("asks for a start time when the event has none, and only then", async () => {
+  const sunday = event({ name: "Sunday Fellowship", day: "2027-01-03", phase: "upcoming", startTime: null })
+  for (const noTime of [true, undefined]) {
+    answer = homeWith({ focus: { event: sunday, why: "next", noTime } })
+    show()
+    await screen.findByRole("heading", { name: "Sunday Fellowship" })
+    if (noTime) expect(screen.getByRole("link", { name: "Add it" })).toHaveAttribute("href", "/admin/events/e1")
+    else expect(screen.queryByText(/no start time/)).toBeNull()
+    cleanup()
+  }
+})
+
 it("puts a missing security update before everything else, not among the things to tidy up", async () => {
   answer = homeWith({
     checks: [

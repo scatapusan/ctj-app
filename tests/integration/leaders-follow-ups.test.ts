@@ -179,6 +179,16 @@ describe("who is new", () => {
   })
 })
 
+describe("an event without a start time", () => {
+  it("is something to put right, because the app can't know from when on to check people in", async () => {
+    await asCore()
+    expect((await homePage()).focus!.noTime).toBeUndefined()
+    await app.sql("update events set start_time = null where id = $1", [app.todayEventId])
+    expect((await homePage()).focus).toMatchObject({ noTime: true, event: { name: "Christmas Fellowship" } })
+    await app.sql("update events set start_time = '15:00' where id = $1", [app.todayEventId])
+  })
+})
+
 describe("two events on one day", () => {
   it("are the same one on Home as at the door: the first whose door is still open", async () => {
     await asCore()

@@ -46,7 +46,7 @@ function DoorCount({ event }: { event: ConsoleEvent }) {
 }
 
 /** The one thing a leader most likely opened the app for. */
-export function EventNow({ focus: { event, why }, today }: { focus: NonNullable<HomeResponse["focus"]>; today: string }) {
+export function EventNow({ focus: { event, why, noTime }, today }: { focus: NonNullable<HomeResponse["focus"]>; today: string }) {
   const soon =
     why === "unclosed"
       ? `The door is still open from ${shortDay(event.day, today)}`
@@ -74,6 +74,15 @@ export function EventNow({ focus: { event, why }, today }: { focus: NonNullable<
           {event.name}
         </h2>
         {why !== "unclosed" && details && <p className="mt-1.5 font-semibold text-muted-foreground">{details}</p>}
+        {noTime && (
+          <p className="mt-1.5 text-[15px]">
+            It has no start time yet.{" "}
+            <Link href={`/admin/events/${event.id}`} className="link">
+              Add it
+            </Link>
+            , so the app knows from when on to check people in.
+          </p>
+        )}
         {why === "next" && event.registered > 0 && (
           <p className="mt-1.5 font-extrabold tabular-nums">{countPhrases(event).join(", ")}</p>
         )}

@@ -184,9 +184,28 @@ describe("beside the rest of the console", () => {
     await show()
     at("/admin/live")
     opened()
-    tap(screen.getByRole("link", { name: "Close" }))
+    tap(screen.getByRole("button", { name: "Close" }))
     await waitFor(() => expect(goTo).toHaveBeenCalledWith("/admin"))
     expect([asked.mock.calls.length, closed]).toEqual([1, true])
+  })
+
+  it("stays up when Close couldn't close it, or everything would be open for whoever tapped it", async () => {
+    await show()
+    at("/admin/live")
+    opened()
+    const answers = globalThis.fetch
+    let signal = false
+    vi.stubGlobal("fetch", async (url: string, options?: RequestInit) => {
+      if (url === "/api/admin/screen" && !signal) throw new TypeError("Failed to fetch")
+      return answers(url, options)
+    })
+    tap(screen.getByRole("button", { name: "Close" }))
+    expect(await screen.findByText(/No signal, so it stays open/)).toBeInTheDocument()
+    expect(goTo).not.toHaveBeenCalled()
+    signal = true
+    tap(screen.getByRole("button", { name: "Close" }))
+    await waitFor(() => expect(goTo).toHaveBeenCalledWith("/admin"))
+    expect(closed).toBe(true)
   })
 
   it("makes a tab that was open already load itself again, and notes when the console was last used", () => {

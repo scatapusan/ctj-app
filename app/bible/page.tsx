@@ -78,7 +78,7 @@ export default async function BiblePage(props: Props) {
 async function findWords(q: string, part: Book["part"] | undefined, named: Book | null) {
   const results = await searchBible(q, part)
   // Somebody types what hurts into the first box they see. A search would say "check the spelling", or show the worst story with that word in it.
-  const help = named ? null : helpFor(q, { verse: results.asTyped, length: q.split(/\s+/).length })
+  const help = named ? null : helpFor(q, { verse: results.asTyped, length: (results.about ?? q).split(/\s+/).length })
   if (help === "first") return <WhatHurts q={q} part={part} results={results} />
   // They want a chapter that the book doesn't have.
   const beyond = named ? null : nearestBook(q.replace(/[\d\s:.,;–-]+$/, ""))

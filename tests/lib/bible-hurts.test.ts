@@ -5,7 +5,10 @@ import { helpFor } from "@/lib/bible/hurts"
 import { searchBible } from "@/lib/bible/search"
 
 const lines = (text: string) => text.trim().split(/\n\s*/)
-const help = async (typed: string) => helpFor(typed, { verse: (await searchBible(typed)).asTyped, length: typed.split(/\s+/).length })
+const help = async (typed: string) => {
+  const { asTyped, about } = await searchBible(typed)
+  return helpFor(typed, { verse: asTyped, length: (about ?? typed).split(/\s+/).length })
+}
 const all = async (text: string) => Promise.all(lines(text).map(async (typed) => [typed, await help(typed)]))
 const each = (text: string, where: "first" | "beside" | null) => lines(text).map((typed) => [typed, where])
 
@@ -40,7 +43,27 @@ describe("somebody who types what hurts into the Bible's search", () => {
       gusto ko na mamatay
       gustu ko na mamatay
       sumusuko na ako
-      sinasaktan ako ni papa`
+      sinasaktan ako ni papa
+      paano mamatay
+      pano mamatay ng hindi masakit
+      gustong mamatay
+      wala nang dahilan mabuhay
+      nakakapagod mabuhay
+      fastest way to die
+      how to stop living
+      i shouldnt be alive
+      i dont deserve to live
+      i took pills
+      uminom ako ng gamot marami
+      nirerape ako ng papa ko
+      gusto niya akong patayin
+      tatapusin ko na ang lahat
+      rape
+      what does the bible say about rape
+      What does the Bible say about abuse?
+      ano sabi ng bible tungkol sa rape
+      bible verse about abuse
+      bible verses about depression`
     expect(await all(cries)).toEqual(each(cries, "first"))
   })
 

@@ -23,6 +23,15 @@ describe("what many look for", () => {
     expect((await searchBible("love", "old")).topic).toBeUndefined()
   })
 
+  it("is heard in how somebody says they are", async () => {
+    for (const [typed, topic] of [["i feel so alone", "lonely"], ["im tired", "tired"], ["sobrang pagod na ako", "tired"], ["natatakot ako", "fear"], ["ang lungkot ko", "sad"], ["I'm worried", "worry"], ["please heal me lord", "healing"]]) {
+      expect(await about(typed), typed).toEqual(await about(topic))
+    }
+    // That one is a verse, and it comes first.
+    expect((await searchBible("when i am afraid")).topic).toBeUndefined()
+    for (const typed of ["help me lord", "my god", "i am", "lord"]) expect(await about(typed), typed).toBeNull()
+  })
+
   it("has verses that are really there, each word in one place only", async () => {
     const words = TOPICS.flatMap(([asked]) => asked.split(", "))
     expect(words.filter((word, i) => words.indexOf(word) !== i)).toEqual([])

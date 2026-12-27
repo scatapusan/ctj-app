@@ -54,6 +54,14 @@ export const HURTING_THEMSELVES = `
   better for me to die
   let me die
   how to/do .. die
+  how to end it
+  how to stop living/existing
+  fastest/quickest/easiest/easy/best .. way/ways to die
+  ways to die
+  should/shouldnt not? be alive
+  no will to live
+  do/did/does not deserve to live/be
+  took/swallowed .. pills
   painless/painlessly
   kill me
   wanting to die/disappear/vanish
@@ -140,7 +148,12 @@ export const HURTING_THEMSELVES = `
   pregnant .. scared/afraid/not/nobody
 
   *pakamatay*/~magpakamatay/~nagpakamatay
-  gusto ko/niya ~mamatay
+  gusto ko/niya? ~mamatay
+  paano/pano/paraan .. ~mamatay
+  mabuti/okay/ok .. ~mamatay
+  wala .. dahilan .. mabuhay
+  hirap/nakakapagod .. mabuhay
+  tatapusin/wawakasan ko .. lahat
   ~mamatay ako
   sana ako ang? ~mamatay
   sana patay ako
@@ -167,6 +180,7 @@ export const HURTING_THEMSELVES = `
   tumalon/tatalon sa/mula .. tulay/building/bubong/rooftop/bintana
   uminom/iinom/inumin/inom .. lason/zonrox/bleach/muriatic
   uminom/iinom/inom .. marami/lahat .. gamot
+  uminom/iinom/inom .. gamot .. marami/lahat
   gana sa buhay
   nawalan/nawawalan/wala ako? .. pag asa
   nawalan/nawawalan/wala ako? .. pagasa
@@ -258,7 +272,7 @@ export const HURT_BY_SOMEONE = `
   selling/sold/sells me/us
   told/tells/said/says .. not to tell
   our little? secret
-  rape/raped/rapes/raping/rapist/nirape/narape/rinape/nirarape
+  rape/raped/rapes/raping/rapist/nirape/narape/rinape/nirarape/nirerape/nirirape/rinarape
   ~molested/*molest*
   sexually
   sexual abuse/assault/harassment
@@ -345,6 +359,7 @@ export const HURT_BY_SOMEONE = `
   nakakatakot/natatakot ako? sa bahay
   binabantaan/binantaan/pinagbabantaan/pinagbantaan
   papatayin niya/nila/daw/raw/ako/kami
+  gusto/balak niya/nila ako/kami? patayin/saktan
   takot/natatakot ako? umuwi
   takot/natatakot ako? kay/sa papa/tatay/daddy/dad/tito/kuya/mama/nanay/stepdad/stepfather/asawa/kanya/kaniya
   ayaw ko? umuwi

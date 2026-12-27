@@ -180,8 +180,10 @@ export async function searchBible(asked: string, part?: Book["part"]): Promise<R
   if (!plain(typed)) return { verses: [], total: { old: 0, new: 0 }, byHeart: [], close: [], asTyped: false }
   bible ??= readAll()
   const { lines, places, vocabulary } = await bible
+  const asIs = needle(plain(typed))
+  const isVerse = asIs.trim().includes(" ") && lines.some((line) => line.words.includes(asIs))
   // Whoever looks in half of the Bible wants to see everything there.
-  const topic = part ? [] : aboutTopic(typed)
+  const topic = part ? [] : aboutTopic(typed, isVerse)
   const known = topic.length > 0 ? { refs: topic, sure: true } : byHeart(typed)
   const asTyped = plain(typed).split(" ")
   // Tagalog isn't English with slips in it.

@@ -201,15 +201,15 @@ export async function GET() {
         ? await toTidyUp(supabase, { events: byDay, today, remembers: followUps.enabled, connects: library.enabled })
         : []
 
+    // The time is what tells the app from when on to check people in. It has a place for one since the update that brought the follow-ups.
+    const about = (event: ConsoleEvent, why: "today" | "next") => ({
+      event,
+      why,
+      ...(followUps.enabled && event.mode === "checkin" && !event.startTime && !event.doorClosedAt && { noTime: true }),
+    })
     const response: HomeResponse = {
       today,
-      focus: todayEvent
-        ? { event: todayEvent, why: "today" }
-        : unclosed
-          ? { event: unclosed, why: "unclosed" }
-          : next
-            ? { event: next, why: "next" }
-            : null,
+      focus: todayEvent ? about(todayEvent, "today") : unclosed ? { event: unclosed, why: "unclosed" } : next ? about(next, "next") : null,
       next,
       last: lastHeld
         ? {

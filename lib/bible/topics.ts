@@ -41,7 +41,7 @@ export const TOPICS: [asked: string, ...refs: string[]][] = [
   ["youth, young people, kabataan", "1 Timothy 4:12", "Ecclesiastes 12:1", "Psalm 119:9"],
   ["success, tagumpay", "Joshua 1:8", "Proverbs 16:3", "Psalm 1:3"],
   ["lazy, laziness, tamad, katamaran, procrastination", "Colossians 3:23", "Proverbs 13:4", "Ephesians 5:16"],
-  ["healing, sick, sickness, sakit, may sakit, kagalingan, cancer", "Jeremiah 17:14", "Psalm 41:3", "James 5:14", "Isaiah 41:10"],
+  ["healing, heal, heal me, sick, sickness, sakit, may sakit, kagalingan, cancer", "Jeremiah 17:14", "Psalm 41:3", "James 5:14", "Isaiah 41:10"],
   ["holy spirit, the holy spirit, banal na espiritu, espiritu santo", "John 14:26", "Acts 1:8", "Galatians 5:22"],
   ["bible, reading the bible, word of god, gods word, salita ng diyos", "Psalm 119:105", "2 Timothy 3:16", "Hebrews 4:12", "Psalm 1:2"],
   ["fellowship, church", "Hebrews 10:25", "Acts 2:42", "Matthew 18:20"],
@@ -68,7 +68,18 @@ export const TOPICS: [asked: string, ...refs: string[]][] = [
 const plain = (text: string) => text.toLowerCase().replace(/['’‘]/g, "").replace(/[^a-z0-9]+/g, " ").trim()
 const byWords = new Map(TOPICS.flatMap(([asked, ...refs]) => asked.split(", ").map((words) => [words, refs] as const)))
 
-export const aboutTopic = (typed: string): Ref[] => (byWords.get(plain(typed)) ?? []).map((ref) => parseRef(ref)!)
+/** What's around it when somebody says how they are: 'i feel so alone', 'sobrang pagod na ako'. */
+const AROUND = new Set(
+  "i am im feel feeling so very really always too just still me my help lord god please when na ako ko po lang ang sobrang sobra ng nang parang medyo masyado masyadong lagi laging palagi palaging today now again"
+    .split(" "),
+)
+const itself = (words: string) => words.split(" ").filter((word) => !AROUND.has(word)).join(" ")
+
+/** A few verses about it, when it's something that many look for. `isVerse` is for words that are in the Bible just like that: 'when I am afraid'. */
+export function aboutTopic(typed: string, isVerse = false): Ref[] {
+  const words = plain(typed)
+  return (byWords.get(words) ?? (isVerse ? null : byWords.get(itself(words))) ?? []).map((ref) => parseRef(ref)!)
+}
 
 /** Words that are right, though this Bible doesn't have them. The nearest one in it says something else: heresy isn't 'hereby'. */
 const RIGHT = new Set(
