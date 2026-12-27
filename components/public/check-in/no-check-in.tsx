@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { OnTheWay } from "@/components/public/bible/on-the-way"
 import { EventActions } from "@/components/public/check-in/event-actions"
 import { MyPageLink, NoEvent } from "@/components/public/check-in/no-event"
 import { EventHero, EventStrip } from "@/components/public/event-hero"
@@ -76,7 +77,9 @@ export function NoCheckIn({
           <h2 className="title-lg">Happening today</h2>
           <EventStrip event={current} today={today} />
           <Button size="xl" className="w-full" asChild>
-            <Link href={eventPath(current)}>{current.mode === "retreat" ? "Go to the retreat" : "Check in here"}</Link>
+            <Link href={eventPath(current)}>
+              <OnTheWay>{current.mode === "retreat" ? "Go to the retreat" : "Check in here"}</OnTheWay>
+            </Link>
           </Button>
         </section>
       )}

@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { PrayingHands } from "@/components/brand/praying-hands"
-import { Chevron } from "@/components/public/check-in/event-row"
+import { Chevron } from "@/components/public/check-in/chevron"
 import { cn } from "@/lib/utils"
 
 /** On the front page, for whoever never looks at the tabs. */

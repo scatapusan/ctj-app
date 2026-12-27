@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { EventPrint } from "@/components/brand/event-print"
-import { Chevron } from "@/components/public/check-in/event-row"
+import { Chevron } from "@/components/public/check-in/chevron"
 import { PersonAvatar } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { messageOf } from "@/lib/api-client"

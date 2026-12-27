@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { EventPrint } from "@/components/brand/event-print"
-import { Chevron } from "@/components/public/check-in/event-row"
+import { Chevron } from "@/components/public/check-in/chevron"
 import { PublicShell } from "@/components/public/shell"
 import { LessonRow } from "@/components/public/study/lesson-row"
 import { PlanRow } from "@/components/public/study/plan-row"

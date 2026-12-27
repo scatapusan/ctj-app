@@ -184,6 +184,15 @@ it("asks for a start time when the event has none, and only then", async () => {
   expect(await screen.findByRole("link", { name: /Sunday Fellowship\s*It has no start time yet\./ })).toHaveAttribute("href", "/admin/events/e1")
 })
 
+it("names the other one that's on, or somebody ends up on the wrong list", async () => {
+  answer = homeWith({ focus: { event: event({ name: "Young Adults Night", phase: "today" }), why: "today" }, alsoOn: [{ id: "youth", name: "Youth Night" }] })
+  show()
+  expect(await screen.findByText("Youth Night")).toBeInTheDocument()
+  expect(screen.getByText(/is on right now too\./)).toBeInTheDocument()
+  expect(screen.getByRole("link", { name: "Open that door" })).toHaveAttribute("href", "/admin/checkin?event=youth")
+  expect(screen.getByRole("link", { name: "Open the door" })).toHaveAttribute("href", "/admin/checkin?event=e1")
+})
+
 it("puts a missing security update before everything else, not among the things to tidy up", async () => {
   answer = homeWith({
     checks: [

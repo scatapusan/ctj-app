@@ -27,14 +27,18 @@ const sayHowHigh = () => {
  * doesn't make up for that by itself, so it goes there once more.
  */
 const straightAway = `(function () {
-  var bar = document.querySelector("[data-top-bar]")
-  if (bar) document.documentElement.style.setProperty("--top-bar", bar.offsetHeight + "px")
+  function sayHowHigh() {
+    var bar = document.querySelector("[data-top-bar]")
+    if (bar) document.documentElement.style.setProperty("--top-bar", bar.offsetHeight + "px")
+  }
+  sayHowHigh()
   var first = /[?&]v=(\\d+)/.exec(location.search)
   var verse = first && document.querySelector('[data-verse="' + first[1] + '"]')
   if (!verse) return
   verse.scrollIntoView()
   var there = window.scrollY
   document.fonts.ready.then(function () {
+    sayHowHigh()
     if (window.scrollY === there) verse.scrollIntoView()
   })
 })()`
@@ -72,6 +76,8 @@ export function Chapter({ here, text, version = FIRST }: { here: Ref; text: Chap
 
   useEffect(() => {
     sayHowHigh()
+    // With the real letters the name may need a second row.
+    void document.fonts?.ready.then(sayHowHigh)
     window.addEventListener("resize", sayHowHigh)
     return () => {
       window.removeEventListener("resize", sayHowHigh)

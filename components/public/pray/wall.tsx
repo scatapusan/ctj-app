@@ -5,7 +5,7 @@ import { PrayingHands } from "@/components/brand/praying-hands"
 import { usePrayed } from "@/components/public/pray/on-this-phone"
 import { beginPraying } from "@/components/public/pray/pray-through"
 import { PrayerCard } from "@/components/public/pray/prayer-card"
-import { Chevron } from "@/components/public/check-in/event-row"
+import { Chevron } from "@/components/public/check-in/chevron"
 import { Button } from "@/components/ui/button"
 import type { PrayerKind, Verse, WallPrayer } from "@/lib/prayer-types"
 

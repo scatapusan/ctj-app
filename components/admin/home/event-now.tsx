@@ -47,7 +47,7 @@ function DoorCount({ event }: { event: ConsoleEvent }) {
 }
 
 /** The one thing a leader most likely opened the app for. */
-export function EventNow({ focus: { event, why, noTime }, today }: { focus: NonNullable<HomeResponse["focus"]>; today: string }) {
+export function EventNow({ focus: { event, why, noTime }, alsoOn = [], today }: { focus: NonNullable<HomeResponse["focus"]>; alsoOn?: HomeResponse["alsoOn"]; today: string }) {
   const soon =
     why === "unclosed"
       ? `The door is still open from ${shortDay(event.day, today)}`
@@ -117,6 +117,17 @@ export function EventNow({ focus: { event, why, noTime }, today }: { focus: NonN
             </>
           )}
         </div>
+        {/* Whoever is tapped in at the wrong door is on the wrong list. */}
+        {alsoOn.map(({ id, name }) => (
+          <p key={id} className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t-2 border-muted pt-3">
+            <span className="min-w-0 flex-1 basis-48 break-words">
+              <strong className="font-extrabold">{name}</strong> is on right now too.
+            </span>
+            <Link href={`/admin/checkin?event=${id}`} className="link inline-flex min-h-11 items-center font-bold">
+              Open that door
+            </Link>
+          </p>
+        ))}
       </div>
     </section>
   )

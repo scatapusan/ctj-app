@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { requireRole } from "@/lib/admin-auth"
 import type { BirthdayItem, ConsoleEvent, HomeResponse } from "@/lib/api-types"
-import { byStart, consoleEvents, todaysEvent } from "@/lib/console-events"
+import { byStart, consoleEvents, isOnNow, todaysEvent } from "@/lib/console-events"
 import { loadDiscipling } from "@/lib/discipling"
 import { leads, meetsOn } from "@/lib/discipling-rules"
 import { isWaiting } from "@/lib/follow-ups"
@@ -208,6 +208,7 @@ export async function GET() {
       today,
       focus: todayEvent ? about(todayEvent, "today") : unclosed ? { event: unclosed, why: "unclosed" } : next ? about(next, "next") : null,
       next: next && { ...next, ...noTime(next) },
+      alsoOn: byDay.filter((event) => event.visible && event.id !== todayEvent?.id && !event.doorClosedAt && isOnNow(event)).map(({ id, name }) => ({ id, name })),
       last: lastHeld
         ? {
             event: events.get(lastHeld.id)!,

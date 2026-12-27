@@ -198,6 +198,21 @@ describe("someone this phone remembers", () => {
     expect(bodyOf("/api/attend/check-in", 1)).toHaveProperty("firstTriedMs", expect.any(Number))
   })
 
+  it("still has the pass when they come Back to the page, on a phone that doesn't know them", async () => {
+    vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} })
+    const now = Date.now()
+    open({ now })
+    await findAndCheckIn(bea, "bea@example.com")
+    cleanup()
+    // My page, and Back: Next puts up the copy it has, from before.
+    open({ now })
+    expect(screen.getByRole("heading", { level: 1, name: "You're in, Bea!" })).toBeInTheDocument()
+    cleanup()
+    // Whoever scans the code after that gets a page of their own.
+    open({ now: now + 1 })
+    expect(screen.getByRole("heading", { level: 1, name: "Who's checking in?" })).toBeInTheDocument()
+  })
+
   it("offers today's event when this page was left open since another day", async () => {
     call.mockRejectedValueOnce(new ApiFailure("Christmas Fellowship was on Friday, Dec 25.", 409, "NOT_OPEN"))
     open({ remembered: [bea] })

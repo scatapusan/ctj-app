@@ -139,7 +139,9 @@ function EventDoor({
   const { people, marks, waiting } = state
   const event = state.event ?? chosen
   const retreat = event?.mode === "retreat"
-  const today = event && now && anotherIsOn(event, events, now)
+  const params = useSearchParams()
+  // Two at once, and nobody has said which door this is: then it also names the one that began first.
+  const today = event && now && anotherIsOn(event, events, now, { anyThatIsOn: !params.has("event") })
   const unsent = { marks: waiting.size, undos: state.undosWaiting }
   const others = useLeftOnPhone(eventId)
   const waitingNow = waitingWords({ marks: unsent.marks + others.marks, undos: unsent.undos + others.undos })
@@ -159,7 +161,6 @@ function EventDoor({
   const [adding, setAdding] = useState<{ first: string; last: string } | null>(null)
   const [walkingIn, setWalkingIn] = useState(false)
   const [switching, setSwitching] = useState(false)
-  const params = useSearchParams()
   const [closing, setClosing] = useState<ClosingView | null>(params.get("close") === "1" ? "count" : null)
   const { onClickCapture, changed } = useSteadyTaps()
 

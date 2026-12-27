@@ -85,7 +85,7 @@ export async function Attend({ params }: { params: Asked }) {
 
   const linked = id ? await eventById(id) : null
   // The group chat's link to last night's, or a page that's been open since, at the next one's door. Unless they've said that it's this one.
-  const isBefore = linked?.window === "open" && !isToCome(linked, now) && on.some((event) => isToCome(event, now)) && one(params.sure) !== "1"
+  const isBefore = linked?.window === "open" && !isToCome(linked, now) && on.some((event) => isToCome(event, now) && !event.doorsOpen) && one(params.sure) !== "1"
   const picking = isBefore || (!id && (open.length > 1 || (one(params.pick) === "1" && around.length > 1)))
   const chosen = picking ? null : id ? linked : (open[0] ?? null)
   if (chosen?.mode === "retreat") redirect(`/retreat?event=${chosen.id}`)
@@ -142,6 +142,7 @@ export async function Attend({ params }: { params: Asked }) {
               passes={passes}
               leaderPhone={session !== null}
               ask={isComing}
+              page={`${chosen.id} ${now.getTime()}`}
             />
             <ShareAndSave event={chosen} />
             {current && (

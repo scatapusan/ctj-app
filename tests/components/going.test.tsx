@@ -52,6 +52,24 @@ describe("I'm coming", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull()
   })
 
+  it("still says so when they come Back to the page, whose copy is from before", async () => {
+    const page = (made: number, remembered: KnownPerson[]) =>
+      render(<Going event={EVENT} today="2026-12-25" poster={<p>the event</p>} howMany={null} remembered={remembered} leaderPhone={false} page={`e1 ${made}`} />)
+    const says = () => screen.getByRole("heading", { level: 1 }).textContent
+    const coming = { ...bea, state: "registered" as const }
+    page(1, [coming])
+    await userEvent.click(screen.getByRole("button", { name: "I can't make it after all" }))
+    await screen.findByText("the event")
+    cleanup()
+    page(1, [coming])
+    expect(says()).toBe("It's on Sunday, Jan 24.")
+    expect(screen.queryByText("Bea S.")).toBeNull()
+    cleanup()
+    // A new page starts with what the server knows.
+    page(2, [coming])
+    expect(says()).toBe("See you on Sunday, Jan 24!")
+  })
+
   it("forgets everyone this phone knows, also those who are in already", async () => {
     const kyla = { memberId: "kyla", firstName: "Kyla", lastInitial: "E.", attendedAt: "2027-01-24T01:00:00Z", already: true, arrival: 1, group: null, firstTime: false }
     render(<Going event={EVENT} today="2027-01-24" poster={<p>the event</p>} howMany={null} remembered={[bea]} passes={[kyla]} leaderPhone={false} />)

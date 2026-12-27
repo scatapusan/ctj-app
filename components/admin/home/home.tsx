@@ -110,7 +110,7 @@ export function Home({ origin }: { origin: string }) {
     )
   }
 
-  const { today, focus, next, last, year, followUps, birthdays, disciples, lifelinesToday, prayers, checks } = data
+  const { today, focus, next, alsoOn, last, year, followUps, birthdays, disciples, lifelinesToday, prayers, checks } = data
   // Not something to tidy up one day, so it doesn't wait at the bottom with the rest.
   const security = checks.find((check) => check.id === "security")
   const toTidy = checks.filter((check) => check !== security)
@@ -148,7 +148,7 @@ export function Home({ origin }: { origin: string }) {
           {prayers.serious && <PrayersToRead prayers={prayers} />}
           {!eventFirst && lifelines}
           <div className="space-y-3">
-            {focus ? <EventNow focus={focus} today={today} /> : <NothingPlanned />}
+            {focus ? <EventNow focus={focus} alsoOn={alsoOn} today={today} /> : <NothingPlanned />}
             {focusIsOver && next && <ComingUp event={next} noTime={next.noTime} today={today} />}
           </div>
           {eventFirst && lifelines}

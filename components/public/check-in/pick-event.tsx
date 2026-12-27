@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { EventPrint } from "@/components/brand/event-print"
+import { ArrowOnTheWay } from "@/components/public/bible/on-the-way"
 import { whereAndWhen } from "@/components/public/event-hero"
 import { eventPath } from "@/lib/event-path"
 import { howSoon } from "@/lib/event-texts"
@@ -32,7 +33,10 @@ export function PickEvent({
             >
               <EventPrint seed={event.id} width={360} height={88} pivot={1.05} className="h-[5.5rem] border-b-2 border-edge" />
               <span className="block px-4 pb-4 pt-3">
-                <span className="title-lg block break-words">{event.name}</span>
+                <span className="title-lg flex items-center justify-between gap-3">
+                  <span className="min-w-0 break-words">{event.name}</span>
+                  <ArrowOnTheWay />
+                </span>
                 <span className="mt-1 block text-[0.9375rem] font-semibold text-muted-foreground">
                   {[event.day !== today && howSoon(event.day, today), whereAndWhen(event)].filter(Boolean).join(", ") || "Today"}
                 </span>

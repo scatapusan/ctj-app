@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { OnTheWay } from "@/components/public/bible/on-the-way"
 import { useEffect, useRef, useState } from "react"
 import { LaceProgress } from "@/components/brand/lace"
 import { Arrived } from "@/components/public/check-in/arrived"
@@ -16,6 +17,7 @@ import { BackButton, PublicShell } from "@/components/public/shell"
 import { Step } from "@/components/public/step"
 import { Button } from "@/components/ui/button"
 import { SteadyTaps } from "@/components/ui/steady-taps"
+import { noteSaid, saidOn } from "@/lib/said-here"
 import { api, ApiFailure } from "@/lib/api-client"
 import type { FindBy, KnownPerson, PassInfo } from "@/lib/api-types"
 import type { PublicEvent } from "@/lib/public-events"
@@ -76,7 +78,11 @@ export interface CheckInProps {
 }
 
 export function CheckIn({ event, today, remembered, passes, next, leaderPhone, isNew, show, askInviter, others = false, now, until }: CheckInProps) {
+  /** Which page this is. Whoever comes Back to it finds what they had: the pass, and not the question. */
+  const page = now === undefined ? undefined : `${event.id} ${now}`
   const [first] = useState<Stage>(() => {
+    const pass = saidOn<Stage>(page)
+    if (pass) return pass
     if (isNew) return { at: "new", typed: NOTHING_TYPED }
     const shown = passes.filter((pass) => pass.memberId === show)
     if (shown.length > 0) return { at: "pass", passes: shown }
@@ -88,7 +94,7 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
   const { step } = steps
   /** The step Back can't go behind. */
   const [root, setRoot] = useState(first)
-  const [moved, setMoved] = useState(false)
+  const [moved, setMoved] = useState(() => saidOn(page) !== undefined)
   /** The step whose check-in is on its way. */
   const [sending, setSending] = useState<Stage | null>(null)
   /** Whether this may well be their own phone, so it's worth asking if it should remember them. */
@@ -109,6 +115,7 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
     setMoved(true)
     setRoot(to)
     steps.finish(to)
+    noteSaid(page, to.at === "pass" ? to : undefined)
   }
 
   const inFlight = useRef<Stage | null>(null)
@@ -200,8 +207,8 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
               <div>
                 <EventStrip event={event} today={today} />
                 {others && step === root && (
-                  <Link href={`/attend?pick=1${isNew ? "&new=1" : ""}&here=1`} className="link inline-flex min-h-11 items-center text-[0.9375rem]">
-                    Not this one?
+                  <Link href={`/attend?pick=1${isNew ? "&new=1" : ""}&here=1`} className="link inline-flex min-h-11 items-center gap-2 text-[0.9375rem]">
+                    <OnTheWay>Not this one?</OnTheWay>
                   </Link>
                 )}
               </div>

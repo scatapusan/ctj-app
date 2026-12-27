@@ -1,9 +1,9 @@
 "use client"
 
 import Link from "next/link"
+import { ArrowOnTheWay } from "@/components/public/bible/on-the-way"
 import { EventPrint } from "@/components/brand/event-print"
 import { useMyBible } from "@/components/public/bible/my-bible"
-import { Chevron } from "@/components/public/check-in/event-row"
 import { PlanPrint } from "@/components/public/study/plan-print"
 import { nextDay, usePlanTicks } from "@/components/public/study/plan-ticks"
 import { bookByCode } from "@/lib/bible/books"
@@ -55,7 +55,7 @@ export function CarryOn({ plans }: { plans: Pick<PlanBrief, "slug" | "title" | "
         <span className="title-md block leading-tight">{title}</span>
         <span className="mt-0.5 block text-[0.9375rem] text-muted-foreground group-hover:text-primary-foreground group-active:text-primary-foreground">{about}</span>
       </span>
-      <Chevron />
+      <ArrowOnTheWay />
     </Link>
   )
 }

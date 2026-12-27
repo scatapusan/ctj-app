@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { EventPrint } from "@/components/brand/event-print"
-import { Chevron } from "@/components/public/check-in/event-row"
+import { Chevron } from "@/components/public/check-in/chevron"
 import { PassageName } from "@/components/public/study/passage-name"
 import type { EventStudy } from "@/lib/public-events"
 import { cn } from "@/lib/utils"

@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { EventPrint } from "@/components/brand/event-print"
-import { Chevron } from "@/components/public/check-in/event-row"
+import { Chevron } from "@/components/public/check-in/chevron"
 import { cn } from "@/lib/utils"
 
 /** Between events, or when we couldn't ask. The two must not read the same. */

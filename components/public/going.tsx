@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { OnTheWay } from "@/components/public/bible/on-the-way"
 import { useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { Pass } from "@/components/brand/pass"
@@ -20,6 +21,7 @@ import { eventPath } from "@/lib/event-path"
 import { weAreIn, whenNext, whenShort } from "@/lib/event-texts"
 import { clockTime, daysBetween } from "@/lib/manila"
 import type { PublicEvent } from "@/lib/public-events"
+import { useSaid } from "@/lib/said-here"
 import { toast } from "@/lib/toast"
 
 const HEADING = "going-heading"
@@ -41,6 +43,7 @@ export function Going({
   passes = [],
   leaderPhone,
   ask = false,
+  page,
 }: {
   event: PublicEvent
   today: string
@@ -56,12 +59,14 @@ export function Going({
   leaderPhone: boolean
   /** They tapped "I'm coming" on the front page, so go straight to who they are. */
   ask?: boolean
+  /** Which one this is (lib/said-here.ts). */
+  page?: string
 }) {
-  const [people, setPeople] = useState(remembered)
+  const [people, setPeople] = useSaid(page, remembered)
   /** Those of them this phone will know next time. */
   const [kept, setKept] = useState([...remembered.map((person) => person.id), ...passes.map((pass) => pass.memberId)])
   const [sending, setSending] = useState<string | null>(null)
-  const [asking, setAsking] = useState(ask && remembered.length === 0 && passes.length === 0)
+  const [asking, setAsking] = useState(ask && people.length === 0 && passes.length === 0)
   /** Forgotten here, and the server hasn't sent the page without them yet. */
   const [hidden, setHidden] = useState<PassInfo[] | null>(null)
   const areIn = passes === hidden ? [] : passes
@@ -185,7 +190,9 @@ export function Going({
                   </span>
                   <span className="block text-sm font-bold">Here{pass.attendedAt && ` since ${clockTime(pass.attendedAt)}`}</span>
                 </span>
-                <span className="shrink-0 text-sm font-bold underline underline-offset-4">Pass</span>
+                <span className="flex shrink-0 items-center gap-2 text-sm font-bold underline underline-offset-4">
+                  <OnTheWay>Pass</OnTheWay>
+                </span>
               </Link>
               {pass.mine && <NotThereYet event={event} memberId={pass.memberId} name={pass.firstName} />}
             </li>

@@ -1,16 +1,9 @@
 import Link from "next/link"
+import { ArrowOnTheWay } from "@/components/public/bible/on-the-way"
 import { EventPrint } from "@/components/brand/event-print"
 import { eventPath } from "@/lib/event-path"
 import { timeShort, whenShort } from "@/lib/event-texts"
 import type { PublicEvent } from "@/lib/public-events"
-
-export function Chevron() {
-  return (
-    <svg viewBox="0 0 16 16" className="size-4 shrink-0" aria-hidden="true">
-      <path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
 
 /** An event further down the calendar, in one line that can be tapped. */
 export function EventRow({ event, today }: { event: PublicEvent; today: string }) {
@@ -29,7 +22,7 @@ export function EventRow({ event, today }: { event: PublicEvent; today: string }
         </span>
         {event.mode === "retreat" && <span className="block text-sm font-bold text-accent">Sign up</span>}
       </span>
-      <Chevron />
+      <ArrowOnTheWay />
     </Link>
   )
 }

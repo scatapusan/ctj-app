@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { OnTheWay } from "@/components/public/bible/on-the-way"
 import { ChapterNumbers } from "@/components/public/bible/books"
 import { ChapterLink } from "@/components/public/bible/my-bible"
 import { Button } from "@/components/ui/button"
@@ -85,7 +86,9 @@ function VerseList({ found, version }: { found: Found[]; version?: OurVersion })
       {found.map(({ ref, pieces }) => (
         <li key={formatRef(ref)}>
           <Open href={version ? inVersion(refHref(ref), version) : refHref(ref)} prefetch={false} className="block py-3.5 active:bg-secondary">
-            <span className="block font-extrabold text-accent">{formatRef(ref)}</span>
+            <span className="flex items-center gap-2 font-extrabold text-accent">
+              <OnTheWay>{formatRef(ref)}</OnTheWay>
+            </span>
             <span className="mt-0.5 block text-[1.0625rem] leading-relaxed">
               {pieces.map(({ text, marked }, i) =>
                 marked ? (
@@ -132,7 +135,9 @@ export function Places({ places }: { places: Place[] }) {
           return (
             <li key={formatRef(ref)}>
               <ChapterLink href={lookUpHref([begins ? ref : chapter])} className="block py-3.5 active:bg-secondary">
-                <span className="block font-extrabold text-accent">{formatRef(begins ? ref : chapter)}</span>
+                <span className="flex items-center gap-2 font-extrabold text-accent">
+                  <OnTheWay>{formatRef(begins ? ref : chapter)}</OnTheWay>
+                </span>
                 <span className="mt-0.5 line-clamp-2 text-[1.0625rem] leading-relaxed">{begins ?? `It ends at verse ${last}. Open it here.`}</span>
               </ChapterLink>
             </li>

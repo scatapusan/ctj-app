@@ -293,7 +293,12 @@ describe("more than one", () => {
     expect(heading()).toBe("Who's checking in?")
     expect(screen.getByText("Afternoon Fellowship")).toBeInTheDocument()
     cleanup()
-    // Whoever still needs it has its own link, and says that they mean it. And by itself it stays the one of that day.
+    // Whoever still needs it has its own link, and once the other one is on, they say that they mean it. And by itself it stays the one of that day.
+    at("12:30")
+    await openAttend({ event: training })
+    expect(heading()).toBe("Who's checking in?")
+    cleanup()
+    at("14:10")
     await openAttend({ event: training })
     expect(heading()).toBe("Which one are you at?")
     expect(screen.getByRole("link", { name: /Morning Training/ })).toHaveAttribute("href", `/attend?event=${training}&sure=1`)

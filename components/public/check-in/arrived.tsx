@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { OnTheWay } from "@/components/public/bible/on-the-way"
 import { useState } from "react"
 import { Pass } from "@/components/brand/pass"
 import { Answer } from "@/components/public/check-in/answer"
@@ -124,7 +125,9 @@ export function Arrived({
           </Button>
           {event.doorsOpen && (
             <Button size="lg" variant="outline" className="whitespace-normal" asChild>
-              <Link href={`${eventPath(event)}&going=1`}>Someone else is coming later</Link>
+              <Link href={`${eventPath(event)}&going=1`}>
+                <OnTheWay>Someone else is coming later</OnTheWay>
+              </Link>
             </Button>
           )}
           <Button variant="ghost" asChild>

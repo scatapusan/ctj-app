@@ -1,0 +1,33 @@
+import { useEffect, useRef, useState } from "react"
+
+/**
+ * What somebody has said on a page, for as long as this tab is open. When they
+ * come Back to it, Next puts up the copy that it has, from before they said it:
+ * "Are you here?", to somebody who's in.
+ *
+ * `page` is one that the server made: about what, and when. So a new one starts
+ * with what the server knows. It's only in memory, and gone when the page is
+ * loaded again.
+ */
+const said = new Map<string, unknown>()
+
+export const saidOn = <T,>(page: string | undefined) => (page === undefined ? undefined : (said.get(page) as T | undefined))
+/** Without a value there's nothing to remember anymore. */
+export function noteSaid(page: string | undefined, value: unknown): void {
+  if (page === undefined) return
+  if (value === undefined) said.delete(page)
+  else said.set(page, value)
+}
+
+/** Like useState, and it's still that way when they come Back. */
+export function useSaid<T>(page: string | undefined, first: T) {
+  const state = useState<T>(() => saidOn<T>(page) ?? first)
+  const [value] = state
+  const shown = useRef(value)
+  useEffect(() => {
+    if (value === shown.current) return
+    shown.current = value
+    noteSaid(page, value)
+  }, [page, value])
+  return state
+}

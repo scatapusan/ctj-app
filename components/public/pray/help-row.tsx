@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Chevron } from "@/components/public/check-in/event-row"
+import { Chevron } from "@/components/public/check-in/chevron"
 import { WhoHelps } from "@/components/public/pray/who-helps"
 import { Sheet } from "@/components/ui/sheet"
 
