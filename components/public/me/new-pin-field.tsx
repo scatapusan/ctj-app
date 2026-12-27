@@ -45,7 +45,7 @@ export function NewPinField({
           onClick={() => setShown(!shown)}
           className="absolute inset-y-1.5 right-1.5 min-w-[5rem] rounded-lg px-3 text-[15px] font-extrabold underline underline-offset-4"
         >
-          {shown ? "Hide" : "Show"}
+          <span key={String(shown)}>{shown ? "Hide" : "Show"}</span>
           <span className="sr-only"> the PIN</span>
         </button>
       </div>

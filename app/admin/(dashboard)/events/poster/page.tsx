@@ -14,7 +14,8 @@ export default async function DoorPosterPage() {
       <Poster
         content={{
           seed: "ctj-marikina",
-          url: `${origin}/attend`,
+          // Whoever scans it is at church, also when the doors haven't opened yet.
+          url: `${origin}/attend?here=1`,
           title: "Check in here",
           details: "For every fellowship. This QR code never changes.",
           instruction: "Scan to check in",

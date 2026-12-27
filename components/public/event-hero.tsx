@@ -17,6 +17,7 @@ export const whereAndWhen = (event: Pick<PublicEvent, "startTime" | "location">)
 export function EventHero({
   event,
   today,
+  soon = howSoon(event.day, today),
   heading: Heading = "h1",
   short,
   note,
@@ -25,6 +26,8 @@ export function EventHero({
 }: {
   event: Shown & Pick<PublicEvent, "study">
   today: string
+  /** 'Tomorrow'. */
+  soon?: string
   heading?: "h1" | "h2"
   /** People are at the door with small phones, and the buttons to check in come under this. What we're reading can wait until after those. */
   short?: boolean
@@ -47,7 +50,7 @@ export function EventHero({
         <DatePlate day={event.day} className={cn("absolute leading-none", short ? "bottom-2 left-3 lg:bottom-4 lg:left-4" : "bottom-4 left-4")} />
       </div>
       <div className={cn("px-4", short ? "pb-4 pt-3" : "pb-5 pt-4")}>
-        <p className="text-[15px] font-bold text-accent">{howSoon(event.day, today)}</p>
+        <p className="text-[15px] font-bold text-accent">{soon}</p>
         <Heading className="title-xl mt-1 break-words">{event.name}</Heading>
         {(details || note) && <p className="mt-2 text-[17px] font-semibold text-muted-foreground">{details || note}</p>}
         {!short && <WhatWeRead event={event} today={today} className="-mb-2 mt-1" />}

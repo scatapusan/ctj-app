@@ -1,7 +1,7 @@
 import { bookByCode } from "@/lib/bible/books"
 import type { Ref } from "@/lib/bible/refs"
 import { asQuote, readChapter } from "@/lib/bible/text"
-import { runTogether, understand, withoutItsNumber } from "@/lib/bible/understand"
+import { asInAMissal, runTogether, understand, withoutItsNumber } from "@/lib/bible/understand"
 
 /** One of the places somebody typed. */
 export interface Place {
@@ -25,6 +25,11 @@ async function placeOf(ref: Ref): Promise<Place> {
 
 /** The places in the Bible that someone typed. Null when it's something else. Server only: it reads the text. */
 export async function lookUp(typed: string): Promise<Place[] | null> {
+  const missal = asInAMissal(typed)
+  if (missal) {
+    const verse = await Promise.all(missal.verse.map(placeOf))
+    if (verse.every(({ begins }) => begins !== null)) return [...verse, ...(await Promise.all((missal.orChapters ?? []).map(placeOf)))]
+  }
   const refs = understand(typed)
   if (refs) return Promise.all(refs.map(placeOf))
   // Of what 'Corinthians 13' and 'john 316' could be, only what's in the Bible.

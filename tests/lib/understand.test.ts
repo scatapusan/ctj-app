@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { findBook, sameNamed } from "@/lib/bible/books"
 import { lookUp } from "@/lib/bible/look-up"
 import { formatRef, formatRefs } from "@/lib/bible/refs"
 import { understand } from "@/lib/bible/understand"
@@ -35,6 +36,23 @@ describe("a book without its number", () => {
   })
 })
 
+describe("a book by itself", () => {
+  it("can be called the gospel or the book of somebody", () => {
+    for (const [typed, name] of [["the gospel of John", "John"], ["gospel according to st. luke", "Luke"], ["book of psalms", "Psalms"], ["letter to the romans", "Romans"], ["aklat ng Genesis", "Genesis"], ["sulat sa mga taga Roma", "Romans"]]) {
+      expect(findBook(typed)?.name, typed).toBe(name)
+    }
+    expect(findBook("book of life")).toBeNull()
+  })
+
+  it("is all that have that name, and not a word that only looks like it", () => {
+    const names = (typed: string) => sameNamed(typed).map(({ name }) => name)
+    expect(names("Corinthians")).toEqual(["1 Corinthians", "2 Corinthians"])
+    expect(names("peter")).toEqual(["1 Peter", "2 Peter"])
+    expect(names("kings")).toEqual(["1 Kings", "2 Kings"])
+    for (const typed of ["king", "love", "time", "faith"]) expect(names(typed), typed).toEqual([])
+  })
+})
+
 describe("several at once, as in a chat", () => {
   it("can have and, &, +, a slash or only a space between them", () => {
     for (const typed of ["John 3:16 and Romans 8:28", "John 3:16 & Romans 8:28", "john 3:16, and rom 8:28", "John 3:16 / Rom 8:28", "John 3:16 + Rom 8:28", "John 3:16 Romans 8:28", "John 3:16 at Roma 8:28"]) {
@@ -53,6 +71,20 @@ describe("several at once, as in a chat", () => {
     for (const [typed, ref] of [["Juan 3,16", "John 3:16"], ["Mateo 5,3-12", "Matthew 5:3-12"], ["john 3:16!", "John 3:16"], ["“John 3:16”", "John 3:16"], ["Psalm 139:1-6,13-16", "Psalm 139:1-6; 139:13-16"]]) expect(read(typed), typed).toBe(ref)
     // With a space it's two chapters, as in our own lessons.
     expect(understand("John 3; 16")!.map(formatRef)).toEqual(["John 3", "John 16"])
+  })
+
+  it("knows half a verse, and what comes after one", () => {
+    for (const [typed, ref] of [["john 3:16b", "John 3:16"], ["1 cor 13:4a", "1 Corinthians 13:4"], ["john 3:16ff", "John 3:16"], ["Rom 8:28f.", "Romans 8:28"]]) expect(read(typed), typed).toBe(ref)
+  })
+
+  it("reads a missal's comma with a space as a verse, and as chapters only where that could be", async () => {
+    expect(await places("Jn 6, 35")).toEqual(["John 6:35"])
+    expect(await places("Mt 5, 3-12")).toEqual(["Matthew 5:3-12"])
+    expect(await places("Lk 1, 46-55")).toEqual(["Luke 1:46-55"])
+    expect(await places("1 Jn 4, 8")).toEqual(["1 John 4:8"])
+    expect(await places("John 3, 16")).toEqual(["John 3:16", "John 3", "John 16"])
+    // John 3 has no verse 99, nor a chapter.
+    expect(await places("Psalm 23, 91")).toEqual(["Psalm 23", "Psalm 91"])
   })
 
   it("leaves words alone", () => {

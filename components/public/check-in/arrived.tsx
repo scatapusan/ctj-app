@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { Pass } from "@/components/brand/pass"
 import { Answer } from "@/components/public/check-in/answer"
@@ -11,6 +12,7 @@ import { EventReading } from "@/components/public/study/event-reading"
 import { Button } from "@/components/ui/button"
 import { api, messageOf } from "@/lib/api-client"
 import type { FindBy, PassInfo } from "@/lib/api-types"
+import { eventPath } from "@/lib/event-path"
 import { timeShort, whenShort } from "@/lib/event-texts"
 import { clockTime } from "@/lib/manila"
 import type { PublicEvent } from "@/lib/public-events"
@@ -108,6 +110,7 @@ export function Arrived({
       </ul>
 
       <TimeToRead>
+        {event.doorsOpen && <NotThereYet event={event} memberIds={passes.map((pass) => pass.memberId)} />}
         {event.study && <EventReading study={event.study} when="Today we're in" className="mt-4" />}
         <div className={cn("grid gap-2.5", event.study ? "mt-3" : "mt-5")}>
           {ownPhone && remembered.length === 0 && <RememberMe memberIds={passes.map((pass) => pass.memberId)} />}
@@ -138,6 +141,31 @@ export function Arrived({
         </div>
       </TimeToRead>
     </Step>
+  )
+}
+
+/** Hours before the doors open, a tap on "I'm here already" can be a slip, at home. */
+function NotThereYet({ event, memberIds }: { event: PublicEvent; memberIds: string[] }) {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  async function takeBack() {
+    if (busy) return
+    setBusy(true)
+    try {
+      await api("/api/attend/check-in", { method: "DELETE", body: { eventId: event.id, memberIds } })
+      toast.success("Okay, you're not checked in anymore.", { description: "Check in when you get there." })
+      // The same page, which asks if they're coming until the doors open.
+      router.replace(eventPath(event))
+      router.refresh()
+    } catch (error) {
+      toast.error(messageOf(error))
+      setBusy(false)
+    }
+  }
+  return (
+    <Button variant="ghost" size="sm" className="mt-2 w-full" busy={busy} busyLabel="One moment" onClick={takeBack}>
+      {memberIds.length > 1 ? "We're not there yet" : "I'm not there yet"}
+    </Button>
   )
 }
 

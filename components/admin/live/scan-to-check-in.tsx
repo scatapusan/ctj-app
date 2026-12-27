@@ -22,7 +22,8 @@ export function ScanToCheckIn({ event, open, large, origin }: { event: ConsoleEv
       )}
     >
       <div className="aspect-square w-full">
-        <QrCode text={`${origin}/attend?event=${event.id}`} label="QR code for checking in" />
+        {/* Whoever can see this is here, also an hour and a half before it starts. */}
+        <QrCode text={`${origin}/attend?event=${event.id}&here=1`} label="QR code for checking in" />
       </div>
       <p className="mt-[0.7em] text-balance text-center text-xl font-black leading-tight tracking-[-0.02em] lg:text-[length:min(3.6vh,1.85vw)]">
         Scan to check in

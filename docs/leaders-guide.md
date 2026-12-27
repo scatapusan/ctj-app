@@ -23,7 +23,9 @@ Open the event in **Events**. Under **Tell people** are the link, a picture, and
 
 People can tap **I'm coming** on the event's page. You'll see how many did, so you know how much food to get, and on the day they're at the top of the door list. It only means that they plan to come. They still get tapped in at the door, and if they don't make it, nobody sees it afterwards and there's nothing to ask them.
 
-**Give the event a start time.** Until an hour before it, its link asks who's coming. From then on it checks people in. Without a time it does that from midnight on, also for someone who taps it at home. Here early, to set up the chairs? Tap **I'm here already**.
+**Give the event a start time.** Until an hour before it, its link asks who's coming. From then on it checks people in. Without a time it does that from midnight on, also for someone who taps it at home. Here early, to set up the chairs? Tap **I'm here already**. Did you tap that at home? **I'm not there yet** takes it back, until the doors open.
+
+**Two events on one day, or one that runs past midnight?** The front page, the poster and the door go by the start times. An event is on from an hour before it starts until six hours after, or until you close its door. When two are on at once, people are asked which one they're at.
 
 Know what you'll be reading? Say so in the event's form. Whoever checks in can then open the lesson or the passage with one tap, also someone who has never owned a Bible.
 
@@ -131,6 +133,7 @@ Someone who was at a Lifeline lately isn't on the list of people you haven't see
 - **Ready-made lessons** were drafted with AI, so nobody sees one until a leader has read it. Read it to the end. Then tap **Add to our library**, or **Change it first**. If you aren't sure about something it says, ask the pastor.
 - **Write a lesson** starts an empty one. Only the title and the passage are needed. To change the words of any lesson later, open it and tap **Edit the lesson**. Everyone sees that right away.
 - **The Bible here is the Berean Bible**, in English. For NIV or Tagalog, tap the link under the passage. It opens YouVersion.
+- **Looking for a verse?** Type what you remember in **Bible**, also from another Bible, or in Tagalog for the best-known ones: "ako ang daan". For some sixty things people ask about, like love, worry, exam or Christmas, a few verses come first.
 - **No signal where you meet?** Open the lesson once while you have signal. After that it opens without, and so does **Lead it**. For every chapter, open **Bible** and tap **Keep it**. That's 1.3 MB, once.
 
 What people read by themselves, and the days they tick in a reading plan, stay on their own phone. You can't see it, and that's on purpose.
@@ -196,7 +199,7 @@ Not sure where to begin? **First steps** has eight lessons made for two people. 
 
 **If they're under 18**, or you don't know their birthday:
 
-- **A parent or guardian knows first**: who you are, where you'll meet and until when. **Message** writes to them for you.
+- **A parent or guardian knows first**: who you are, where you'll meet and until when. Leaders who sign in have **Message** for that, with the words in it already. Don't you? Then ask one of them to write, or call the parent yourself.
 - **Meet where other people are around**: at church, in a fast-food place, or at their house while the family is home. Never alone in a room, in a car or at your house.
 - **Write nothing that you wouldn't show their parents.** No secret chats, and nothing late at night.
 - **Don't promise to keep a secret.** Say: "I can't promise that. But I'll help you find help."

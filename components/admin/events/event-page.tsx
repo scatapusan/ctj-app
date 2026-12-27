@@ -23,7 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tag } from "@/components/ui/tag"
 import { messageOf } from "@/lib/api-client"
 import type { ConsoleEvent, Recap } from "@/lib/api-types"
-import { checkInWindow } from "@/lib/check-in-window"
+import { isOver } from "@/lib/check-in-window"
 import { howFar, longDay, weekday } from "@/lib/manila"
 import { toast } from "@/lib/toast"
 
@@ -62,7 +62,7 @@ export function EventPage({ id, origin }: { id: string; origin: string }) {
 
   const { today, hasDetails, hasStudy } = data
   const past = event.phase === "past"
-  const offShow = checkInWindow(event.day, today) === "over"
+  const offShow = isOver(event.day, today)
   const locked = whyLocked(event, isAdmin, today)
   const door = `/admin/checkin?event=${event.id}`
   const openForm = () => form.open("1")

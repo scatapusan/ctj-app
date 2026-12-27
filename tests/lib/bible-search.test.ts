@@ -74,7 +74,7 @@ describe("searching the Bible", () => {
 
   it("finds nothing when there is nothing", async () => {
     for (const typed of ["", " ,. ", "wifi", "the wifi", "asdf qwer"]) {
-      expect(await searchBible(typed), typed).toEqual({ verses: [], total: { old: 0, new: 0 }, byHeart: [], close: [] })
+      expect(await searchBible(typed), typed).toEqual({ verses: [], total: { old: 0, new: 0 }, byHeart: [], close: [], asTyped: false })
     }
   })
 })

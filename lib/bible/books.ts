@@ -116,6 +116,8 @@ const nameOf = (typed: string) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f.]/g, "")
     .trim()
+    // 'The gospel of John', 'aklat ng mga Awit'.
+    .replace(/^(?:(?:the|ang)\s+)?(?:gospel|book|letter|epistle|ebanghelyo|aklat|sulat)\s+(?:of|to|according to|ni|ng|sa|ayon kay)\s+(?:(?:the|san|st|saint)\s+)?/, "")
     .replace(/^(?:first|1st|i)\s+(?=[a-z])/, "1 ")
     .replace(/^(?:second|2nd|ii)\s+(?=[a-z])/, "2 ")
     .replace(/^(?:third|3rd|iii)\s+(?=[a-z])/, "3 ")
@@ -148,6 +150,9 @@ for (const [typed, book] of byName) {
   const name = /^[123](\D{2,})$/.exec(typed)?.[1]
   if (name) byNumber.set(name, (byNumber.get(name) ?? new Set()).add(book))
 }
+
+/** 'Corinthians' or 'Peter' by itself. Only as it's spelled: 'king' may just be a word. */
+export const sameNamed = (typed: string): Book[] => (nameOf(typed).length > 2 ? [...(byNumber.get(nameOf(typed)) ?? [])] : [])
 
 /** Somebody new to the Bible doesn't know that there are two of it, or three. Empty when that's not what they typed. */
 export function numberedBooks(typed: string): Book[] {

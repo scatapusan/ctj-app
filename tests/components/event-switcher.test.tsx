@@ -5,7 +5,8 @@ import { act, cleanup, screen } from "@testing-library/react"
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }))
 
 import { likelyEvent, useChosenEvent } from "@/components/admin/event-switcher"
-import { todaysEvent } from "@/lib/console-events"
+import { anotherIsOn, todaysEvent } from "@/lib/console-events"
+import { manilaDay } from "@/lib/manila"
 import { asLeader, aServer } from "../helpers/console-page"
 import { anEvent, FakeDoor } from "../helpers/fake-door"
 
@@ -17,6 +18,9 @@ const nextMonth = anEvent("january", "New Year Fellowship", { day: "2027-01-25",
 const closed = { doorClosedAt: "2026-12-25T04:00:00.000Z" }
 
 describe("which event a page opens on", () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${manilaDay()}T12:00:00+08:00`) }))
+  afterEach(() => vi.useRealTimers())
+
   it("is the first of today's whose door is still open", () => {
     expect(likelyEvent([nextMonth, evening, morning, lastMonth])!.id).toBe("morning")
     expect(likelyEvent([nextMonth, evening, { ...morning, ...closed }, lastMonth])!.id).toBe("evening")
@@ -36,11 +40,43 @@ describe("which event a page opens on", () => {
   })
 })
 
+describe("by the clock", () => {
+  const at = (when: string) => new Date(`${when.replace(" ", "T")}:00+08:00`)
+  const watchNight = anEvent("watch", "Watch Night", { day: "2026-12-31", startTime: "23:30:00", phase: "past" })
+  const newYear = anEvent("newyear", "New Year Service", { day: "2027-01-01", startTime: "09:00:00" })
+
+  it("is still last night's at ten past midnight, for the leaders at its door", () => {
+    expect(todaysEvent([newYear, watchNight], at("2027-01-01 00:10"))!.id).toBe("watch")
+    expect(todaysEvent([newYear, watchNight], at("2027-01-01 08:10"))!.id).toBe("newyear")
+    // They've counted the room and closed it.
+    expect(todaysEvent([newYear, { ...watchNight, ...closed }], at("2027-01-01 00:10"))!.id).toBe("newyear")
+    // The door of the one that's on doesn't send them away to today's.
+    expect(anotherIsOn(watchNight, [newYear, watchNight], at("2027-01-01 00:10"))).toBeNull()
+    expect(anotherIsOn(watchNight, [newYear, watchNight], at("2027-01-01 08:10"))!.id).toBe("newyear")
+    expect(anotherIsOn(newYear, [newYear, watchNight], at("2027-01-01 00:10"))).toBeNull()
+  })
+
+  it("is tonight's, for something at 12:30 AM", () => {
+    const eve = { ...evening, day: "2026-12-25" }
+    const midnight = anEvent("midnight", "Midnight Prayer", { day: "2026-12-26", startTime: "00:30:00", phase: "upcoming" })
+    expect(todaysEvent([midnight, eve], at("2026-12-25 23:40"))!.id).toBe("midnight")
+    expect(todaysEvent([midnight, eve], at("2026-12-25 20:00"))!.id).toBe("evening")
+  })
+
+  it("is the evening's by the evening, though nobody has closed the morning's door", () => {
+    const both = [evening, morning].map((event) => ({ ...event, day: "2026-12-25" }))
+    expect(todaysEvent(both, at("2026-12-25 12:00"))!.id).toBe("morning")
+    expect(todaysEvent(both, at("2026-12-25 16:30"))!.id).toBe("evening")
+  })
+})
+
 describe("a page that's been open for a while", () => {
   const Page = () => <h1>{useChosenEvent().event?.name}</h1>
   const heading = () => screen.getByRole("heading").textContent
 
-  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] }))
+  beforeEach(() =>
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"], now: new Date(`${manilaDay()}T12:00:00+08:00`) }),
+  )
   afterEach(() => {
     cleanup()
     vi.useRealTimers()

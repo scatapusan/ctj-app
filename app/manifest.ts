@@ -37,7 +37,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { ...png("/icon-one-color-512.png", 512), purpose: "monochrome" },
     ],
     shortcuts: [
-      shortcut("I'm here", "/attend", "here"),
+      shortcut("I'm here", "/attend?here=1", "here"),
       shortcut("Bible", "/bible", "bible"),
       shortcut("This week's lesson", "/study", "lesson"),
       shortcut("The door (leaders)", "/admin/checkin", "door"),

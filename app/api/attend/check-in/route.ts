@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server"
 import { afterResponse } from "@/lib/after-response"
 import type { PassInfo } from "@/lib/api-types"
-import { arrive } from "@/lib/arrive"
+import { arrive, takeBack } from "@/lib/arrive"
 import { pushAttendanceToSheets } from "@/lib/attend-sheets"
 import { openForCheckIn, passFor } from "@/lib/check-in"
 import { moreThanARoom } from "@/lib/full-room"
 import { rememberPeople } from "@/lib/people-cookie"
+import { getPublicEvent } from "@/lib/public-events"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { isUuid } from "@/lib/validate"
 
@@ -17,6 +18,17 @@ interface MemberRow {
   birthdate: string | null
 }
 
+async function whoAndWhere(request: Request) {
+  const refused = moreThanARoom(request, "check-in")
+  if (refused) return refused
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
+  const ids = [...new Set(Array.isArray(body.memberIds) ? body.memberIds : [])].filter(isUuid).slice(0, 4)
+  if (!isUuid(body.eventId) || ids.length === 0) {
+    return NextResponse.json({ error: "Something's missing. Please start again." }, { status: 400 })
+  }
+  return { body, ids, eventId: body.eventId }
+}
+
 /**
  * "I'm here." Checks in one person, or up to four who share a phone.
  *
@@ -26,16 +38,11 @@ interface MemberRow {
  * POST { eventId, memberIds, remember? } -> { event, passes }
  */
 export async function POST(request: Request) {
-  const refused = moreThanARoom(request, "check-in")
-  if (refused) return refused
+  const asked = await whoAndWhere(request)
+  if (asked instanceof NextResponse) return asked
+  const { body, ids, eventId } = asked
 
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
-  const ids = [...new Set(Array.isArray(body.memberIds) ? body.memberIds : [])].filter(isUuid).slice(0, 4)
-  if (!isUuid(body.eventId) || ids.length === 0) {
-    return NextResponse.json({ error: "Something's missing. Please start again." }, { status: 400 })
-  }
-
-  const event = await openForCheckIn(body.eventId)
+  const event = await openForCheckIn(eventId)
   if (event instanceof NextResponse) return event
 
   const supabase = createRouteHandlerClient()
@@ -66,4 +73,39 @@ export async function POST(request: Request) {
 
   if (body.remember === true) await rememberPeople(passes.map((pass) => pass.memberId))
   return NextResponse.json({ ok: true, event, passes })
+}
+
+/**
+ * "I'm not there yet." Only until the doors open: "I'm here already" is one tap
+ * away for somebody at home, and the door's list and the big screen would say
+ * that they've come. From then on a leader takes it back, at the door.
+ *
+ * DELETE { eventId, memberIds } -> { ok }
+ */
+export async function DELETE(request: Request) {
+  const asked = await whoAndWhere(request)
+  if (asked instanceof NextResponse) return asked
+  const { ids, eventId } = asked
+
+  const notNow = (error: string, status: number) => NextResponse.json({ error }, { status })
+  const event = await getPublicEvent(eventId)
+  if (event === undefined) return notNow("That didn't go through. Please tap again.", 503)
+  if (!event?.doorsOpen || event.mode === "retreat") return notNow("Tell a leader, and they'll take you off the list.", 409)
+
+  const supabase = createRouteHandlerClient()
+  try {
+    const { data: rows, error } = await supabase
+      .from("attendance")
+      .select("id, checked_in_at, attended_at")
+      .eq("event_id", event.id)
+      .eq("status", "attended")
+      .in("member_id", ids)
+      .returns<{ id: string; checked_in_at: string; attended_at: string | null }[]>()
+    if (error) throw new Error(error.message)
+    for (const row of rows) await takeBack(supabase, row)
+  } catch (error) {
+    console.error("check-in undo error:", error)
+    return notNow("That didn't go through. Please tap again.", 500)
+  }
+  return NextResponse.json({ ok: true })
 }

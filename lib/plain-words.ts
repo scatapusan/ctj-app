@@ -17,9 +17,9 @@ export const SMALL = new Set([...SMALL_WORDS.map(single), END])
 /** How people type on a phone, and the way the lists spell it. */
 const SPELLED: Record<string, string> = {
   im: "i am", ive: "i have", u: "you", dont: "do not", dnt: "do not", didnt: "did not", doesnt: "does not", cant: "can not", cnt: "can not", cannot: "can not",
-  wasnt: "was not", werent: "were not", wont: "will not", wouldnt: "would not", isnt: "is not", wanna: "want to", wan2: "want to", gonna: "going to", noone: "no one",
+  wasnt: "was not", werent: "were not", wont: "will not", wouldnt: "would not", isnt: "is not", wanna: "want to", wan2: "want to", wnat: "want", wnt: "want", gonna: "going to", noone: "no one",
   havent: "have not", hasnt: "has not", whats: "what is", theres: "there is", hes: "he is", shes: "she is", theyre: "they are",
-  aq: "ako", aqo: "ako", akong: "ako", q: "ko", qo: "ko", kong: "ko", kona: "ko na", kna: "ko na", gustoko: "gusto ko", gsto: "gusto", gus2: "gusto", gustong: "gusto",
+  aq: "ako", aqo: "ako", akong: "ako", q: "ko", qo: "ko", kong: "ko", kona: "ko na", kna: "ko na", gustoko: "gusto ko", gsto: "gusto", gustu: "gusto", gus2: "gusto", gustong: "gusto",
   di: "hindi", d: "hindi", hnd: "hindi", hndi: "hindi", hinde: "hindi", hindina: "hindi na", dina: "hindi na", dko: "hindi ko", diko: "hindi ko", dq: "hindi ko", dna: "hindi na",
   ayoko: "ayaw ko", ayokong: "ayaw ko", ayokona: "ayaw ko na", ayoq: "ayaw ko", ayw: "ayaw", ayawko: "ayaw ko", n: "na", nang: "na", nalang: "na lang", nlng: "na lang", nlang: "na lang", lng: "lang",
   sya: "siya", xa: "siya", siyang: "siya", syang: "siya", silang: "sila", nya: "niya", nyang: "niya", niyang: "niya", nilang: "nila", kya: "kaya", bhay: "buhay", buhayin: "buhay", sariling: "sarili", walang: "wala", wlang: "wala", mundong: "mundo",

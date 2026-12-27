@@ -18,17 +18,7 @@ export function WhatHurts({ q, part, results }: { q: string; part?: Book["part"]
         <h2 id="hurts" className="title-lg">
           Is this about you?
         </h2>
-        <GetHelp words={q}>
-          <p>God is near to people who are hurting, and we&apos;d like to be. Our leaders aren&apos;t told what you type here, so please tell someone.</p>
-        </GetHelp>
-        <div className="grid gap-2.5 sm:grid-cols-two">
-          <Button size="lg" variant="outline" asChild>
-            <Link href="/pray">Tell our leaders, without your name</Link>
-          </Button>
-          <Button size="lg" variant="outline" asChild>
-            <Link href="/study/plans/psalms-for-hard-days">Psalms for hard days</Link>
-          </Button>
-        </div>
+        <WhereToGo q={q} />
       </section>
       {count > 0 && (
         <details className="group rounded-2xl border-2 border-border px-4 py-1 [&_summary]:min-h-11">
@@ -41,3 +31,35 @@ export function WhatHurts({ q, part, results }: { q: string; part?: Book["part"]
     </>
   )
 }
+
+/** Beside the verses, for words that are in the Bible too: "no one knows", "worthless". Most of those who type them came for a verse. */
+export function IsItYou({ q }: { q: string }) {
+  return (
+    <details className="group rounded-2xl border-2 border-foreground bg-card px-4 py-1">
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 py-1.5 font-extrabold">
+        <span>
+          Is this about you? <span className="link">See who you can call.</span>
+        </span>
+      </summary>
+      <div className="space-y-4 pb-4 pt-2">
+        <WhereToGo q={q} />
+      </div>
+    </details>
+  )
+}
+
+const WhereToGo = ({ q }: { q: string }) => (
+  <>
+    <GetHelp words={q}>
+      <p>God is near to people who are hurting, and we&apos;d like to be. Our leaders aren&apos;t told what you type here, so please tell someone.</p>
+    </GetHelp>
+    <div className="grid gap-2.5 sm:grid-cols-two">
+      <Button size="lg" variant="outline" asChild>
+        <Link href="/pray">Tell our leaders, without your name</Link>
+      </Button>
+      <Button size="lg" variant="outline" asChild>
+        <Link href="/study/plans/psalms-for-hard-days">Psalms for hard days</Link>
+      </Button>
+    </div>
+  </>
+)

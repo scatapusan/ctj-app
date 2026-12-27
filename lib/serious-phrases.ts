@@ -51,7 +51,20 @@ export const HURTING_THEMSELVES = `
   wish i did/do/does not exist
   i should/could/will die/disappear
   rather be? die/dead
+  better for me to die
   let me die
+  how to/do .. die
+  painless/painlessly
+  kill me
+  wanting to die/disappear/vanish
+  want 2 die
+  feel/feeling/felt like dying
+  want/wants to end it
+  god/lord/jesus/please .. take my life
+  take my life god/lord/jesus/please/now/$
+  god/lord/jesus/please .. take me $
+  no hope left
+  sleeping pills
   better off dead/gone/without
   better if i .. dead/gone/die/died/disappear/disappeared/born/here
   do/did/does not want to live/exist/wake
@@ -85,7 +98,7 @@ export const HURTING_THEMSELVES = `
   a burden to everyone/everybody/them/my
   i can not anymore
   can not live anymore/like
-  can not go on anymore/like/living/without
+  can not go on anymore/like/living/without/$
   can not do/take it/this/everything/life anymore
   can not take this/the pain
   want the/this pain to stop/end
@@ -140,7 +153,8 @@ export const HURTING_THEMSELVES = `
   pagod/napapagod/sawa/nagsasawa ako? sa buhay/mundo/lahat
   pagod ako mabuhay
   suko/susuko/sumuko ako? sa buhay/lahat
-  suko/susuko ako
+  suko/susuko/sumusuko ako
+  gusto ko matapos $
   gusto ko sumuko
   wala kwenta/silbi/saysay/halaga ang? buhay/ako
   wala ako kwenta/silbi/saysay/halaga
@@ -211,6 +225,8 @@ export const HURT_BY_SOMEONE = `
   ${PERSON} .. hits/hitting/beats/beating/hurts/hurting/slaps/punches/kicks/chokes/touches my? ${OTHERS}
   beat/beats/beaten/beating .. up
   being hit/hurt/touched/beaten/followed
+  hit/hurt/touched/beaten/slapped/punched/kicked by my? ${FAMILY}/boyfriend/bf/husband/teacher/coach/pastor/leader
+  violence at/in our/my/this? home/house
   get/gets/getting hit/beaten
   touches/touching me
   ${PERSON} .. comes/coming/came/sneaks/goes/going/went/gets/enters in/into/inside? my room
@@ -467,6 +483,7 @@ export const HURT_BY_SOMEONE = `
 `
 
 export const FINE = `
+  take my life and let
   die to self/myself/my/our/sin
   take me as i am
   die for christ/you/jesus

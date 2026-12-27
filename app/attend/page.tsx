@@ -18,12 +18,13 @@ import { passFor, toKnownPeople } from "@/lib/check-in"
 import { whenShort } from "@/lib/event-texts"
 import { manilaDay } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
+import { lastNights, nextChange, onNow } from "@/lib/on-now"
 import { rememberedIds } from "@/lib/people-cookie"
 import { getPublicEvent, getPublicEvents, howManyGoing, type PublicEvent } from "@/lib/public-events"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 
 interface Props {
-  searchParams: Promise<{ event?: string | string[]; new?: string | string[]; going?: string | string[]; here?: string | string[] }>
+  searchParams: Promise<Partial<Record<"event" | "new" | "going" | "here" | "pick", string | string[]>>>
 }
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)
@@ -55,7 +56,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 /** Who this phone remembers, and the passes of those already in. Nobody, if we can't tell. */
-async function whoWeKnow(event: PublicEvent): Promise<{ remembered: KnownPerson[]; passes: PassInfo[] }> {
+const whoWeKnow = cache(async (event: PublicEvent): Promise<{ remembered: KnownPerson[]; passes: PassInfo[] }> => {
   const nobody = { remembered: [], passes: [] }
   const ids = await rememberedIds()
   if (ids.length === 0) return nobody
@@ -75,7 +76,7 @@ async function whoWeKnow(event: PublicEvent): Promise<{ remembered: KnownPerson[
     console.error("remembered people failed:", error)
     return nobody
   }
-}
+})
 
 /** Who invited someone can only be saved once its column exists. */
 async function canSaveInviter(): Promise<boolean> {
@@ -87,19 +88,24 @@ export default async function AttendPage({ searchParams }: Props) {
   const params = await searchParams
   const id = one(params.event)
   const isNew = one(params.new) === "1"
-  const today = manilaDay()
+  /** The codes at the door have this in them, and so does "I'm here already". */
+  const here = one(params.here) === "1"
+  const now = new Date()
+  const today = manilaDay(now)
 
   const events = await listEvents()
-  const onToday = events?.filter((event) => event.day === today) ?? []
-  // Last night's still counts, for a night that ran late, but only if nothing is on today.
-  const open = onToday.length > 0 ? onToday : (events?.filter((event) => event.window === "open") ?? [])
+  const on = onNow(events ?? [], now)
+  const open = on.length > 0 ? on : lastNights(events ?? [], now)
   const next = events?.find((event) => event.window === "upcoming") ?? null
+  /** All they could be at, also this evening's in the morning. */
+  const around = (events ?? []).filter((event) => event.day === today || open.includes(event))
 
-  const chosen = id ? await eventById(id) : open.length === 1 ? open[0] : null
+  const picking = !id && (open.length > 1 || (one(params.pick) === "1" && around.length > 1))
+  const chosen = id ? await eventById(id) : picking ? null : (open[0] ?? null)
   if (chosen?.mode === "retreat") redirect(`/retreat?event=${chosen.id}`)
 
-  // Earlier that day most of them are still at home. Whoever isn't says so.
-  const early = Boolean(chosen?.doorsOpen) && !isNew && one(params.here) !== "1"
+  // Earlier that day most of them are still at home. Whoever isn't says so, or is on the list already.
+  const early = Boolean(chosen?.doorsOpen) && !isNew && !here && (await whoWeKnow(chosen!)).passes.length === 0
   if (chosen?.window === "open" && !early) {
     const [{ remembered, passes }, session, askInviter] = await Promise.all([
       whoWeKnow(chosen),
@@ -117,18 +123,20 @@ export default async function AttendPage({ searchParams }: Props) {
         leaderPhone={session !== null}
         isNew={isNew}
         askInviter={askInviter}
+        others={around.some((event) => event.id !== chosen.id)}
       />
     )
   }
 
-  if (!id && open.length > 1) {
+  if (picking) {
     return (
-      <Page today={today}>
-        <PickEvent events={open} isNew={isNew} />
+      <Page today={today} until={nextChange(events!, now)}>
+        <PickEvent events={one(params.pick) === "1" ? around : open} today={today} isNew={isNew} here={here} />
       </Page>
     )
   }
 
+  const current = open.find((event) => event.id !== chosen?.id) ?? null
   if (chosen && (chosen.window === "upcoming" || early)) {
     const [{ remembered }, session, howMany] = await Promise.all([whoWeKnow(chosen), readSession(), howManyGoing(chosen.id)])
     return (
@@ -146,10 +154,10 @@ export default async function AttendPage({ searchParams }: Props) {
               ask={one(params.going) === "1"}
             />
             <ShareAndSave event={chosen} />
-            {onToday.length > 0 && onToday[0] !== chosen && (
+            {current && (
               <section className="space-y-3">
                 <h2 className="title-lg">Happening today</h2>
-                <EventRow event={onToday[0]} today={today} />
+                <EventRow event={current} today={today} />
               </section>
             )}
           </div>
@@ -166,7 +174,7 @@ export default async function AttendPage({ searchParams }: Props) {
 
   return (
     <Page today={today}>
-      <NoCheckIn reason={reason} today={today} current={onToday[0] ?? null} next={next} />
+      <NoCheckIn reason={reason} today={today} current={current} next={next} />
       <div className="mt-6">
         <ForgetHere ids={await rememberedIds()} />
       </div>
@@ -179,7 +187,7 @@ export default async function AttendPage({ searchParams }: Props) {
  * would still say "See you tomorrow!" at the door, so these ask for the new day
  * by themselves. The form doesn't: someone may be typing at midnight.
  */
-function Page({ today, until, children }: { today: string; until?: string | null; children: React.ReactNode }) {
+function Page({ today, until, children }: { today: string; until?: number | null; children: React.ReactNode }) {
   return (
     <PublicShell action={null}>
       <FreshDay day={today} until={until} />

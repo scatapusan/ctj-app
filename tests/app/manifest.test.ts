@@ -44,7 +44,7 @@ describe("what a phone is told about the app", () => {
 
   it("only has shortcuts to pages there are", () => {
     for (const { url } of app.shortcuts!) {
-      const page = url.replace("/admin/", "/admin/(dashboard)/")
+      const page = url.replace(/\?.*/, "").replace("/admin/", "/admin/(dashboard)/")
       expect(existsSync(join(process.cwd(), "app", page, "page.tsx")), url).toBe(true)
     }
   })

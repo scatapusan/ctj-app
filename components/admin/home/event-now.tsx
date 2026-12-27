@@ -47,7 +47,13 @@ function DoorCount({ event }: { event: ConsoleEvent }) {
 
 /** The one thing a leader most likely opened the app for. */
 export function EventNow({ focus: { event, why }, today }: { focus: NonNullable<HomeResponse["focus"]>; today: string }) {
-  const soon = why === "unclosed" ? `The door is still open from ${shortDay(event.day, today)}` : capital(relativeDay(event.day, today))
+  const soon =
+    why === "unclosed"
+      ? `The door is still open from ${shortDay(event.day, today)}`
+      : // At ten past midnight the watch night isn't "Yesterday".
+        why === "today" && event.phase !== "today"
+        ? "On right now"
+        : capital(relativeDay(event.day, today))
   const details = whereAndWhen(event)
   const closed = why === "today" && event.doorClosedAt !== null
   return (

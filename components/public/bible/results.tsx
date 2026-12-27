@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { ChapterNumbers } from "@/components/public/bible/books"
+import { Button } from "@/components/ui/button"
 import { bookByCode, type Book } from "@/lib/bible/books"
 import type { Place } from "@/lib/bible/look-up"
 import { formatRef, lookUpHref, refHref, wholeChapter } from "@/lib/bible/refs"
@@ -10,10 +11,11 @@ const number = (n: number) => n.toLocaleString("en-PH")
 const searchHref = (q: string, part?: Book["part"]) => `/bible?${new URLSearchParams({ q, ...(part && { in: part }) })}`
 
 /** What a search found. */
-export function SearchResults({ q: typed, part, results: { verses, total, byHeart, close, instead } }: { q: string; part?: Book["part"]; results: Results }) {
-  const q = instead ?? typed
+export function SearchResults({ q: typed, part, results: { verses, total, byHeart, close, instead, about, topic } }: { q: string; part?: Book["part"]; results: Results }) {
+  const asked = about ?? typed
+  const q = instead ?? asked
   const all = total.old + total.new
-  if (all + byHeart.length + close.length === 0) return <NothingFound q={typed} />
+  if (all + byHeart.length + close.length === 0) return <NothingFound q={asked} />
   const parts = [
     { name: "All", part: undefined, count: all },
     { name: "New Testament", part: "new", count: total.new },
@@ -24,16 +26,16 @@ export function SearchResults({ q: typed, part, results: { verses, total, byHear
     <div className="space-y-8">
       {byHeart.length > 0 && (
         <section>
-          <h2 className="title-lg">{byHeart.length === 1 ? "Is it this one?" : "Is it one of these?"}</h2>
+          <h2 className="title-lg break-words">{topic ? `About “${asked}”` : byHeart.length === 1 ? "Is it this one?" : "Is it one of these?"}</h2>
           <VerseList found={byHeart} />
         </section>
       )}
       {all > 0 && (
         <section>
           <h2 className="title-lg break-words">
-            {number(all)} {all === 1 ? "verse" : "verses"} with “{q}”
+            {`${number(all)} ${all === 1 ? "verse" : "verses"} with “${q}”`}
           </h2>
-          {instead && <p className="mt-1 break-words text-[15px] text-muted-foreground">Nothing has “{typed}”.</p>}
+          {instead && <p className="mt-1 break-words text-[15px] text-muted-foreground">{`Nothing has “${asked}”.`}</p>}
           {all > 50 && total.old > 0 && total.new > 0 && (
             <nav aria-label="Where to look" className="scrollbar-none -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-1">
               {parts.map(({ name, part: one, count }) => (
@@ -146,6 +148,25 @@ export function BookFound({ book, beyond }: { book: Book; beyond?: boolean }) {
       <h2 className="title-lg">{beyond ? `${book.name} has ${book.chapters} ${book.chapters === 1 ? "chapter" : "chapters"}` : book.name}</h2>
       <p className="mb-3 mt-1 text-[15px] text-muted-foreground">Choose one to read.</p>
       <ChapterNumbers book={book} />
+    </section>
+  )
+}
+
+/** 'Corinthians' is two letters, and somebody new to the Bible doesn't know that. */
+export function SameNamed({ books }: { books: Book[] }) {
+  if (books.length === 0) return null
+  return (
+    <section>
+      <h2 className="title-lg">Which one?</h2>
+      <div className="mt-3 flex flex-wrap gap-2.5">
+        {books.map(({ code, name }) => (
+          <Button key={code} variant="outline" asChild>
+            <Link href={searchHref(name)} prefetch={false}>
+              {name}
+            </Link>
+          </Button>
+        ))}
+      </div>
     </section>
   )
 }

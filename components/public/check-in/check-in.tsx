@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { LaceProgress } from "@/components/brand/lace"
 import { Arrived } from "@/components/public/check-in/arrived"
@@ -62,9 +63,11 @@ export interface CheckInProps {
   isNew: boolean
   /** There is somewhere to save who invited them. */
   askInviter: boolean
+  /** There's another event today, so this may not be the one they're at. */
+  others?: boolean
 }
 
-export function CheckIn({ event, today, remembered, passes, next, leaderPhone, isNew, askInviter }: CheckInProps) {
+export function CheckIn({ event, today, remembered, passes, next, leaderPhone, isNew, askInviter, others = false }: CheckInProps) {
   const [first] = useState<Stage>(() => {
     if (isNew) return { at: "new", typed: NOTHING_TYPED }
     if (remembered.length === 0) return { at: "find" }
@@ -177,7 +180,14 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
         ) : (
           <div className="space-y-5">
             <div className="space-y-3.5">
-              <EventStrip event={event} today={today} />
+              <div>
+                <EventStrip event={event} today={today} />
+                {others && step === root && (
+                  <Link href={`/attend?pick=1${isNew ? "&new=1" : ""}&here=1`} className="link inline-flex min-h-11 items-center text-[15px]">
+                    Not this one?
+                  </Link>
+                )}
+              </div>
               {step.at === "find" && <LaceProgress step={1} of={3} label="who you are" />}
               {step.at === "confirm" && <LaceProgress step={2} of={3} label="is this you?" />}
               {step.at === "new" && (

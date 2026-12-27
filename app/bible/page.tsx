@@ -4,15 +4,15 @@ import { BackLink } from "@/components/public/bible/back-link"
 import { Bookshelf } from "@/components/public/bible/bookshelf"
 import { CarryOn } from "@/components/public/bible/carry-on"
 import { Find } from "@/components/public/bible/find"
-import { BookFound, Places, SearchResults } from "@/components/public/bible/results"
-import { WhatHurts } from "@/components/public/bible/what-hurts"
+import { BookFound, Places, SameNamed, SearchResults } from "@/components/public/bible/results"
+import { IsItYou, WhatHurts } from "@/components/public/bible/what-hurts"
 import { WholeBibleCard } from "@/components/public/offline/whole-bible-card"
 import { PublicShell } from "@/components/public/shell"
-import { findBook, nearestBook, type Book } from "@/lib/bible/books"
+import { findBook, nearestBook, sameNamed, type Book } from "@/lib/bible/books"
+import { helpFor } from "@/lib/bible/hurts"
 import { lookUp } from "@/lib/bible/look-up"
 import { isOnePage, lookUpHref } from "@/lib/bible/refs"
 import { searchBible } from "@/lib/bible/search"
-import { inPhrases, telling } from "@/lib/sounds-serious"
 import { planBriefs } from "@/lib/studies/plans"
 
 interface Props {
@@ -76,19 +76,22 @@ export default async function BiblePage(props: Props) {
 
 /** Not a place in the Bible, so it's a book, or words to look for. */
 async function findWords(q: string, part: Book["part"] | undefined, named: Book | null) {
+  const results = await searchBible(q, part)
   // Somebody types what hurts into the first box they see. A search would say "check the spelling", or show the worst story with that word in it.
-  if (!named && inPhrases(telling(q))) return <WhatHurts q={q} part={part} results={await searchBible(q, part)} />
+  const help = named ? null : helpFor(q, { verse: results.asTyped, length: q.split(/\s+/).length })
+  if (help === "first") return <WhatHurts q={q} part={part} results={results} />
   // They want a chapter that the book doesn't have.
   const beyond = named ? null : nearestBook(q.replace(/[\d\s:.,;–-]+$/, ""))
   if (beyond && /\d/.test(q)) return <BookFound book={beyond} beyond />
-  const results = await searchBible(q, part)
   const nothing = results.total.old + results.total.new === 0
   // A slip in a book's name, and there's no verse with what they typed in it.
   const book = named ?? (nothing || results.instead ? beyond : null)
   return (
     <>
-      {book && <BookFound book={book} />}
-      {!(nothing && book) && <SearchResults q={q} part={part} results={results} />}
+      {help === "beside" && <IsItYou q={q} />}
+      {book ? <BookFound book={book} /> : <SameNamed books={sameNamed(q)} />}
+      {/* New ones, not the old ones with other words in them: on a page that Chrome translates, those wouldn't change. */}
+      {!(nothing && book) && <SearchResults key={`${q} ${part}`} q={q} part={part} results={results} />}
     </>
   )
 }

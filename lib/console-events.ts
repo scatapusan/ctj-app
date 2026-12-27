@@ -1,6 +1,7 @@
 import type { ConsoleEvent } from "@/lib/api-types"
 import type { EventRow, Roster } from "@/lib/roster"
 import { came, isListComplete, onRecord } from "@/lib/insights"
+import { momentOf, onNow } from "@/lib/on-now"
 
 /** Attended and signed-up counts per event. Never added together: signing up isn't coming. */
 export function countByEvent(attendance: { event_id: string; status?: string | null }[]) {
@@ -52,11 +53,21 @@ export const byStart = (a: ConsoleEvent, b: ConsoleEvent) =>
   a.day.localeCompare(b.day) || (a.startTime ?? "").localeCompare(b.startTime ?? "") || b.id.localeCompare(a.id)
 
 /**
- * What's on today. Of two on one day, the first whose door is still open. Home,
- * the door and Records all ask here: a leader who came from one to the other
- * would mark the morning's people at the afternoon's event.
+ * What's on now, also when it began last night. One whose door a leader has closed
+ * makes way for the next. Home, the door and Records all ask here: a leader who
+ * came from one to the other would mark the morning's people at the afternoon's
+ * event.
  */
-export function todaysEvent(events: ConsoleEvent[]): ConsoleEvent | null {
-  const today = events.filter((event) => event.phase === "today" && event.visible).sort(byStart)
-  return today.find((event) => !event.doorClosedAt) ?? today.at(-1) ?? null
+export function todaysEvent(events: ConsoleEvent[], now: Date = new Date()): ConsoleEvent | null {
+  const shown = events.filter((event) => event.visible)
+  const today = shown.filter((event) => event.phase === "today").sort(byStart)
+  // By this laptop's clock, and if that one is wrong, by the day the server has.
+  const byClock = onNow(shown.filter((event) => !event.doorClosedAt), now)[0]
+  return byClock ?? today.find((event) => !event.doorClosedAt) ?? today.at(-1) ?? null
+}
+
+/** For a page that's about an event of another day: the one that's on now. */
+export function anotherIsOn(event: ConsoleEvent, events: ConsoleEvent[], now: Date = new Date()): ConsoleEvent | null {
+  if (event.phase === "today" || momentOf(event, now) === "on") return null
+  return todaysEvent(events.filter((one) => one.id !== event.id), now)
 }

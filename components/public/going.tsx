@@ -234,6 +234,8 @@ function Ask({
   const [error, setError] = useState<string | null>(null)
   /** From another phone, or a week ago on this one. */
   const saidSo = person?.state === "registered"
+  /** They're setting up the chairs, and somebody checked them in on another phone. */
+  const isIn = person?.state === "attended"
 
   function close() {
     onClose()
@@ -266,17 +268,24 @@ function Ask({
                 {person.firstName} {person.lastInitial}
               </p>
               {saidSo && <p className="mt-2 font-semibold">You&apos;ve already told us you&apos;re coming.</p>}
+              {isIn && <p className="mt-2 font-semibold">You&apos;re checked in already.</p>}
             </div>
-            {!leaderPhone && (
+            {!leaderPhone && !isIn && (
               <CheckRow checked={remember} onCheckedChange={setRemember}>
                 Remember me on this phone, so next time it&apos;s one tap
               </CheckRow>
             )}
             <FormError>{error}</FormError>
             <div className="grid gap-2.5">
-              <Button size="lg" busy={sending === "yes"} busyLabel="One moment" disabled={sending === "no"} onClick={() => answer(true)}>
-                {saidSo ? "Show my pass" : "Yes, I'm coming"}
-              </Button>
+              {isIn ? (
+                <Button size="lg" onClick={close}>
+                  Okay
+                </Button>
+              ) : (
+                <Button size="lg" busy={sending === "yes"} busyLabel="One moment" disabled={sending === "no"} onClick={() => answer(true)}>
+                  {saidSo ? "Show my pass" : "Yes, I'm coming"}
+                </Button>
+              )}
               {saidSo && (
                 <Button variant="outline" busy={sending === "no"} busyLabel="One moment" disabled={sending === "yes"} onClick={() => answer(false)}>
                   I can&apos;t make it after all

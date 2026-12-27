@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button"
 import type { StudyBrief } from "@/lib/api-types"
 import { mayOffer } from "@/lib/install-offer"
 import { manilaDay } from "@/lib/manila"
+import { lastNights, momentOf, nextChange, onNow } from "@/lib/on-now"
 import { rememberedIds } from "@/lib/people-cookie"
 import { getPublicEvents, howManyGoing, type PublicEvent } from "@/lib/public-events"
 import { getThisWeek } from "@/lib/studies/public"
@@ -26,25 +27,23 @@ import { cn } from "@/lib/utils"
 // made for the visitor before: last Sunday's, with last Sunday's event.
 export const dynamic = "force-dynamic"
 
-/** Today's first, a fellowship before a retreat; then last night's, for a night that runs late; then the next one. */
-function mainEvent(events: PublicEvent[], today: string): PublicEvent | undefined {
-  const onToday = events.filter((event) => event.day === today)
-  return (
-    onToday.find((event) => event.mode === "checkin") ??
-    onToday[0] ??
-    events.find((event) => event.mode === "checkin" && event.window === "open") ??
-    events.find((event) => event.window === "upcoming")
-  )
+/** What's on now, a fellowship before a retreat; then last night's, for a night that runs late; then the next one. */
+function mainEvent(events: PublicEvent[], fellowships: PublicEvent[], now: Date): PublicEvent | undefined {
+  return onNow(fellowships, now)[0] ?? onNow(events, now)[0] ?? lastNights(fellowships, now)[0] ?? events.find((event) => event.window === "upcoming")
 }
 
 export default async function Home() {
-  const today = manilaDay()
+  const now = new Date()
+  const today = manilaDay(now)
   // Asked for at once, but nobody waits for it: "I'm here" is on its way before the answer is.
   const lesson = getThisWeek()
-  const [events, verse, offer, remembered] = await Promise.all([getPublicEvents(today), verseFor(today), mayOffer(), rememberedIds()])
-  const main = events && mainEvent(events, today)
+  const [events, verse, offer, remembered] = await Promise.all([getPublicEvents(now), verseFor(today), mayOffer(), rememberedIds()])
+  const fellowships = events?.filter((event) => event.mode === "checkin") ?? []
+  const main = events && mainEvent(events, fellowships, now)
   /** People are at the door. Nothing else gets their attention, or their signal. */
-  const onToday = events === null || events.some((event) => event.window === "open" && !event.doorsOpen)
+  const onToday = events === null || events.some((event) => ["on", "today"].includes(momentOf(event, now)))
+  /** The morning's training and the afternoon's fellowship. The page can't know which one they're at, so it asks. */
+  const oneOfMany = main?.mode === "checkin" && onNow(fellowships, now).length > 1
   const nothingOn = events !== null && !main
   /** Whoever looks at it is most likely still at home. */
   const before = main?.window === "upcoming" || Boolean(main?.doorsOpen)
@@ -57,7 +56,7 @@ export default async function Home() {
 
   return (
     <PublicShell tab="home" wide>
-      <FreshDay day={today} until={main?.doorsOpen} />
+      <FreshDay day={today} until={events && nextChange(events, now)} />
       <div
         className={cn(
           "grid grid-cols-[minmax(0,1fr)] gap-6 lg:items-start lg:pt-4",
@@ -65,7 +64,13 @@ export default async function Home() {
         )}
       >
         {main ? (
-          <EventHero event={main} today={today} short={!before && main.mode !== "retreat"}>
+          <EventHero
+            event={main}
+            today={today}
+            // At ten past midnight the watch night isn't "Yesterday".
+            soon={main.day !== today && momentOf(main, now) === "on" ? "On right now" : undefined}
+            short={!before && main.mode !== "retreat"}
+          >
             {howMany && <p className="mt-2 font-bold">{howMany} {main.mode === "retreat" ? "people have signed up" : "people are coming"}</p>}
           </EventHero>
         ) : (
@@ -83,7 +88,7 @@ export default async function Home() {
               <EventActions event={main} />
             ) : (
               <div className="space-y-3">
-                <ArriveButtons event={main ?? null} today={today} />
+                <ArriveButtons event={oneOfMany ? null : (main ?? null)} today={today} oneOfMany={oneOfMany} />
                 {main && <WhatWeRead event={main} today={today} />}
               </div>
             )}
@@ -154,7 +159,7 @@ function ThisWeek({ chosen, keep }: { chosen: Promise<StudyBrief | null>; /** Ha
   )
 }
 
-function ArriveButtons({ event, today }: { event: PublicEvent | null; today: string }) {
+function ArriveButtons({ event, today, oneOfMany }: { event: PublicEvent | null; today: string; oneOfMany: boolean }) {
   const query = (isNew: boolean) => [event && `event=${event.id}`, isNew && "new=1"].filter(Boolean).join("&")
   return (
     <div className="grid gap-3">
@@ -169,9 +174,11 @@ function ArriveButtons({ event, today }: { event: PublicEvent | null; today: str
         </Link>
       </Button>
       <p className="text-[15px] text-muted-foreground">
-        {event && event.day < today
-          ? "This started yesterday, but you can still check in."
-          : "All you need is your email or cellphone number. First time? You don't need an account."}
+        {oneOfMany
+          ? "There's more than one on today. We'll ask you which one."
+          : event && event.day < today
+            ? "This began last night. You can still check in."
+            : "All you need is your email or cellphone number. First time? You don't need an account."}
       </p>
     </div>
   )

@@ -2,25 +2,40 @@ import Link from "next/link"
 import { EventPrint } from "@/components/brand/event-print"
 import { whereAndWhen } from "@/components/public/event-hero"
 import { eventPath } from "@/lib/event-path"
+import { howSoon } from "@/lib/event-texts"
 import type { PublicEvent } from "@/lib/public-events"
 
-/** Two things on one day. The print is the same as on the poster at each door. */
-export function PickEvent({ events, isNew }: { events: PublicEvent[]; isNew: boolean }) {
+/** Two things on one day, or one that runs past midnight. The print is the same as on the poster at each door. */
+export function PickEvent({
+  events,
+  today,
+  isNew,
+  here,
+}: {
+  events: PublicEvent[]
+  today: string
+  isNew: boolean
+  /** They scanned the code at the door, so none of these has to ask if they're coming. */
+  here: boolean
+}) {
+  const more = `${isNew ? "&new=1" : ""}${here ? "&here=1" : ""}`
   return (
     <div>
       <h1 className="title-xl">Which one are you at?</h1>
-      <p className="mt-2 text-muted-foreground">There&apos;s more than one event today. Tap yours.</p>
+      <p className="mt-2 text-muted-foreground">There&apos;s more than one on. Tap yours.</p>
       <ul className="mt-5 space-y-5">
         {events.map((event) => (
           <li key={event.id}>
             <Link
-              href={`${eventPath(event)}${isNew && event.mode === "checkin" ? "&new=1" : ""}`}
+              href={`${eventPath(event)}${event.mode === "checkin" ? more : ""}`}
               className="panel block overflow-hidden shadow-pop active:translate-x-[3px] active:translate-y-[3px] active:shadow-none"
             >
               <EventPrint seed={event.id} width={360} height={88} pivot={1.05} className="h-[5.5rem] border-b-2 border-foreground" />
               <span className="block px-4 pb-4 pt-3">
                 <span className="title-lg block break-words">{event.name}</span>
-                <span className="mt-1 block text-[15px] font-semibold text-muted-foreground">{whereAndWhen(event) || "Today"}</span>
+                <span className="mt-1 block text-[15px] font-semibold text-muted-foreground">
+                  {[event.day !== today && howSoon(event.day, today), whereAndWhen(event)].filter(Boolean).join(", ") || "Today"}
+                </span>
               </span>
             </Link>
           </li>

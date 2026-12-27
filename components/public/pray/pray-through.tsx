@@ -77,7 +77,7 @@ export function PrayThrough({
           </svg>
         </button>
         {prayer && (
-          <p className="text-[15px] font-bold tabular-nums text-on-ink">
+          <p key={at} className="text-[15px] font-bold tabular-nums text-on-ink">
             {at} of {prayers.length}
           </p>
         )}

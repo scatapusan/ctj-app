@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { afterResponse } from "@/lib/after-response"
 import type { DoorPerson, DoorRefresh, DoorResponse } from "@/lib/api-types"
 import { requireRole, requireRoleOrScreen } from "@/lib/admin-auth"
-import { arrive, ArrivalFailed } from "@/lib/arrive"
+import { arrive, ArrivalFailed, takeBack } from "@/lib/arrive"
 import { pushAttendanceToSheets } from "@/lib/attend-sheets"
 import { countByEvent, toConsoleEvent } from "@/lib/console-events"
 import { APP_OPENED } from "@/lib/imported"
@@ -253,33 +253,11 @@ export async function DELETE(request: Request) {
   const signedUp = onRecord({ status: "registered" }, event, manilaDay()) ? "registered" : "none"
   if (!came(row)) return NextResponse.json({ ok: true, state: signedUp })
 
-  // Were they on the list before they arrived? A row made by the mark itself has
-  // the same time twice; one made by a sign-up or "I'm coming" is older.
-  const signedUpFirst =
-    event.registration_mode === "retreat" ||
-    Math.abs(new Date(row.attended_at ?? row.checked_in_at).getTime() - new Date(row.checked_in_at).getTime()) > 5000
-
-  // If not, there is nothing to go back to: the row itself is the mistake.
-  // Leaving it as "registered" told the person they were already checked in
-  // when they weren't.
-  if (!signedUpFirst) {
-    const { error: deleteError } = await supabase.from("attendance").delete().eq("id", row.id)
-    if (deleteError) {
-      console.error("undo delete error:", deleteError.message)
-      return NextResponse.json({ error: "Couldn't undo that. Please try again." }, { status: 500 })
-    }
-    return NextResponse.json({ ok: true, state: "none" })
-  }
-
-  // Back to the sign-up list, with every answer they gave untouched.
-  const { error: updateError } = await supabase
-    .from("attendance")
-    .update({ status: "registered", attended_at: null })
-    .eq("id", row.id)
-    .eq("status", "attended")
-  if (updateError) {
-    console.error("undo update error:", updateError.message)
+  try {
+    const stillSignedUp = await takeBack(supabase, row, { retreat: event.registration_mode === "retreat" })
+    return NextResponse.json({ ok: true, state: stillSignedUp ? signedUp : "none" })
+  } catch (failure) {
+    console.error("undo error:", failure)
     return NextResponse.json({ error: "Couldn't undo that. Please try again." }, { status: 500 })
   }
-  return NextResponse.json({ ok: true, state: signedUp })
 }

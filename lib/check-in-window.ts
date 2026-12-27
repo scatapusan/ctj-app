@@ -1,4 +1,5 @@
-import { addDays, manilaClock, manilaDay } from "@/lib/manila"
+import { addDays, manilaDay } from "@/lib/manila"
+import { doorsOpenAt } from "@/lib/on-now"
 
 /**
  * When people can check THEMSELVES in: from the day of the event through the
@@ -13,25 +14,12 @@ export type CheckInWindow = "upcoming" | "open" | "over"
 
 const GRACE_DAYS = 1
 
-/** The first ones arrive about this long before it starts. */
-const DOORS_OPEN_MINUTES = 60
-const minutes = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5))
+export const isOver = (eventDay: string, today: string = manilaDay()) => today > addDays(eventDay.slice(0, 10), GRACE_DAYS)
 
-/**
- * From when on people are at the door: '14:00' for something at 3 PM. Null when
- * that's now, or when nobody knows. "Coming? Tell us here" was sent days ago,
- * and until then whoever taps it is still at home. Asked if they're here, they'd
- * say yes, and be on the list as having come.
- */
-export function doorsOpenLater(eventDay: string, startTime: string | null, now = new Date()): string | null {
-  if (!startTime || eventDay.slice(0, 10) !== manilaDay(now)) return null
-  const from = minutes(startTime) - DOORS_OPEN_MINUTES
-  if (minutes(manilaClock(now)) >= from) return null
-  return [Math.floor(from / 60), from % 60].map((n) => String(n).padStart(2, "0")).join(":")
-}
-
-export function checkInWindow(eventDay: string, today: string = manilaDay()): CheckInWindow {
-  const day = eventDay.slice(0, 10)
-  if (today < day) return "upcoming"
-  return today <= addDays(day, GRACE_DAYS) ? "open" : "over"
+export function checkInWindow(event: { day: string; startTime: string | null }, now: Date = new Date()): CheckInWindow {
+  // For something at 12:30 AM people are at the door on the evening before.
+  const from = manilaDay(doorsOpenAt(event) ?? `${event.day.slice(0, 10)}T12:00:00+08:00`)
+  const today = manilaDay(now)
+  if (today < from) return "upcoming"
+  return isOver(event.day, today) ? "over" : "open"
 }

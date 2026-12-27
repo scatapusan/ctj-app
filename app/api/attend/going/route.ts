@@ -12,7 +12,7 @@ import { isUuid } from "@/lib/validate"
  * It is a sign-up, so it never counts as having come, and nothing is said or
  * shown about someone who changes their mind.
  *
- * POST { eventId, memberIds, going, remember? } -> { ok }
+ * POST { eventId, memberIds, going, remember? } -> { ok }, or 409 HERE
  */
 export async function POST(request: Request) {
   const refused = moreThanARoom(request, "going")
@@ -56,10 +56,13 @@ export async function POST(request: Request) {
       .eq("event_id", event.id)
       .in("member_id", ids)
       .eq("status", "registered")
-    if (error) {
-      console.error("going delete error:", error.message)
+    // Somebody who's in isn't "not coming" because the app says so.
+    const { data: here, error: readError } = await supabase.from("attendance").select("id").eq("event_id", event.id).in("member_id", ids).limit(1)
+    if (error ?? readError) {
+      console.error("going delete error:", (error ?? readError)!.message)
       return NextResponse.json({ error: "That didn't go through. Please tap again." }, { status: 500 })
     }
+    if (here!.length > 0) return NextResponse.json({ error: "You're checked in already.", code: "HERE" }, { status: 409 })
   }
   return NextResponse.json({ ok: true })
 }

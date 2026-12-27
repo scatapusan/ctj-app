@@ -46,7 +46,8 @@ export function PlanDays({ plan, passages, others }: { plan: PlanBrief; passages
         <Button size="xl" className="w-full flex-col gap-0.5 py-3" asChild>
           <Link href={`${page}/${next}`} prefetch={false}>
             <span className="flex items-center gap-2">
-              <OnTheWay>Read day {next}</OnTheWay>
+              {/* A new one for a new day, also on a page that Chrome has translated. */}
+              <OnTheWay key={next}>Read day {next}</OnTheWay>
             </span>
             <span className="whitespace-normal text-base font-bold tracking-normal">{passages[next - 1]}</span>
           </Link>

@@ -73,7 +73,7 @@ describe("a verse somebody knows from another English Bible", () => {
   })
 
   it("doesn't push in where the words themselves are found, or where nothing is meant", async () => {
-    for (const typed of ["love", "peace", "jesus wept", "the beginning of wisdom"]) expect(await searchBible(typed), typed).toMatchObject({ byHeart: [], close: [] })
+    for (const typed of ["bread", "light of the world", "jesus wept", "the beginning of wisdom"]) expect(await searchBible(typed), typed).toMatchObject({ byHeart: [], close: [] })
     for (const typed of ["wifi", "asdf qwer", "kumusta ka na", "ang mga nasa"]) expect(byHeart(typed).refs, typed).toEqual([])
     expect((await searchBible("the lord is my shepherd")).verses[0].ref).toMatchObject({ book: "PSA", chapter: 23, verse: 1 })
   })

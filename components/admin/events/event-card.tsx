@@ -5,7 +5,7 @@ import { countPhrases } from "@/components/admin/events/planning"
 import { Button } from "@/components/ui/button"
 import { Tag } from "@/components/ui/tag"
 import type { ConsoleEvent } from "@/lib/api-types"
-import { checkInWindow } from "@/lib/check-in-window"
+import { isOver } from "@/lib/check-in-window"
 import { howFar, startTimeLabel } from "@/lib/manila"
 
 /** The strip of print down the left of a card, with a plate on it. */
@@ -33,7 +33,7 @@ export function EventCard({ event, today, door }: { event: ConsoleEvent; today: 
           {isToday ? <Tag tone="new">Today</Tag> : howFar(event.day, today)}
           {event.mode === "retreat" && <Tag>Retreat</Tag>}
           {/* Old events are off the public pages anyway, so there the tag would say nothing. */}
-          {!event.visible && checkInWindow(event.day, today) !== "over" && <Tag tone="core">Hidden</Tag>}
+          {!event.visible && !isOver(event.day, today) && <Tag tone="core">Hidden</Tag>}
         </p>
         <h3 className="mt-0.5">
           <Link

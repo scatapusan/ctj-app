@@ -25,9 +25,10 @@ import { LoadError } from "@/components/ui/load-error"
 import { SearchField } from "@/components/ui/search-field"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { ConsoleEvent, DoorPerson } from "@/lib/api-types"
-import { todaysEvent } from "@/lib/console-events"
+import { anotherIsOn } from "@/lib/console-events"
 import { clockTime, manilaDay, momentLabel, shortDay } from "@/lib/manila"
 import { searchPeople } from "@/lib/search"
+import { momentOf } from "@/lib/on-now"
 import { useWakeLock } from "@/lib/use-wake-lock"
 import { cn } from "@/lib/utils"
 
@@ -133,8 +134,7 @@ function EventDoor({
   const { people, marks, waiting } = state
   const event = state.event ?? chosen
   const retreat = event?.mode === "retreat"
-  // Just after midnight the list of events still has this one down as today's.
-  const today = event && event.phase !== "today" ? todaysEvent(events.filter((one) => one.id !== event.id)) : null
+  const today = event && anotherIsOn(event, events)
   const unsent = { marks: waiting.size, undos: state.undosWaiting }
   const others = useLeftOnPhone(eventId)
   const waitingNow = waitingWords({ marks: unsent.marks + others.marks, undos: unsent.undos + others.undos })
@@ -361,7 +361,8 @@ function EventDoor({
               </div>
               {event && event.phase !== "today" && (
                 <p className="mt-1.5 text-sm font-bold">
-                  {event.phase === "past" ? "This was on" : "This is on"} {shortDay(event.day)}. Marks are saved under that day.
+                  {event.phase === "upcoming" ? "This is on" : momentOf(event) === "on" ? "This began on" : "This was on"} {shortDay(event.day)}. Marks are saved
+                  under that day.
                 </p>
               )}
               {typing && bars}
@@ -370,7 +371,7 @@ function EventDoor({
           {today && !typing && (
             <div className="flex items-center justify-between gap-3 border-b-2 border-foreground bg-primary px-4 py-2 lg:rounded-xl lg:border-2">
               <p role="status" className="min-w-0 break-words font-extrabold leading-snug">
-                {today.name} is today.
+                {today.name} is {today.phase === "today" ? "today" : "on right now"}.
               </p>
               <Button variant="outline" size="sm" className="shrink-0" onClick={() => onChoose(today.id)}>
                 Go to its door

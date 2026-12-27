@@ -2,6 +2,7 @@ import { BOOKS, type Book } from "@/lib/bible/books"
 import { byHeart } from "@/lib/bible/by-heart"
 import type { Ref } from "@/lib/bible/refs"
 import { readChapter } from "@/lib/bible/text"
+import { aboutTopic, isRight, whatAbout } from "@/lib/bible/topics"
 import { slips } from "@/lib/slips"
 
 /**
@@ -24,8 +25,14 @@ export interface Results {
   byHeart: Found[]
   /** When there are hardly any, the ones that come closest. */
   close: Found[]
+  /** Some verse has what they typed, word for word. */
+  asTyped: boolean
   /** What it looked for in place of what they typed, when that had a slip in it: 'forgiveness'. */
   instead?: string
+  /** What it looked for, of a whole question: 'love' in 'bible verses about love'. */
+  about?: string
+  /** Many look for it, so `byHeart` has a few verses that are about it. For 'exam' this Bible has no word at all. */
+  topic?: boolean
 }
 
 interface Line {
@@ -108,7 +115,7 @@ const mayBeOff = (word: string) => (word.length < 5 ? 0 : word.length === 5 ? 0.
 /** The word they meant, when it isn't in the Bible and one that's nearly the same is: 'beleive', 'strenght'. Of two, the one that's there more often. */
 function meant(word: string, vocabulary: Bible["vocabulary"]): string {
   const least = mayBeOff(word)
-  if (least === 0 || /\d/.test(word)) return word
+  if (least === 0 || /\d/.test(word) || isRight(word)) return word
   let best: { word: string; far: number; often: number } | null = null
   for (const [other, often] of vocabulary) {
     // It's the start of one, so they may not be done typing.
@@ -168,22 +175,28 @@ function closest({ lines, places }: Pick<Bible, "lines" | "places">, query: stri
 const isAt = ({ book, chapter, n }: Line, ref: Ref) => book.code === ref.book && chapter === ref.chapter && n === ref.verse
 
 /** `part` is for looking in half of the Bible only. */
-export async function searchBible(typed: string, part?: Book["part"]): Promise<Results> {
-  if (!plain(typed)) return { verses: [], total: { old: 0, new: 0 }, byHeart: [], close: [] }
+export async function searchBible(asked: string, part?: Book["part"]): Promise<Results> {
+  const typed = whatAbout(asked)
+  if (!plain(typed)) return { verses: [], total: { old: 0, new: 0 }, byHeart: [], close: [], asTyped: false }
   bible ??= readAll()
   const { lines, places, vocabulary } = await bible
-  const known = byHeart(typed)
+  // Whoever looks in half of the Bible wants to see everything there.
+  const topic = part ? [] : aboutTopic(typed)
+  const known = topic.length > 0 ? { refs: topic, sure: true } : byHeart(typed)
   const asTyped = plain(typed).split(" ")
   // Tagalog isn't English with slips in it.
   const query = known.refs.length > 0 ? asTyped.join(" ") : asTyped.map((word) => meant(word, vocabulary)).join(" ")
   const words = [...new Set(query.split(" "))]
-  const found = lines.filter((line) => words.every((word) => line.words.includes(needle(word))))
+  // 'Exam' isn't on its way to 'examine'.
+  const isThere = topic.length === 0 || words.every((word) => vocabulary.has(word))
+  const found = isThere ? lines.filter((line) => words.every((word) => line.words.includes(needle(word)))) : []
   const wanted = part ? found.filter((line) => line.book.part === part) : found
   const phrase = needle(plain(query))
   const wordForWord = wanted.filter((line) => line.words.includes(phrase))
   const rest = wanted.filter((line) => !line.words.includes(phrase))
   const isTyped = (word: string) => words.some((one) => ` ${word} `.startsWith(needle(one)))
-  const verses = [...wordForWord, ...rest].slice(0, MOST)
+  const atTheTop = lines.filter((line) => topic.some((ref) => isAt(line, ref)))
+  const verses = [...wordForWord, ...rest].filter((line) => !atTheTop.includes(line)).slice(0, MOST)
   const hardlyAny = wordForWord.length === 0 && found.length < HARDLY_ANY
   const inOtherWords = known.sure || hardlyAny ? known.refs.flatMap((ref) => lines.find((line) => isAt(line, ref)) ?? []).filter((line) => !verses.includes(line)) : []
   // Once it's found like that, what else has a word or two in common only gets in the way.
@@ -193,6 +206,9 @@ export async function searchBible(typed: string, part?: Book["part"]): Promise<R
     total: { old: found.filter((line) => line.book.part === "old").length, new: found.filter((line) => line.book.part === "new").length },
     byHeart: inOtherWords.slice(0, MOST_CLOSE).map((line) => toFound(line, isTyped)),
     close: near,
+    asTyped: (known.sure && topic.length === 0) || found.some((line) => line.words.includes(phrase)),
     ...(query !== asTyped.join(" ") && { instead: query }),
+    ...(typed !== asked.trim() && { about: typed }),
+    ...(topic.length > 0 && { topic: true }),
   }
 }

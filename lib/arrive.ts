@@ -74,3 +74,29 @@ export async function arrive(
   if (!row) throw new ArrivalFailed("the row went away while it was being marked")
   return { attendanceId: row.id as string, at: (row.attended_at ?? row.checked_in_at) as string, already: true }
 }
+
+interface Marked {
+  id: string
+  checked_in_at: string
+  attended_at: string | null
+}
+
+/**
+ * Take a mark back, as if it had never been made. Resolves to whether they're
+ * still signed up.
+ *
+ * A row made by the mark itself has the same time twice, and one made by a
+ * sign-up or "I'm coming" is older. If they weren't on the list before, there's
+ * nothing to go back to: the row itself is the mistake. Left as "registered", it
+ * told people that they were checked in when they weren't.
+ */
+export async function takeBack(supabase: SupabaseClient, row: Marked, { retreat = false } = {}): Promise<boolean> {
+  const signedUpFirst =
+    retreat || Math.abs(new Date(row.attended_at ?? row.checked_in_at).getTime() - new Date(row.checked_in_at).getTime()) > 5000
+  const { error } = signedUpFirst
+    ? // Back to the sign-up list, with every answer they gave untouched.
+      await supabase.from("attendance").update({ status: "registered", attended_at: null }).eq("id", row.id).eq("status", "attended")
+    : await supabase.from("attendance").delete().eq("id", row.id)
+  if (error) throw new Error(error.message)
+  return signedUpFirst
+}

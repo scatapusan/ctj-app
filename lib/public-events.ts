@@ -2,7 +2,8 @@ import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { lookUpHref, parseRefs } from "@/lib/bible/refs"
 import { addDays, manilaDay } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
-import { checkInWindow, doorsOpenLater, type CheckInWindow } from "@/lib/check-in-window"
+import { checkInWindow, type CheckInWindow } from "@/lib/check-in-window"
+import { doorsOpenAt } from "@/lib/on-now"
 import { lessonPath } from "@/lib/studies/texts"
 import { isUuid } from "@/lib/validate"
 import type { RegistrationMode } from "@/lib/types"
@@ -23,8 +24,8 @@ export interface PublicEvent {
   location: string | null
   mode: RegistrationMode
   window: CheckInWindow
-  /** It's today, but only from this time on ('14:00') are people at the door. Until then, whoever looks may still be at home. */
-  doorsOpen?: string | null
+  /** The window is open, but people are only at the door from this moment on. Until then, whoever looks may still be at home. */
+  doorsOpen?: number | null
   study: EventStudy | null
 }
 
@@ -65,9 +66,11 @@ function studyOf(row: EventRow, lessons: Lessons): EventStudy | null {
   return refs && { slug: null, passage: String(row.passage), href: lookUpHref(refs) }
 }
 
-function toPublicEvent(row: EventRow, today: string, lessons: Lessons): PublicEvent {
+function toPublicEvent(row: EventRow, now: Date, lessons: Lessons): PublicEvent {
   const day = String(row.event_date).slice(0, 10)
   const startTime = typeof row.start_time === "string" ? row.start_time : null
+  const window = checkInWindow({ day, startTime }, now)
+  const doors = doorsOpenAt({ day, startTime })
   return {
     id: String(row.id),
     name: String(row.name),
@@ -75,8 +78,8 @@ function toPublicEvent(row: EventRow, today: string, lessons: Lessons): PublicEv
     startTime,
     location: typeof row.location === "string" ? row.location : null,
     mode: row.registration_mode === "retreat" ? "retreat" : "checkin",
-    window: checkInWindow(day, today),
-    doorsOpen: doorsOpenLater(day, startTime),
+    window,
+    doorsOpen: window === "open" && doors && doors > now ? doors.getTime() : null,
     study: studyOf(row, lessons),
   }
 }
@@ -86,7 +89,7 @@ function toPublicEvent(row: EventRow, today: string, lessons: Lessons): PublicEv
  * loaded, which is not the same as nothing being on: telling a room full of
  * people "no event today" because of a hiccup would send them away.
  */
-export async function getPublicEvents(today: string = manilaDay()): Promise<PublicEvent[] | null> {
+export async function getPublicEvents(now: Date = new Date()): Promise<PublicEvent[] | null> {
   try {
     const [{ data, error }, lessons] = await Promise.all([
       createRouteHandlerClient()
@@ -95,7 +98,7 @@ export async function getPublicEvents(today: string = manilaDay()): Promise<Publ
         // before it is applied, instead of failing the whole query.
         .select("*")
         .eq("is_active", true)
-        .gte("event_date", addDays(today, -1))
+        .gte("event_date", addDays(manilaDay(now), -1))
         .order("event_date", { ascending: true })
         .limit(12),
       publishedLessons(),
@@ -104,7 +107,9 @@ export async function getPublicEvents(today: string = manilaDay()): Promise<Publ
       console.error("public events error:", error.message)
       return null
     }
-    return (data as EventRow[]).map((row) => toPublicEvent(row, today, lessons))
+    return (data as EventRow[])
+      .map((row) => toPublicEvent(row, now, lessons))
+      .sort((a, b) => a.day.localeCompare(b.day) || (a.startTime ?? "").localeCompare(b.startTime ?? ""))
   } catch (error) {
     console.error("public events failed:", error)
     return null
@@ -118,7 +123,7 @@ export async function getPublicEvents(today: string = manilaDay()): Promise<Publ
  * Those two mustn't read the same, or one missed answer tells a queue that the
  * event doesn't exist and sends them back to the QR code.
  */
-export async function getPublicEvent(id: string, today: string = manilaDay()): Promise<PublicEvent | null | undefined> {
+export async function getPublicEvent(id: string, now: Date = new Date()): Promise<PublicEvent | null | undefined> {
   if (!isUuid(id)) return null
   try {
     const [{ data, error }, lessons] = await Promise.all([
@@ -129,7 +134,7 @@ export async function getPublicEvent(id: string, today: string = manilaDay()): P
       console.error("public event error:", error.message)
       return undefined
     }
-    return data ? toPublicEvent(data as EventRow, today, lessons) : null
+    return data ? toPublicEvent(data as EventRow, now, lessons) : null
   } catch (error) {
     console.error("public event failed:", error)
     return undefined

@@ -14,9 +14,9 @@ import { EventPrint } from "@/components/brand/event-print"
 import { Button } from "@/components/ui/button"
 import { Empty } from "@/components/ui/empty"
 import { LoadError } from "@/components/ui/load-error"
-import { checkInWindow } from "@/lib/check-in-window"
+import { isOver } from "@/lib/check-in-window"
 import type { ConsoleEvent } from "@/lib/api-types"
-import { todaysEvent } from "@/lib/console-events"
+import { anotherIsOn } from "@/lib/console-events"
 import { clockTime } from "@/lib/manila"
 import { useWakeLock } from "@/lib/use-wake-lock"
 import { cn } from "@/lib/utils"
@@ -30,8 +30,7 @@ export function BigScreen({ origin }: { /** Where the code on it leads. */ origi
   useSendLeftovers()
   useKeepsTheRestClosed()
 
-  // Just after midnight the list of events still has this one down as today's.
-  if (event) return <Room key={event.id} chosen={event} today={todaysEvent(events.filter((one) => one.id !== event.id))} onChoose={choose} origin={origin} />
+  if (event) return <Room key={event.id} chosen={event} today={anotherIsOn(event, events)} onChoose={choose} origin={origin} />
   return (
     <main className="mx-auto max-w-lg px-4 py-12">
       <h1 className="title-xl mb-5">Big screen</h1>
@@ -138,9 +137,9 @@ function Room({ chosen, today, onChoose, origin }: { chosen: ConsoleEvent; today
             </button>
           )}
           <FullScreenButton />
-          {today && event.phase !== "today" && (
+          {today && (
             <button type="button" onClick={() => onChoose(today.id)} className="min-h-11 rounded-lg px-2 text-left hover:bg-muted hover:text-foreground">
-              {today.name} is today. Show that one.
+              {today.name} is {today.phase === "today" ? "today" : "on right now"}. Show that one.
             </button>
           )}
           {state.error && people && (
@@ -158,7 +157,7 @@ function Room({ chosen, today, onChoose, origin }: { chosen: ConsoleEvent; today
         )}
       >
         <EventPrint seed={event.id} width={700} height={1080} tile={72} pivot={0.8} pivotAt={[0.86, 0.04]} className="absolute inset-0" />
-        <ScanToCheckIn event={event} open={event.mode === "checkin" && checkInWindow(event.day) !== "over"} large={empty} origin={origin} />
+        <ScanToCheckIn event={event} open={event.mode === "checkin" && !isOver(event.day)} large={empty} origin={origin} />
       </section>
     </main>
   )

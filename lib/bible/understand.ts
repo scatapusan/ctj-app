@@ -11,6 +11,8 @@ const inNumbers = (typed: string) =>
     .trim()
     .replace(WHICH_BIBLE, "")
     .replace(/\b(?:chapter|chap|ch|kabanata)\.?\s*(?=\d)/gi, "")
+    // 'John 3:16b' is the second half of it, and 'ff' is what comes after.
+    .replace(/(\d)(?:ff?|[a-c])\b\.?(?=$|[\s,;&)])/gi, "$1")
     .replace(/(\d)[\s,]*(?:verses?|vers|ver|vs|vv?|talata|bersikulo)\.?\s*(?=\d)/gi, "$1:")
     .replace(/(\d)\s*\b(?:to|until|hanggang)\b\s*(?=\d)/gi, "$1-")
     // Several at once, the way people write them in a chat: 'John 3:16 and Rom 8:28', 'Prov 3:5 & 6', 'Isa 41:10 Phil 4:13'.
@@ -29,6 +31,18 @@ export function understand(asTyped: string): Ref[] | null {
   const typed = asTyped.trim().replace(/^(\D+\d+|[123]\D+\d+)[;,](?=\d+(?:-\d+)?$)/, "$1:")
   const plainly = inNumbers(typed)
   return parseRefs(typed) ?? parseRefs(plainly) ?? parseRefs(spelledRight(plainly))
+}
+
+/**
+ * 'Jn 6, 35' is how a missal writes John 6:35. We write two chapters like that,
+ * so 'John 3, 16' could be both: then it's the verse, or the chapters.
+ */
+export function asInAMissal(typed: string): { verse: Ref[]; orChapters: Ref[] | null } | null {
+  const [, name, chapter, second, more = ""] = /^(\D+|[123]\D+)(\d+),\s+(\d+)(-\d+)?$/.exec(typed.trim()) ?? []
+  const verse = name && understand(`${name}${chapter}:${second}${more}`)
+  if (!verse) return null
+  // Chapters go up, and there's no chapter 35 in John.
+  return { verse, orChapters: Number(second) > Number(chapter) ? parseRefs(inNumbers(typed)) : null }
 }
 
 /** 'Corinthians 13:4' is in both letters, and 'Peter 5:7' only in the first. Not all of them have to be in the Bible. */
