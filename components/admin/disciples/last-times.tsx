@@ -50,7 +50,7 @@ export function LastTimes({
     <dl className={cn("space-y-1.5", className)}>
       {LINES.map(({ what, title, never, fill }) => (
         <div key={what} className="flex items-center gap-3">
-          <div className="line-clamp-2 min-w-0 flex-1 break-words text-[15px] leading-snug">
+          <div className="line-clamp-2 min-w-0 flex-1 break-words text-[0.9375rem] leading-snug">
             <dt className="inline font-semibold text-muted-foreground">{title}:</dt>{" "}
             <dd className={cn("inline", last[what] ? "font-extrabold" : "font-semibold text-muted-foreground")}>{last[what] ?? never}</dd>
           </div>

@@ -206,7 +206,7 @@ export function LessonForm({ study, studies, seriesNames, onClose, onSaved }: Le
       >
         <form id={formId} onSubmit={save} noValidate className="space-y-5 pt-1">
           {carriedOn && (
-            <p className="flex items-center justify-between gap-3 rounded-lg bg-secondary px-3.5 py-1.5 text-[15px]">
+            <p className="flex items-center justify-between gap-3 rounded-lg bg-secondary px-3.5 py-1.5 text-[0.9375rem]">
               <span>Here&apos;s what you were writing on {momentLabel(startedFrom)}.</span>
               <button type="button" onClick={startOver} className="link min-h-11 shrink-0">
                 Start over
@@ -227,7 +227,7 @@ export function LessonForm({ study, studies, seriesNames, onClose, onSaved }: Le
             onChange={(passage) => change({ passage })}
           />
 
-          <p className="border-t-2 border-muted pt-5 text-[15px] font-bold text-muted-foreground">
+          <p className="border-t-2 border-muted pt-5 text-[0.9375rem] font-bold text-muted-foreground">
             The rest is up to you. Whatever you leave empty doesn&apos;t show.
           </p>
 

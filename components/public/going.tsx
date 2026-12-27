@@ -61,9 +61,12 @@ export function Going({
   const router = useRouter()
   const [people, setPeople] = useState(remembered)
   /** Those of them this phone will know next time. */
-  const [kept, setKept] = useState(remembered.map((person) => person.id))
+  const [kept, setKept] = useState([...remembered.map((person) => person.id), ...passes.map((pass) => pass.memberId)])
   const [sending, setSending] = useState<string | null>(null)
-  const [asking, setAsking] = useState(ask && remembered.length === 0)
+  const [asking, setAsking] = useState(ask && remembered.length === 0 && passes.length === 0)
+  /** Forgotten here, and the server hasn't sent the page without them yet. */
+  const [hidden, setHidden] = useState<PassInfo[] | null>(null)
+  const areIn = passes === hidden ? [] : passes
   const going = people.filter((person) => person.state !== "none")
   const undecided = people.filter((person) => person.state === "none")
 
@@ -80,8 +83,8 @@ export function Going({
       method: "POST",
       body: { eventId: event.id, memberIds: [person.id], going: yes, remember },
     }).catch((failure) => {
-      // The day has come since this page was opened. Asked for again, it's the check-in form.
-      if (failure instanceof ApiFailure && failure.code === "NOT_UPCOMING") router.refresh()
+      // It was open for days. Asked for again, the page says so too.
+      if (failure instanceof ApiFailure && failure.code === "OVER") router.refresh()
       // Somebody has checked them in since. Then "Coming" isn't true anymore, wherever it stands on this page.
       if (failure instanceof ApiFailure && failure.code === "HERE") window.location.replace(eventPath(event))
       throw failure
@@ -117,6 +120,7 @@ export function Going({
   function forgotten() {
     toast.success("Done. This phone has forgotten you.")
     setPeople((list) => list.filter((person) => !kept.includes(person.id)))
+    setHidden(passes)
     setKept([])
     document.getElementById(HEADING)?.focus()
   }
@@ -169,12 +173,12 @@ export function Going({
           ))}
         </ul>
       )}
-      {passes.length > 0 && (
+      {areIn.length > 0 && (
         <ul className="space-y-2.5">
-          {passes.map((pass) => (
+          {areIn.map((pass) => (
             <li key={pass.memberId}>
               <Link
-                href={`${eventPath(event)}&here=1`}
+                href={`${eventPath(event)}&here=1&pass=${pass.memberId}`}
                 className="flex min-h-14 items-center justify-between gap-3 rounded-xl border-2 border-foreground bg-leaf px-3.5 py-2"
               >
                 <span className="min-w-0">
@@ -213,13 +217,17 @@ export function Going({
             ))}
           </TimeToRead>
         )}
-        {people.length === 0 ? (
+        {people.length === 0 && areIn.length === 0 ? (
           <>
             <Button size="xl" onClick={() => setAsking(true)}>
               I&apos;m coming
             </Button>
             <JustComeNote />
           </>
+        ) : people.length === 0 ? (
+          <Button size="xl" className="whitespace-normal" onClick={() => setAsking(true)}>
+            Someone else is coming
+          </Button>
         ) : (
           <Button variant="outline" size="lg" className="whitespace-normal [overflow-wrap:anywhere]" onClick={() => setAsking(true)}>
             {undecided.length === 1 && going.length === 0 ? `I'm not ${undecided[0].firstName}` : "Someone else is coming too"}

@@ -19,7 +19,8 @@ async function anyIsHere(supabase: SupabaseClient, eventId: string, ids: string[
  * the person at the top of the door list on the day.
  *
  * It is a sign-up, so it never counts as having come, and nothing is said or
- * shown about someone who changes their mind.
+ * shown about someone who changes their mind. Until the event is over, it's
+ * true: they are on their way, or they can't make it after all.
  *
  * POST { eventId, memberIds, going, remember? } -> { ok }, or 409 HERE
  */
@@ -41,9 +42,8 @@ export async function POST(request: Request) {
   if (event.mode === "retreat") {
     return NextResponse.json({ error: "Retreats have their own sign-up." }, { status: 409 })
   }
-  if (event.window !== "upcoming" && !event.doorsOpen) {
-    return NextResponse.json({ error: "This event is today, or already over. If you're there, just check in.", code: "NOT_UPCOMING" }, { status: 409 })
-  }
+  // Also once the doors are open. Somebody has a page from this morning, or is putting on their shoes.
+  if (event.window === "over") return NextResponse.json({ error: "This event is over.", code: "OVER" }, { status: 409 })
 
   const supabase = createRouteHandlerClient()
   if (body.going) {

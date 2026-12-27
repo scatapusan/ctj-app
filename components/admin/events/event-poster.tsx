@@ -30,7 +30,7 @@ export function EventPoster({ id, origin }: { id: string; origin: string }) {
       )}
       {data && !event && <p className="text-muted-foreground">It was deleted, or the link is wrong.</p>}
       {event && !event.visible && (
-        <p className="mb-5 rounded-lg bg-secondary px-3.5 py-2.5 text-[15px] font-bold print:hidden">
+        <p className="mb-5 rounded-lg bg-secondary px-3.5 py-2.5 text-[0.9375rem] font-bold print:hidden">
           This event is hidden, so the code won&apos;t open for anyone yet.
         </p>
       )}

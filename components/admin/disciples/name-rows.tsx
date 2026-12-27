@@ -113,7 +113,7 @@ function OneName({ name, open, data, links }: { name: WrittenName; open: boolean
     <li className="flex flex-wrap items-center gap-x-3 px-3.5 pb-1 pt-2.5">
       <PersonAvatar name={`${called} ${disciple.lastName}`} photoUrl={disciple.photoUrl} seed={disciple.memberId} className="self-start" />
       <div className="min-w-[min(8rem,100%)] flex-1 self-start">
-        <PersonName person={disciple} className="block break-words text-[17px]" />
+        <PersonName person={disciple} className="block break-words text-[1.0625rem]" />
         <p className="break-words text-sm leading-snug text-muted-foreground">
           {wrote}
           {as === "prospect" && writer.memberId !== me && ", hoping to disciple them"}
@@ -184,7 +184,7 @@ export function WhichOne({ name, open, data, links }: { name: WrittenName; open:
   const now = asking ? null : asItIsNow(data, answer)
   return (
     <li className={cn("rounded-xl border-2 border-foreground bg-card p-3.5", asking && "border-dashed")}>
-      <p className="break-words text-[15px]">
+      <p className="break-words text-[0.9375rem]">
         <strong className="font-extrabold">{callName(name.writer)}</strong> <Wrote name={name} />
       </p>
       {asking ? (

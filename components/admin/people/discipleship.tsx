@@ -120,7 +120,7 @@ export function Discipleship({
           </>
         )}
         {hoping.length > 0 && (
-          <p className="mt-2 text-[15px] text-muted-foreground">
+          <p className="mt-2 text-[0.9375rem] text-muted-foreground">
             {andList(hoping.map(you))} {hoping.length === 1 && hoping[0].memberId !== me ? "hopes" : "hope"} to disciple them. Only leaders see this.
           </p>
         )}
@@ -239,7 +239,7 @@ function Part({ title, action, children }: { title: string; action?: React.React
   return (
     <div className="mt-3.5 border-t-2 border-muted pt-3 first-of-type:border-t-0 first-of-type:pt-0">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-[15px] font-bold text-muted-foreground">{title}</h3>
+        <h3 className="text-[0.9375rem] font-bold text-muted-foreground">{title}</h3>
         {action}
       </div>
       {children}
@@ -257,7 +257,7 @@ function Quiet({ label, onClick, children }: { label: string; onClick: () => voi
 
 function GoTo({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 text-[17px] font-extrabold leading-tight hover:bg-secondary">
+    <Link href={href} className="-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 text-[1.0625rem] font-extrabold leading-tight hover:bg-secondary">
       <span className="min-w-0 break-words">{children}</span>
       <Chevron />
     </Link>
@@ -268,7 +268,7 @@ function GoTo({ href, children }: { href: string; children: React.ReactNode }) {
 function Wrote({ children, isMe, what, onRemove }: { children: string | null; isMe: boolean; what?: string; onRemove?: (typed: string) => void }) {
   if (!children) return null
   return (
-    <p className="break-words text-[15px]">
+    <p className="break-words text-[0.9375rem]">
       {isMe ? "You" : "They"} wrote: &quot;{children.split(/\s*\n\s*/).join(", ")}&quot;{what && ` ${what}`}
       {onRemove && (
         <Button variant="link" size="sm" className="-my-2 ml-3 px-0" onClick={() => onRemove(children)} aria-label={`Remove "${children}"`}>

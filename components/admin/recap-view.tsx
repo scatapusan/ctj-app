@@ -15,7 +15,7 @@ function People({ title, note, people }: { title: string; note?: string; people:
       <h3 className="title-md">
         {title} <span className="tabular-nums text-muted-foreground">{people.length}</span>
       </h3>
-      {note && <p className="text-[15px] text-muted-foreground">{note}</p>}
+      {note && <p className="text-[0.9375rem] text-muted-foreground">{note}</p>}
       <ul className="mt-2.5 divide-y-2 divide-muted">
         {people.map((person) => (
           <li key={person.memberId}>
@@ -69,7 +69,7 @@ export function RecapView({ recap, today, className }: { recap: Recap; today: st
       <People title="Came back" note="They hadn't been on the list for two events or more." people={cameBack} />
       <People title="Birthdays" note="Since the last event, or on the day." people={birthdays} />
       {noGuardian > 0 && (
-        <p className="rounded-lg bg-secondary px-3.5 py-3 text-[15px]">
+        <p className="rounded-lg bg-secondary px-3.5 py-3 text-[0.9375rem]">
           <strong className="font-extrabold">{plural(noGuardian, "person", "people")}</strong> under 18, or with no birthday saved,{" "}
           {noGuardian === 1 ? "has" : "have"} no parent or guardian on file. Ask them next time.
         </p>

@@ -77,7 +77,7 @@ export function PrayThrough({
           </svg>
         </button>
         {prayer && (
-          <p key={at} className="text-[15px] font-bold tabular-nums text-on-ink">
+          <p key={at} className="text-[0.9375rem] font-bold tabular-nums text-on-ink">
             {at} of {prayers.length}
           </p>
         )}
@@ -97,7 +97,7 @@ export function PrayThrough({
             {verse && (
               <figure>
                 <blockquote className="text-2xl font-extrabold leading-snug text-primary lg:text-[2.25rem]">{verse.words}</blockquote>
-                <figcaption className="mt-2 text-[17px] font-bold text-on-ink">{verse.reference}</figcaption>
+                <figcaption className="mt-2 text-[1.0625rem] font-bold text-on-ink">{verse.reference}</figcaption>
               </figure>
             )}
           </div>
@@ -153,7 +153,7 @@ function Praying({
   const before = prayed && whatWasDone(prayer, prayed)
   return (
     <>
-      <h1 ref={heading} tabIndex={-1} className="text-[17px] font-bold text-primary outline-none lg:text-xl">
+      <h1 ref={heading} tabIndex={-1} className="text-[1.0625rem] font-bold text-primary outline-none lg:text-xl">
         {what}
       </h1>
       <p className={cn("mt-3 whitespace-pre-line break-words font-extrabold tracking-[-0.01em] [text-wrap:pretty]", asBigAsFits(words))}>{words}</p>
@@ -162,14 +162,14 @@ function Praying({
           {update.answered ? (
             <AnsweredPlate className="inline-block" />
           ) : (
-            <p className="text-[17px] font-bold text-on-ink">Update, {howFar(update.day, today).toLowerCase()}</p>
+            <p className="text-[1.0625rem] font-bold text-on-ink">Update, {howFar(update.day, today).toLowerCase()}</p>
           )}
           <p className={cn("mt-2.5 whitespace-pre-line break-words font-extrabold [text-wrap:pretty]", update.answered ? asBigAsFits(update.words) : "text-[clamp(1.25rem,2.6vw,2rem)] leading-[1.35]")}>
             {update.words}
           </p>
         </div>
       ))}
-      <p className="mt-6 text-[17px] font-semibold text-on-ink">
+      <p className="mt-6 text-[1.0625rem] font-semibold text-on-ink">
         {howFar(day, today)}
         {before && `. ${before}`}
       </p>

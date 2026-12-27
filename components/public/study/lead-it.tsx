@@ -123,7 +123,7 @@ export function LeadIt({
             <h1 ref={heading} tabIndex={-1} className="title-xl outline-none">
               Read {lesson.passage}
             </h1>
-            <p className={cn("mt-1.5 text-[17px]", quiet)}>Out loud. You can take turns.</p>
+            <p className={cn("mt-1.5 text-[1.0625rem]", quiet)}>Out loud. You can take turns.</p>
             <div className="mt-5 max-w-3xl">{scriptureBig}</div>
             <div className="mt-6 border-t-2 border-muted pt-3">{elsewhere}</div>
           </>
@@ -133,7 +133,7 @@ export function LeadIt({
               {step.title}
             </h1>
             <p className={cn("mt-3 whitespace-pre-line break-words font-extrabold tracking-[-0.01em]", asBigAsFits(step.text))}>{step.text}</p>
-            {step.hint && <p className={cn("mt-4 text-[17px]", quiet)}>{step.hint}</p>}
+            {step.hint && <p className={cn("mt-4 text-[1.0625rem]", quiet)}>{step.hint}</p>}
           </>
         )}
       </main>
@@ -189,13 +189,13 @@ function Before({ heading, lesson, notes }: { heading: Heading; lesson: Study; n
   return (
     <div className="max-w-2xl space-y-7">
       <div>
-        <p className="text-[15px] font-bold text-accent">
+        <p className="text-[0.9375rem] font-bold text-accent">
           Leading {lesson.title}, {lesson.passage}
         </p>
         <h1 ref={heading} tabIndex={-1} className="title-xl mt-1 outline-none">
           You can do this.
         </h1>
-        <p className="mt-2 text-[17px]">You&apos;ll see one thing at a time. Read it out loud, and let people talk.</p>
+        <p className="mt-2 text-[1.0625rem]">You&apos;ll see one thing at a time. Read it out loud, and let people talk.</p>
       </div>
       <Tips />
       {notes && (
@@ -245,12 +245,12 @@ function Done({ heading, lesson: { slug, title, passage }, verse }: { heading: H
         <h1 ref={heading} tabIndex={-1} className="title-xl outline-none">
           Well done!
         </h1>
-        <p className="mt-2 text-[17px]">Thank you for leading. {verse && "Before you go, say the memory verse together."}</p>
+        <p className="mt-2 text-[1.0625rem]">Thank you for leading. {verse && "Before you go, say the memory verse together."}</p>
       </div>
       {verse && (
         <figure>
           <blockquote className="text-2xl font-extrabold leading-snug lg:text-[2.25rem]">{verse.text}</blockquote>
-          <figcaption className="mt-2 text-[17px] font-bold text-muted-foreground">{verse.verse}</figcaption>
+          <figcaption className="mt-2 text-[1.0625rem] font-bold text-muted-foreground">{verse.verse}</figcaption>
         </figure>
       )}
       <ThenWeMet />
@@ -272,7 +272,7 @@ function ThenWeMet() {
     </Link>
   )
   return (
-    <p className="text-[17px]">
+    <p className="text-[1.0625rem]">
       {page?.includes("/lifelines/") ? (
         <>Now go back to {link(page, "the Lifeline")}</>
       ) : (

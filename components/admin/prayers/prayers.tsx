@@ -50,7 +50,7 @@ export function PrayersPage() {
             type="button"
             aria-pressed={one === view}
             onClick={() => replaceInAddress("view", one === "read" ? null : one)}
-            className={cn("min-h-11 rounded-full px-1 text-[13px] font-extrabold min-[360px]:text-[15px]", one === view ? "bg-foreground text-background" : "hover:bg-secondary")}
+            className={cn("min-h-11 rounded-full px-1 text-[min(0.8125rem,4.2vw,21px)] font-extrabold min-[360px]:text-[min(0.9375rem,4.2vw,21px)]", one === view ? "bg-foreground text-background" : "hover:bg-secondary")}
           >
             {/* The space is a part of the word. By itself Chrome drops it, and a screen reader says "To read2". */}
             {`${VIEWS[one]} `}

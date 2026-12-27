@@ -109,7 +109,7 @@ function NobodyYet() {
       <p className="mt-1">
         It&apos;s a small group that meets every week. Ask any leader, and they&apos;ll help you find one, or someone to walk with you.
       </p>
-      <p className="mt-2 text-[15px] text-muted-foreground">In one already? It shows up here once a leader adds it.</p>
+      <p className="mt-2 text-[0.9375rem] text-muted-foreground">In one already? It shows up here once a leader adds it.</p>
     </section>
   )
 }
@@ -121,7 +121,7 @@ function When({ lifeline, today }: { lifeline: MyLifeline; today: string }) {
   return (
     <p className="absolute bottom-3.5 left-4 rounded-lg border-2 border-foreground bg-background px-3 pb-2 pt-1.5 font-extrabold leading-none">
       {lifeline.day !== null && (
-        <span className="block text-[15px]">{meetsOn(lifeline, today) ? "Today" : `${WEEKDAYS[lifeline.day]}s`}</span>
+        <span className="block text-[0.9375rem]">{meetsOn(lifeline, today) ? "Today" : `${WEEKDAYS[lifeline.day]}s`}</span>
       )}
       {time && <span className="mt-1 block text-[1.75rem] font-black tabular-nums tracking-[-0.03em]">{time}</span>}
     </p>
@@ -159,11 +159,11 @@ function LifelineCard({
         <When lifeline={lifeline} today={today} />
       </div>
       <div className="px-4 pb-4 pt-3.5">
-        {!/lifeline/i.test(name) && <p className="text-[15px] font-bold text-accent">My Lifeline</p>}
+        {!/lifeline/i.test(name) && <p className="text-[0.9375rem] font-bold text-accent">My Lifeline</p>}
         <h2 id={`lifeline-${id}`} className="title-lg break-words">
           {name}
         </h2>
-        {place && <p className="mt-0.5 break-words text-[17px] font-semibold text-muted-foreground">{place}</p>}
+        {place && <p className="mt-0.5 break-words text-[1.0625rem] font-semibold text-muted-foreground">{place}</p>}
         {study && (
           <Link
             href={`/study/${study.slug}`}
@@ -175,14 +175,14 @@ function LifelineCard({
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-bold text-accent">{isThisWeeks ? "This week's lesson" : "What you're reading"}</span>
-              <span className="block break-words text-[17px] font-extrabold leading-tight">{study.title}</span>
+              <span className="block break-words text-[1.0625rem] font-extrabold leading-tight">{study.title}</span>
               <span className="mt-0.5 block text-sm text-muted-foreground">{study.passage}</span>
             </span>
             <Chevron />
           </Link>
         )}
         {leads && metToday && (
-          <p className="mt-3 text-[17px] font-bold">
+          <p className="mt-3 text-[1.0625rem] font-bold">
             {sentence(`You met today. ${count} ${count === 1 ? "was" : "were"} there${lastMet.what ? `, and you read ${together(lastMet.what)}` : ""}`)}
           </p>
         )}
@@ -202,7 +202,7 @@ function LifelineCard({
             </Button>
           </div>
         )}
-        <div className="mt-3.5 space-y-1 text-[15px]">
+        <div className="mt-3.5 space-y-1 text-[0.9375rem]">
           {lastMet && !(leads && metToday) && <p>{sentence(`Last met ${lastTime(lastMet, today)}`)}</p>}
           {leads && lastMet && !metToday && (
             <Button id={`open-last-${id}`} variant="link" size="sm" className="-my-1 px-0" aria-haspopup="dialog" onClick={onChangeLast}>
@@ -260,9 +260,9 @@ function Disciples({
             <div className="flex items-center gap-3">
               <PersonAvatar name={name} seed={memberId} />
               <div className="min-w-0 flex-1 break-words leading-snug">
-                <h3 className="text-[17px] font-extrabold leading-tight">{name}</h3>
-                {talked && talked.day > (lastMet?.day ?? "") && <p className="text-[15px] font-bold">Talked {whenWas(talked.day, today)}</p>}
-                <p className="text-[15px] text-muted-foreground">{lastMet ? `Met ${lastTime(lastMet, today)}` : "No one-on-one yet"}</p>
+                <h3 className="text-[1.0625rem] font-extrabold leading-tight">{name}</h3>
+                {talked && talked.day > (lastMet?.day ?? "") && <p className="text-[0.9375rem] font-bold">Talked {whenWas(talked.day, today)}</p>}
+                <p className="text-[0.9375rem] text-muted-foreground">{lastMet ? `Met ${lastTime(lastMet, today)}` : "No one-on-one yet"}</p>
               </div>
             </div>
             <div className="mb-1 mt-2.5 flex flex-wrap gap-2 pl-14 [&>*]:flex-1">
@@ -277,7 +277,7 @@ function Disciples({
               <Link
                 href={`/study/${next.slug}`}
                 prefetch={false}
-                className="flex min-h-11 items-center justify-between gap-3 pl-14 text-[15px] hover:text-accent"
+                className="flex min-h-11 items-center justify-between gap-3 pl-14 text-[0.9375rem] hover:text-accent"
               >
                 <span className="min-w-0 break-words">
                   Next: <span className="font-extrabold underline underline-offset-4">{next.title}</span>
@@ -288,7 +288,7 @@ function Disciples({
           </li>
         ))}
       </ul>
-      <div className="space-y-1.5 px-4 pb-4 pt-3 text-[15px]">
+      <div className="space-y-1.5 px-4 pb-4 pt-3 text-[0.9375rem]">
         {minors.length > 0 && (
           <p>
             When you meet with {list(minors, "disjunction")}, make sure a parent knows, and stay where other people are around.

@@ -12,6 +12,7 @@ import { EventReading } from "@/components/public/study/event-reading"
 import { Button } from "@/components/ui/button"
 import { api, messageOf } from "@/lib/api-client"
 import type { FindBy, PassInfo } from "@/lib/api-types"
+import { eventPath } from "@/lib/event-path"
 import { timeShort, whenShort } from "@/lib/event-texts"
 import { clockTime } from "@/lib/manila"
 import type { PublicEvent } from "@/lib/public-events"
@@ -78,7 +79,7 @@ export function Arrived({
           {passes.length > 1 ? "You're all checked in!" : `You're in, ${passes[0].firstName}!`}
         </span>
       }
-      intro={line && <span className="block text-[15px] font-semibold">{line}</span>}
+      intro={line && <span className="block text-[0.9375rem] font-semibold">{line}</span>}
       announce={announce}
     >
       <ul className="space-y-5 pr-1.5">
@@ -121,13 +122,18 @@ export function Arrived({
           <Button size="lg" variant="outline" onClick={onNextPerson}>
             Check in someone else
           </Button>
+          {event.doorsOpen && (
+            <Button size="lg" variant="outline" className="whitespace-normal" asChild>
+              <Link href={`${eventPath(event)}&going=1`}>Someone else is coming later</Link>
+            </Button>
+          )}
           <Button variant="ghost" asChild>
             <Link href="/me">My page</Link>
           </Button>
         </div>
 
         {next && (
-          <p className="mt-4 border-t-2 border-dashed border-border pt-4 text-[15px]">
+          <p className="mt-4 border-t-2 border-dashed border-border pt-4 text-[0.9375rem]">
             Next: <strong className="break-words font-extrabold">{next.name}</strong>
             <span className="block text-muted-foreground">
               {[whenShort(next.day), timeShort(next.startTime)].filter(Boolean).join(", ")}. See you there!
@@ -172,7 +178,7 @@ function RememberMe({ memberIds }: { memberIds: string[] }) {
       {answer === "no" && <Answer>Okay, this phone won&apos;t remember you.</Answer>}
       {answer === null && (
         <>
-          <p className="text-[15px] font-bold leading-snug">Should this phone remember you? Next time it&apos;s just one tap.</p>
+          <p className="text-[0.9375rem] font-bold leading-snug">Should this phone remember you? Next time it&apos;s just one tap.</p>
           <div className="mt-2 flex gap-2.5">
             <Button size="sm" variant="ink" className="flex-1 border-foreground bg-foreground" busy={busy} onClick={remember}>
               Yes

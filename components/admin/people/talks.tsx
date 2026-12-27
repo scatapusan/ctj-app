@@ -47,7 +47,7 @@ export function Talks({
   return (
     <>
       {showing > 0 && (
-        <ul className="mt-2.5 divide-y-2 divide-muted border-t-2 border-muted text-[15px]">
+        <ul className="mt-2.5 divide-y-2 divide-muted border-t-2 border-muted text-[0.9375rem]">
           {talks.slice(0, showing).map((talk) => (
             <li key={talk.id} className="flex min-h-11 items-center justify-between gap-3">
               <span className="min-w-0 break-words font-bold first-letter:uppercase">{inWords(talk)}</span>

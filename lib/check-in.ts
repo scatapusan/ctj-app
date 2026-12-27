@@ -50,7 +50,7 @@ export const lastInitial = (member: Pick<MemberRow, "last_name">) => {
 export async function toKnownPeople(
   supabase: SupabaseClient,
   members: MemberRow[],
-  event: Pick<PublicEvent, "id" | "window"> | null,
+  event: Pick<PublicEvent, "id" | "window" | "doorsOpen"> | null,
 ): Promise<KnownPerson[]> {
   const stateOf = new Map<string, { state: AttendanceState; at: string | null }>()
   if (event && members.length > 0) {
@@ -78,6 +78,7 @@ export async function toKnownPeople(
         state,
         attendedAt: at,
         arrival: at && event ? await arrivalOf(supabase, event.id, at) : null,
+        ...(at && event && (await isMine(event, member.id, at)) ? { mine: true as const } : {}),
       }
     }),
   )
@@ -93,6 +94,10 @@ async function arrivalOf(supabase: SupabaseClient, eventId: string, attendedAt: 
     .lte("attended_at", attendedAt)
   return count || null
 }
+
+/** Whether this browser may still take it back. */
+const isMine = async (event: Pick<PublicEvent, "id" | "doorsOpen">, memberId: string, at: string): Promise<boolean> =>
+  Boolean(event.doorsOpen) && (await isOwnMark(event.id, memberId, at))
 
 /** What to print on someone's pass once they're in. */
 export async function passFor(
@@ -110,6 +115,6 @@ export async function passFor(
     arrival: await arrivalOf(supabase, event.id, at),
     group: ageGroup(member.birthdate, event.day),
     firstTime,
-    mine: Boolean(event.doorsOpen) && (await isOwnMark(event.id, member.id, at)),
+    mine: await isMine(event, member.id, at),
   }
 }

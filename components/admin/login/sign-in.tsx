@@ -71,7 +71,7 @@ export function SignIn({
             My PIN instead
           </Button>
         </CodeBox>
-        <p className="mt-6 text-[15px] text-muted-foreground">
+        <p className="mt-6 text-[0.9375rem] text-muted-foreground">
           <span className="font-bold text-foreground">No email after a few minutes?</span> We only send codes to the email we have for a
           leader. An admin can tell you which one that is.
         </p>
@@ -83,7 +83,7 @@ export function SignIn({
     <>
       <h1 className="title-xl mb-6 mt-2">Leader sign-in</h1>
       {ended && (
-        <p className="mb-5 rounded-lg bg-secondary px-3.5 py-3 text-[15px] font-bold">Your sign-in ended. Sign in again to carry on.</p>
+        <p className="mb-5 rounded-lg bg-secondary px-3.5 py-3 text-[0.9375rem] font-bold">Your sign-in ended. Sign in again to carry on.</p>
       )}
       {step === "email" ? (
         <AskForCode
@@ -106,13 +106,13 @@ export function SignIn({
               {sent ? "Type the code instead" : "Email me a code instead"}
             </Button>
           ) : (
-            <p className="mt-7 text-[15px] text-muted-foreground">
+            <p className="mt-7 text-[0.9375rem] text-muted-foreground">
               <span className="font-bold text-foreground">Forgot your PIN, or never had one?</span> Ask an admin to set it for you.
             </p>
           )}
         </>
       )}
-      <p className="mt-7 text-[15px] text-muted-foreground">
+      <p className="mt-7 text-[0.9375rem] text-muted-foreground">
         You stay signed in on this phone for 100 days. If you share it with someone, sign out when you&apos;re done.
       </p>
     </>

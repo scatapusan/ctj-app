@@ -6,7 +6,7 @@ import { withLastTimes, withTalk } from "@/components/admin/disciples/changes"
 import { change, personNow, reload } from "@/components/admin/disciples/use-disciples"
 import { onDay } from "@/components/admin/disciples/words"
 import { callName } from "@/components/admin/person-line"
-import { TalkedWhenSheet } from "@/components/public/me/talked-when"
+import { SAME_GO_MS, TalkedWhenSheet } from "@/components/public/me/talked-when"
 import { ApiFailure, messageOf } from "@/lib/api-client"
 import type { DisciplePerson, HowTalked } from "@/lib/api-types"
 import { manilaDay } from "@/lib/manila"
@@ -61,6 +61,8 @@ interface Known {
   saved?: { at: number; tell: () => void }
   /** It's being taken back. A tap in the meantime waits for that, and is a new one. */
   leaving?: Promise<void>
+  /** When it got no answer. It may have been saved all the same. */
+  lost?: { at: number; day: string }
 }
 /** What this leader noted since they opened the app, by whom, when and how. */
 const known = new Map<string, Known>()
@@ -84,6 +86,27 @@ interface More {
 }
 
 const keyOf = ({ me }: Leader, { memberId }: Whom, how: HowTalked, day: string) => [me, memberId, how, day].join()
+
+/** They've said by now that it was another day, so whatever got no answer goes, if it was saved after all. */
+function dropTheOthers(leader: Leader, person: Whom, how: HowTalked, saved: Known) {
+  for (const [key, { id, lost }] of known) {
+    if (!lost || id === saved.id || !key.startsWith(keyOf(leader, person, how, ""))) continue
+    known.delete(key)
+    toast.dismiss(id)
+    if (Date.now() - lost.at < SAME_GO_MS) void drop(id, lost.day)
+  }
+  async function drop(id: string, day: string) {
+    try {
+      await leader.call("/api/admin/talks", { method: "DELETE", body: { id } })
+    } catch (failure) {
+      toast.error(`It may say ${onDay(day, manilaDay())} for ${callName(person)} as well`, {
+        id,
+        description: messageOf(failure),
+        action: { label: "Try again", onClick: () => void drop(id, day) },
+      })
+    }
+  }
+}
 
 /** Without a day it's now, whatever day this phone thinks it is. Resolves to whether it was saved. */
 function note(leader: Leader, person: Whom, how: HowTalked, chosen?: string, more: More = {}): Promise<boolean> {
@@ -118,6 +141,7 @@ async function save(leader: Leader, person: Whom, how: HowTalked, chosen: string
     listening.forEach((page) => page.gone(talk()))
   }
 
+  one.lost = undefined
   show()
   /** From this morning, from another phone, or from a tab that's closed by now. This tap changed nothing, so there's nothing to take back. */
   let wasThere = false
@@ -141,9 +165,11 @@ async function save(leader: Leader, person: Whom, how: HowTalked, chosen: string
       if (how === "messaged") void call("/api/admin/follow-ups", { method: "POST", body: { id: one.id, memberId: person.memberId, action: how } }).catch(() => {})
       return false
     }
+    one.lost = { at: Date.now(), day }
     if (onFailed) onFailed(messageOf(failure))
     else
       toast.error(`Not saved for ${callName(person)}`, {
+        id: one.id,
         description: messageOf(failure),
         action: { label: "Try again", onClick: () => void note(leader, person, how, chosen) },
       })
@@ -201,6 +227,7 @@ async function save(leader: Leader, person: Whom, how: HowTalked, chosen: string
   }
   one.saved = { at: Date.now(), tell }
   tell()
+  dropTheOthers(leader, person, how, one)
   return true
 }
 

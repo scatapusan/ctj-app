@@ -61,6 +61,55 @@ describe("a tap that was taken back", () => {
     await unmark(request("DELETE", undefined, { url: `/?attendanceId=${right.attendanceId}` }))
     await vi.waitFor(() => expect(google.see("Attendance")).toEqual(before))
   })
+
+  describe("on a day when Google is busy", () => {
+    const tapIn = async (memberId: string) => (await reply(await mark(request("POST", { eventId: app.todayEventId, memberId })))).body.attendanceId as string
+    const undo = (attendanceId: string) => unmark(request("DELETE", undefined, { url: `/?attendanceId=${attendanceId}` }))
+    const isAppend = (call: string) => call.endsWith(":append")
+
+    it("leaves last month's line, of an event with the same name", async () => {
+      const [{ name }] = await app.sql<{ name: string }>("select name from events where id = $1", [app.todayEventId])
+      const [{ id: lastMonth }] = await app.sql<{ id: string }>("insert into events (name, event_date, registration_mode) values ($1, current_date - 30, 'checkin') returning id", [name])
+      const bea = await id("bea.santiago@example.com")
+      await app.sql("insert into attendance (event_id, member_id, checked_in_at, attended_at) values ($1, $2, now() - interval '30 days', now() - interval '30 days')", [lastMonth, bea])
+      await copyEverything()
+      const before = google.see("Attendance")
+      expect(before.filter((row) => row.startsWith(`Bea Santiago|bea.santiago@example.com|${name}|`))).toHaveLength(1)
+      vi.spyOn(console, "error").mockImplementation(() => {})
+      google.refuseWhen(isAppend)
+      await undo(await tapIn(bea))
+      await vi.waitFor(() => expect(google.sent.filter((call) => call.includes("'Attendance'!B:D"))).not.toEqual([]))
+      expect(google.see("Attendance")).toEqual(before)
+      await app.sql("delete from events where id = $1", [lastMonth])
+    })
+
+    it("takes a line out that only came in after the Undo", async () => {
+      const before = google.see("Attendance")
+      google.takesFor((call) => (isAppend(call) ? 150 : 0))
+      await undo(await tapIn(await id("bea.santiago@example.com")))
+      await vi.waitFor(() => expect(google.sent.some((call) => call.includes("deleteDimension"))).toBe(true))
+      expect(google.sent.some(isAppend)).toBe(true)
+      expect(google.see("Attendance")).toEqual(before)
+    })
+
+    it("takes the right two out when two leaders undo at once", async () => {
+      const before = google.see("Attendance")
+      const tapped: string[] = []
+      for (const email of ["bea.santiago@example.com", "marco.salonga@example.com", "princess.abad@example.com"]) {
+        tapped.push(await tapIn(await id(email)))
+        await vi.waitFor(() => expect(google.see("Attendance")).toHaveLength(before.length + tapped.length))
+      }
+      google.takesFor(() => 20)
+      const princess = google.see("Attendance").at(-1)
+      await Promise.all(tapped.slice(0, 2).map(undo))
+      await vi.waitFor(() => expect(google.see("Attendance")).toHaveLength(before.length + 1))
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      expect(google.see("Attendance")).toEqual([...before, princess])
+      google.takesFor(() => 0)
+      await undo(tapped[2])
+      await vi.waitFor(() => expect(google.see("Attendance")).toEqual(before))
+    })
+  })
 })
 
 describe("deleting someone", () => {

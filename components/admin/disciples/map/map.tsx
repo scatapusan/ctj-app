@@ -105,7 +105,7 @@ export function DisciplesMap({
   return (
     <div className="space-y-6">
       <div className="space-y-3">
-        <p className="text-[17px] [text-wrap:pretty]">To move someone, hold them and drag them to another discipler. Tap anyone to see more.</p>
+        <p className="text-[1.0625rem] [text-wrap:pretty]">To move someone, hold them and drag them to another discipler. Tap anyone to see more.</p>
         <Legend />
         <FilterChips
           label="Point out"
@@ -114,7 +114,7 @@ export function DisciplesMap({
           options={(Object.keys(LOOKS) as Look[]).map((value) => ({ value, label: LOOKS[value].label }))}
           className="sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
         />
-        <p role="status" className="text-[15px] font-bold empty:hidden">
+        <p role="status" className="text-[0.9375rem] font-bold empty:hidden">
           {LOOKS[look].inWords(chosen)}
         </p>
       </div>

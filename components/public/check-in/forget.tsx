@@ -28,7 +28,7 @@ export function Forget({ ids, disabled, onForgotten }: { ids: string[]; disabled
   return (
     <Button
       variant="link"
-      className="self-start justify-self-start px-0 text-[15px] text-muted-foreground"
+      className="self-start justify-self-start px-0 text-[0.9375rem] text-muted-foreground"
       disabled={disabled}
       busy={busy}
       onClick={forget}

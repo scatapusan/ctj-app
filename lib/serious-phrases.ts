@@ -8,7 +8,7 @@
  * showing the help once too often costs a tap.
  */
 
-const FAMILY = "dad/daddy/papa/father/tatay/tay/mom/mommy/mama/mother/nanay/nay/stepdad/stepfather/stepmom/stepmother/parents/uncle/tito/aunt/auntie/tita/lolo/lola/kuya/ate/brother/sister/cousin/pinsan"
+export const FAMILY = "dad/daddy/papa/father/tatay/tay/mom/mommy/mama/mother/nanay/nay/stepdad/stepfather/stepmom/stepmother/parents/uncle/tito/aunt/auntie/tita/lolo/lola/kuya/ate/brother/sister/cousin/pinsan"
 const PERSON = `he/she/they/someone/somebody/${FAMILY}/boyfriend/bf/girlfriend/gf/ex/husband/asawa/teacher/sir/coach/leader/pastor/neighbor/classmate/classmates/friend/friends/guy/man/boy/boys`
 const OTHERS = "mom/mommy/mama/mother/nanay/sister/sisters/brother/brothers/siblings/kids/children"
 /** Who it often is, in Tagalog after "ni" or "ng". */
@@ -21,10 +21,11 @@ const BODY = "katawan/likod/ulo/tiyan/puson/dibdib/lalamunan/ngipin/leeg/balikat
 const SCHOOL = "exam/exams/quiz/test/thesis/research/school/math/science/english/subject/subjects/project/projects/module/modules/assignment/assignments/homework/report/deadline/deadlines/requirements/acads/review/work/trabaho/traffic/init"
 
 export const HURTING_THEMSELVES = `
-  kms
-  unalive/unaliving/unalived/sewerslide
+  kms/kys
+  unalive/unaliving/unalived/sewerslide/suwisidyo
+  sewer slide
   ~suicide/~suicidal/*suicide*
-  kill/killing/killed/harm/harming/cut/cutting/hang/hanging/burning/starving/stab ${SELF}
+  kill/killing/killed/harm/harming/cut/cuts/cutting/hang/hanging/burning/starving/stab ${SELF}
   hurt/hurting myself/yourself
   burn/burned/starve/starved ${SELF}
   make/makes/making/made myself throw/puke/vomit
@@ -33,6 +34,8 @@ export const HURTING_THEMSELVES = `
   self harm/harming/harmed
   selfharm*
   slit/slitting/cut/cutting my wrist/wrists/arm/arms/skin/leg/legs/thigh/thighs
+  hide/hiding .. cuts/scars
+  naghiwa/hiniwa ako/ko .. pulso
   started/been/keep/kept cutting
   relapsed .. cut/cutting/cuts
   cut/cutting/sh again
@@ -49,6 +52,8 @@ export const HURTING_THEMSELVES = `
   wish i was/were/had dead/gone
   wish i was/were/had not/never .. born/alive/here
   wish i did/do/does not exist
+  wish i never existed
+  i should/shouldnt not? exist
   i should/could/will die/disappear
   rather be? die/dead
   better for me to die
@@ -56,25 +61,29 @@ export const HURTING_THEMSELVES = `
   how to/do .. die
   how to end it
   how to stop living/existing
-  fastest/quickest/easiest/easy/best .. way/ways to die
-  ways to die
+  way/ways to die
+  hurt/hurts/painful/take/takes to die
   should/shouldnt not? be alive
   no will to live
   do/did/does not deserve to live/be
   took/swallowed .. pills
+  sleeping pills
   painless/painlessly
   kill me
   wanting to die/disappear/vanish
+  want/wants/wan to? die
   want 2 die
+  can/may i die
+  care/cares/mind/notice if i die/died/disappear/disappeared
   feel/feeling/felt like dying
-  want/wants to end it
-  god/lord/jesus/please .. take my life
+  want/wants/going to end it
+  god/lord/jesus/please .. take away? my life
   take my life god/lord/jesus/please/now/$
   god/lord/jesus/please .. take me $
   no hope left
-  sleeping pills
   better off dead/gone/without
-  better if i .. dead/gone/die/died/disappear/disappeared/born/here
+  better/happier without me
+  better/happier if i .. dead/gone/die/died/disappear/disappeared/born/here
   do/did/does not want to live/exist/wake
   do/did/does not want to be here/alive/born
   no/not .. reason/point/purpose to/in/of/for live/living/life/exist/go/going/continue
@@ -82,6 +91,8 @@ export const HURTING_THEMSELVES = `
   what is the? point of? living/life/anymore/everything/existing/going
   nothing matters
   sleep forever
+  sleep .. not wake
+  want to bleed
   think/thinking/thought .. dying/death/ending/die
   end/ending everything
   not want to be in this world
@@ -97,10 +108,15 @@ export const HURTING_THEMSELVES = `
   nothing .. to live for
   tired/sick of my/this/being? living/life/existing/alive/everything
   not worth living
+  done with life/living
+  if i die .. anyone/anybody/someone/somebody/they .. cry/care/miss
+  anyone/anybody/someone/somebody/they .. cry/care/miss .. if/when/pag i die
+  why am i still? alive
   life .. not worth
   life is meaningless/pointless/useless
   regret being born
   why was i born
+  cursed/curse/hate/regret .. day i was born
   i am a burden
   feel like a burden
   a burden to everyone/everybody/them/my
@@ -127,7 +143,7 @@ export const HURTING_THEMSELVES = `
   all/bottle/lot/many/${MANY} .. pills/tablets/capsules/biogesic/paracetamol/medicine/meds
   drink/drank/drinking pills
   i have pills $
-  jump/jumping/jumped off/from/in .. bridge/building/roof/rooftop/window/train/overpass/footbridge
+  jump/jumping/jumped off/from/in .. bridge/building/roof/rooftop/window/train/overpass/footbridge/floor/balcony
   goodbye forever/everyone/everybody/world
   my last/final goodbye/message/prayer/letter
   nobody loves/likes/wants/understands/needs me
@@ -150,11 +166,16 @@ export const HURTING_THEMSELVES = `
   *pakamatay*/~magpakamatay/~nagpakamatay
   gusto ko/niya? ~mamatay
   paano/pano/paraan .. ~mamatay
-  mabuti/okay/ok .. ~mamatay
-  wala .. dahilan .. mabuhay
+  mabuti/mabuting/okay/ok .. ~mamatay
+  wala .. dahilan/rason .. mabuhay
   hirap/nakakapagod .. mabuhay
-  tatapusin/wawakasan ko .. lahat
+  tatapusin/wawakasan ko .. lahat/ito
   ~mamatay ako
+  mamamatay ako
+  gamot .. ~mamatay
+  bakit/bat buhay pa? ako
+  wala .. makakamiss/iiyak .. akin/ako
+  patayin niyo/ninyo/mo ako
   sana ako ang? ~mamatay
   sana patay ako
   ayaw ko/niya? ~mabuhay
@@ -177,16 +198,19 @@ export const HURTING_THEMSELVES = `
   patayin/papatayin ko? ang? ~sarili
   *laslas*
   *bigti*
-  tumalon/tatalon sa/mula .. tulay/building/bubong/rooftop/bintana
-  uminom/iinom/inumin/inom .. lason/zonrox/bleach/muriatic
+  tumalon/tatalon sa/mula .. tulay/building/bubong/rooftop/bintana/riles/tren/mrt/lrt
+  magpasagasa/magpapasagasa/nagpasagasa
+  sinusugatan/sinugatan ko? ang? ~sarili
+  nagsusugat/nagsugat ako
+  uminom/iinom/inumin/inom .. lason/zonrox/bleach/muriatic/silver
   uminom/iinom/inom .. marami/lahat .. gamot
   uminom/iinom/inom .. gamot .. marami/lahat
   gana sa buhay
   nawalan/nawawalan/wala ako? .. pag asa
   nawalan/nawawalan/wala ako? .. pagasa
   mawala ako
-  gusto ko mawala/maglaho
-  hindi/wag ako magising
+  gusto ko ~mawala/maglaho/masagasaan
+  hindi/wag ako magising/gumising
   matulog .. hindi magising
   sana hindi ako pinanganak/ipinanganak/isinilang
   bakit ako pinanganak/ipinanganak/isinilang/nabuhay
@@ -198,7 +222,7 @@ export const HURTING_THEMSELVES = `
   nag/nagka/nagkaka/nagcut/nagkacut cut? ako/siya/ulit
   buntis/nakunan ako
   tatalon ako
-  magpahinga/makapagpahinga .. habambuhay/forever/habang
+  magpahinga/makapagpahinga .. habambuhay/forever/habang/tuluyan
   gusto ko matapos ang? lahat
   mas? mabuti/okay/ok/maganda .. wala ako
   wala may? nagmamahal/mahal/pakialam/pake/nakikinig/nakakaintindi/naniniwala sa? akin
@@ -238,12 +262,12 @@ export const HURT_BY_SOMEONE = `
   ${PERSON} .. hit/hits/hitting/beat/beats/beating/hurt/hurts/hurting/slap/slaps/slapped/punch/punches/punched/kick/kicks/kicked/choke/chokes/choked/burned/touch/touches/touched/touching/grabbed/kissed/locked me/us
   ${PERSON} .. hits/hitting/beats/beating/hurts/hurting/slaps/punches/kicks/chokes/touches my? ${OTHERS}
   beat/beats/beaten/beating .. up
-  being hit/hurt/touched/beaten/followed
-  hit/hurt/touched/beaten/slapped/punched/kicked by my? ${FAMILY}/boyfriend/bf/husband/teacher/coach/pastor/leader
+  being hit/hurt/touched/beaten/followed/threatened
+  hit/hurt/touched/beaten/slapped/punched/kicked by .. ${FAMILY}/boyfriend/bf/husband/teacher/coach/pastor/leader/classmate/classmates/neighbor/stranger
   violence at/in our/my/this? home/house
   get/gets/getting hit/beaten
   touches/touching me
-  ${PERSON} .. comes/coming/came/sneaks/goes/going/went/gets/enters in/into/inside? my room
+  ${PERSON} .. comes/coming/came/sneaks/goes/going/went/gets/enters in/into/inside? my room/bed
   ${PERSON}/stranger .. threw/throws/throwing/throw .. at me/us/my
   ${PERSON} forced/forces/forcing me/us $
   go/come/went/going to his/their/her house/room/condo/place/apartment/hotel .. alone
@@ -254,6 +278,11 @@ export const HURT_BY_SOMEONE = `
   not let/lets me/us eat
   touched/touches/touching .. inappropriately/private/privates
   touched/touches/touching my body/breast/breasts/chest/thigh/thighs/leg/legs/butt
+  bf/boyfriend/gf/girlfriend/jowa/ex/husband/asawa/partner .. controls/controlling me
+  bf/boyfriend/gf/girlfriend/jowa/ex/husband/asawa/partner .. not let me
+  bf/boyfriend/gf/girlfriend/jowa/ex/he/she wants/gusto .. sex
+  ayaw .. ako pakawalan/palabasin
+  ayaw ako .. pakawalan/palabasin
   took/takes advantage of me/her/him
   did/does something/things bad? to me/her/him
   touched/touches/touching/grabbed/grabs/squeezed my .. boobs/boob/private/privates/parts/ass/crotch
@@ -262,6 +291,7 @@ export const HURT_BY_SOMEONE = `
   feel/feels/felt uncomfortable
   sends/sent/sending me .. of himself/his
   asks/asked/asking me? for my? .. picture/pictures/pic/pics/photo/photos/video/videos
+  wants my picture/pictures/pic/pics/photo/photos/body
   keep it/this .. secret
   nobody will/would believe me
   no one will/would believe me
@@ -276,6 +306,7 @@ export const HURT_BY_SOMEONE = `
   ~molested/*molest*
   sexually
   sexual abuse/assault/harassment
+  incest
   abuse/abused/abuses/abusing/abuser/abusive/*abuso*/abusado
   *harass*
   assault/assaulted
@@ -285,14 +316,23 @@ export const HURT_BY_SOMEONE = `
   nudes
   naked pictures/photos/pics/video/videos
   picture/pictures/photo/photos/pics/video/videos .. without .. clothes
-  leak/leaked/leaks/leaking/spread/spreading/ikalat/ikakalat/kinakalat/kumakalat/ipapakalat .. picture/pictures/photo/photos/pics/video/videos
+  leak/leaked/leaks/leaking/spread/spreading/ikalat/ikakalat/kinakalat/kumakalat/kumalat/nagkalat/ipapakalat .. picture/pictures/photo/photos/pics/video/videos
+  picture/pictures/photo/photos/pics/video/videos .. leaked/kumalat/nagkalat/kumakalat/nakahubad
   picture/pictures/pic/pics/photo/photos/video/videos .. naked/nude/hubad/private/bastos/bold
   bastos/hubad/private/nude/naked .. picture/pictures/pic/pics/photo/photos/video/videos/message/messages
   post/share/upload/send/spread .. picture/pictures/pic/pics/photo/photos/video/videos .. if/kapag/pag/kung
   forced/forces/forcing/made/makes me/us .. touch/kiss/undress/strip/sex/watch/things
   forced himself/themselves on
   threaten/threatens/threatened/threatening me/us/my/to/her/him
+  sends/sent/sending me/us .. threats
+  forced/made/wants/asks/asked .. have sex
+  wants/asks/asked .. meet me? alone
+  asked/asks/told/tells/wants me .. undress/strip
   said/says/wants/wanted/tried/trying .. kill me/us/my/her/him
+  want to kill someone/somebody/him/her/them/my
+  gusto ko patayin
+  papatayin ko
+  death threat/threats
   scared/afraid/terrified of my? him/her/them/${FAMILY}/boyfriend/husband/teacher/coach/leader/pastor
   scared/afraid/terrified to go/come/be home
   not feel/feeling/be? safe at/in? our/my/this? home/house
@@ -333,9 +373,13 @@ export const HURT_BY_SOMEONE = `
   binobosohan/binosohan/sinisilipan/sinilipan/sinisilip/sinilip ako/kami/niya
   kinukuhanan/kinuhanan/vinideohan/vinivideohan/pinipicturan ako/kami/niya .. naliligo/nagbibihis/hubad/tulog/natutulog
   binubugaw/ibinubugaw/binugaw ako/kami
-  binebenta/ibinebenta/binenta ako/kami/niya ako?
+  binebenta/ibinebenta/binenta/pinapabenta ako/kami/niya ako?
+  pinapaghubad/pinaghuhubad ako/kami/niya
   magpalaglag/nagpalaglag/ipalaglag/pinalaglag/ipapalaglag/magpapalaglag
-  hinahawakan/hinawakan .. katawan/hita/dibdib/maselan/maselang
+  hinahawakan/hinawakan .. katawan/hita/dibdib/maselan/maselang/pwet/puwet
+  rap ako .. ${THEM}
+  ginagamit/ginamit ako .. ${THEM}
+  malaswa/mahalay/kalaswaan
   pinagsamantalahan/pinagsasamantalahan
   may ginawa/ginagawa sa akin si/yung/ung/ang ${FAMILY}/teacher
   may ginawa/ginagawa si/yung/ung/ang ${FAMILY}/teacher .. akin
@@ -359,13 +403,17 @@ export const HURT_BY_SOMEONE = `
   nakakatakot/natatakot ako? sa bahay
   binabantaan/binantaan/pinagbabantaan/pinagbantaan
   papatayin niya/nila/daw/raw/ako/kami
+  sasaksakin/kinukuyog/kinuyog .. ako/kami
+  nasa panganib/peligro ako/kami
+  nanganganib/delikado ako/kami
   gusto/balak niya/nila ako/kami? patayin/saktan
   takot/natatakot ako? umuwi
-  takot/natatakot ako? kay/sa papa/tatay/daddy/dad/tito/kuya/mama/nanay/stepdad/stepfather/asawa/kanya/kaniya
+  takot/natatakot ako? kay/sa papa/tatay/daddy/dad/tito/kuya/mama/nanay/stepdad/stepfather/asawa/bf/boyfriend/jowa/ex/kanya/kaniya
   ayaw ko? umuwi
   hindi ako/kami? ligtas/safe
   pinalayas/pinapalayas/naglayas/lumayas/maglalayas/maglayas
-  kinukulong/ikinukulong/kinulong/ikinulong ako/kami
+  kinukulong/ikinukulong/kinulong/ikinulong/nakakulong ako/kami
+  i am locked in/inside/up
   inaapi/pinagtatawanan/kinukutya .. ako/kami
   *maltrato*
   hurts/hitting/hits/beats/beating/slaps/punches/kicks/chokes him/her/them
@@ -498,11 +546,35 @@ export const HURT_BY_SOMEONE = `
 `
 
 export const FINE = `
-  take my life and let
-  die to self/myself/my/our/sin
+  take my life and let/use/make/mold/change/transform it/me
+  take my life and use
+  take my life lord/god/jesus/for/because? i am yours
+  take my life i surrender
+  take away? my life of sin/sins/worry/fear/pride/stress
+  no one/nobody/nothing one? can take away my life
+  die to self/myself/my/our/sin/flesh
+  die to the/your/his flesh/world/old/self/sin
+  die daily
+  to die to live
   take me as i am
   die for christ/you/jesus
   die of/from laughing/embarrassment/kilig
+  die laughing
+  dying of/from thirst/heat/boredom/curiosity/laughing
+  not deserve to be forgiven/saved/blessed/chosen/called/adopted/healed
+  took/swallowed/taking the/my/these? pills the? doctor/doc/dentist/ob gave/prescribed
+  took/swallowed/taking the/my/some/a? pills for my? headache/fever/cough/colds/flu/dengue/allergy/allergies/infection/cramps
+  doctor/doc gave/prescribed her/him/them sleeping pills
+  doctor/doc gave/prescribed my ${FAMILY} sleeping pills
+  needs/uses/takes sleeping pills to
+  painless surgery/operation/delivery/labor/birth/procedure
+  surgery/operation/delivery/labor/birth/procedure be/is? painless
+  painless ang/yung/ung operation/operasyon/surgery/panganganak
+  no hope left but/except in? you/god/jesus/him/christ
+  no hope left for/in our? team/country/government/politics
+  no hope left people in
+  mabuti/buti at? hindi ~mamatay
+  tatapusin ko ang? lahat mga? ${SCHOOL}/requirement/deliverables/labada
   mamatay/namatay/mamamatay ako? sa sarili/aking/kasalanan/kaba/hiya/tawa/gutom/kilig/nerbyos/antok/${SCHOOL}
   papatayin ako/kami ni/ng? .. ${SCHOOL}/panelist/panelists/panel/prof/teacher/coach
   bugbog ako/kami? .. ojt/duty/training/practice/plates/${SCHOOL}
@@ -519,11 +591,31 @@ export const FINE = `
   live without you/god/jesus/him
   hindi ko kaya kung/pag/kapag? wala kayo/ikaw/ka
   hindi ako/kami susuko/sumuko/magpapatalo
+  suko/susuko/sumuko/sumusuko ako? sa inyo/iyo
+  suko/susuko/sumuko/sumusuko ako? sa kagustuhan/kalooban/plano .. mo/niyo/ninyo/diyos/panginoon/lord/god
   cry every night because i miss
   ayaw ko mag aral
   forced/forcing/forces/force me/us to take/study .. nursing/accounting/law/engineering/medicine
   end of my life
   killing myself studying/working/over/with
+  ${SCHOOL} will/is/are? going? to? kill/kills/killing me/us
+  feel/feeling/felt like dying of/from/after the/this/my/our? embarrassment/laughing/fever/flu/heat/cramps/pe/training/practice/workout
+  end it well/strong
+  end it with my? boyfriend/bf/girlfriend/gf/jowa/ex
+  touched by the/our/your/his/her/their/this/that/a/god? message/testimony/story/letter/words/kindness/song/sermon/preaching/lyrics/verse
+  touched by the/our? pastor/pastors/speaker/speakers/leader/leaders message/testimony/story/words/sermon/preaching
+  touched by my friend/friends/mom/moms/dad/dads letter/message/words
+  hurt by my? friend/friends/classmate/classmates words
+  hurt by what my? friend/friends/classmate/classmates/teacher/they/people said
+  beaten by .. in/at chess/ml/basketball/volleyball/badminton/codm/dota/scrabble/uno/game/games/race
+  threatened by .. flood/floods/typhoon/bagyo/storm/landslide
+  not wake up every/at/late/early
+  baby/little/younger brother/sister sneaks/comes/gets/goes/climbs in/into my bed/room
+  my room/bed to pray
+  nakakulong ako/kami sa? bahay/condo/kwarto? dahil/since/sa? sa? baha/bagyo/ulan/traffic/lockdown/quarantine
+  nagsugat/nagsusugat .. sa? eczema/allergy/basketball/bike/kakalaro/nadapa
+  papatayin ko ang/yung/ung ilaw/aircon/tv/wifi/cp/phone/lamok/ipis/daga
+  doctor/nurse .. me to undress
   hurt/cut/injured/hang ~myself/himself/herself off/while/playing/during/at/in/cooking/shaving/basketball/volleyball
   give up smoking/vaping/drinking/porn/sin/my/the/this/that/these/those
   god/lord/jesus/spirit .. touched/touches/touching me

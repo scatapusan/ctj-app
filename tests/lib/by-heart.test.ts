@@ -39,6 +39,12 @@ describe("a verse somebody knows in Tagalog", () => {
       ["hindi kita iiwan ni pababayaan", "Hebrews 13:5"],
       ["ang Diyos ay pag-ibig", "1 John 4:8"],
       ["kabayaran ng kasalanan ay kamatayan", "Romans 6:23"],
+      ["ako ang ilaw ng sanlibutan", "John 8:12"],
+      ["kayo ang ilaw ng sanlibutan", "Matthew 5:14"],
+      ["walang makapaghihiwalay sa atin sa pag-ibig ng Diyos", "Romans 8:39"],
+      ["ako ang tinapay ng buhay", "John 6:35"],
+      ["wag kang matakot kasama mo ako", "Isaiah 41:10"],
+      ["Diyos ko, Diyos ko, bakit mo ako pinabayaan", "Matthew 27:46"],
     ] as const) {
       expect(first(typed), typed).toEqual([ref])
       expect((await found(typed))[0], typed).toBe(ref)
@@ -48,6 +54,12 @@ describe("a verse somebody knows in Tagalog", () => {
     for (const [typed, ref] of [["ang aking pastol", "Psalm 23:1"]] as const) {
       expect(first(typed, 5), typed).toEqual([ref])
     }
+  })
+
+  it("isn't found by two words that are in a dozen of them, unless they stand side by side", () => {
+    for (const typed of ["mahal ka ng Diyos", "mahal ba ako ng Diyos", "may plano ang Diyos sa buhay ko", "ang puso ng Panginoon"]) expect(first(typed, 9), typed).toEqual([])
+    expect(first("ang Diyos ay pag-ibig")).toEqual(["1 John 4:8"])
+    expect(first("walang imposible sa Diyos")).toEqual(["Luke 1:37"])
   })
 
   it("can be one word, and then it's all that have it", async () => {

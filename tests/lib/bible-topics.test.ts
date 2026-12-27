@@ -29,7 +29,7 @@ describe("what many look for", () => {
     }
     // That one is a verse, and it comes first.
     expect((await searchBible("when i am afraid")).topic).toBeUndefined()
-    for (const typed of ["help me lord", "my god", "i am", "lord"]) expect(await about(typed), typed).toBeNull()
+    for (const typed of ["my god", "i am", "lord", "help me love my wifi"]) expect(await about(typed), typed).toBeNull()
   })
 
   it("has verses that are really there, each word in one place only", async () => {
@@ -40,6 +40,86 @@ describe("what many look for", () => {
       const { byHeart } = await searchBible(asked.split(", ")[0])
       expect(byHeart.map(({ ref }) => formatRef(ref)).sort(), asked).toEqual([...refs].sort())
     }
+  })
+})
+
+describe("what people here look for on a hard day, and on a good one", () => {
+  /** The first verse says what kind of answer it is. */
+  const first = async (typed: string) => (await about(typed))?.[0]
+
+  it("has its own verses, the best known and gentlest ones", async () => {
+    for (const [typed, ref] of [
+      ["depression", "Psalm 34:18"],
+      ["bible verse para sa depressed", "Psalm 34:18"],
+      ["mental health", "Philippians 4:7"],
+      ["grief", "Psalm 34:18"],
+      ["condolence", "Psalm 34:18"],
+      ["bible verse para sa lamay", "Psalm 34:18"],
+      ["bible verse for father's day", "Psalm 103:13"],
+      ["tatay", "Psalm 103:13"],
+      ["Happy Mother’s Day", "Proverbs 31:28"],
+      ["bible verse about pregnancy", "Psalm 139:13"],
+      ["bible verse for pregnant woman", "Psalm 139:13"],
+      ["bible verse for best friend", "Proverbs 17:17"],
+      ["bagong taon", "Isaiah 43:19"],
+      ["happy easter", "Luke 24:6"],
+      ["mahal na araw", "Romans 5:8"],
+      ["mahal ba ako ng Diyos", "John 3:16"],
+      ["mahal ka ng Diyos", "John 3:16"],
+      ["does God really love me", "John 3:16"],
+      ["mahal", "1 Corinthians 13:4"],
+      ["kasama ko ang Diyos", "Isaiah 41:10"],
+      ["hindi ako nag-iisa", "Isaiah 41:10"],
+      ["may plano ang Diyos sa buhay ko", "Jeremiah 29:11"],
+      ["kalooban ng Diyos", "Romans 12:2"],
+      ["i want to follow jesus", "Luke 9:23"],
+      ["paano ako maliligtas", "Romans 10:9"],
+      ["i feel rejected", "Psalm 27:10"],
+      ["i feel guilty", "1 John 1:9"],
+      ["will God forgive me", "1 John 1:9"],
+      ["kinakabahan ako", "Philippians 4:6"],
+      ["kahinaan", "2 Corinthians 12:9"],
+      ["prodigal son", "Luke 15:11"],
+      ["short bible verse", "John 3:16"],
+    ]) {
+      expect([typed, await first(typed)]).toEqual([typed, ref])
+    }
+  })
+
+  it("hears it in a whole sentence", async () => {
+    const [grief, rejection, breakUp] = await Promise.all([about("grief"), about("rejection"), about("break up")])
+    for (const typed of ["my mom died", "my lola just passed away", "namatay si lola", "wala na si papa", "why did God let my mom die", "bible verse for someone who lost a loved one", "bible verse for my father who died", "patay na lola ko", "yumao na si lolo", "patay ang baby ko"]) {
+      expect(await about(typed), typed).toEqual(grief)
+    }
+    for (const typed of ["my dad left us", "iniwan kami ni papa", "nobody loves me"]) expect(await about(typed), typed).toEqual(rejection)
+    for (const typed of ["he broke up with me", "nag break kami", "niloko ako ng jowa ko"]) expect(await about(typed), typed).toEqual(breakUp)
+    for (const typed of ["my husband has a girlfriend", "may jowa asawa ko", "nambababae asawa ko"]) expect(await about(typed), typed).toEqual(rejection)
+    // These words stand in the Bible too, in some of its cruelest stories.
+    for (const typed of ["son died", "father died", "my wife died", "my daughter is dead"]) expect(await about(typed), typed).toEqual(grief)
+    // Neither is about somebody of theirs.
+    for (const typed of ["lazarus died", "namatay siya para sa atin", "the lost coin"]) expect(await about(typed), typed).toBeNull()
+  })
+})
+
+describe("somebody who is hurt", () => {
+  it("is comforted first, whatever else it's about", async () => {
+    for (const [typed, topic] of [["my baby is sick", "healing"], ["school bullying", "bullying"], ["church hurt", "hurt"], ["hiwalay na parents ko", "divorce"], ["hiwalay na kami ng asawa ko", "divorce"], ["i had an abortion", "abortion"]]) {
+      expect(await about(typed), typed).toEqual(await about(topic))
+    }
+    // Neither a child nor whoever had to leave needs to hear "let man not separate" before that.
+    expect((await about("divorce"))![0]).toBe("Psalm 34:18")
+    expect(await about("abortion")).toEqual(["Psalm 34:18", "1 John 1:9", "Romans 8:1", "Isaiah 41:10"])
+    for (const typed of ["verse for my daughter", "verse for my son", "teen pregnancy", "unplanned pregnancy"]) expect((await about(typed))?.length, typed).toBeGreaterThan(2)
+  })
+})
+
+describe("a day of the year", () => {
+  it("has its verses however it's written, and in any year", async () => {
+    const [newYear, birthday] = await Promise.all([about("new year"), about("birthday")])
+    for (const typed of ["new year's", "new years verse", "new year's eve", "happy new year 2027", "verse for 2027", "theme verse for 2027", "word for the year 2028", "media noche"]) expect(await about(typed), typed).toEqual(newYear)
+    for (const typed of ["18th birthday verse", "my 1st birthday", "debut"]) expect(await about(typed), typed).toEqual(birthday)
+    // A chapter with that many verses isn't a year.
+    expect((await searchBible("2 corinthians 5 17")).topic).toBeUndefined()
   })
 })
 
@@ -65,8 +145,44 @@ describe("something this Bible has no word for", () => {
 
 it("knows a question about something from the thing itself", async () => {
   const love = (await searchBible("love")).total
-  for (const typed of ["verses about love", "Bible verse about love", "what does the bible say about love?", "talata tungkol sa love", "ano ang sabi ng Bible tungkol sa love"]) {
+  for (const typed of [
+    "verses about love",
+    "Bible verse about love",
+    "bible verse love",
+    "love bible verses",
+    "love verses",
+    "love in the Bible",
+    "short bible verse about love",
+    "popular Bible verses about love",
+    "Top 10 bible verses about love",
+    "give me a bible verse about love",
+    "what does the bible say about love?",
+    "what does God say about love",
+    "what does Jesus say about love",
+    "talata tungkol sa love",
+    "ano ang sabi ng Bible tungkol sa love",
+    "anong sabi ng Diyos tungkol sa love",
+  ]) {
     expect(await searchBible(typed), typed).toMatchObject({ total: love, about: "love" })
   }
   expect((await searchBible("love")).about).toBeUndefined()
+  for (const [typed, topic] of [
+    ["prayer for exam", "exam"],
+    ["bible verse for my exam tomorrow", "exam"],
+    ["dasal para sa may sakit", "sick"],
+    ["bible verse for my mom who is sick", "sick"],
+    ["verse pag malungkot", "sad"],
+    ["when you're sad", "sad"],
+    ["bible verse for lonely people", "lonely"],
+    ["verse for birthday of mama", "birthday"],
+    ["kasalanan ba magmura", "cursing"],
+    ["how to overcome fear", "fear"],
+    ["verse for my sister's birthday", "birthday"],
+    ["sad and lonely", "sad"],
+    ["prayer and fasting", "prayer"],
+  ]) {
+    expect(await about(typed), typed).toEqual(await about(topic))
+  }
+  // A verse may begin like a question.
+  expect(await searchBible("what does the LORD require of you")).toMatchObject({ asTyped: true, verses: [{ ref: { book: "MIC", chapter: 6, verse: 8 } }] })
 })

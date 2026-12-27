@@ -156,11 +156,11 @@ describe("before the day", () => {
     expect(button("I'm coming")).toBeInTheDocument()
   })
 
-  it("gets the check-in form when the day has already come and this page hadn't noticed", async () => {
-    call.mockRejectedValue(new ApiFailure("This event is today, or already over. If you're there, just check in.", 409, "NOT_UPCOMING"))
+  it("gets a page that says so when it's over and this one hadn't noticed", async () => {
+    call.mockRejectedValue(new ApiFailure("This event is over.", 409, "OVER"))
     show([known("Bea", { state: "registered" })])
     await userEvent.click(button("I can't make it after all"))
-    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("just check in"))
+    expect(toast.error).toHaveBeenCalledWith("This event is over.")
     expect(refresh).toHaveBeenCalledTimes(1)
   })
 

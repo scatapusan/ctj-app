@@ -203,7 +203,7 @@ export function AdminActions({
       </h2>
       <div className="mt-1 divide-y-2 divide-muted">
         {member.is_guest ? (
-          <p className="py-3 text-[15px] text-muted-foreground">
+          <p className="py-3 text-[0.9375rem] text-muted-foreground">
             A guest can&apos;t be a leader or have a PIN. Make them a member first.
           </p>
         ) : (

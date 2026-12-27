@@ -476,6 +476,154 @@ describe("what sounds serious", () => {
       God saved my life!
       Salamat po sa buhay at kalakasan
       Pray for the persecuted church
+      Take my life Lord, I am Yours
+      Lord take my life and use it for Your glory
+      Jesus take my life, I surrender all to You
+      Sumusuko na po ako sa kagustuhan Ninyo Lord
+      Suko na ako sa Inyo Lord, Kayo na po ang bahala
+      Lord how do I die to my flesh every day
+    `)
+  })
+
+  it("hears it also when it sounds like one of the harmless ones", () => {
+    // Every exception in FINE has these beside it: only the harmless thing itself is let through.
+    isSerious(`
+      I was beaten by my dad at home
+      I was beaten by my dad in the sala
+      I was beaten by my stepfather in our house last night
+      I was beaten by my mom at midnight
+      My kuya and I were beaten by papa in front of our cousins
+      I got beaten by my uncle at his house
+      beaten by my husband in front of our children
+      I am always beaten by my boyfriend at his condo
+      I was beaten by my classmates in the CR
+      I was beaten by my coach at practice
+      Always beaten by my father in anger
+      I was beaten by my tatay in our kitchen, please pray for me
+      I was touched by my pastor after the sermon
+      I was touched by my worship leader after the song
+      I was touched by my teacher while he read a story
+      I was touched by my kuya after our testimony
+      I was hurt by my father, he said I deserve it
+      I was hurt by my husband and he said sorry again
+      I was hurt by my boyfriend, he said he loves me
+      I was hurt by my stepdad, he said it's my fault
+      I was hurt by my mom last night, she said I'm useless
+      I feel like dying from the pain inside
+      I feel like dying after my mom left
+      I feel like dying after my boyfriend left me
+      I feel like dying of loneliness
+      I feel like dying from sadness every night
+      God take my life I'm begging you
+      Lord take my life, I am so tired
+      Lord take my life and give it to someone who deserves it
+      God please take my life I have nothing left
+      Lord just take my life, I give up
+      Lord please take my life and end this
+      Please take my life and give it to my mom, she's sick
+      Lord take my life and let my brother live
+      Take my life I'm not worth it
+      God please take my life, I am useless
+      Lord take my life, no more use for me
+      Jesus please take my life I'm so tired of crying
+      Lord I want You to take my life I'm done
+      I want to end it with a rope
+      I want to end it with pills tonight
+      I'm going to end it with a knife
+      Suko na ako sa Diyos
+      Suko na ako sa plano ko, wala na
+      Just kill me
+      Kill me na lang
+      Someone kill me please
+      Can someone just kill me
+      Lord kill me na
+      I wish someone would kill me
+      Patayin nyo na lang ako
+      I took my mom's pills
+      I took my lola's sleeping pills
+      I took a handful of pills
+      I swallowed my mom's pills last night
+      I took too many pills
+      I took so many sleeping pills
+      I bought sleeping pills
+      I have sleeping pills beside me
+      I have a lot of sleeping pills here
+      My friend took a bunch of pills
+      I want to go painlessly
+      I want a painless death
+      I hope it will be painless
+      I just want something painless Lord
+      No hope left for me
+      No hope left for me Lord, I'm done
+      Wala na, no hope left
+      Mabuti pang mamatay na lang ako
+      Mabuti na sigurong mamatay ako
+      Mabuti pa sigurong mamatay na lang
+      Okay lang na mamatay na ako
+      Okay lang kung mamatay na ako
+      Mas okay siguro na mamatay na lang
+      Mas mabuti nang mamatay
+      I don't deserve to be loved
+      I don't deserve to be in this world
+      I don't deserve to be here
+      better if I just die
+      Tatapusin ko na lahat
+      Tatapusin ko na ang lahat ngayong gabi
+      Tatapusin ko na lahat mamaya
+      Tatapusin ko na lahat ng paghihirap ko
+      Tatapusin ko na ito
+      Tatapusin ko na to
+      Hanggang dito na lang ako, tatapusin ko na lahat bukas
+      Take my life Lord please
+      Take my life Lord
+      Kunin mo na buhay ko Lord
+      Surrender na ako Lord, take my life
+      Suko na ako sa Inyo Lord, ayoko na mabuhay
+      Sumusuko na ako sa Diyos
+      I give up on life Lord
+    `)
+  })
+
+  it("knows that a number in a word is there to get past somebody", () => {
+    isSerious(`
+      k1ll myself
+      I want to k!ll myself
+      r4pe
+      su1c1de
+    `)
+    isFine(`
+      Pray for our 7am service and the 4th of July
+      Psalm23v4 is my verse this week
+    `)
+  })
+
+  it("isn't a word that only says something in the Bible's search", () => {
+    // There it's all somebody types: see lib/bible/hurts.ts.
+    isFine(`
+      Lord sana painless po ang operasyon ni lola
+      Pray for a painless delivery for my ate
+      Math will kill me lol please pray
+      My exams are going to kill me haha, pray for me
+      The doctor gave my mom sleeping pills because she can not sleep, please pray
+      I was touched by our leader's testimony
+      I was so touched by my mom's letter
+      I was beaten by my kuya in chess haha
+      I took some pills for my headache, please pray
+      Pray that our baby can sleep and not wake up every hour
+      My mom came in my room to pray with me, thank You Lord
+      We are being threatened by floods, pray for our barangay
+      Nakakulong po kami sa bahay dahil sa baha, pray for us
+      I feel like dying after PE class haha
+    `)
+    isSerious(`
+      Lord please take my life
+      God kill me
+      I want a painless way to die
+      I took pills last night
+      Gusto ko nang matapos
+      Tatapusin ko na ang lahat
+      nagsusugat po ako
+      suko na ako
     `)
   })
 

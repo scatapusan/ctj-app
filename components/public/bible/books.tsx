@@ -36,7 +36,7 @@ export function BookList({ onPick }: { onPick: (book: Book) => void }) {
           <h2 className="title-lg">{title}</h2>
           {shelves.map(({ about, from, to, spine }) => (
             <div key={about} className="mt-3">
-              <h3 className="mb-2 text-[15px] font-bold text-muted-foreground">{about}</h3>
+              <h3 className="mb-2 text-[0.9375rem] font-bold text-muted-foreground">{about}</h3>
               <ul className="grid grid-cols-two gap-2 sm:grid-cols-3">
                 {booksFrom(from, to).map((book) => (
                   <li key={book.code}>

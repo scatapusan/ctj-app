@@ -136,7 +136,7 @@ export function ConfirmDialog({
             <Dialog.Title className="title-lg">{title}</Dialog.Title>
             {body && (
               <Dialog.Description asChild>
-                <div className="text-[15px] text-muted-foreground">{body}</div>
+                <div className="text-[0.9375rem] text-muted-foreground">{body}</div>
               </Dialog.Description>
             )}
           </div>

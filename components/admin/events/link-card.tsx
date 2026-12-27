@@ -39,7 +39,7 @@ export function LinkCard({
       <div className="relative mt-3 aspect-[1200/630] max-w-md overflow-hidden rounded-lg border-2 border-foreground">
         {state === "loading" && <Skeleton className="absolute inset-0 rounded-none" />}
         {state === "failed" ? (
-          <p className="grid h-full place-items-center p-4 text-center text-[15px] font-bold">
+          <p className="grid h-full place-items-center p-4 text-center text-[0.9375rem] font-bold">
             The picture didn&apos;t load. The link still works.
           </p>
         ) : (
@@ -56,7 +56,7 @@ export function LinkCard({
           />
         )}
       </div>
-      <p className="mt-3 select-text break-all rounded-lg bg-secondary px-3.5 py-3 text-[15px] leading-relaxed">{link}</p>
+      <p className="mt-3 select-text break-all rounded-lg bg-secondary px-3.5 py-3 text-[0.9375rem] leading-relaxed">{link}</p>
       <div className="mt-3 flex flex-wrap gap-2.5">
         <Button size="sm" variant="outline" onClick={copyLink}>
           Copy link

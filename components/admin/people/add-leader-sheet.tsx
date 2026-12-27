@@ -132,7 +132,7 @@ function AddLeader({ onClose, onAdded }: { onClose: () => void; onAdded: (signIn
           <h3 id="is-this-them" className="title-md">
             Is this them?
           </h3>
-          <p className="mt-1 text-[15px] text-muted-foreground">
+          <p className="mt-1 text-[0.9375rem] text-muted-foreground">
             {firstName.trim()} {lastName.trim()} may already be on file.
           </p>
         </div>
@@ -140,7 +140,7 @@ function AddLeader({ onClose, onAdded }: { onClose: () => void; onAdded: (signIn
           {alike.map((one) => (
             <li key={one.memberId} className="rounded-xl border-2 border-dashed border-foreground bg-card px-3.5 py-3">
               <p className="break-words text-lg font-extrabold leading-tight">{one.name}</p>
-              <p className="mt-1 break-words text-[15px] text-muted-foreground">
+              <p className="mt-1 break-words text-[0.9375rem] text-muted-foreground">
                 {one.nickname && `Called ${one.nickname}. `}
                 {one.age === null ? "No birthday on file" : `${one.age} years old`}. {lastHere(one.lastSeen)}.
                 <br />
@@ -197,7 +197,7 @@ function AddLeader({ onClose, onAdded }: { onClose: () => void; onAdded: (signIn
       <div ref={errorAt} className="space-y-2">
         <FormError>{error}</FormError>
         {theirs && (
-          <p className="text-[15px]">
+          <p className="text-[0.9375rem]">
             Lost their PIN, or using another email?{" "}
             <Link href={`/admin/members/${theirs}`} className="link">
               Open their page
@@ -263,7 +263,7 @@ function GiveAccess({
           ? `Give ${name} ${access} access?`
           : `That email belongs to ${name}, who ${age === null ? "has no birthday on file" : `is ${age}`}. Give them ${access} access?`}
       </h3>
-      <p className="text-[15px] text-muted-foreground">
+      <p className="text-[0.9375rem] text-muted-foreground">
         {role === "admin" ? ADMIN_CAN : CORE_CAN}{" "}
         {proof.codes
           ? "They sign in with a code we send to their email, so make sure that it's really theirs."
@@ -286,7 +286,7 @@ function GiveAccess({
         />
       )}
       {picked && !email && (
-        <p className="break-words text-[15px]">
+        <p className="break-words text-[0.9375rem]">
           They&apos;re on file as a guest. This makes them a member, and they sign in and check in with {typedEmail}.
         </p>
       )}
@@ -309,7 +309,7 @@ export const ADMIN_CAN = "Everything a core leader can, plus adding and removing
 /** An adult decision, so it is said plainly before anyone taps yes. */
 export function MinorWarning({ name, age }: { name: string; age: number | null }) {
   return (
-    <p className="rounded-lg border-2 border-foreground bg-secondary px-3.5 py-3 text-[15px] font-bold text-foreground">
+    <p className="rounded-lg border-2 border-foreground bg-secondary px-3.5 py-3 text-[0.9375rem] font-bold text-foreground">
       {age === null ? `${name} has no birthday on file and may be under 18.` : `${name} is ${age}, under 18.`} This opens other young
       people&apos;s addresses, numbers and parents&apos; details to them.
     </p>

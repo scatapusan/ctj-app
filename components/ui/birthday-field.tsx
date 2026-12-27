@@ -85,7 +85,7 @@ export function BirthdayField({ label = "Birthday", optional, hint, error, value
       className={cn("min-w-0 space-y-1.5", className)}
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setLeft(true)}
     >
-      <legend className="mb-1.5 text-[15px] font-bold">
+      <legend className="mb-1.5 text-[0.9375rem] font-bold">
         {label}
         {optional && <span className="font-semibold text-muted-foreground"> (optional)</span>}
       </legend>

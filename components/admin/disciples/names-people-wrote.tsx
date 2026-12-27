@@ -34,7 +34,7 @@ export function NamesPanel({ data }: { data: DisciplesResponse }) {
     <Link href="?view=names" className={cn("panel flex items-center gap-3 px-4 py-3.5 hover:bg-secondary", left > 0 && "bg-secondary")}>
       <span className="min-w-0 flex-1">
         <span className="title-md block">Names people wrote</span>
-        <span className="block text-[15px] leading-snug">
+        <span className="block text-[0.9375rem] leading-snug">
           {left > 0 ? `${left} to connect: who disciples them, and who leads their Lifeline.` : `${namesIn(unknown.length)} we couldn't tell. You may know who they are.`}
         </span>
       </span>
@@ -67,7 +67,7 @@ export function NamesPeopleWrote({
     <div className="max-w-3xl">
       <BackLink href="?view=everyone" label="Everyone" />
       <h1 className="title-xl">Names people wrote</h1>
-      <p role="status" className="mb-6 mt-2 text-[17px] text-muted-foreground">
+      <p role="status" className="mb-6 mt-2 text-[1.0625rem] text-muted-foreground">
         {left > 0 ? `${namesIn(left)} to connect. Say yes to what you know is right.` : seen > 0 && "All done."}
       </p>
       <div className="space-y-8">
@@ -118,7 +118,7 @@ export function NamesPeopleWrote({
         )}
         {riddles.length > 0 && (
           <Disclosure title="Names we couldn't tell" detail={unknown.length} defaultOpen={left === 0} className="border-t-2 border-foreground pt-2">
-            <p className="mb-3 text-[15px] text-muted-foreground">
+            <p className="mb-3 text-[0.9375rem] text-muted-foreground">
               They may be from another church, or spelled another way. If you know who it is, open the page and choose there. Tap Nobody to take the name
               off their profile.
             </p>
@@ -142,7 +142,7 @@ function CantTell({ name, open, links }: { name: WrittenName; open: boolean; lin
   const maybe = people.slice(0, 3).map(({ firstName, lastName }) => `${firstName} ${lastName}`)
   return (
     <li className="flex flex-wrap items-center justify-end gap-x-1 pr-2 hover:bg-secondary">
-      <Link href={personHref(writer.memberId, "names")} prefetch={false} className="block min-w-[min(12rem,100%)] flex-1 break-words py-3 pl-3.5 pr-1 text-[15px] -outline-offset-4">
+      <Link href={personHref(writer.memberId, "names")} prefetch={false} className="block min-w-[min(12rem,100%)] flex-1 break-words py-3 pl-3.5 pr-1 text-[0.9375rem] -outline-offset-4">
         <strong className="font-extrabold">{callName(writer)}</strong> <Wrote name={name} />
         <span className="block text-sm text-muted-foreground">{!open ? REMOVED : maybe.length === 0 ? "Nobody on file fits" : `Could be ${maybe.join(" or ")}`}</span>
       </Link>
@@ -194,7 +194,7 @@ export function NamesAboutMe({ data, links, hoping = false }: { data: DisciplesR
         <h2 id={hoping ? "i-hope" : "about-me"} className="title-md">
           {hoping ? "You wrote these names" : "Do you disciple them?"}
         </h2>
-        <p className="text-[15px] leading-snug">{hoping ? "On your profile, as people you hope to disciple." : where}</p>
+        <p className="text-[0.9375rem] leading-snug">{hoping ? "On your profile, as people you hope to disciple." : where}</p>
         {!hoping && <MinorsToo names={names} className="mt-1.5" />}
       </div>
       <NameRows names={names} data={data} links={links} />
@@ -207,7 +207,7 @@ function MinorsToo({ names, className }: { names: Seen; className: string }) {
   const minors = names.some(({ item }) => item.as !== "prospect" && pairOf(item, item.people[0]).disciple.minor)
   if (!minors) return null
   return (
-    <p className={cn("text-[15px] leading-snug", className)}>
+    <p className={cn("text-[0.9375rem] leading-snug", className)}>
       Some are under 18, or have no birthday on file. Make sure a parent knows, and meet where other people are around.
     </p>
   )

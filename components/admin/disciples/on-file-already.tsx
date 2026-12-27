@@ -10,7 +10,7 @@ export function OnFileAlready({ met, data, me }: { met: Met; data: DisciplesResp
   const { today, studies } = data
   return (
     <section>
-      <p className="mb-2.5 text-[17px] font-bold">
+      <p className="mb-2.5 text-[1.0625rem] font-bold">
         {whoRecorded(met, data, me) ?? "Someone"} recorded {onDay(met.day, today)} already.
       </p>
       <div className="rounded-xl border-2 border-foreground bg-card px-3.5 py-3">

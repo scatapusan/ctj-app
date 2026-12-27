@@ -88,7 +88,7 @@ export function AddPeople({
         </Button>
       }
     >
-      <p role="status" className="min-h-6 text-[15px]">
+      <p role="status" className="min-h-6 text-[0.9375rem]">
         {here.length > 0 ? (
           <>
             <strong className="font-extrabold">Added: </strong>

@@ -135,7 +135,7 @@ export function Home({ origin }: { origin: string }) {
           {!eventFirst && lifelines}
           <div className="space-y-3">
             {focus ? <EventNow focus={focus} today={today} /> : <NothingPlanned />}
-            {focusIsOver && next && <ComingUp event={next} today={today} />}
+            {focusIsOver && next && <ComingUp event={next} noTime={next.noTime} today={today} />}
           </div>
           {eventFirst && lifelines}
           {!prayers.serious && <PrayersToRead prayers={prayers} />}
@@ -164,7 +164,7 @@ export function Home({ origin }: { origin: string }) {
             <h2 id="the-year" className="title-lg">
               The last twelve months
             </h2>
-            {last && <p className="mt-0.5 text-[15px] text-muted-foreground">{howItWent(last)}</p>}
+            {last && <p className="mt-0.5 text-[0.9375rem] text-muted-foreground">{howItWent(last)}</p>}
             <TurnoutStrip points={year} today={today} className="mt-2" />
           </section>
         )}
@@ -174,7 +174,7 @@ export function Home({ origin }: { origin: string }) {
             <h2 id="to-tidy" className="title-md mb-1">
               To tidy up
             </h2>
-            <ul className="divide-y-2 divide-disabled border-y-2 border-disabled text-[15px]">
+            <ul className="divide-y-2 divide-disabled border-y-2 border-disabled text-[0.9375rem]">
               {toTidy.map(({ id, text, href }) => (
                 <li key={id}>
                   {href ? (

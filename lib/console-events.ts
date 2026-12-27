@@ -74,11 +74,15 @@ export const isOnNow = (event: ConsoleEvent, now: Date = new Date()) => momentOf
 /** Whether nobody can be on their way to it anymore. */
 export const isOverNow = (event: ConsoleEvent, now: Date = new Date()) => !isToCome(timed(event), now)
 
-/** For a page that was left open at an event that's over, or is about another day: the one people are at now, or later today. */
-export function anotherIsOn(event: ConsoleEvent, events: ConsoleEvent[], now: Date = new Date()): ConsoleEvent | null {
+/**
+ * For a page that was left open at an event that's over, or is about another
+ * day: the one people are at now, or later today. When two are on at once, it's
+ * the one that began later: people may be coming for that by now. A page that
+ * has no other way to change its event wants to hear of the earlier one, too.
+ */
+export function anotherIsOn(event: ConsoleEvent, events: ConsoleEvent[], now: Date = new Date(), { earlierToo = false } = {}): ConsoleEvent | null {
   const other = todaysEvent(events.filter((one) => one.id !== event.id), now)
-  // This one isn't over, but people may be coming for the later one by now.
-  if (!isOverNow(event, now)) return other && isOnNow(event, now) && isOnNow(other, now) && byStart(event, other) < 0 ? other : null
+  if (!isOverNow(event, now)) return other && isOnNow(event, now) && isOnNow(other, now) && (earlierToo || byStart(event, other) < 0) ? other : null
   // From one that's over to another that's over is no help. By the day alone, when this laptop's clock is wrong.
   return other && (isToCome(timed(other), now) || (event.phase !== "today" && other.phase === "today" && !other.doorClosedAt)) ? other : null
 }

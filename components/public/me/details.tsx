@@ -62,7 +62,7 @@ export function Details({
               </Button>
             </div>
             {ask && (
-              <p className="mt-1 text-[15px] font-bold">
+              <p className="mt-1 text-[0.9375rem] font-bold">
                 We don&apos;t have your parent or guardian&apos;s number yet. Please add it, so we know who to call if something happens.
               </p>
             )}

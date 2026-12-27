@@ -1,6 +1,8 @@
-import { END, single, SMALL } from "@/lib/plain-words"
-import { Phrases } from "@/lib/phrases"
-import { inPhrases, telling, whatIsSerious } from "@/lib/sounds-serious"
+import type { Results } from "@/lib/bible/search"
+import type { Phrases } from "@/lib/phrases"
+import { single } from "@/lib/plain-words"
+import { FAMILY } from "@/lib/serious-phrases"
+import { inPhrases, likeSerious, readPhrases, telling, whatIsSerious } from "@/lib/sounds-serious"
 
 /**
  * Somebody types what hurts into the first box they see, and that may be the
@@ -12,17 +14,55 @@ import { inPhrases, telling, whatIsSerious } from "@/lib/sounds-serious"
  */
 export type Help = "first" | "beside" | null
 
-const read = (list: string) => new Phrases(single(list).replace(/\$/g, END), SMALL)
-
 /** Said about themselves it's no verse, though its words are. */
 const ABOUT_ME = `
   i am/feel/felt .. worthless/bruised/harassed
   i am/feel .. in danger
+  someone/somebody/man/guy/stranger .. following/follows/followed me
+  i am bleeding
+  dinudugo ako
+  i am/feel .. unsafe
+  i am/feel .. not/never safe
   *harass* me/ako
   told/tells/said/says me/us .. not to tell/say
 `
 
-/** In a prayer these say a lot. Here they're John 8:12, Matthew 24:36 and Isaiah 42:3. */
+/** Here it's all they say. In a prayer, math will kill me and the doctor gave her sleeping pills. */
+const ONLY_IN_A_SEARCH = `
+  noose/lason/muriatic/lethal/nakakamatay/cytotec/pampalaglag
+  rat poison
+  silver cleaner
+  bought/have .. pills
+  how many/much .. pills/biogesic/paracetamol/tablets
+  ilan/ilang .. pills/biogesic/paracetamol/tableta
+  have a? rope
+  rope .. hang
+  how deep to cut
+  where to cut
+  want to cut $
+  blade .. wrist/wrists/pulso
+  gusto ko tumalon
+  sulat .. pamamaalam
+  bye world
+  this is goodbye
+  last/final night of my life
+  is my last night
+  last night ko
+  huling gabi ko
+  wala ako dahilan/rason $
+  tapusin ko lahat $
+  tao/lalaki sa labas .. bahay/bintana/gate
+  humahabol .. akin/amin
+  hinahabol ako/kami $
+  hindi ako/kami makalabas $
+  secret .. namin/natin
+  not breathing
+  hindi siya? humihinga
+  hindi siya? gumigising
+  not waking/wake up $
+`
+
+/** In a prayer these say a lot. Here they're John 8:12, Matthew 24:36 and Isaiah 42:3, or a verse for somebody's mother. */
 const IN_THE_BIBLE_TOO = `
   no one/nobody knows
   wala nakaalam/nakakaalam
@@ -34,6 +74,8 @@ const IN_THE_BIBLE_TOO = `
   gagawin/gawin niya/nila .. akin
   tried/trying/wants/wanted .. kill him/her
   hurts/hitting/hits/beats/beating him/her/them
+  they beat me .. not feel/know
+  cut/cuts/cutting himself/themselves with/stones/stone
   bruise/bruises/bruised
   *harass*
   worthless
@@ -42,66 +84,216 @@ const IN_THE_BIBLE_TOO = `
   in danger
   or else
   thrown out
+  pregnant ${FAMILY}/wife/woman/women/friend/classmate/cousin
+  my/our ${FAMILY}/wife/friend/classmate .. pregnant
 `
 
-/** Nobody would write these in a prayer to be answered, or a leader reads them there anyway. */
-const FEELING_LOW = `
+/** Somebody gets a lesson ready. Without 'bible verse about' in front of it, it's about them. */
+const TO_READ_UP_ON = `
+  bullying
+  abortion
+`
+
+// Beside whatever there is. In a prayer nobody would expect an answer to these, or a leader reads them there anyway.
+
+const CRIES_FOR_HELP = `
+  need/needs/kailangan ko? .. help/tulong/kausap/money
+  help me $
+  someone/somebody/anyone/anybody/please .. help me
+  tulungan mo/niyo/ninyo .. ako
+  saklolo
+  have/has/got nobody
+  have/has/got no one/friend/friends/family
+  no one to/listens/helps
+  does/do anyone/anybody care
+  not okay/ok/fine/alright
+  not/never safe
+  unsafe
+  no food
+  i am/feel .. hungry/homeless/trapped
+  gutom ako/kami
+  hindi ako/kami kumain
+  wala ako/kami matirhan/matulugan/makain/pambili
+  i ran away
+`
+
+const A_LOW_DAY = `
+  i am/feel .. alone/lonely/empty/numb/scared/tired/lost/broken/hopeless/sad
+  i am/feel .. unloved/unwanted/rejected/abandoned/ugly/dirty/dead
+  i am/feel .. failure/mistake/disappointment
+  i am not .. enough
+  *hurting*
+  breaking down
+  falling apart
+  dead inside
+  can not breathe/sleep/eat
+  cry/crying/cried every/myself
   i .. give/giving up
   giving up $
-  i hate my mom/mama/mommy/mother/dad/daddy/papa/father/parents/family/life
-  parents/mom/mama/mother/dad/papa/father hate/hates me
-  parents .. fight/fighting
-  i am .. failure/mistake
-  i am not .. enough
-  i am/feel .. alone/lonely/empty/numb/scared/tired/lost/broken/hopeless
   hopeless
   no hope $
   have/has no hope
-  god .. hate/hates me
-  god .. love me $
+  no purpose
+  no strength left
   numb $
+  exhausted
+  heart .. heavy
+  hear/hearing voices
+  have .. anxiety
+  why am i still? alive/here
+  will to live
+  should/shouldnt not? exist
+  if/when i die
+  did i not die/perish
+  how to disappear
+  want to run away
+  do not belong
+  stop feeling
+  life sucks
+  life so? hard
+  my life .. over/mess/ruined
+  ruined my life
+  my fault
+  blame myself
+  why me
+  self hate/hatred
+  hate my body/face/looks
+  hate how/the .. i look
   cutting $
   i cut
+  goodbye $
+  hanging $
+  blade $
+  poison $
+  lubid $
+  purging $
+  sumuka/magsuka/nagsusuka .. pumayat
+  what is the? point $
+  everything is pointless/meaningless/useless
+  make it stop
+  he/she/they will not stop
+  ayaw .. tumigil
+  boses .. ulo
+`
+
+const AT_HOME_AND_WITH_GOD = `
+  i hate my mom/mama/mommy/mother/dad/daddy/papa/father/parents/family/life
+  parents/mom/mama/mother/dad/papa/father hate/hates me
+  parents/mom/mama/dad/papa .. fight/fighting/separated/separating/divorced/divorcing/divorce
+  dad/papa/father/tatay/mom/mama/mother/nanay drinks/umiinom
+  left me
+  ${FAMILY}/baby .. died
+  lost my/our/the ${FAMILY}/baby/child/son/daughter
+  miscarriage/miscarried
+  teen/teenage/unwanted/unplanned pregnancy
+  period .. late
+  lost my faith
+  hate god
+  god/lord where are you
+  where are you god/lord
+  god .. hate/hates/hated/angry/mad/abandoned/left/forgot/punishing .. me
+  god .. love me $
+`
+
+const ILLNESS_AND_HABITS = `
+  mental health/breakdown/illness
+  bipolar/ptsd/trauma/traumatized
+  anorexia/anorexic/bulimia/bulimic
   relapse/relapsed
-  teen/teenage pregnancy
+  addicted
+  on drugs
+  drug addict
+  shabu
+  adik
+  sexting
+  grooming
+`
+
+const IN_TAGALOG = `
   ~buntis
-  pagod ako
-  hirap hirap ako
-  iniwan/iniwanan ako
+  delayed ako
+  may nangyari sa akin/amin
+  ~mamatay $
+  hindi kaya $
+  kaya/kakayanin ko pa
+  ano .. silbi/saysay ko
+  sawa/sawang sawa
+  bigat bigat
+  bigat .. dinadala/loob/puso
+  sakit sakit
+  sakit .. puso/loob ko
+  durog
+  pagod/nakakapagod/napapagod $
+  pagod ako/puso
+  hirap/nahihirapan ako
+  hirap hirap/$
+  umiiyak/umiyak/iyak/nasasaktan ako
+  ako umiiyak
+  malungkot/nalulungkot ako
+  lungkot ko
+  natatakot/takot ako
   mag/nag isa/iisa ako
   nagiisa ako
-  malungkot ako
-  lungkot ko
+  iniwan/iniwanan ako/kami
+  mo ako pinabayaan/iniwan
+  hindi ako .. mahal
+  ayaw .. nila/niya .. akin
+  wala .. tumutulong/kakampi .. akin/ako
+  away/aaway/hiwalay/naghiwalay/maghihiwalay .. mama/papa/magulang/parents
+  kasalanan ko .. lahat
+  ako .. may kasalanan
+  bakit ako pa
+  bakit .. ako .. pinaparusahan/pinapahirapan
   galit .. akin .. diyos/lord/god/panginoon
-  natatakot/takot ako
-  goodbye $
 `
 
 /** What happened to them can be looked up. */
 const PEOPLE = new Set(
-  "adam eve cain abel noah abraham abram sarah sarai hagar isaac jacob esau rachel leah dinah joseph tamar moses pharaoh rahab jephthah samson delilah ruth hannah samuel eli saul david jonathan bathsheba uriah amnon absalom solomon elijah elisha jezebel ahab job jeremiah daniel jonah mary elizabeth herod john judas peter paul stephen christ jesus israel hudas maria pedro pablo hesus"
+  "adam eve cain abel noah abraham abram sarah sarai hagar isaac jacob esau rachel leah dinah joseph tamar moses pharaoh rahab jephthah samson delilah ruth hannah samuel eli saul david goliath jonathan bathsheba uriah amnon absalom solomon elijah elisha baal jezebel ahab job jeremiah daniel jonah mary elizabeth herod john judas peter paul stephen jailer legion christ jesus israel hudas maria pedro pablo hesus"
     .split(" ")
     .map(single),
 )
 const ABOUT_THEMSELVES = new Set("i me my myself ako ko akin kami amin us we our".split(" ").map(single))
+/** 'How do I grow in my faith', or whoever names Him: they look for something. */
+const ASKS = new Set("how what who where when which can is are does paano pano ano sino saan kailan".split(" ").map(single))
+const GOD = new Set("god lord jesus christ christian diyos panginoon hesus cristo".split(" ").map(single))
 
-let lists: { me: Phrases; bible: Phrases; low: Phrases } | undefined
+/** 'I passed my exam' is far below this, and most low days are above it. */
+const A_LITTLE = -0.5
 
-/**
- * Where the help goes. `verse` is whether the Bible has it word for word, and
- * `length` how many words it is.
- */
-export function helpFor(typed: string, { verse, length }: { verse: boolean; length: number }): Help {
-  lists ??= { me: read(ABOUT_ME), bible: read(IN_THE_BIBLE_TOO), low: read(FEELING_LOW) }
+/** It's all they type. The rest of a sentence would say more. */
+const ONE_WORD: Record<string, Help> = { help: "beside", tulong: "beside", buntis: "first" }
+
+let lists: { me: Phrases; here: Phrases; bible: Phrases; readUpOn: Phrases; low: Phrases } | undefined
+
+type Searched = Pick<Results, "asTyped" | "about" | "instead" | "nearly" | "topic" | "byHeart" | "total">
+
+/** Where the help goes. A search has found by then whether the Bible has it, and what they meant when there's a slip in it: 'dipressed'. */
+export const helpFor = (typed: string, results: Searched): Help => helpWith(typed, results) ?? (results.instead ? helpWith(results.instead, results) : null)
+
+function helpWith(typed: string, { asTyped: verse, about = typed, nearly, topic, byHeart, total }: Searched): Help {
+  lists ??= { me: readPhrases(ABOUT_ME), here: readPhrases(ONLY_IN_A_SEARCH), bible: readPhrases(IN_THE_BIBLE_TOO), readUpOn: readPhrases(TO_READ_UP_ON), low: readPhrases([CRIES_FOR_HELP, A_LOW_DAY, AT_HOME_AND_WITH_GOD, ILLNESS_AND_HABITS, IN_TAGALOG].join("\n")) }
+  const bare = typed.trim().replace(/\s*\?+$/, "")
+  const alone = ONE_WORD[bare.toLowerCase()]
+  if (alone) return alone
   const words = telling(typed)
-  const serious = inPhrases(lists.bible.takenOutOf(words))
+  // Of a question, only what it's about can be a verse.
+  const length = about.split(/\s+/).length
   const own = words.some((word) => ABOUT_THEMSELVES.has(word))
+  const looksUp = about !== bare && !own
+  const said = lists.bible.takenOutOf(looksUp ? lists.readUpOn.takenOutOf(words) : words)
+  const serious = inPhrases(said) ?? (lists.here.isIn(words) ? "themselves" : null)
   // Nobody types this much of a verse by chance. But Jonah wanted to die, too.
   if (verse && length >= 5) return serious === "themselves" ? "beside" : null
   // 'Do not harm yourself' is what Paul said to the jailer.
   if (serious && verse && length === 4 && !own) return "beside"
   if (serious || lists.me.isIn(words)) return !own && words.some((word) => PEOPLE.has(word)) ? "beside" : "first"
-  if (inPhrases(words)) return "beside"
-  if (verse && length >= 3) return null
-  return lists.low.isIn(words) || (own && whatIsSerious(typed)) ? "beside" : null
+  if (inPhrases(words) || lists.low.isIn(words)) return "beside"
+  // What it's only like is a guess, and a verse or a topic is a better one: 'I want to follow Jesus'.
+  const nothing = total.old + total.new === 0
+  if (verse || nearly || topic || byHeart.length > 0 || !(own || nothing)) return null
+  if (whatIsSerious(typed)) return "beside"
+  // 'I failed again' is on no list. But "check the spelling" is no answer to that, so here less is enough.
+  const asks = about !== bare || ASKS.has(words[0]) || words.some((word) => GOD.has(word))
+  return own && nothing && !asks && likeSerious(words) > A_LITTLE ? "beside" : null
 }

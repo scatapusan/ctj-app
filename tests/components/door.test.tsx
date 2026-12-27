@@ -59,7 +59,7 @@ const noSignal = () => Promise.reject(new TypeError("Failed to fetch"))
 function server(method: string, url: string, body: Record<string, unknown> | null): Response {
   const query = new URL(url, "http://door.test").searchParams
   if (url.startsWith("/api/admin/me")) return json({ authenticated: true })
-  if (url.startsWith("/api/admin/events")) return json({ today, events: EVENTS, hasDetails: true })
+  if (url.startsWith("/api/admin/events")) return json({ today, now: Date.now(), events: EVENTS, hasDetails: true })
   if (method === "GET") {
     const eventId = query.get("eventId")!
     const list = people[eventId]

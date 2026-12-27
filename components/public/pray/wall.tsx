@@ -29,7 +29,7 @@ export function Wall({ prayers, today, yours }: { prayers: WallPrayer[]; today: 
         <PrayingHands className="size-8 shrink-0" strokeWidth={2} aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <span className="block text-xl font-extrabold leading-tight">Pray through them</span>
-          <span className="mt-0.5 block text-[15px] font-semibold text-muted-foreground">One at a time, alone or together</span>
+          <span className="mt-0.5 block text-[0.9375rem] font-semibold text-muted-foreground">One at a time, alone or together</span>
         </span>
         <Chevron />
       </button>
@@ -65,14 +65,14 @@ export function EmptyWall({ verse, onWrite }: { verse: Verse; onWrite: (kind: Pr
         <h2 id="the-wall" className="title-lg">
           The wall is still empty
         </h2>
-        <p className="mt-1.5 text-[17px] text-muted-foreground">You can be the first. One sentence is enough, and it can be about anything:</p>
+        <p className="mt-1.5 text-[1.0625rem] text-muted-foreground">You can be the first. One sentence is enough, and it can be about anything:</p>
         <ul className="mt-3.5 flex flex-wrap gap-2.5">
           {IDEAS.map(([idea, kind]) => (
             <li key={idea}>
               <button
                 type="button"
                 onClick={() => onWrite(kind)}
-                className="min-h-12 rounded-full border-2 border-dashed border-foreground bg-card px-4 text-[17px] font-extrabold hover:border-solid hover:bg-secondary"
+                className="min-h-12 rounded-full border-2 border-dashed border-foreground bg-card px-4 text-[1.0625rem] font-extrabold hover:border-solid hover:bg-secondary"
               >
                 {idea}
               </button>
@@ -82,7 +82,7 @@ export function EmptyWall({ verse, onWrite }: { verse: Verse; onWrite: (kind: Pr
       </div>
       <figure className="rounded-2xl bg-foreground px-5 py-5 text-background">
         <blockquote className="text-[1.625rem] font-black leading-[1.14] tracking-[-0.02em] text-primary">{verse.words}</blockquote>
-        <figcaption className="mt-3 text-[17px] font-extrabold">{verse.reference}</figcaption>
+        <figcaption className="mt-3 text-[1.0625rem] font-extrabold">{verse.reference}</figcaption>
       </figure>
     </section>
   )

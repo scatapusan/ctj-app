@@ -13,7 +13,7 @@ import { PersonSheet } from "@/components/admin/door/person-sheet"
 import { typedName } from "@/components/admin/door/typed-name"
 import { useDoor } from "@/components/admin/door/use-door"
 import { WalkInSheet } from "@/components/admin/door/walk-in-sheet"
-import { EventSheet, useChosenEvent } from "@/components/admin/event-switcher"
+import { EventSheet, useChosenEvent, useServerMinutes } from "@/components/admin/event-switcher"
 import { callName, PersonName } from "@/components/admin/person-line"
 import { PageHeader } from "@/components/admin/shell"
 import { useKeyboardUp } from "@/lib/use-keyboard-up"
@@ -36,11 +36,12 @@ const REFRESH_MS = 12_000
 export function Door() {
   const wanted = useSearchParams().get("event")
   const { events, event, data, error, loading, choose, reload } = useChosenEvent()
+  const now = useServerMinutes(data?.now)
   useWakeLock()
 
   // With an event in the address the list can load without waiting for the rest.
   const eventId = event?.id ?? (data ? null : wanted)
-  if (eventId) return <EventDoor key={eventId} eventId={eventId} chosen={event} events={events} onChoose={choose} />
+  if (eventId) return <EventDoor key={eventId} eventId={eventId} chosen={event} events={events} now={now} onChoose={choose} />
 
   if (loading) return <DoorLoading />
   return (
@@ -69,7 +70,7 @@ function DoorLoading() {
   return (
     <div className="mx-auto max-w-6xl lg:px-8 lg:pt-8">
       <div className="bg-foreground px-4 pb-3.5 pt-[max(0.5rem,env(safe-area-inset-top))] text-background lg:bg-background lg:px-0 lg:text-foreground">
-        <h1 className="min-h-11 pt-2.5 text-[17px] font-extrabold leading-snug lg:title-xl">Door</h1>
+        <h1 className="min-h-11 pt-2.5 text-[1.0625rem] font-extrabold leading-snug lg:title-xl">Door</h1>
         <Count value={null} className="h-14 text-[3.5rem] lg:hidden" />
       </div>
       <div className="px-4 pt-2.5 lg:max-w-2xl lg:px-0">
@@ -122,18 +123,21 @@ function EventDoor({
   eventId,
   chosen,
   events,
+  now,
   onChoose,
 }: {
   eventId: string
   chosen: ConsoleEvent | null
   events: ConsoleEvent[]
+  /** By the server's clock, once it has said so. */
+  now: Date | null
   onChoose: (id: string) => void
 }) {
   const { door, state } = useDoor(eventId, { refreshMs: REFRESH_MS, marking: true })
   const { people, marks, waiting } = state
   const event = state.event ?? chosen
   const retreat = event?.mode === "retreat"
-  const today = event && anotherIsOn(event, events)
+  const today = event && now && anotherIsOn(event, events, now)
   const unsent = { marks: waiting.size, undos: state.undosWaiting }
   const others = useLeftOnPhone(eventId)
   const waitingNow = waitingWords({ marks: unsent.marks + others.marks, undos: unsent.undos + others.undos })
@@ -334,7 +338,7 @@ function EventDoor({
         <div ref={header} className="scrolls-when-short sticky top-0 z-20 bg-background">
           <header className="on-ink relative overflow-hidden bg-foreground px-4 pb-3.5 pt-[max(0.5rem,env(safe-area-inset-top))] text-background lg:overflow-visible lg:bg-background lg:px-0 lg:pb-3 lg:pt-8 lg:text-foreground">
             <div className="flex items-start justify-between gap-4">
-              <h1 className="line-clamp-2 min-h-11 min-w-0 break-words pt-2.5 text-[17px] font-extrabold leading-snug lg:title-xl lg:pt-1">
+              <h1 className="line-clamp-2 min-h-11 min-w-0 break-words pt-2.5 text-[1.0625rem] font-extrabold leading-snug lg:title-xl lg:pt-1">
                 {event?.name ?? "Door"}
               </h1>
               {events.length > 1 && (
@@ -343,7 +347,7 @@ function EventDoor({
                   aria-haspopup="dialog"
                   aria-label="Change event"
                   onClick={() => setSwitching(true)}
-                  className="-mr-1 min-h-11 shrink-0 rounded-lg px-1 text-[15px] font-bold text-on-ink underline underline-offset-4 lg:text-foreground lg:focus-visible:outline-foreground"
+                  className="-mr-1 min-h-11 shrink-0 rounded-lg px-1 text-[0.9375rem] font-bold text-on-ink underline underline-offset-4 lg:text-foreground lg:focus-visible:outline-foreground"
                 >
                   Change
                 </button>
@@ -360,7 +364,7 @@ function EventDoor({
               </div>
               {event && event.phase !== "today" && (
                 <p className="mt-1.5 text-sm font-bold">
-                  {event.phase === "upcoming" ? "This is on" : isOnNow(event) ? "This began on" : "This was on"} {shortDay(event.day)}. Marks are saved
+                  {event.phase === "upcoming" ? "This is on" : now && isOnNow(event, now) ? "This began on" : "This was on"} {shortDay(event.day)}. Marks are saved
                   under that day.
                 </p>
               )}
@@ -370,7 +374,7 @@ function EventDoor({
           {today && !typing && (
             <div className="flex items-center justify-between gap-3 border-b-2 border-foreground bg-primary px-4 py-2 lg:rounded-xl lg:border-2">
               <p role="status" className="min-w-0 break-words font-extrabold leading-snug">
-                {today.name} is {whenIsIt(today)}.
+                {today.name} is {whenIsIt(today, now)}.
               </p>
               <Button variant="outline" size="sm" className="shrink-0" onClick={() => onChoose(today.id)}>
                 Go to its door

@@ -33,7 +33,7 @@ export function PickEvent({
               <EventPrint seed={event.id} width={360} height={88} pivot={1.05} className="h-[5.5rem] border-b-2 border-foreground" />
               <span className="block px-4 pb-4 pt-3">
                 <span className="title-lg block break-words">{event.name}</span>
-                <span className="mt-1 block text-[15px] font-semibold text-muted-foreground">
+                <span className="mt-1 block text-[0.9375rem] font-semibold text-muted-foreground">
                   {[event.day !== today && howSoon(event.day, today), whereAndWhen(event)].filter(Boolean).join(", ") || "Today"}
                 </span>
               </span>

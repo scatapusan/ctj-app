@@ -83,12 +83,12 @@ export function OldApp({
   return (
     <div className="space-y-6">
       {/* Always there, so a screen reader hears it when it fills in. */}
-      <div role="status" className="space-y-3 rounded-lg bg-secondary px-3.5 py-3 text-[15px] font-bold empty:hidden">
+      <div role="status" className="space-y-3 rounded-lg bg-secondary px-3.5 py-3 text-[0.9375rem] font-bold empty:hidden">
         {done.birthdays && <p>{done.birthdays}</p>}
         {done.photos}
       </div>
       {birthdays.count === 0 && photos.count === 0 && (
-        <p className="text-[15px]">Nothing is left to bring over or put right here.</p>
+        <p className="text-[0.9375rem]">Nothing is left to bring over or put right here.</p>
       )}
 
       {birthdays.count > 0 && (
@@ -106,7 +106,7 @@ export function OldApp({
       {photos.count > 0 && (
         <div>
           <h3 className="title-md">Photos still on the old app</h3>
-          <p className="mb-3.5 mt-1 text-[15px]">
+          <p className="mb-3.5 mt-1 text-[0.9375rem]">
             {count(photos.count, "profile photo")} still {photos.count === 1 ? "lives" : "live"} on the old app. Anyone with the
             link can open {photos.count === 1 ? "it" : "them"}, and the old app takes{" "}
             {photos.count === 1 ? "it" : "them"} along when it closes. Bringing them over can take a minute.
@@ -125,7 +125,7 @@ export function OldApp({
           >
             Bring them over
           </Button>
-          {busy === "photos" && <p className="mt-2.5 text-[15px] font-bold">Keep this page open until it&apos;s done.</p>}
+          {busy === "photos" && <p className="mt-2.5 text-[0.9375rem] font-bold">Keep this page open until it&apos;s done.</p>}
         </div>
       )}
       {confirmDialog}

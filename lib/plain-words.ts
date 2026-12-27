@@ -29,10 +29,15 @@ const SPELLED: Record<string, string> = {
 
 const spelled = new Map(Object.entries(SPELLED).map(([typed, usual]) => [single(typed), usual.split(" ").map(single).join(" ")]))
 
+const INSTEAD_OF: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "@": "a", $: "s" }
+
 /** Its words: lower case, no accents or marks, each spelled the usual way. */
 export function plainly(words: string): string[] {
   const typed = words
     .toLowerCase()
+    // Some have learned that a word with a number in it gets past a filter: 'k1ll', 'r4pe'.
+    .replace(/([a-z])([01345@$])(?=[a-z])/g, (_, before: string, mark: string) => before + INSTEAD_OF[mark])
+    .replace(/\bk!l/g, "kil")
     .normalize("NFD")
     .replace(/[\u0300-\u036f'’‘`]/g, "")
     .replace(/[.!?\n]+/g, ` ${END} `)

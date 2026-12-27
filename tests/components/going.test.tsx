@@ -52,6 +52,16 @@ describe("I'm coming", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull()
   })
 
+  it("forgets everyone this phone knows, also those who are in already", async () => {
+    const kyla = { memberId: "kyla", firstName: "Kyla", lastInitial: "E.", attendedAt: "2027-01-24T01:00:00Z", already: true, arrival: 1, group: null, firstTime: false }
+    render(<Going event={EVENT} today="2027-01-24" poster={<p>the event</p>} howMany={null} remembered={[bea]} passes={[kyla]} leaderPhone={false} />)
+    expect(screen.getByRole("link", { name: /Kyla E\./ })).toHaveAttribute("href", "/attend?event=e1&here=1&pass=kyla")
+    await userEvent.click(screen.getByRole("button", { name: "Forget us on this phone" }))
+    expect(api).toHaveBeenCalledWith("/api/attend/remember?memberId=bea&memberId=kyla", { method: "DELETE" })
+    await waitFor(() => expect(screen.queryByText(/Kyla/)).toBeNull())
+    expect(screen.queryByText(/Bea/)).toBeNull()
+  })
+
   it("doesn't pretend it worked when it didn't", async () => {
     api.mockRejectedValue(new ApiFailure("No signal. Check your connection and try again.", 0))
     show([bea])

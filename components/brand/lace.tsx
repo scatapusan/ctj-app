@@ -89,7 +89,7 @@ export function Lace({ steps, className, animate }: LaceProps) {
           ),
         )}
       </svg>
-      <ul className="grid text-center text-[13px] font-bold leading-tight" style={{ gridTemplateColumns: `repeat(${steps.length}, 1fr)` }}>
+      <ul className="grid text-center text-[0.8125rem] font-bold leading-tight" style={{ gridTemplateColumns: `repeat(${steps.length}, 1fr)` }}>
         {steps.map((step) => (
           <li key={step.label} className={cn("px-0.5", !step.done && "text-muted-foreground")}>
             {step.label}
@@ -118,7 +118,7 @@ export function LaceProgress({ step, of, label }: { step: number; of: number; la
         {loose && <path d={`M${at + 22} 14h8`} stroke={INK} strokeWidth={7} strokeLinecap="round" />}
         {xs.map((x, i) => (i >= step ? <circle key={x} cx={x} cy={14} r={3.5} fill={INK} /> : null))}
       </svg>
-      <p className="text-[13px] font-bold text-muted-foreground">
+      <p className="text-[0.8125rem] font-bold text-muted-foreground">
         <span className="sr-only">Step </span>
         {step} of {of}
         <span aria-hidden="true">, </span>

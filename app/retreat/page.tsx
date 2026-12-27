@@ -111,7 +111,7 @@ function Notice({ title, action, children }: { title: string; action: React.Reac
   return (
     <PublicShell>
       <h1 className="title-xl break-words pt-4">{title}</h1>
-      <p className="mt-3 text-[17px]">{children}</p>
+      <p className="mt-3 text-[1.0625rem]">{children}</p>
       <div className="mt-6">{action}</div>
     </PublicShell>
   )

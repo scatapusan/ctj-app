@@ -235,7 +235,7 @@ export function AnswersForm({
         </Button>
       )}
       {isNew && keptFor && (
-        <div className="rounded-xl bg-secondary px-4 pt-3 text-[15px]">
+        <div className="rounded-xl bg-secondary px-4 pt-3 text-[0.9375rem]">
           <p>
             We kept what <strong className="break-words font-extrabold">{keptFor}</strong> started typing.
           </p>
@@ -317,7 +317,7 @@ export function AnswersForm({
             <section className="space-y-4 rounded-2xl border-2 border-foreground bg-card px-4 pb-5 pt-4">
               <div>
                 <h2 className="title-md">Your parent or guardian</h2>
-                <p className="mt-0.5 text-[15px] text-muted-foreground">
+                <p className="mt-0.5 text-[0.9375rem] text-muted-foreground">
                   {onFile?.has_guardian
                     ? "We have them on file already. Fill this in only to change something."
                     : "You'll be under 18 at the retreat, so we need someone to call in an emergency."}
@@ -361,7 +361,7 @@ export function AnswersForm({
 
           {!onFile && (
             <div className="space-y-3 pt-1">
-              {walkIn && <p className="text-[15px] font-bold">Hand them the phone for this part, or read it to them.</p>}
+              {walkIn && <p className="text-[0.9375rem] font-bold">Hand them the phone for this part, or read it to them.</p>}
               <div data-ask="consent">
                 <CheckRow
                   checked={consent}

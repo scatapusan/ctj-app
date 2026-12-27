@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useDoor } from "@/components/admin/door/use-door"
 import { useSendLeftovers } from "@/components/admin/door/waiting-line"
-import { useChosenEvent } from "@/components/admin/event-switcher"
+import { useChosenEvent, useServerMinutes } from "@/components/admin/event-switcher"
 import { roomName } from "@/components/admin/games/room"
 import { closeTheRest, useKeepsTheRestClosed } from "@/components/admin/live/beside-the-screen"
 import { ScanToCheckIn } from "@/components/admin/live/scan-to-check-in"
@@ -26,9 +26,9 @@ const REFRESH_MS = 6_000
 const BEFORE_THEM = 3
 
 export function BigScreen({ origin }: { /** Where the code on it leads. */ origin: string }) {
-  const { events, event, choose, error, loading, reload } = useChosenEvent()
-  const now = useMinutes()
-  const another = event && anotherIsOn(event, events, now)
+  const { data, events, event, choose, error, loading, reload } = useChosenEvent()
+  const now = useServerMinutes(data?.now)
+  const another = event && now && anotherIsOn(event, events, now, { earlierToo: true })
   // Nobody stands beside it, and people scan what's on it. In the evening that mustn't be the morning's event anymore.
   const goTo = another && isOnNow(another, now) && isOverNow(event, now) ? another.id : null
   useEffect(() => {
@@ -38,7 +38,7 @@ export function BigScreen({ origin }: { /** Where the code on it leads. */ origi
   useSendLeftovers()
   useKeepsTheRestClosed()
 
-  if (event) return <Room key={event.id} chosen={event} another={another} onChoose={choose} origin={origin} />
+  if (event) return <Room key={event.id} chosen={event} another={another && { id: another.id, says: `${another.name} is ${whenIsIt(another, now)}.` }} onChoose={choose} origin={origin} />
   return (
     <main className="mx-auto max-w-lg px-4 py-12">
       <h1 className="title-xl mb-5">Big screen</h1>
@@ -62,16 +62,6 @@ export function BigScreen({ origin }: { /** Where the code on it leads. */ origi
   )
 }
 
-/** The time, looked at again every half a minute. */
-function useMinutes(): Date {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 30_000)
-    return () => clearInterval(timer)
-  }, [])
-  return now
-}
-
 /**
  * What the whole room sees. First names and an initial, only for people who are
  * already in the room, and nothing else about anyone.
@@ -79,7 +69,17 @@ function useMinutes(): Date {
  * New faces are welcomed, but not by name. Anyone who scans the code can type
  * whatever they like as theirs, and this would put it on the wall in seconds.
  */
-function Room({ chosen, another, onChoose, origin }: { chosen: ConsoleEvent; another: ConsoleEvent | null; onChoose: (id: string) => void; origin: string }) {
+function Room({
+  chosen,
+  another,
+  onChoose,
+  origin,
+}: {
+  chosen: ConsoleEvent
+  another: { id: string; says: string } | null
+  onChoose: (id: string) => void
+  origin: string
+}) {
   const { door, state } = useDoor(chosen.id, { refreshMs: REFRESH_MS })
   const event = state.event ?? chosen
   const { people, marks } = state
@@ -144,7 +144,7 @@ function Room({ chosen, another, onChoose, origin }: { chosen: ConsoleEvent; ano
           )}
         </div>
 
-        <div className="-ml-2 flex min-h-11 flex-wrap items-center gap-x-2 text-[15px] font-bold text-muted-foreground">
+        <div className="-ml-2 flex min-h-11 flex-wrap items-center gap-x-2 text-[0.9375rem] font-bold text-muted-foreground">
           <CloseButton />
           {!empty && count !== null && (
             <button type="button" onClick={toggleNames} className="min-h-11 rounded-lg px-2 hover:bg-muted hover:text-foreground">
@@ -154,7 +154,7 @@ function Room({ chosen, another, onChoose, origin }: { chosen: ConsoleEvent; ano
           <FullScreenButton />
           {another && (
             <button type="button" onClick={() => onChoose(another.id)} className="min-h-11 rounded-lg px-2 text-left hover:bg-muted hover:text-foreground">
-              {another.name} is {whenIsIt(another)}. Show that one.
+              {another.says} Show that one.
             </button>
           )}
           {state.error && people && (

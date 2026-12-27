@@ -22,7 +22,7 @@ export function HelpRow() {
       >
         <span className="min-w-0 flex-1">
           <span className="block font-extrabold leading-snug">Is someone hurting you, or do you want to hurt yourself?</span>
-          <span className="mt-0.5 block text-[15px] text-muted-foreground">See who you can call right now.</span>
+          <span className="mt-0.5 block text-[0.9375rem] text-muted-foreground">See who you can call right now.</span>
         </span>
         <Chevron />
       </button>

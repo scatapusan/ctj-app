@@ -121,7 +121,7 @@ function DoorPosterCard() {
       <span className="flex min-w-0 flex-1 items-center gap-3 px-3.5 py-3">
         <span className="min-w-0 flex-1">
           <span className="title-md block [text-wrap:balance]">One QR for every event</span>
-          <span className="mt-0.5 block text-[15px] leading-snug text-muted-foreground">The poster for the door. Print it once.</span>
+          <span className="mt-0.5 block text-[0.9375rem] leading-snug text-muted-foreground">The poster for the door. Print it once.</span>
         </span>
         <Chevron />
       </span>

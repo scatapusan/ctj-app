@@ -4,6 +4,8 @@ The app has 30 ready-made Bible lessons for Lifelines and for discipling one on 
 
 Nobody sees a lesson until a leader opens it under **Lessons** and adds it. Please read each one before that, with your Bible open. You don't need to sign in: a leader can print all 30 for you, or send them as a PDF, with room under each one for what should change. A leader can change any word with **Change it first**, or leave a lesson out. The reading plans are there from the start. To change something in those, tell whoever looks after the app.
 
+**The Bible search** in the app has a few verses that come first when someone looks for love, grief, an exam or some 150 other things. They were picked with AI as well. All of them are on the last pages of the printed lessons: please look through those, too.
+
 These are the things that only you can decide.
 
 ## Names and numbers
@@ -42,6 +44,7 @@ Tell your leaders what your church says about these, in two or three sentences e
 | Someone who died without believing, and people who never heard | The resurrection and the life, The way, the truth and the life | Don't guess. God always does what is right. |
 | Women teaching, or leading a group with men in it | Make disciples | The "men" in 2 Timothy 2:2 means people. |
 | Parents who live apart, divorce, second families | Come and see, At home, Mark 10 in the plan | It isn't the child's fault. No jokes about it. |
+| Homosexuality, and what a leader says to someone who tells them they're gay | The Bible search | Nothing. For "gay" it only says that it found nothing. |
 | Curses that run in families | The big story, day 10 | A child doesn't carry the parent's sin (Ezekiel 18:20). |
 | Other churches: set prayers, statues, Mary | Talking with God, The good shepherd, The big story | Little. The "other sheep" in John 10:16 are people from every nation. |
 | How long the days of creation were, the end times, the Sabbath | The big story, Mark 13 | Nothing. |

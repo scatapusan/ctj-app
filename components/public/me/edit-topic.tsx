@@ -204,7 +204,7 @@ export function EditTopic({ topic, member, pin, typedBefore, onTyping, onClose, 
         )}
         {topic.key === "contact" &&
           (isGuestEmail(member.email) ? (
-            <p className="text-[15px] text-muted-foreground">
+            <p className="text-[0.9375rem] text-muted-foreground">
               You check in with your {!member.contact_number && "parent or guardian's "}number. A leader can add an email for you.
             </p>
           ) : (

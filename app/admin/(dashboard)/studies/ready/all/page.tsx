@@ -6,6 +6,7 @@ import { LeaderNotes } from "@/components/public/study/lesson-parts"
 import { SomethingSerious } from "@/components/public/study/something-serious"
 import { PrintButton } from "@/components/ui/print-button"
 import { formatRef } from "@/lib/bible/refs"
+import { TOPICS } from "@/lib/bible/topics"
 import { readForThePastor } from "@/lib/guide"
 import { readLesson, type Reading } from "@/lib/studies/reading"
 import { inSeries } from "@/lib/studies/series"
@@ -33,7 +34,7 @@ export default async function AllReadyLessonsPage() {
         <PageHeader title="The ready-made lessons, for your pastor" back={{ href: "/admin/studies", label: "Lessons" }}>
           <PrintButton />
         </PageHeader>
-        <div className="mb-8 space-y-2 text-[17px]">
+        <div className="mb-8 space-y-2 text-[1.0625rem]">
           <p>
             All {STARTERS.length} of them, with the passages and the notes for whoever leads. What only your pastor can decide comes first. It&apos;s about
             45 pages.
@@ -80,16 +81,36 @@ export default async function AllReadyLessonsPage() {
           lessons.map(({ lesson, reading }) => <OnPaper key={lesson.slug} lesson={lesson} reading={reading} of={`${name}, ${lesson.position} of ${lessons.length}`} />),
         )}
       </div>
+
+      <FirstInTheSearch />
     </div>
   )
 }
+
+/** Chosen by hand, and people look here on hard days. So whoever answers for what's taught gets to see all of them. */
+const FirstInTheSearch = () => (
+  <section className="mt-14 space-y-3 border-t-2 border-foreground pt-6 print:mt-0 print:break-before-page print:border-0 print:pt-0">
+    <h2 className="title-xl">What comes first in the Bible search</h2>
+    <p className="print:text-[10pt]">
+      When someone looks for one of these in the app&apos;s Bible, these verses come first, and then every verse with that word in it. They were picked with
+      AI, too. Cross out what doesn&apos;t belong, and write what does.
+    </p>
+    <ul className="gap-8 space-y-1.5 text-[0.9375rem] sm:columns-2 print:columns-2 print:space-y-1 print:text-[9pt] print:leading-[1.35]">
+      {TOPICS.map(([asked, ...refs]) => (
+        <li key={asked} className="break-inside-avoid">
+          <strong className="font-extrabold">{asked.split(", ")[0]}</strong>: {refs.join(", ")}
+        </li>
+      ))}
+    </ul>
+  </section>
+)
 
 function OnPaper({ lesson, reading, of }: { lesson: Starter; reading: Reading; of: string }) {
   const { title, passage, bigIdea, opener, questions, liveIt, prayer, leaderNotes } = lesson
   return (
     <article className="space-y-5 border-t-2 border-foreground pt-6 print:break-before-page print:space-y-2.5 print:border-0 print:pt-0 print:text-[10pt] print:leading-[1.4]">
       <header>
-        <p className="text-[15px] font-bold text-accent">{of}</p>
+        <p className="text-[0.9375rem] font-bold text-accent">{of}</p>
         <h2 className="title-xl break-words print:text-[1.75rem]">{title}</h2>
         <p className="font-semibold text-muted-foreground">{passage}</p>
         <p className="title-md mt-2 print:mt-1">{bigIdea}</p>

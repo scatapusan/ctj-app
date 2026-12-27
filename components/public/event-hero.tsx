@@ -50,9 +50,9 @@ export function EventHero({
         <DatePlate day={event.day} className={cn("absolute leading-none", short ? "bottom-2 left-3 lg:bottom-4 lg:left-4" : "bottom-4 left-4")} />
       </div>
       <div className={cn("px-4", short ? "pb-4 pt-3" : "pb-5 pt-4")}>
-        <p className="text-[15px] font-bold text-accent">{soon}</p>
+        <p className="text-[0.9375rem] font-bold text-accent">{soon}</p>
         <Heading className="title-xl mt-1 break-words">{event.name}</Heading>
-        {(details || note) && <p className="mt-2 text-[17px] font-semibold text-muted-foreground">{details || note}</p>}
+        {(details || note) && <p className="mt-2 text-[1.0625rem] font-semibold text-muted-foreground">{details || note}</p>}
         {!short && <WhatWeRead event={event} today={today} className="-mb-2 mt-1" />}
         {children}
       </div>
@@ -64,7 +64,7 @@ export function EventHero({
 export function WhatWeRead({ event, today, className }: { event: Pick<PublicEvent, "day" | "study">; today: string; className?: string }) {
   if (!event.study) return null
   return (
-    <Link href={event.study.href} prefetch={false} className={cn("link flex min-h-11 items-center text-[17px]", className)}>
+    <Link href={event.study.href} prefetch={false} className={cn("link flex min-h-11 items-center text-[1.0625rem]", className)}>
       <span>
         {/* The space is a part of the words. By itself Chrome drops it, and a screen reader says "inJohn". */}
         {`${weAreIn(event.day, today)} `}

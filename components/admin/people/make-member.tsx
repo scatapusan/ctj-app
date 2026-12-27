@@ -40,7 +40,7 @@ export function MakeMember({ id, name, onChange }: { id: string; name: string; o
       <h2 id="guest" className="title-md">
         {name} is on file as a guest
       </h2>
-      <p className="mt-1 text-[15px] text-muted-foreground">
+      <p className="mt-1 text-[0.9375rem] text-muted-foreground">
         As a member they can check in by themselves and sign up for retreats. Their events stay with them.
       </p>
       <Button variant="outline" size="sm" className="mt-3" onClick={() => setOpen(true)}>

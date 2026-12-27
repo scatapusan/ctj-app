@@ -12,8 +12,8 @@ export function PlanDone({ plan, others, now }: { plan: PlanBrief; others: PlanB
     <section className="space-y-5">
       <div role="status">
         {now && <h2 className="title-xl mb-2">Well done!</h2>}
-        <p className={now ? "text-[17px]" : "title-lg"}>You&apos;ve read all {plan.days} days.</p>
-        {now && <p className="mt-1 text-[17px]">What stayed with you? Tell a friend, or your Lifeline.</p>}
+        <p className={now ? "text-[1.0625rem]" : "title-lg"}>You&apos;ve read all {plan.days} days.</p>
+        {now && <p className="mt-1 text-[1.0625rem]">What stayed with you? Tell a friend, or your Lifeline.</p>}
       </div>
       {another && (
         <div>

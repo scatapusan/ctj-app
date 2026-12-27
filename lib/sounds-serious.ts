@@ -15,11 +15,10 @@ import { FINE, HURT_BY_SOMEONE, HURTING_THEMSELVES } from "@/lib/serious-phrases
 
 let lists: { themselves: Phrases; bySomeone: Phrases; fine: Phrases } | undefined
 
-function readLists() {
-  // Spelled the way the text is by then, with an ending for each '$'.
-  const read = (list: string) => new Phrases(single(list).replace(/\$/g, END), SMALL)
-  return { themselves: read(HURTING_THEMSELVES), bySomeone: read(HURT_BY_SOMEONE), fine: read(FINE) }
-}
+/** A list of phrases, spelled the way the text is by then, with an ending for each '$'. */
+export const readPhrases = (list: string) => new Phrases(single(list).replace(/\$/g, END), SMALL)
+
+const readLists = () => ({ themselves: readPhrases(HURTING_THEMSELVES), bySomeone: readPhrases(HURT_BY_SOMEONE), fine: readPhrases(FINE) })
 
 type Serious = "themselves" | "by someone"
 
@@ -50,12 +49,15 @@ export function enoughFor(words: string[]): number {
 }
 let likeness: { serious: Likeness; themselves: Likeness } | undefined
 
+const learned = () => (likeness ??= { serious: new Likeness(LEARNED.serious), themselves: new Likeness(LEARNED.themselves) })
+
+/** How much it's like a serious one. Below 0 it's more like the ordinary ones. */
+export const likeSerious = (words: string[]) => learned().serious.of(bucketsOf(words, SMALL))
+
 /** What they only hint at. */
 function inHints(words: string[]): Serious | null {
-  likeness ??= { serious: new Likeness(LEARNED.serious), themselves: new Likeness(LEARNED.themselves) }
-  const buckets = bucketsOf(words, SMALL)
-  if (likeness.serious.of(buckets) <= enoughFor(words)) return null
-  return likeness.themselves.of(buckets) > 0 ? "themselves" : "by someone"
+  if (likeSerious(words) <= enoughFor(words)) return null
+  return learned().themselves.of(bucketsOf(words, SMALL)) > 0 ? "themselves" : "by someone"
 }
 
 /** What sounds serious in it, in English, Tagalog and both at once: they may want to hurt themselves, or someone is hurting them. Null when nothing does. */

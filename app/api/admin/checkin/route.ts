@@ -37,8 +37,9 @@ import { isUuid } from "@/lib/validate"
  * screen, which is why it opens without asking for a PIN.
  *
  * Undo is allowed to whoever can mark (admin or core): the person who needs to
- * fix a mis-tap is the leader who made it, mid-queue. It does not remove the
- * line already copied to the Google Sheet; the next full sync does.
+ * fix a mis-tap is the leader who made it, mid-queue. Their line in the Google
+ * Sheet goes too, after the leader has their answer. If Google doesn't answer,
+ * the next full copy takes it out.
  */
 
 export async function GET(request: Request) {
@@ -188,8 +189,8 @@ export async function POST(request: Request) {
     })
     if (!already) {
       afterResponse(async () => {
-        const { data: member } = await supabase.from("members").select("first_name, last_name, email").eq("id", memberId).maybeSingle()
-        if (member) await pushAttendanceToSheets(supabase, member, eventId, attendedAt)
+        const { data: member } = await supabase.from("members").select("id, first_name, last_name, email").eq("id", memberId).maybeSingle()
+        if (member) await pushAttendanceToSheets(supabase, member, eventId)
       })
     }
     return NextResponse.json({ ok: true, already, attendanceId, attendedAt })
@@ -255,7 +256,7 @@ export async function DELETE(request: Request) {
 
   try {
     const stillSignedUp = await takeBack(supabase, row, { retreat: event.registration_mode === "retreat" })
-    afterResponse(() => takeBackInSheets(supabase, row.member_id, row.event_id))
+    afterResponse(() => takeBackInSheets(supabase, row.member_id, row.event_id, row.attended_at ?? row.checked_in_at))
     return NextResponse.json({ ok: true, state: stillSignedUp ? signedUp : "none" })
   } catch (failure) {
     console.error("undo error:", failure)

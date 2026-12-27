@@ -32,7 +32,7 @@ export function Tools() {
         <AdminTools />
       ) : (
         <div className="max-w-md">
-          <p className="text-[17px]">
+          <p className="text-[1.0625rem]">
             These change everyone&apos;s records at once, so they&apos;re only for admins. If something here needs doing, ask one
             of them.
           </p>

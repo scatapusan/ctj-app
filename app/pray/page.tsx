@@ -59,7 +59,7 @@ function NotYet({ psalm }: { psalm: ChapterText[] }) {
   return (
     <PublicShell tab="pray">
       <h1 className="title-xl">Soon we can pray for each other here</h1>
-      <p className="mt-2 text-[17px]">
+      <p className="mt-2 text-[1.0625rem]">
         You&apos;ll be able to ask for prayer without saying who you are. We&apos;re still setting it up. Until then, here&apos;s a psalm to pray.
       </p>
       <h2 className="title-lg mb-3 mt-8">Psalm 121</h2>

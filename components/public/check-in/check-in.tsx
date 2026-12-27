@@ -48,6 +48,7 @@ const passOf = (person: KnownPerson): PassInfo => ({
   arrival: person.arrival,
   group: null,
   firstTime: false,
+  mine: person.mine,
 })
 
 export interface CheckInProps {
@@ -62,6 +63,8 @@ export interface CheckInProps {
   leaderPhone: boolean
   /** They tapped "I'm new here" before getting here. */
   isNew: boolean
+  /** Whose pass they asked for, among those. */
+  show?: string
   /** There is somewhere to save who invited them. */
   askInviter: boolean
   /** There's another event today, so this may not be the one they're at. */
@@ -71,9 +74,11 @@ export interface CheckInProps {
   until?: number | null
 }
 
-export function CheckIn({ event, today, remembered, passes, next, leaderPhone, isNew, askInviter, others = false, now, until }: CheckInProps) {
+export function CheckIn({ event, today, remembered, passes, next, leaderPhone, isNew, show, askInviter, others = false, now, until }: CheckInProps) {
   const [first] = useState<Stage>(() => {
     if (isNew) return { at: "new", typed: NOTHING_TYPED }
+    const shown = passes.filter((pass) => pass.memberId === show)
+    if (shown.length > 0) return { at: "pass", passes: shown }
     if (remembered.length === 0) return { at: "find" }
     if (remembered.every((person) => person.state === "attended")) return { at: "pass", passes }
     return { at: "remembered" }
@@ -188,7 +193,7 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
               <div>
                 <EventStrip event={event} today={today} />
                 {others && step === root && (
-                  <Link href={`/attend?pick=1${isNew ? "&new=1" : ""}&here=1`} className="link inline-flex min-h-11 items-center text-[15px]">
+                  <Link href={`/attend?pick=1${isNew ? "&new=1" : ""}&here=1`} className="link inline-flex min-h-11 items-center text-[0.9375rem]">
                     Not this one?
                   </Link>
                 )}

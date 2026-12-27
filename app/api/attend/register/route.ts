@@ -122,7 +122,8 @@ async function signIn(supabase: SupabaseClient, event: PublicEvent, card: Card, 
     }: { known?: boolean; findBy?: FindBy; firstTime?: boolean; onSheet?: boolean },
   ): Promise<NextResponse> {
     const { at, already } = await arrive(supabase, { eventId: event.id, memberId: member.id, at: new Date().toISOString() })
-    if (!already && event.doorsOpen) await noteOwnMarks(event.id, [{ memberId: member.id, at }])
+    // The database has put a first-timer on the list along with their card, so for them it's always "already".
+    if ((!already || firstTime) && event.doorsOpen) await noteOwnMarks(event.id, [{ memberId: member.id, at }])
     if (!onSheet && !already) afterResponse(() => pushAttendanceToSheets(supabase, member, event.id))
     if (body.remember === true) await rememberPeople([member.id])
     // Someone this card has only just added isn't "in already", whichever try it was.

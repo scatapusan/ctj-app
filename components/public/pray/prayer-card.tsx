@@ -44,7 +44,7 @@ export function PrayerCard({ prayer, prayed, today }: { prayer: WallPrayer; pray
       )}
       <div className="px-4 pb-3 pt-3.5">
         {(fromLeaders || kind === "thanks") && (
-          <p className={cn("mb-1.5 text-[15px] font-bold", fromLeaders ? "text-primary" : "text-accent")}>
+          <p className={cn("mb-1.5 text-[0.9375rem] font-bold", fromLeaders ? "text-primary" : "text-accent")}>
             {fromLeaders ? "From the leaders" : "Thanking God"}
           </p>
         )}
@@ -58,9 +58,9 @@ export function PrayerCard({ prayer, prayed, today }: { prayer: WallPrayer; pray
             ))}
           </ul>
         )}
-        {prayed.andAnswered(prayer) && <p className="mt-3.5 text-[17px] font-extrabold">You prayed for this.</p>}
+        {prayed.andAnswered(prayer) && <p className="mt-3.5 text-[1.0625rem] font-extrabold">You prayed for this.</p>}
         <div className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <p className={cn("whitespace-nowrap text-[15px] font-semibold", quiet)}>{howFar(day, today)}</p>
+          <p className={cn("whitespace-nowrap text-[0.9375rem] font-semibold", quiet)}>{howFar(day, today)}</p>
           <IPrayed prayer={prayer} prayed={prayed.has(prayer)} dark={fromLeaders} />
         </div>
       </div>
@@ -71,11 +71,11 @@ export function PrayerCard({ prayer, prayed, today }: { prayer: WallPrayer; pray
 function Update({ update: { words, answered, day }, today, dark }: { update: PrayerUpdate; today: string; dark: boolean }) {
   return (
     <div className={answered ? "rounded-xl bg-primary px-3.5 pb-3.5 pt-2.5 text-foreground" : cn("border-l-4 pl-3.5", dark ? "border-ink-line" : "border-border")}>
-      <p className={cn("text-[15px] font-semibold", !answered && (dark ? "text-on-ink" : "text-muted-foreground"))}>
+      <p className={cn("text-[0.9375rem] font-semibold", !answered && (dark ? "text-on-ink" : "text-muted-foreground"))}>
         {answered ? "" : "Update, "}
         {answered ? howFar(day, today) : howFar(day, today).toLowerCase()}
       </p>
-      <p className={cn("mt-0.5 whitespace-pre-line break-words", answered ? sizeOf(words) : "text-[17px] font-semibold leading-[1.45]")}>{words}</p>
+      <p className={cn("mt-0.5 whitespace-pre-line break-words", answered ? sizeOf(words) : "text-[1.0625rem] font-semibold leading-[1.45]")}>{words}</p>
     </div>
   )
 }

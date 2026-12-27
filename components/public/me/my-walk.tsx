@@ -9,7 +9,8 @@ import { EditTopic, type Typing } from "@/components/public/me/edit-topic"
 import { MyPage } from "@/components/public/me/my-page"
 import { openProfile, type Profile } from "@/components/public/me/profile"
 import { PinAgain, wantsPin } from "@/components/public/me/pin-again"
-import { WeTalked } from "@/components/public/me/we-talked"
+import { SAME_GO_MS } from "@/components/public/me/talked-when"
+import { WeTalked, type TalksOnTheWay } from "@/components/public/me/we-talked"
 import { topicsFor, type TopicKey } from "@/components/public/me/topics"
 import { useAutoLock } from "@/components/public/me/use-auto-lock"
 import { groupFor, WeMet, type MeetingDraft, type SentMeeting } from "@/components/public/me/we-met"
@@ -18,6 +19,8 @@ import { Step } from "@/components/public/step"
 import { Button } from "@/components/ui/button"
 import { api, messageOf } from "@/lib/api-client"
 import type { KnownPerson, MyCircle, MyDisciple } from "@/lib/api-types"
+import { whenWas } from "@/lib/event-texts"
+import { dayNow } from "@/lib/manila"
 import { toast } from "@/lib/toast"
 import { useSteps } from "@/lib/use-steps"
 
@@ -136,18 +139,38 @@ export function MyWalk({
       done: () => toast.success("Meeting removed", { action: { label: "Undo", onClick: () => void takeBack(memberId, meeting.id, meeting) } }),
       failed: "It's still on file",
     })
+  /** Whom each talk is with, and by whom: another member can open their own page on this phone. */
+  const talks = useRef(new Map<string, TalksOnTheWay>())
+  function talksWith(memberId: string, personId: string): TalksOnTheWay {
+    const key = `${memberId} ${personId}`
+    const those = talks.current.get(key) ?? { tried: new Map() }
+    talks.current.set(key, those)
+    return those
+  }
+  /** One after another, so that the last reply is how things are. "We talked", tapped again in the meantime, waits for it. */
+  function takeAway(memberId: string, personId: string, id: string, done: () => void, failed: string) {
+    const those = talksWith(memberId, personId)
+    const work = Promise.resolve(those.leaving)
+      .then(() => change(memberId, { path: "talked", method: "DELETE", body: { id }, done, failed }))
+      .finally(() => {
+        if (those.leaving === work) those.leaving = undefined
+      })
+    those.leaving = work
+  }
   /** The same two for a talk. */
-  const takeTalkBack = (memberId: string, id: string) =>
-    change(memberId, { path: "talked", method: "DELETE", body: { id }, done: undone, failed: "Couldn't undo that" })
-  const removeTalk = (memberId: string, { memberId: personId }: MyDisciple, talk: { id: string; day: string }) => {
+  const takeTalkBack = (memberId: string, personId: string, id: string) => takeAway(memberId, personId, id, undone, "Couldn't undo that")
+  function removeTalk(memberId: string, { memberId: personId }: MyDisciple, talk: { id: string; day: string }) {
     const putBack = () => change(memberId, { path: "talked", method: "POST", body: { ...talk, personId }, done: undone, failed: "Couldn't undo that" })
-    return change(memberId, {
-      path: "talked",
-      method: "DELETE",
-      body: { id: talk.id },
-      done: () => toast.success("Talk removed", { action: { label: "Undo", onClick: () => void putBack() } }),
-      failed: "It's still on file",
-    })
+    takeAway(memberId, personId, talk.id, () => toast.success("Talk removed", { action: { label: "Undo", onClick: () => void putBack() } }), "It's still on file")
+  }
+  /** "Not saved. No signal." may have been saved after all, and by now they've said that it was another day. */
+  function dropTheOthers(memberId: string, personId: string, today: string) {
+    const { tried } = talksWith(memberId, personId)
+    for (const [day, { id, at }] of tried) {
+      tried.delete(day)
+      const when = whenWas(day, dayNow(today))
+      if (Date.now() - at < SAME_GO_MS) takeAway(memberId, personId, id, () => {}, `It may say ${when} as well`)
+    }
   }
 
   function lock(next: MeStep) {
@@ -248,20 +271,21 @@ export function MyWalk({
             memberId={member.id}
             pin={pin}
             today={today}
+            onTheWay={talksWith(member.id, talkedWith.memberId)}
             onClose={back}
             onPin={(newPin, fresh) => setOpened({ pin: newPin, profile: fresh })}
-            onSaved={({ id, when }, saved) => {
+            onSaved={({ id, when, wasThere }, saved) => {
               update(member.id, { circle: saved })
               closeSheet(step)
+              dropTheOthers(member.id, talkedWith.memberId, today)
               const locked = current.current.at !== "page"
-              toast.success(
-                `You talked with ${talkedWith.name} ${when}`,
-                locked ? undefined : { action: { label: "Undo", onClick: () => void takeTalkBack(member.id, id) } },
-              )
+              // This tap changed nothing then, so there's nothing to take back.
+              const more = wasThere ? { description: "That was on file already." } : locked ? undefined : { action: { label: "Undo", onClick: () => takeTalkBack(member.id, talkedWith.memberId, id) } }
+              toast.success(`You talked with ${talkedWith.name} ${when}`, more)
             }}
             onRemove={(talk) => {
               closeSheet(step)
-              void removeTalk(member.id, talkedWith, talk)
+              removeTalk(member.id, talkedWith, talk)
             }}
           />
         )}
@@ -369,7 +393,7 @@ export function MyWalk({
           </>
         )}
         <FindMe onFound={(person, _answers, typed) => choose(person, typed.mobile)} />
-        <p className="mt-6 text-[15px] text-muted-foreground">
+        <p className="mt-6 text-[0.9375rem] text-muted-foreground">
           Not on the list yet? Check in at the next event first, then come back here.
         </p>
       </Step>

@@ -144,7 +144,7 @@ export function WordsForm({
     <form onSubmit={submit} noValidate className="space-y-5">
       {title}
       <div>
-        <label htmlFor={id} className={title ? "sr-only" : "mb-1.5 block text-[15px] font-bold"}>
+        <label htmlFor={id} className={title ? "sr-only" : "mb-1.5 block text-[0.9375rem] font-bold"}>
           {label}
         </label>
         <GrowingTextarea
@@ -160,7 +160,7 @@ export function WordsForm({
           aria-describedby={`${id}-about`}
           className="min-h-40 text-lg leading-relaxed"
         />
-        <div id={`${id}-about`} className="mt-1.5 space-y-1 text-[15px]">
+        <div id={`${id}-about`} className="mt-1.5 space-y-1 text-[0.9375rem]">
           {problem && <p className="font-bold text-destructive">{problem}</p>}
           {left < NEARLY_FULL && !problem && (
             <p className="font-bold tabular-nums">{left < 0 ? `${letters(-left)} too many` : `${letters(left)} left`}</p>

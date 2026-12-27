@@ -26,7 +26,7 @@ export function WhenPlate({ day, startTime, isToday }: Pick<Lifeline, "day" | "s
   const when = isToday ? laterToday({ startTime }).split(",")[0] : day === null ? "No set day" : `${WEEKDAYS[day]}s`
   return (
     <p className="absolute bottom-3.5 left-4 rounded-lg border-2 border-foreground bg-background px-3 pb-2 pt-1.5 font-extrabold leading-none">
-      <span className={time ? "block text-[13px]" : "block py-1 text-xl font-black"}>{when}</span>
+      <span className={time ? "block text-[0.8125rem]" : "block py-1 text-xl font-black"}>{when}</span>
       {time && <span className="mt-1 block text-[2rem] font-black tabular-nums tracking-[-0.03em]">{time}</span>}
     </p>
   )
@@ -63,9 +63,9 @@ export function LifelineCard({
             {lifeline.name}
           </Link>
         </h3>
-        {lifeline.place && <p className="truncate text-[15px] text-muted-foreground">{lifeline.place}</p>}
-        <p className="mt-0.5 line-clamp-2 text-[15px] font-bold">{whoLeads(lifeline, data)}</p>
-        <p className="text-[15px] tabular-nums text-muted-foreground">
+        {lifeline.place && <p className="truncate text-[0.9375rem] text-muted-foreground">{lifeline.place}</p>}
+        <p className="mt-0.5 line-clamp-2 text-[0.9375rem] font-bold">{whoLeads(lifeline, data)}</p>
+        <p className="text-[0.9375rem] tabular-nums text-muted-foreground">
           {count === 1 ? "1 person" : `${count} people`}
           {last && `, last met ${onDay(last.day, today)}`}
         </p>

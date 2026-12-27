@@ -169,7 +169,7 @@ export function Poster({ content, children }: { content: PosterContent; children
           </div>
         )}
       </div>
-      <div className="space-y-2 text-[15px] text-muted-foreground print:hidden lg:col-start-2">{children}</div>
+      <div className="space-y-2 text-[0.9375rem] text-muted-foreground print:hidden lg:col-start-2">{children}</div>
     </div>
   )
 }

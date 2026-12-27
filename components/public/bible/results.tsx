@@ -11,11 +11,11 @@ const number = (n: number) => n.toLocaleString("en-PH")
 const searchHref = (q: string, part?: Book["part"]) => `/bible?${new URLSearchParams({ q, ...(part && { in: part }) })}`
 
 /** What a search found. */
-export function SearchResults({ q: typed, part, results: { verses, total, byHeart, close, instead, about, topic } }: { q: string; part?: Book["part"]; results: Results }) {
+export function SearchResults({ q: typed, part, results: { verses, total, byHeart, close, instead, offer, about, topic } }: { q: string; part?: Book["part"]; results: Results }) {
   const asked = about ?? typed
   const q = instead ?? asked
   const all = total.old + total.new
-  if (all + byHeart.length + close.length === 0) return <NothingFound q={asked} />
+  if (all + byHeart.length + close.length === 0) return <NothingFound q={asked} offer={offer} />
   const parts = [
     { name: "All", part: undefined, count: all },
     { name: "New Testament", part: "new", count: total.new },
@@ -26,7 +26,7 @@ export function SearchResults({ q: typed, part, results: { verses, total, byHear
     <div className="space-y-8">
       {byHeart.length > 0 && (
         <section>
-          <h2 className="title-lg break-words">{topic ? `About “${asked}”` : byHeart.length === 1 ? "Is it this one?" : "Is it one of these?"}</h2>
+          <h2 className="title-lg break-words">{topic ? `About “${q}”` : byHeart.length === 1 ? "Is it this one?" : "Is it one of these?"}</h2>
           <VerseList found={byHeart} />
         </section>
       )}
@@ -35,7 +35,7 @@ export function SearchResults({ q: typed, part, results: { verses, total, byHear
           <h2 className="title-lg break-words">
             {`${number(all)} ${all === 1 ? "verse" : "verses"} with “${q}”`}
           </h2>
-          {instead && <p className="mt-1 break-words text-[15px] text-muted-foreground">{`Nothing has “${asked}”.`}</p>}
+          {instead && <p className="mt-1 break-words text-[0.9375rem] text-muted-foreground">{`Nothing has “${asked}”.`}</p>}
           {all > 50 && total.old > 0 && total.new > 0 && (
             <nav aria-label="Where to look" className="scrollbar-none -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-1">
               {parts.map(({ name, part: one, count }) => (
@@ -46,7 +46,7 @@ export function SearchResults({ q: typed, part, results: { verses, total, byHear
                   replace
                   aria-current={one === part ? "page" : undefined}
                   className={cn(
-                    "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 px-4 text-[15px] font-extrabold",
+                    "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 px-4 text-[0.9375rem] font-extrabold",
                     one === part ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:border-foreground",
                   )}
                 >
@@ -56,14 +56,15 @@ export function SearchResults({ q: typed, part, results: { verses, total, byHear
               ))}
             </nav>
           )}
-          {shown > verses.length && <p className="mt-2 text-[15px] text-muted-foreground">Here are the first {verses.length}. Add a word to find fewer.</p>}
+          {shown > verses.length && <p className="mt-2 text-[0.9375rem] text-muted-foreground">Here are the first {verses.length}. Add a word to find fewer.</p>}
           <VerseList found={verses} />
         </section>
       )}
       {close.length > 0 && (
         <section>
           <h2 className="title-lg">{all === 0 ? "No verse has all of those words" : "These come close"}</h2>
-          <p className="mt-1 text-[15px] text-muted-foreground">
+          {offer && <DidYouMean q={offer} />}
+          <p className="mt-1 text-[0.9375rem] text-muted-foreground">
             {all === 0 && "These come close. "}Do you know it from another Bible? Then the words are a little different here.
           </p>
           <VerseList found={close} />
@@ -80,7 +81,7 @@ function VerseList({ found }: { found: Found[] }) {
         <li key={formatRef(ref)}>
           <Link href={refHref(ref)} prefetch={false} className="block py-3.5 active:bg-secondary">
             <span className="block font-extrabold text-accent">{formatRef(ref)}</span>
-            <span className="mt-0.5 block text-[17px] leading-relaxed">
+            <span className="mt-0.5 block text-[1.0625rem] leading-relaxed">
               {pieces.map(({ text, marked }, i) =>
                 marked ? (
                   <mark key={i} className="rounded-sm bg-primary text-foreground">
@@ -110,7 +111,7 @@ export function Places({ places }: { places: Place[] }) {
             <li key={formatRef(ref)}>
               <Link href={lookUpHref([begins ? ref : chapter])} prefetch={false} className="block py-3.5 active:bg-secondary">
                 <span className="block font-extrabold text-accent">{formatRef(begins ? ref : chapter)}</span>
-                <span className="mt-0.5 line-clamp-2 text-[17px] leading-relaxed">{begins ?? `It ends at verse ${last}. Open it here.`}</span>
+                <span className="mt-0.5 line-clamp-2 text-[1.0625rem] leading-relaxed">{begins ?? `It ends at verse ${last}. Open it here.`}</span>
               </Link>
             </li>
           )
@@ -120,10 +121,22 @@ export function Places({ places }: { places: Place[] }) {
   )
 }
 
-function NothingFound({ q }: { q: string }) {
+/** Another word that's nearly the same. It may be a slip, and it may not: 'texting' isn't 'testing'. */
+const DidYouMean = ({ q }: { q: string }) => (
+  <p className="break-words">
+    <Link href={searchHref(q)} prefetch={false} className="inline-flex min-h-11 max-w-full items-center">
+      <span className="min-w-0">
+        Did you mean <span className="link">“{q}”</span>?
+      </span>
+    </Link>
+  </p>
+)
+
+function NothingFound({ q, offer }: { q: string; offer?: string }) {
   return (
     <section className="rounded-2xl border-2 border-dashed border-border px-5 py-7">
       <h2 className="title-lg break-words">Nothing with “{q}”</h2>
+      {offer && <DidYouMean q={offer} />}
       <p className="mt-2 text-muted-foreground">
         This finds the Bible&apos;s English words, and the best-known verses in Tagalog too. Check the spelling, or try one or two you&apos;re sure of. If you
         know where it is, type that: John 15, or Juan 15.
@@ -146,7 +159,7 @@ export function BookFound({ book, beyond }: { book: Book; beyond?: boolean }) {
   return (
     <section>
       <h2 className="title-lg">{beyond ? `${book.name} has ${book.chapters} ${book.chapters === 1 ? "chapter" : "chapters"}` : book.name}</h2>
-      <p className="mb-3 mt-1 text-[15px] text-muted-foreground">Choose one to read.</p>
+      <p className="mb-3 mt-1 text-[0.9375rem] text-muted-foreground">Choose one to read.</p>
       <ChapterNumbers book={book} />
     </section>
   )

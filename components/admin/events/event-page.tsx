@@ -89,13 +89,13 @@ export function EventPage({ id, origin }: { id: string; origin: string }) {
             <DatePlate day={event.day} className="absolute bottom-4 left-4" />
           </div>
           <div className="px-4 pb-5 pt-4">
-            <p className="flex flex-wrap items-center gap-2 text-[15px] font-bold text-accent">
+            <p className="flex flex-wrap items-center gap-2 text-[0.9375rem] font-bold text-accent">
               {howFar(event.day, today)}
               {event.mode === "retreat" && <Tag>Retreat</Tag>}
               {!event.visible && !offShow && <Tag tone="core">Hidden</Tag>}
             </p>
             <h1 className="title-xl mt-1 break-words">{event.name}</h1>
-            <p className="mt-2 text-[17px] font-semibold text-muted-foreground">
+            <p className="mt-2 text-[1.0625rem] font-semibold text-muted-foreground">
               <span className="block tabular-nums">
                 {weekday(event.day)}, {longDay(event.day)}
               </span>
@@ -108,7 +108,7 @@ export function EventPage({ id, origin }: { id: string; origin: string }) {
                 </p>
               ))}
             {event.phase === "upcoming" && event.mode === "checkin" && event.registered > 0 && (
-              <Link href={`/admin/attendance?event=${event.id}`} className="link inline-flex min-h-11 items-center text-[15px]">
+              <Link href={`/admin/attendance?event=${event.id}`} className="link inline-flex min-h-11 items-center text-[0.9375rem]">
                 See who
               </Link>
             )}
@@ -144,14 +144,14 @@ export function EventPage({ id, origin }: { id: string; origin: string }) {
                 </Button>
               )}
             </div>
-            {locked && <p className="mt-4 text-[15px] text-muted-foreground">{locked}</p>}
+            {locked && <p className="mt-4 text-[0.9375rem] text-muted-foreground">{locked}</p>}
           </div>
         </article>
 
         <div className="min-w-0 space-y-9">
           {event.description && (
             <section aria-labelledby="note" className="rounded-xl bg-secondary px-4 py-3.5">
-              <h2 id="note" className="text-[15px] font-extrabold">
+              <h2 id="note" className="text-[0.9375rem] font-extrabold">
                 Note for leaders
               </h2>
               <p className="mt-0.5 whitespace-pre-line break-words">{event.description}</p>
@@ -237,7 +237,7 @@ function HowItWent({ event, today, canCount }: { event: ConsoleEvent; today: str
             {registered === 1 ? "1 person signed up and was never marked." : `${registered} people signed up and were never marked.`} Did
             they come?
           </p>
-          <p className="mt-0.5 text-[15px]">If they didn&apos;t, there&apos;s nothing to do.</p>
+          <p className="mt-0.5 text-[0.9375rem]">If they didn&apos;t, there&apos;s nothing to do.</p>
           <Button variant="outline" size="sm" className="mt-3" asChild>
             <Link href={`/admin/checkin?event=${event.id}`}>Mark who came</Link>
           </Button>
@@ -375,7 +375,7 @@ function HideOrDelete({
       <h2 id="remove" className="title-md">
         {!canHide ? "Added by mistake?" : event.phase === "past" ? "Hide it" : "Not happening?"}
       </h2>
-      <p className="mt-0.5 text-[15px] text-muted-foreground">
+      <p className="mt-0.5 text-[0.9375rem] text-muted-foreground">
         {canHide
           ? "Hiding it takes it off the public pages and keeps its list."
           : `The public never sees ${offShow ? "past" : "hidden"} events, so there's rarely a reason to delete one.`}

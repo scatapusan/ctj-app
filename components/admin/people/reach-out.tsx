@@ -48,7 +48,7 @@ export function ReachOut({
       </h2>
 
       {minor && (
-        <p className="mt-1 text-[15px] text-muted-foreground">
+        <p className="mt-1 text-[0.9375rem] text-muted-foreground">
           {age === null
             ? `There's no birthday on file, so we treat ${name} as under 18. Messages go to a parent or guardian.`
             : `${name} is under 18, so messages go to a parent or guardian.`}
@@ -104,10 +104,10 @@ export function ReachOut({
 
       {followUps.length > 0 && (
         <div className="mt-4 border-t-2 border-muted pt-4">
-          <h3 className="text-[15px] font-extrabold">Who has reached out</h3>
+          <h3 className="text-[0.9375rem] font-extrabold">Who has reached out</h3>
           <ul className="mt-1.5 space-y-1.5">
             {followUps.slice(0, 10).map((entry) => (
-              <li key={`${entry.at}-${entry.action}`} className="flex flex-wrap items-baseline justify-between gap-x-3 text-[15px]">
+              <li key={`${entry.at}-${entry.action}`} className="flex flex-wrap items-baseline justify-between gap-x-3 text-[0.9375rem]">
                 <span className="font-semibold">{whatHappened(entry)}</span>
                 <span className="text-sm tabular-nums text-muted-foreground">{momentLabel(entry.at)}</span>
               </li>
@@ -176,7 +176,7 @@ function NumberLine({ label, who, number, note }: { label: string; who?: string 
 function Missing({ children, action, onAction }: { children: React.ReactNode; action: string; onAction: () => void }) {
   return (
     <div className="rounded-xl border-2 border-dashed border-foreground px-3.5 py-3">
-      <p className="text-[15px] font-semibold">{children}</p>
+      <p className="text-[0.9375rem] font-semibold">{children}</p>
       <Button variant="outline" size="sm" className="mt-2.5" onClick={onAction}>
         {action}
       </Button>

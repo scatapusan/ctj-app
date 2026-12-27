@@ -113,7 +113,7 @@ function NotYou() {
     window.location.assign("/admin/login")
   }
   return (
-    <p className="mt-4 border-t-2 border-muted pt-2 text-[15px] text-muted-foreground">
+    <p className="mt-4 border-t-2 border-muted pt-2 text-[0.9375rem] text-muted-foreground">
       {/* Enough for whoever it is to know. This can be up in front of everybody. */}
       Signed in as {email.slice(0, 2)}…@{email.split("@")[1]}.{" "}
       <Button variant="link" size="sm" className="px-0" busy={leaving} busyLabel="Signing out" onClick={() => void leave()}>

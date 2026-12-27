@@ -166,7 +166,7 @@ export function WeMetSheet({
         <div className="space-y-6 pt-1">
           <WhichDay value={draft.day} lifeline={lifeline} who={who} today={today} onChange={(day) => set({ day })} />
           {onFile && <OnFileAlready met={onFile} data={data} me={me} />}
-          {onFile && !mayChange(onFile, leader, lifeline) && <p className="text-[15px] text-muted-foreground">Whoever leads this Lifeline can change it.</p>}
+          {onFile && !mayChange(onFile, leader, lifeline) && <p className="text-[0.9375rem] text-muted-foreground">Whoever leads this Lifeline can change it.</p>}
         </div>
       )}
       {step === "main" && !onFile && (
@@ -176,7 +176,7 @@ export function WeMetSheet({
           )}
 
           <section aria-labelledby="what-you-read">
-            <h3 id="what-you-read" className="mb-2 text-[15px] font-bold">
+            <h3 id="what-you-read" className="mb-2 text-[0.9375rem] font-bold">
               {titles.reading}
             </h3>
             <Chosen id="change-reading" onChange={() => go("reading", "change-reading")}>
@@ -184,7 +184,7 @@ export function WeMetSheet({
             </Chosen>
           </section>
 
-          <p className="text-[15px] text-muted-foreground">
+          <p className="text-[0.9375rem] text-muted-foreground">
             There&apos;s nowhere to write what {who} talked about, on purpose. That stays between {who === "you" ? "you" : "them"}.
           </p>
           {earlier && (

@@ -115,7 +115,7 @@ export function PersonPage({ id }: { id: string }) {
             ) : (
               !detail.member.is_guest &&
               id !== leaderId && (
-                <p className="px-1 text-[15px]">
+                <p className="px-1 text-[0.9375rem]">
                   <strong className="font-extrabold">Forgot their PIN, or changed their email?</strong> An admin can fix that.
                 </p>
               )
@@ -125,7 +125,7 @@ export function PersonPage({ id }: { id: string }) {
       ) : failure instanceof PinDeclined ? (
         <div className="mt-6 rounded-2xl border-2 border-dashed border-foreground px-5 py-6">
           <p className="title-md">The rest opens with your PIN</p>
-          <p className="mt-1 max-w-md text-[15px] text-muted-foreground">
+          <p className="mt-1 max-w-md text-[0.9375rem] text-muted-foreground">
             Their number, address and parents&apos; details are here, along with their seminars and events.
           </p>
           <Button className="mt-4" onClick={reload}>
@@ -162,7 +162,7 @@ function BackToPeople() {
       href={`/admin/members${filters ?? ""}`}
       // The list scrolls itself back to where it was.
       scroll={filters === null}
-      className="-ml-1 mb-2 inline-flex min-h-11 items-center gap-1.5 px-1 text-[15px] font-bold text-muted-foreground hover:text-foreground print:hidden"
+      className="-ml-1 mb-2 inline-flex min-h-11 items-center gap-1.5 px-1 text-[0.9375rem] font-bold text-muted-foreground hover:text-foreground print:hidden"
     >
       <Chevron className="rotate-180" />
       People

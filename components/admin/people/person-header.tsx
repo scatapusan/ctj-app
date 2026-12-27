@@ -53,7 +53,7 @@ export function PersonHeader({ person, detail }: { person: HeaderPerson; detail:
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {person.age !== undefined && (
-              <span className="mr-0.5 text-[15px] font-bold">{person.age === null ? "No birthday on file" : `${person.age} years old`}</span>
+              <span className="mr-0.5 text-[0.9375rem] font-bold">{person.age === null ? "No birthday on file" : `${person.age} years old`}</span>
             )}
             <GroupTag group={person.group} />
             {person.core && <Tag tone="core">Core</Tag>}

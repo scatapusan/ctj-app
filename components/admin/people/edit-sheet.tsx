@@ -121,7 +121,7 @@ function EditForm({ id, detail, fields, onClose, onChange }: EditProps) {
       if (!value) return null
       return (
         <div key={field.key}>
-          <p className="text-[15px] font-bold">{field.label}</p>
+          <p className="text-[0.9375rem] font-bold">{field.label}</p>
           <p className="break-words text-muted-foreground">{field.kind === "date" && isDay(value) ? longDay(value) : value}</p>
         </div>
       )

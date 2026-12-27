@@ -77,7 +77,7 @@ export function FilesSheet({ open, onClose, event, people, photos, onPhotosDelet
       <div className="space-y-6">
         <section className="space-y-3">
           <h3 className="title-md">The list</h3>
-          <p className="rounded-lg bg-secondary px-3.5 py-3 text-[15px]">
+          <p className="rounded-lg bg-secondary px-3.5 py-3 text-[0.9375rem]">
             A spreadsheet of {people === 1 ? "the one person" : `all ${people} people`} on this list, with{" "}
             <strong className="font-extrabold">
               home addresses, phone numbers{retreat ? ", and the number of a parent or guardian for everyone under 18" : " and birthdays"}
@@ -93,10 +93,10 @@ export function FilesSheet({ open, onClose, event, people, photos, onPhotosDelet
           <section className="space-y-3 border-t-2 border-muted pt-5">
             <h3 className="title-md">Baby photos</h3>
             {photos === 0 ? (
-              <p className="text-[15px] text-muted-foreground">There are no baby photos for this retreat.</p>
+              <p className="text-[0.9375rem] text-muted-foreground">There are no baby photos for this retreat.</p>
             ) : (
               <>
-                <p className="text-[15px] text-muted-foreground">
+                <p className="text-[0.9375rem] text-muted-foreground">
                   {photos === null ? "Every photo" : plural(photos, "photo")} in one zip file, each named after the person in it. Best on a laptop.
                 </p>
                 <Button
@@ -110,7 +110,7 @@ export function FilesSheet({ open, onClose, event, people, photos, onPhotosDelet
                 </Button>
                 {isAdmin && photos !== null && event.phase === "past" && (
                   <div className="space-y-3 pt-2">
-                    <p className="text-[15px] text-muted-foreground">
+                    <p className="text-[0.9375rem] text-muted-foreground">
                       Finished with the guessing game? There&apos;s no reason to keep these any longer.
                     </p>
                     <Button

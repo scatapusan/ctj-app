@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 const EMAIL = "samcataps@gmail.com"
 
 const Contact = () => (
-  <a href={`mailto:${EMAIL}`} className="link whitespace-nowrap">
+  <a href={`mailto:${EMAIL}`} className="link [overflow-wrap:anywhere]">
     {EMAIL}
   </a>
 )
@@ -361,11 +361,11 @@ export default function PrivacyPage() {
   return (
     <PublicShell wide>
       <h1 className="title-xl pt-3">Privacy policy</h1>
-      <p className="mt-2 text-[15px] text-muted-foreground">Last updated: December 26, 2026</p>
+      <p className="mt-2 text-[0.9375rem] text-muted-foreground">Last updated: December 26, 2026</p>
 
       <div className="mt-6 lg:grid lg:grid-cols-[15rem_minmax(0,40rem)] lg:gap-16">
         <nav aria-label="On this page" className="hidden lg:block">
-          <ul className="sticky top-8 space-y-0.5 text-[15px] font-bold">
+          <ul className="sticky top-8 space-y-0.5 text-[0.9375rem] font-bold">
             {SECTIONS.map(({ id, title }) => (
               <li key={id}>
                 <a href={`#${id}`} className="block py-1.5 leading-snug underline-offset-4 hover:underline">
@@ -379,7 +379,7 @@ export default function PrivacyPage() {
         <div>
           <section className="panel bg-secondary px-5 pb-5 pt-4">
             <h2 className="title-lg">The short version</h2>
-            <ul className="mt-3 list-disc space-y-2 pl-5 text-[17px] leading-snug [text-wrap:pretty] marker:text-foreground">
+            <ul className="mt-3 list-disc space-y-2 pl-5 text-[1.0625rem] leading-snug [text-wrap:pretty] marker:text-foreground">
               <li>We keep your name, birthday, how to reach you, which events you came to, and who walks with you.</li>
               <li>All our core leaders and admins can see it. The public can&apos;t.</li>
               <li>What you read in the Bible on your own stays on your phone. What you talk about with your discipler isn&apos;t kept at all.</li>
@@ -395,7 +395,7 @@ export default function PrivacyPage() {
           {SECTIONS.map(({ id, title, body }) => (
             <section key={id} id={id} className="scroll-mt-6 pt-9">
               <h2 className="title-lg">{title}</h2>
-              <div className="mt-2 space-y-3 text-[17px] leading-relaxed [text-wrap:pretty] [&_h3]:pt-2 [&_h3]:font-extrabold [&_strong]:font-extrabold [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
+              <div className="mt-2 space-y-3 text-[1.0625rem] leading-relaxed [text-wrap:pretty] [&_h3]:pt-2 [&_h3]:font-extrabold [&_strong]:font-extrabold [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
                 {body}
               </div>
             </section>

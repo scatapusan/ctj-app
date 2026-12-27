@@ -111,7 +111,7 @@ export function Everyone({
           <h2 id="in-words" tabIndex={-1} className="title-lg outline-none">
             {inWords}
           </h2>
-          <p role="status" className="mt-0.5 text-[15px] text-muted-foreground">
+          <p role="status" className="mt-0.5 text-[0.9375rem] text-muted-foreground">
             {query ? (found.length === 1 ? "1 person found." : `${found.length} people found.`) : show !== "everybody" && list.length > 1 && "The newest are first."}
           </p>
         </div>

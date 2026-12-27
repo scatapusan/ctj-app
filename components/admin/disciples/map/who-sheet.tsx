@@ -45,10 +45,10 @@ export function WhoSheet({
         <div className="flex items-center gap-3.5">
           <PersonAvatar name={`${name} ${person.lastName}`} photoUrl={person.photoUrl} seed={person.memberId} className="size-14 text-[18px]" />
           <div className="min-w-0 flex-1 leading-snug">
-            <p className="text-[17px] font-bold">
+            <p className="text-[1.0625rem] font-bold">
               {discipler ? `${mine ? "You disciple" : `${callName(discipler)} disciples`} ${isMe ? "you" : "them"}` : "No discipler yet"}
             </p>
-            {theirs.length > 0 && <p className="text-[15px] text-muted-foreground">{`${isMe ? "You disciple" : "Disciples"} ${theNames(theirs)}`}</p>}
+            {theirs.length > 0 && <p className="text-[0.9375rem] text-muted-foreground">{`${isMe ? "You disciple" : "Disciples"} ${theNames(theirs)}`}</p>}
           </div>
           <Button variant="outline" size="sm" onClick={onMove} aria-haspopup="dialog">
             {discipler ? "Move" : "Choose"}

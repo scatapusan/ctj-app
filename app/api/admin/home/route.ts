@@ -202,15 +202,12 @@ export async function GET() {
         : []
 
     // The time is what tells the app from when on to check people in. It has a place for one since the update that brought the follow-ups.
-    const about = (event: ConsoleEvent, why: "today" | "next") => ({
-      event,
-      why,
-      ...(followUps.enabled && event.mode === "checkin" && !event.startTime && !event.doorClosedAt && { noTime: true }),
-    })
+    const noTime = (event: ConsoleEvent) => (followUps.enabled && event.mode === "checkin" && !event.startTime && !event.doorClosedAt ? { noTime: true } : {})
+    const about = (event: ConsoleEvent, why: "today" | "next") => ({ event, why, ...noTime(event) })
     const response: HomeResponse = {
       today,
       focus: todayEvent ? about(todayEvent, "today") : unclosed ? { event: unclosed, why: "unclosed" } : next ? about(next, "next") : null,
-      next,
+      next: next && { ...next, ...noTime(next) },
       last: lastHeld
         ? {
             event: events.get(lastHeld.id)!,

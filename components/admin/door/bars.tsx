@@ -45,14 +45,14 @@ interface BarsProps {
 export function Bars({ state, marked, waiting, typing, onRetry, onProblemRead, onNoteRead }: BarsProps) {
   const problem = state.problem && (
     <div role="alert" className="flex items-center gap-1 rounded-xl border-2 border-destructive bg-card py-1.5 pl-4 pr-1.5 text-destructive">
-      <p className="min-w-0 flex-1 break-words py-1 text-[15px] font-bold leading-snug">{state.problem}</p>
+      <p className="min-w-0 flex-1 break-words py-1 text-[0.9375rem] font-bold leading-snug">{state.problem}</p>
       <Close label="Close this message" onClick={onProblemRead} />
     </div>
   )
   const justMarked = marked && (
     <div className={cn("on-ink flex items-center gap-1 rounded-2xl bg-foreground pr-1.5 text-background", typing ? "pl-2" : "py-2 pl-4")}>
       <div className="min-w-0 flex-1 py-0.5 leading-snug">
-        <p className={cn("text-[17px] font-extrabold leading-tight", typing ? "truncate" : "line-clamp-2 break-words")}>{marked.title}</p>
+        <p className={cn("text-[1.0625rem] font-extrabold leading-tight", typing ? "truncate" : "line-clamp-2 break-words")}>{marked.title}</p>
         <p className="text-sm font-semibold tabular-nums text-on-ink">{marked.detail}</p>
       </div>
       {marked.onUndo && (

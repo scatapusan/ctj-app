@@ -38,7 +38,7 @@ export function WhichDay({
   const [other, setOther] = useState(!days.includes(value))
   return (
     <section aria-labelledby="which-day">
-      <h3 id="which-day" className="mb-1 text-[15px] font-bold">
+      <h3 id="which-day" className="mb-1 text-[0.9375rem] font-bold">
         Which day?
       </h3>
       <FilterChips

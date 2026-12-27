@@ -101,7 +101,7 @@ export function UpdateSheet({
         onSend={send}
         beforeSerious={<SeriousChoices value={draft} onChange={change} wall={forLeaders ? null : "update"} />}
         seriousOnWall={!forLeaders && draft.everyoneAnyway}
-        after={<p className="text-center text-[15px] text-muted-foreground">Whoever uses this phone can find it under “Yours”.</p>}
+        after={<p className="text-center text-[0.9375rem] text-muted-foreground">Whoever uses this phone can find it under “Yours”.</p>}
       />
     </Sheet>
   )

@@ -50,9 +50,9 @@ export function LessonHead({
         <PassagePlate passage={lesson.passage} className="absolute bottom-4 left-4 print:hidden" />
       </div>
       <div className="pt-5 lg:pt-0 print:pt-4">
-        {above && <p className="mb-1 flex flex-wrap items-center gap-2 text-[15px] font-bold text-accent">{above}</p>}
+        {above && <p className="mb-1 flex flex-wrap items-center gap-2 text-[0.9375rem] font-bold text-accent">{above}</p>}
         <h1 className="title-xl break-words lg:text-[2.75rem]">{lesson.title}</h1>
-        <p className="mt-2 text-[17px] font-semibold text-muted-foreground">
+        <p className="mt-2 text-[1.0625rem] font-semibold text-muted-foreground">
           <PassageName passage={lesson.passage} />
         </p>
         {lesson.bigIdea && <p className="title-lg mt-4 break-words [text-wrap:pretty] print:mt-2">{lesson.bigIdea}</p>}
@@ -167,7 +167,7 @@ export function LessonPassage({ reading, className, textClass }: { reading: Pick
     <div className={className}>
       {reading.passages.map(({ ref, parts }, i) => (
         <div key={formatRef(ref)} className={i > 0 ? "mt-6" : undefined}>
-          {reading.passages.length > 1 && <h3 className="mb-1.5 text-[15px] font-extrabold text-accent">{formatRef(ref)}</h3>}
+          {reading.passages.length > 1 && <h3 className="mb-1.5 text-[0.9375rem] font-extrabold text-accent">{formatRef(ref)}</h3>}
           <Passage parts={parts} className={textClass} />
         </div>
       ))}

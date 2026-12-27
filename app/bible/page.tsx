@@ -12,7 +12,7 @@ import { findBook, nearestBook, sameNamed, type Book } from "@/lib/bible/books"
 import { helpFor } from "@/lib/bible/hurts"
 import { lookUp } from "@/lib/bible/look-up"
 import { isOnePage, lookUpHref } from "@/lib/bible/refs"
-import { searchBible } from "@/lib/bible/search"
+import { isSomeone, searchBible } from "@/lib/bible/search"
 import { planBriefs } from "@/lib/studies/plans"
 
 interface Props {
@@ -78,14 +78,15 @@ export default async function BiblePage(props: Props) {
 async function findWords(q: string, part: Book["part"] | undefined, named: Book | null) {
   const results = await searchBible(q, part)
   // Somebody types what hurts into the first box they see. A search would say "check the spelling", or show the worst story with that word in it.
-  const help = named ? null : helpFor(q, { verse: results.asTyped, length: (results.about ?? q).split(/\s+/).length })
+  const help = named ? null : helpFor(q, results)
   if (help === "first") return <WhatHurts q={q} part={part} results={results} />
   // They want a chapter that the book doesn't have.
-  const beyond = named ? null : nearestBook(q.replace(/[\d\s:.,;–-]+$/, ""))
+  const beyond = named || isSomeone(q) ? null : nearestBook(q.replace(/[\d\s:.,;–-]+$/, ""))
   if (beyond && /\d/.test(q)) return <BookFound book={beyond} beyond />
-  const nothing = results.total.old + results.total.new === 0
+  // 'Easter' is nowhere in it, but it has verses of its own. So it isn't a slip in Esther.
+  const nothing = results.total.old + results.total.new === 0 && (named ? !results.topic : results.byHeart.length === 0)
   // A slip in a book's name, and there's no verse with what they typed in it.
-  const book = named ?? (nothing || results.instead ? beyond : null)
+  const book = named ?? (nothing || (results.instead && !results.topic) ? beyond : null)
   return (
     <>
       {help === "beside" && <IsItYou q={q} />}

@@ -35,6 +35,7 @@ export async function GET() {
     const today = manilaDay()
     return NextResponse.json({
       today,
+      now: Date.now(),
       events: events.map((event) => toConsoleEvent(event, counts.get(event.id), today)),
       /** Time and place need the follow-ups migration. */
       hasDetails: !isMissing(probe.error),

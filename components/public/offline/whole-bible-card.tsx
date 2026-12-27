@@ -70,7 +70,7 @@ export function WholeBibleCard() {
         </h2>
         <div className="mt-1 flex min-h-11 items-center justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <p className="text-[15px] leading-snug text-muted-foreground">{can === "yes" ? words(now, inSafari) : "This browser can't. Put CTJ on your phone first."}</p>
+            <p className="text-[0.9375rem] leading-snug text-muted-foreground">{can === "yes" ? words(now, inSafari) : "This browser can't. Put CTJ on your phone first."}</p>
             {coming && <Cord part={(books ?? 0) / ALL} />}
             {/* Not every single book. */}
             <p role="status" className="sr-only">

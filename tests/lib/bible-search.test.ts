@@ -58,7 +58,25 @@ describe("searching the Bible", () => {
   })
 
   it("knows what they meant when a word has a slip in it, and says so", async () => {
-    for (const [typed, right] of [["forgivness", "forgiveness"], ["beleive", "believe"], ["strenght", "strength"], ["rejoyce always", "rejoice always"], ["love your nieghbor", "love your neighbor"]]) {
+    for (const [typed, right] of [
+      ["forgivness", "forgiveness"],
+      ["beleive", "believe"],
+      ["strenght", "strength"],
+      ["rejoyce always", "rejoice always"],
+      ["love your nieghbor", "love your neighbor"],
+      ["rightousness", "righteousness"],
+      ["sheperd", "shepherd"],
+      ["resurection", "resurrection"],
+      ["annointed", "anointed"],
+      ["hapiness", "happiness"],
+      ["happyness", "happiness"],
+      ["obediance", "obedience"],
+      ["patiance", "patience"],
+      ["salvasion", "salvation"],
+      ["wisdon", "wisdom"],
+      ["jeruselem", "jerusalem"],
+      ["encouragment", "encouragement"],
+    ]) {
       const { instead, verses } = await searchBible(typed)
       expect([typed, instead]).toEqual([typed, right])
       expect(verses.length).toBeGreaterThan(0)
@@ -70,6 +88,58 @@ describe("searching the Bible", () => {
 
   it("doesn't make another word of one that just isn't in the Bible", async () => {
     for (const typed of ["wifi", "depression", "facebook", "suicide", "boyfriend", "stress", "bullying"]) expect((await searchBible(typed)).instead, typed).toBeUndefined()
+  })
+
+  it("only offers another word when it isn't clear that it was a slip", async () => {
+    for (const [typed, offer] of [["sleepover", "sleeper"], ["the lord is my shepard", "the lord is my shepherd"], ["the prodical son", "the prodigal son"]]) {
+      const found = await searchBible(typed)
+      expect([typed, found.instead, found.offer]).toEqual([typed, undefined, offer])
+      expect(found.verses).toEqual([])
+    }
+    for (const typed of ["hurting", "incest", "mental health", "cremation", "sports", "losing", "winning", "halloween"]) expect((await searchBible(typed)).instead, typed).toBeUndefined()
+    for (const typed of ["texts", "love", "forgivness", "wifi", "texting", "stepdad", "lottery", "reunion", "bullies", "scammer"]) {
+      const { offer, instead } = await searchBible(typed)
+      expect([typed, offer, typed === "forgivness" ? undefined : instead]).toEqual([typed, undefined, undefined])
+    }
+    // What nobody hears isn't another word.
+    for (const [typed, right] of [["ressurection", "resurrection"], ["babtism", "baptism"], ["babtized", "baptized"]]) expect((await searchBible(typed)).instead).toBe(right)
+  })
+
+  it("knows the people in it by their Tagalog names, and what people type in a chat", async () => {
+    for (const [typed, right] of [["maria", "mary"], ["moises", "moses"]]) expect((await searchBible(typed)).instead).toBe(right)
+    expect(names((await searchBible("luv ur neighbor")).verses)).toContain("Matthew 22:39")
+    // That one is a city.
+    expect(names((await searchBible("ur of the chaldeans")).verses)).toContain("Genesis 11:31")
+    expect(names((await searchBible("your", "old")).verses)).not.toContain("Genesis 11:28")
+  })
+
+  it("puts a story of violence or rape behind the others, and counts it", async () => {
+    const hard = /^(Genesis (19|34|38)|Judges (19|20|21)|2 Samuel (11|13)|Ezekiel (16|23)|Hosea 9):/
+    // With fifty or fewer, it's there.
+    for (const [typed, last] of [["concubine", "Judges 19:25"], ["pregnant", "2 Samuel 11:5"]]) {
+      const { verses, total } = await searchBible(typed, "old")
+      expect([typed, names(verses).length]).toEqual([typed, total.old])
+      expect(names(verses)[0], typed).not.toMatch(hard)
+      expect(names(verses), typed).toContain(last)
+    }
+    // With more, the fifty that show are others, as long as there are that many.
+    for (const typed of ["my father", "sister"]) {
+      const { verses, total } = await searchBible(typed, "old")
+      expect(total.old, typed).toBeGreaterThan(50)
+      expect(names(verses).filter((name) => hard.test(name)), typed).toEqual([])
+    }
+    // And only what's hard in a chapter: the rest of it is some of the best there is.
+    expect(names((await searchBible("chariots of fire")).verses)[0]).toBe("2 Kings 6:17")
+    expect(names((await searchBible("be holy")).verses)).toContain("Leviticus 20:7")
+    // Whoever looks for it finds it.
+    expect(names((await searchBible("amnon and tamar")).verses)[0]).toBe("2 Samuel 13:2")
+  })
+
+  it("doesn't take 'I feel' for what somebody feels", async () => {
+    for (const typed of ["i feel weird", "i feel sad", "i feel so numb inside", "i am feeling weird"]) {
+      const { verses, close } = await searchBible(typed)
+      expect(names([...verses, ...close]), typed).not.toContain("Proverbs 23:35")
+    }
   })
 
   it("finds nothing when there is nothing", async () => {

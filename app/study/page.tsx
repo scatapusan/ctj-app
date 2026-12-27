@@ -104,7 +104,7 @@ function BibleCard() {
       <span className="flex min-w-0 flex-1 items-center gap-3 px-3.5 py-4">
         <span className="min-w-0 flex-1">
           <span className="title-md block">The whole Bible</span>
-          <span className="mt-0.5 block text-[15px] leading-snug text-muted-foreground">Any book, any chapter.</span>
+          <span className="mt-0.5 block text-[0.9375rem] leading-snug text-muted-foreground">Any book, any chapter.</span>
         </span>
         <Chevron />
       </span>

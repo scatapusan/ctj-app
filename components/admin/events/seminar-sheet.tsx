@@ -110,7 +110,7 @@ export function SeminarSheet({ event, onClose }: { event: ConsoleEvent; onClose:
           {data && present.length === 0 && <p className="text-muted-foreground">Nobody is on this list yet.</p>}
           {present.length > 0 && (
             <fieldset>
-              <legend className="text-[15px] font-bold">Who was there</legend>
+              <legend className="text-[0.9375rem] font-bold">Who was there</legend>
               <p className="mb-2.5 text-sm text-muted-foreground">Uncheck anyone who left early or didn&apos;t finish.</p>
               <ul className="space-y-2">
                 {present.map((person) => {

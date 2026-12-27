@@ -47,7 +47,7 @@ export function ThisPhone({
           </Button>
         )}
       </div>
-      <p role="status" className="text-[15px] text-muted-foreground">
+      <p role="status" className="text-[0.9375rem] text-muted-foreground">
         {remembered ? "It remembers you, so you only need your PIN next time." : "If it's yours, let it remember you. Then you only need your PIN next time."}
       </p>
       {remembered && <Forget ids={[memberId]} onForgotten={onForgotten} />}

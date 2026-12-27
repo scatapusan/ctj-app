@@ -60,7 +60,7 @@ export function PlanDays({ plan, passages, others }: { plan: PlanBrief; passages
         <h2 id={id} className="title-lg">
           The days
         </h2>
-        <p className="mt-1 text-[15px] text-muted-foreground">
+        <p className="mt-1 text-[0.9375rem] text-muted-foreground">
           Only this phone keeps your ticks, so nobody else sees them. An iPhone may forget them after a week away. If it does, tick them again.
         </p>
         <ol className="relative z-0 mt-3">

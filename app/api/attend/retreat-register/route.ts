@@ -125,7 +125,7 @@ export async function POST(request: Request) {
       if (how === "new") await pushNewcomerToSheets(member)
       // Since they sent it the first time, a leader may have connected them.
       if (how === "again") await pushMemberToSheets(member)
-      if (arrival && !arrival.already) await pushAttendanceToSheets(supabase, member, event.id, arrival.at)
+      if (arrival && !arrival.already) await pushAttendanceToSheets(supabase, member, event.id)
     })
     return NextResponse.json({
       ok: true,

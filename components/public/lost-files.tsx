@@ -37,7 +37,7 @@ export function LostFilesBar() {
   return (
     // Showing it before the page wakes up is the point, so the server's version won't match.
     <div id="lost-files" hidden suppressHydrationWarning className="sticky top-0 z-[60] print:hidden">
-      <p role="alert" className="on-ink flex items-center justify-between gap-3 bg-foreground px-4 text-[15px] font-bold leading-snug text-background">
+      <p role="alert" className="on-ink flex items-center justify-between gap-3 bg-foreground px-4 text-[0.9375rem] font-bold leading-snug text-background">
         This page didn&apos;t load all the way.{" "}
         {/* This same address. */}
         <a href="" className="inline-flex min-h-12 items-center text-base font-extrabold text-primary underline underline-offset-4">

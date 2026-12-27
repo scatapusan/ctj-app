@@ -77,7 +77,7 @@ export function AskPin({
     return (
       <div className="rounded-2xl border-2 border-dashed border-foreground px-4 py-4">
         <h2 className="title-md">Choose your PIN first</h2>
-        <p className="mt-1 text-[15px]">
+        <p className="mt-1 text-[0.9375rem]">
           You&apos;re signed in as a leader, so you can do that yourself. Open the leaders&apos; pages, tap More, then Choose a PIN. After
           that, come back here.
         </p>
@@ -93,13 +93,13 @@ export function AskPin({
     return (
       <div className="rounded-2xl border-2 border-dashed border-foreground px-4 py-4">
         <h2 className="title-md">You&apos;ll need a leader for this</h2>
-        <p className="mt-1 text-[15px]">
+        <p className="mt-1 text-[0.9375rem]">
           You don&apos;t have a PIN yet. Tell a leader, and an admin will set your first one, so we&apos;re sure it&apos;s you. Once you
           have it, come back here.
         </p>
         {/* Everyone gets to see it, so that it doesn't tell on anybody. */}
         {status.codes && (
-          <p className="mt-2 text-[15px]">
+          <p className="mt-2 text-[0.9375rem]">
             Are you a leader? Then you can do it yourself: sign in under{" "}
             <Link href="/admin" prefetch={false} className="link">
               Leaders
@@ -169,7 +169,7 @@ function EnterPin({
 
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
-      {note && <p className="rounded-xl bg-secondary px-4 py-3 text-[15px] font-bold">{note}</p>}
+      {note && <p className="rounded-xl bg-secondary px-4 py-3 text-[0.9375rem] font-bold">{note}</p>}
       <div aria-live="assertive">
         <Field label="Your PIN" error={error}>
           <PinField ref={input} autoComplete="current-password" enterKeyHint="go" autoFocus value={pin} onValueChange={setPin} />
@@ -178,7 +178,7 @@ function EnterPin({
       <Button type="submit" size="xl" className="w-full" busy={busy} busyLabel="Opening">
         Open
       </Button>
-      <p className="text-[15px] text-muted-foreground">Forgot it? Tell a leader. An admin will give you a new one.</p>
+      <p className="text-[0.9375rem] text-muted-foreground">Forgot it? Tell a leader. An admin will give you a new one.</p>
     </form>
   )
 }

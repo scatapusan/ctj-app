@@ -21,6 +21,8 @@ export interface KnownPerson {
   attendedAt: string | null
   /** The how-many-eth person to arrive, if they have. */
   arrival: number | null
+  /** Checked in in this browser, and the doors aren't open yet: it can still be taken back here. */
+  mine?: true
 }
 
 /** What goes on the pass. */
@@ -233,7 +235,7 @@ export interface HomeResponse {
   today: string
   /** Today's event, or the next one, or one whose door was never closed. */
   focus: { event: ConsoleEvent; why: "today" | "unclosed" | "next"; /** It has no start time, and could have one. */ noTime?: boolean } | null
-  next: ConsoleEvent | null
+  next: (ConsoleEvent & { noTime?: boolean }) | null
   last: { event: ConsoleEvent; firstTimers: number; returning: number } | null
   year: YearPoint[]
   followUps: { waiting: number; people: CarePerson[] }

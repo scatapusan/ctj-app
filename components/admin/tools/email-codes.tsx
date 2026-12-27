@@ -17,7 +17,7 @@ export function EmailCodes() {
   if (!data) return error ? <LoadError message={error} onRetry={reload} /> : <Loading label="Loading whether codes are on" rows={1} />
   if (data.on) return <SendTest from={data.from!} />
   return (
-    <div className="space-y-3 text-[15px]">
+    <div className="space-y-3 text-[0.9375rem]">
       <p>
         <strong className="font-extrabold">Off.</strong> Leaders sign in with a PIN. With codes, nobody has to remember one: they type
         their email, and we send them six digits.
@@ -55,16 +55,16 @@ function SendTest({ from }: { from: string }) {
 
   return (
     <div className="space-y-3.5">
-      <p className="break-words text-[15px]">
+      <p className="break-words text-[0.9375rem]">
         <strong className="font-extrabold">On.</strong> Leaders can sign in with a code we send to their email. It comes from {from}.
       </p>
       <FormError>{error}</FormError>
       {error && (
-        <p className="text-[15px]">
+        <p className="text-[0.9375rem]">
           Until it works, leaders can sign in with their PIN. The steps are in {STEPS}.
         </p>
       )}
-      <p role="status" className="break-words rounded-lg bg-secondary px-3.5 py-3 text-[15px] font-bold empty:hidden">
+      <p role="status" className="break-words rounded-lg bg-secondary px-3.5 py-3 text-[0.9375rem] font-bold empty:hidden">
         {sentTo && `Sent to ${sentTo}. It should be there in a minute. If it isn't, look in Spam.`}
       </p>
       <Button variant="outline" onClick={send} busy={busy} busyLabel="Sending">

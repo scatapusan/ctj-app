@@ -167,13 +167,13 @@ export function LifelineForm({
       >
         <form id={formId} onSubmit={save} noValidate className="space-y-5 pt-1">
           <div>
-            <p className="mb-1.5 text-[15px] font-bold">Who leads it?</p>
+            <p className="mb-1.5 text-[0.9375rem] font-bold">Who leads it?</p>
             <Chosen onChange={() => setChoosing(true)}>
               <PersonLine person={leader} />
             </Chosen>
           </div>
           <Fields draft={draft} set={(patch) => setDraft({ ...draft, ...patch })} id={formId} nameError={tried && !draft.name.trim() ? "Give it a name." : null} />
-          <p className="text-[15px] text-muted-foreground">
+          <p className="text-[0.9375rem] text-muted-foreground">
             {people.length > 0 ? `${theNames(people)} will be in it. You can add others next.` : "Next, you can add the people who come."}
           </p>
         </form>

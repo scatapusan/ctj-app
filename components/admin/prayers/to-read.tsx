@@ -71,7 +71,7 @@ export function ToRead({ prayers, all, today }: { prayers: Prayers; all: LeaderP
         </Empty>
       )}
       {waiting.length > 1 && (
-        <Button variant="link" className="mt-1 min-h-11 w-full text-[15px] text-muted-foreground" onClick={() => setClearing(true)}>
+        <Button variant="link" className="mt-1 min-h-11 w-full text-[0.9375rem] text-muted-foreground" onClick={() => setClearing(true)}>
           Delete several at once
         </Button>
       )}
@@ -84,7 +84,7 @@ function TheyLeftAWay() {
   return (
     <div className="mt-3 rounded-xl border-2 border-foreground bg-secondary px-4 py-3">
       <h2 className="font-extrabold">They left a way to reach them</h2>
-      <p className="mt-0.5 text-[15px]">
+      <p className="mt-0.5 text-[0.9375rem]">
         Reach out today, with another leader beside you. Ask first if they&apos;re safe, and if they can talk now. Talk to your pastor before you tell
         their family.
       </p>
@@ -111,14 +111,14 @@ function Reading({ prayer, today, prayers, onLater }: { prayer: LeaderPrayer; to
       <div id={READING} tabIndex={-1} className={cn("rounded-2xl border-2 border-foreground px-4 pb-4 pt-3.5 outline-none", colorsOf(prayer))}>
         <p className="flex flex-wrap items-center gap-2">
           {prayer.serious && <Tag tone="new">May be serious</Tag>}
-          {prayer.kind === "thanks" && <span className="text-[15px] font-bold text-accent">Thanking God</span>}
+          {prayer.kind === "thanks" && <span className="text-[0.9375rem] font-bold text-accent">Thanking God</span>}
           <Tag tone={prayer.audience === "leaders" ? "core" : "plain"}>{prayer.audience === "leaders" ? "Only for the leaders" : "For everyone"}</Tag>
-          <span className="text-[15px] font-semibold text-muted-foreground">{howFar(unread[0].day, today)}</span>
+          <span className="text-[0.9375rem] font-semibold text-muted-foreground">{howFar(unread[0].day, today)}</span>
         </p>
         {isUpdate && (
           <div className="mt-3 border-l-4 border-border pl-3">
             <p className="text-sm font-bold text-muted-foreground">An update to</p>
-            <p className="line-clamp-4 whitespace-pre-line break-words text-[15px]">{prayer.words}</p>
+            <p className="line-clamp-4 whitespace-pre-line break-words text-[0.9375rem]">{prayer.words}</p>
           </div>
         )}
         {unread.map((part, i) => (

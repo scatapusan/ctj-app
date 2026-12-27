@@ -136,6 +136,42 @@ describe("left alone since the morning", () => {
     expect(heading()).toBe("Evening Worship")
     expect(window.location.search).toBe(`?event=${CHRISTMAS}`)
   })
+
+  it("goes by the server's clock, on a laptop that's eight hours ahead", async () => {
+    const clock = (time: string) => new Date(`${manilaDay()}T${time}+08:00`)
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"], now: clock("17:10:00") })
+    const training = new FakeDoor(anEvent(NOVEMBER, "Morning Training", { startTime: "09:00:00" }), [aPerson("aly", "Alyssa", "Concepcion")])
+    training.putIn("aly", clock("09:05:00").toISOString())
+    Object.assign(door.event, { name: "Evening Worship", startTime: "18:00:00" })
+    aServer(door, training)
+    const answers = globalThis.fetch
+    vi.stubGlobal("fetch", async (url: string, options?: RequestInit) => {
+      const reply = await answers(url, options)
+      // Really it's ten past nine in the morning.
+      return url === "/api/admin/events" ? Response.json({ ...(await reply.json()), now: Date.now() - 8 * 60 * 60_000 }) : reply
+    })
+    await show("/admin/live")
+    const heading = () => screen.getByRole("heading", { level: 1 }).textContent
+    expect(heading()).toBe("Morning Training")
+    await act(() => vi.advanceTimersByTimeAsync(61_000))
+    expect(heading()).toBe("Morning Training")
+    expect(screen.queryByRole("button", { name: /Show that one/ })).toBeNull()
+  })
+
+  it("can be put on either of two that are on at once, because it has no other way to choose", async () => {
+    const clock = (time: string) => new Date(`${manilaDay()}T${time}+08:00`)
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"], now: clock("15:30:00") })
+    const youth = new FakeDoor(anEvent(NOVEMBER, "Youth Fellowship", { startTime: "15:00:00" }), [aPerson("aly", "Alyssa", "Concepcion")])
+    youth.putIn("aly", clock("15:05:00").toISOString())
+    Object.assign(door.event, { name: "YA Fellowship", startTime: "16:00:00" })
+    aServer(door, youth)
+    await show("/admin/live")
+    const heading = () => screen.getByRole("heading", { level: 1 }).textContent
+    expect(heading()).toBe("YA Fellowship")
+    tap(await screen.findByRole("button", { name: "Youth Fellowship is on right now. Show that one." }))
+    await waitFor(() => expect(heading()).toBe("Youth Fellowship"))
+    expect(await screen.findByRole("button", { name: "YA Fellowship is on right now. Show that one." })).toBeInTheDocument()
+  })
 })
 
 describe("before it opens", () => {

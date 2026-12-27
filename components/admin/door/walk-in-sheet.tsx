@@ -40,7 +40,7 @@ export function WalkInSheet({
     <Sheet open={open} onClose={onClose} title="Walk-in" size="sm">
       <section>
         <h3 className="title-md">On their own phone</h3>
-        <p className="mt-0.5 text-[15px] text-muted-foreground">
+        <p className="mt-0.5 text-[0.9375rem] text-muted-foreground">
           They scan this and answer a few questions. Their name shows up here by itself, then you tap them in.
         </p>
         <div className="mx-auto mt-4 w-full max-w-[13rem] rounded-xl border-2 border-foreground bg-card p-4">
@@ -49,7 +49,7 @@ export function WalkInSheet({
       </section>
       <section className="mt-6 border-t-2 border-muted pt-5">
         <h3 className="title-md">On this phone</h3>
-        <p className="mt-0.5 text-[15px] text-muted-foreground">
+        <p className="mt-0.5 text-[0.9375rem] text-muted-foreground">
           For someone without one. You&apos;re signed in here, so stay with them until they&apos;re done.
         </p>
         {onThisPhone}

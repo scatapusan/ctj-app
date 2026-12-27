@@ -50,7 +50,7 @@ export function WrittenLifelineCard({
           <PersonLine person={leader} detail={leading.length > 0 ? `Leads ${andList(leading.map((one) => one.name))}` : "No Lifeline on file yet"} />
         </div>
       )}
-      <p className={cn("break-words", isMe ? "text-[17px]" : "text-[15px]")}>
+      <p className={cn("break-words", isMe ? "text-[1.0625rem]" : "text-[0.9375rem]")}>
         {people.length > 0 ? (
           <>
             <strong className="font-extrabold">{theNames(people)}</strong> wrote {isMe ? "you" : "them"} as their Lifeline leader.

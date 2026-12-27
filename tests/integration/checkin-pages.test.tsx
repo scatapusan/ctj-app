@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { randomUUID } from "node:crypto"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -19,6 +20,8 @@ import { addDays, manilaDay } from "@/lib/manila"
 import { rememberPeople } from "@/lib/people-cookie"
 import { DELETE as takeBack, POST as checkIn } from "@/app/api/attend/check-in/route"
 import { POST as going } from "@/app/api/attend/going/route"
+import { POST as lookup } from "@/app/api/attend/lookup/route"
+import { POST as register } from "@/app/api/attend/register/route"
 import AttendPage from "@/app/attend/page"
 import Home from "@/app/page"
 
@@ -55,6 +58,15 @@ const under = (title: string) =>
     .getAllByRole("listitem")
     .map((item) => item.textContent)
 
+/** Somebody comes back to the page. It asks the server for the time first. */
+const comeBack = () => act(async () => void fireEvent(document, new Event("visibilitychange")))
+function answerTheTime() {
+  const real = globalThis.fetch
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input) === "/api/now" ? Promise.resolve(Response.json({ now: Date.now() })) : real(input, init),
+  )
+}
+
 /** Some of the database stops answering. */
 function lose(path: RegExp) {
   vi.spyOn(console, "error").mockImplementation(() => {})
@@ -66,6 +78,7 @@ function lose(path: RegExp) {
 
 beforeEach(() => {
   clearCookies()
+  answerTheTime()
   refresh.mockReset()
   window.scrollTo = vi.fn()
   // Supabase takes the pretend browser for a real one with too many copies of itself.
@@ -276,6 +289,25 @@ describe("more than one", () => {
     expect(heading()).toBe("Morning Training")
   })
 
+  it("is about the retreat once the morning's training is over", async () => {
+    await hide(app.todayEventId)
+    const training = await addEvent("Morning Training", today, { starts: "10:00" })
+    const retreat = await addEvent("Summer Retreat", today, { mode: "retreat", starts: "14:00" })
+    at("12:00")
+    await openHome()
+    expect(heading()).toBe("Morning Training")
+    cleanup()
+    await app.sql("update events set door_closed_at = now() where id = $1", [training])
+    at("13:30")
+    await openHome()
+    expect(heading()).toBe("Summer Retreat")
+    expect(screen.queryByRole("link", { name: "I'm here" })).toBeNull()
+    cleanup()
+    await app.sql("delete from events where id = $1", [retreat])
+    await openHome()
+    expect(heading()).toBe("Morning Training")
+  })
+
   it("asks for a page that knows what's on, the moment that changes", async () => {
     await hide(app.todayEventId)
     await addEvent("Morning Training", today, { starts: "10:00" })
@@ -284,10 +316,10 @@ describe("more than one", () => {
     // This week's lesson comes a moment after the rest.
     await act(openHome)
     at("15:59")
-    act(() => void fireEvent(document, new Event("visibilitychange")))
+    await comeBack()
     expect(refresh).not.toHaveBeenCalled()
     at("16:00")
-    act(() => void fireEvent(document, new Event("visibilitychange")))
+    await comeBack()
     expect(refresh).toHaveBeenCalledTimes(1)
   })
 })
@@ -405,7 +437,7 @@ describe("\"I'm not there yet\"", () => {
     await checkIn(request("POST", { eventId: id, memberIds: [bea] }))
     await openAttend({ event: id, going: "1" })
     expect(heading()).toBe("It's today at 3 PM.")
-    expect(screen.getByRole("link", { name: /Bea S\.\s*Here since 9:00 AM/ })).toHaveAttribute("href", `/attend?event=${id}&here=1`)
+    expect(screen.getByRole("link", { name: /Bea S\.\s*Here since 9:00 AM/ })).toHaveAttribute("href", `/attend?event=${id}&here=1&pass=${bea}`)
     expect(screen.getByRole("button", { name: "Bea isn't there yet" })).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Are you coming, Marco?" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "I'm coming" })).toBeInTheDocument()
@@ -417,6 +449,59 @@ describe("\"I'm not there yet\"", () => {
     expect(screen.getByRole("button", { name: "Marco isn't there yet" })).toBeInTheDocument()
     expect((await asked(id, marco)).status).toBe(200)
     expect(await here(id)).toEqual([{ first_name: "Bea" }])
+  })
+})
+
+describe("on a phone, hours before it starts", () => {
+  const atThree = async () => {
+    await hide(app.todayEventId)
+    at("10:00")
+    return addEvent("Afternoon Fellowship", today, { starts: "15:00" })
+  }
+
+  it("a first-timer who tapped too soon can take that back too", async () => {
+    const id = await atThree()
+    const card = { eventId: id, clientId: randomUUID(), member: { first_name: "Tala", last_name: "Reyes", birthdate: "2001-05-05" }, email: "tala.reyes@example.com", privacyConsent: true }
+    const { body } = await reply(await register(request("POST", card)))
+    expect(body.passes).toMatchObject([{ firstName: "Tala", firstTime: true, mine: true }])
+    const { memberId } = body.passes[0]
+    expect((await takeBack(request("DELETE", { eventId: id, memberIds: [memberId] }))).status).toBe(200)
+    expect(await app.sql("select 1 from attendance where event_id = $1", [id])).toEqual([])
+    await app.sql("delete from members where id = $1", [memberId])
+  })
+
+  it("whoever looks themselves up again can still take it back, in that browser", async () => {
+    const id = await atThree()
+    const bea = await idOf("bea.santiago@example.com")
+    await checkIn(request("POST", { eventId: id, memberIds: [bea] }))
+    const find = async () => (await reply(await lookup(request("POST", { eventId: id, query: "bea.santiago@example.com" })))).body.people
+    expect(await find()).toMatchObject([{ state: "attended", mine: true }])
+    clearCookies()
+    expect((await find())[0]).not.toHaveProperty("mine")
+  })
+
+  it("somebody it doesn't know can say they're coming, though everyone it knows is in", async () => {
+    const id = await atThree()
+    const [bea, marco] = [await idOf("bea.santiago@example.com"), await idOf("marco.salonga@example.com")]
+    await rememberPeople([bea, marco])
+    await checkIn(request("POST", { eventId: id, memberIds: [bea, marco] }))
+    // The link shows their passes, and a way to say who comes later.
+    await openAttend({ event: id })
+    expect(heading()).toBe("You're all checked in!")
+    expect(screen.getByRole("link", { name: "Someone else is coming later" })).toHaveAttribute("href", `/attend?event=${id}&going=1`)
+    cleanup()
+    // "I'm coming" on the front page used to show a brother's pass, and the way on from there checked her in.
+    await openAttend({ event: id, going: "1" })
+    expect(heading()).toBe("It's today at 3 PM.")
+    expect(screen.getByRole("link", { name: /Bea S\./ })).toBeInTheDocument()
+    expect(screen.queryByRole("dialog")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Someone else is coming" }))
+    expect(screen.getByRole("dialog", { name: "Who's coming?" })).toBeInTheDocument()
+    cleanup()
+    // And "Pass" opens the pass, not a list to pick it from again.
+    await openAttend({ event: id, here: "1", pass: marco })
+    expect(heading()).toBe("You're in, Marco!")
+    expect(screen.queryByText("Bea S.")).toBeNull()
   })
 })
 
@@ -457,10 +542,10 @@ describe("hours before it starts", () => {
     at("09:00")
     await openAttend({ event: id })
     at("13:59")
-    act(() => void fireEvent(document, new Event("visibilitychange")))
+    await comeBack()
     expect(refresh).not.toHaveBeenCalled()
     at("14:00")
-    act(() => void fireEvent(document, new Event("visibilitychange")))
+    await comeBack()
     expect(refresh).toHaveBeenCalledTimes(1)
     cleanup()
     await openAttend({ event: id })
@@ -473,12 +558,20 @@ describe("hours before it starts", () => {
   it("lets them say so, and that isn't having come", async () => {
     const id = await atThree()
     const bea = await idOf("bea.santiago@example.com")
-    const say = () => going(request("POST", { eventId: id, memberIds: [bea], going: true }))
+    const say = (yes = true) => going(request("POST", { eventId: id, memberIds: [bea], going: yes }))
+    const onFile = () => app.sql("select status from attendance where event_id = $1", [id])
     at("09:00")
     expect((await say()).status).toBe(200)
-    expect(await app.sql("select status from attendance where event_id = $1", [id])).toEqual([{ status: "registered" }])
+    expect(await onFile()).toEqual([{ status: "registered" }])
+    // Also from a page that has been open since then: they're on their way, or can't make it after all.
     at("14:30")
-    expect((await say()).status).toBe(409)
+    expect((await say(false)).status).toBe(200)
+    expect(await onFile()).toEqual([])
+    expect((await say()).status).toBe(200)
+    expect(await onFile()).toEqual([{ status: "registered" }])
+    at("09:00", addDays(today, 2))
+    expect(await reply(await say(false))).toMatchObject({ status: 409, body: { code: "OVER" } })
+    expect(await onFile()).toEqual([{ status: "registered" }])
   })
 })
 
@@ -520,18 +613,18 @@ describe("somebody this phone remembers", () => {
 })
 
 describe("a tab left open since last night", () => {
-  const tomorrow = () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${addDays(today, 1)}T09:00:00+08:00`) })
-    act(() => void fireEvent(document, new Event("visibilitychange")))
+  const tomorrow = async (clock = "09:00") => {
+    at(clock, addDays(today, 1))
+    await comeBack()
   }
 
   it("asks for the new day on the page of a coming event, and where there was nothing to check in to", async () => {
     const soon = await addEvent("Tomorrow", addDays(today, 1))
     for (const address of [{ event: soon }, { event: "00000000-0000-4000-8000-000000000000" }]) {
       await openAttend(address)
-      act(() => void fireEvent(document, new Event("visibilitychange")))
+      await comeBack()
       expect(refresh).not.toHaveBeenCalled()
-      tomorrow()
+      await tomorrow()
       expect(refresh).toHaveBeenCalledTimes(1)
       vi.useRealTimers()
       cleanup()
@@ -540,19 +633,19 @@ describe("a tab left open since last night", () => {
   })
 
   it("waits while somebody is typing, and leaves the form of a link alone", async () => {
+    at("23:58")
     await openAttend()
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "bea@exam" } })
-    tomorrow()
+    await tomorrow("00:02")
     expect(refresh).not.toHaveBeenCalled()
-    // The code on the wall leads to whatever is on. By now that's something else.
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "" } })
-    act(() => void fireEvent(document, new Event("visibilitychange")))
+    // The code on the wall leads to whatever is on. By now that's something else, and nobody has touched what's in the box.
+    await tomorrow("00:10")
     expect(refresh).toHaveBeenCalledTimes(1)
     cleanup()
     vi.useRealTimers()
     refresh.mockReset()
     await openAttend({ event: app.todayEventId })
-    tomorrow()
+    await tomorrow()
     expect(refresh).not.toHaveBeenCalled()
   })
 })

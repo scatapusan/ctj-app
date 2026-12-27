@@ -29,7 +29,7 @@ export default async function PlanPage({ params }: Props) {
         <PlanPrint slug={plan.slug} width={360} height={140} className="h-32 border-b-2 border-foreground" />
         <div className="px-4 pb-5 pt-4">
           <h1 className="title-xl">{plan.title}</h1>
-          <p className="mt-2 text-[17px] font-semibold text-muted-foreground">{plan.about}</p>
+          <p className="mt-2 text-[1.0625rem] font-semibold text-muted-foreground">{plan.about}</p>
           {plan.more && <p className="mt-2">{plan.more}</p>}
         </div>
       </article>

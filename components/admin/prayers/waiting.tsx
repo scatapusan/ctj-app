@@ -38,7 +38,7 @@ export function WaitingCount({ inSidebar = false }: { inSidebar?: boolean }) {
   }, [inSidebar])
   if (waiting === 0) return null
   return (
-    <span className="ml-auto rounded-full bg-primary px-2.5 py-0.5 text-[15px] font-extrabold tabular-nums text-foreground">
+    <span className="ml-auto rounded-full bg-primary px-2.5 py-0.5 text-[0.9375rem] font-extrabold tabular-nums text-foreground">
       {waiting}
       <span className="sr-only"> to read</span>
     </span>
@@ -60,7 +60,7 @@ export function PrayersToRead({ prayers: { waiting, serious } }: { prayers: Pray
       <PrayingHands className="size-7 shrink-0" strokeWidth={2} aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <span className="block text-lg font-extrabold leading-tight">{waiting === 1 ? "1 prayer to read" : `${waiting} prayers to read`}</span>
-        <span className={cn("block text-[15px] font-semibold", !serious && "text-muted-foreground")}>
+        <span className={cn("block text-[0.9375rem] font-semibold", !serious && "text-muted-foreground")}>
           {serious ? "One may be serious. Please read it now." : "Nobody sees them before one of us has."}
         </span>
       </span>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import {
   BookOpenText,
   CalendarDays,
@@ -55,6 +55,7 @@ const MAIN: Destination[] = [
   { href: "/admin/disciples", label: "Disciples", icon: HeartHandshake },
 ]
 const PRAYERS = "/admin/prayers"
+const BIG_SCREEN = "/admin/live"
 const MORE: Destination[] = [
   { href: "/admin/events", label: "Events", icon: CalendarDays },
   { href: "/admin/studies", label: "Lessons", icon: BookOpenText },
@@ -62,7 +63,7 @@ const MORE: Destination[] = [
   { href: PRAYERS, label: "Prayers", icon: PrayingHands },
   { href: "/admin/attendance", label: "Records", icon: ClipboardList },
   { href: "/admin/games", label: "Groups and draws", icon: Dices },
-  { href: "/admin/live", label: "Big screen", icon: MonitorPlay },
+  { href: BIG_SCREEN, label: "Big screen", icon: MonitorPlay },
   { href: "/admin/guide", label: "Leaders' guide", icon: CircleHelp },
 ]
 const ADMIN_ONLY: Destination = { href: "/admin/tools", label: "Admin tools", icon: Wrench }
@@ -86,10 +87,14 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
   const [changingPin, setChangingPin] = useState(false)
   const [leaving, setLeaving] = useState(false)
 
-  const more = isAdmin ? [...MORE, ADMIN_ONLY] : MORE
+  const chosen = useSearchParams().get("event")
   const isHere = ({ href }: Destination) => (href === "/admin" ? pathname === href : pathname.startsWith(href))
   // Door mode is a full screen of its own on a phone: every pixel is a name.
   const atTheDoor = pathname.startsWith("/admin/checkin")
+  // With two on at once, the big screen would open on the other one.
+  const more = (isAdmin ? [...MORE, ADMIN_ONLY] : MORE).map((one) =>
+    one.href === BIG_SCREEN && atTheDoor && chosen ? { ...one, href: `${BIG_SCREEN}?event=${chosen}` } : one,
+  )
   // Where the keyboard squeezes the page, the tab bar would sit on top of it, over the first search result.
   const typing = useKeyboardUp()
   const { onClickCapture } = useSteadyTaps()
@@ -164,7 +169,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
     )
   }
   const quietAction =
-    "flex min-h-11 w-full items-center gap-3 rounded-lg px-3.5 text-[15px] font-bold text-on-ink hover:bg-ink-line hover:text-background [@media(max-height:900px)]:min-h-9"
+    "flex min-h-11 w-full items-center gap-3 rounded-lg px-3.5 text-[0.9375rem] font-bold text-on-ink hover:bg-ink-line hover:text-background [@media(max-height:900px)]:min-h-9"
 
   return (
     <div onClickCapture={(event) => void stayWithoutSignal(event)} className="min-h-dvh lg:pl-60 print:pl-0">
@@ -180,7 +185,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
           <Mark />
           <span className="font-extrabold leading-tight">
             CTJCC Marikina
-            <span className="block text-[13px] font-semibold text-on-ink">{isAdmin ? "Admin" : "Core leader"}</span>
+            <span className="block text-[0.8125rem] font-semibold text-on-ink">{isAdmin ? "Admin" : "Core leader"}</span>
           </span>
         </Link>
         <nav aria-label="Leader console">
@@ -306,7 +311,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
 /** Up one level, to the list a page was opened from. */
 export function BackLink({ href, label }: { href: string; label: string }) {
   return (
-    <Link href={href} className="-ml-1 mb-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-[15px] font-bold text-muted-foreground hover:text-foreground print:hidden">
+    <Link href={href} className="-ml-1 mb-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-[0.9375rem] font-bold text-muted-foreground hover:text-foreground print:hidden">
       <svg viewBox="0 0 16 16" className="size-4 shrink-0" aria-hidden="true">
         <path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>

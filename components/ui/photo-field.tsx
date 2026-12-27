@@ -62,7 +62,7 @@ export function PhotoField({
   const shown = preview ?? currentUrl ?? null
   return (
     <div className={cn("space-y-1.5", className)}>
-      <p id={`${id}-label`} className="text-[15px] font-bold">
+      <p id={`${id}-label`} className="text-[0.9375rem] font-bold">
         {label}
         {optional && <span className="font-semibold text-muted-foreground"> (optional)</span>}
       </p>

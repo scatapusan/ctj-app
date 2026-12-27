@@ -44,12 +44,12 @@ export function EventCard({ event, today, door }: { event: ConsoleEvent; today: 
           </Link>
         </h3>
         {details.map((detail) => (
-          <p key={detail} className="truncate text-[15px] tabular-nums text-muted-foreground">
+          <p key={detail} className="truncate text-[0.9375rem] tabular-nums text-muted-foreground">
             {detail}
           </p>
         ))}
         {countPhrases(event).map((phrase) => (
-          <p key={phrase} className="mt-0.5 text-[15px] font-bold tabular-nums [text-wrap:balance]">
+          <p key={phrase} className="mt-0.5 text-[0.9375rem] font-bold tabular-nums [text-wrap:balance]">
             {phrase}
           </p>
         ))}

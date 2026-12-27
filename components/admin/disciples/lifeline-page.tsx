@@ -151,7 +151,7 @@ function OneLifeline({
               </Button>
             )}
             {tonight && (
-              <p className="mt-1.5 text-[17px] font-bold">
+              <p className="mt-1.5 text-[1.0625rem] font-bold">
                 {subject} met today. {howManyThere(tonight.people.length)}
                 {read && (
                   <>
@@ -168,7 +168,7 @@ function OneLifeline({
                 </Button>
               ) : nobodyYet ? (
                 <>
-                  <p className="mb-3 text-[17px]">Who comes to it? Add them first. Then you can record when {who} meet.</p>
+                  <p className="mb-3 text-[1.0625rem]">Who comes to it? Add them first. Then you can record when {who} meet.</p>
                   <Button size="lg" className="w-full sm:w-auto sm:px-12" onClick={() => setOpen("add")} aria-haspopup="dialog">
                     Add people
                   </Button>
@@ -218,7 +218,7 @@ function OneLifeline({
                 </Button>
               </div>
             ) : (
-              <p className="rounded-xl border-2 border-dashed border-border px-4 py-3.5 text-[15px] text-muted-foreground">
+              <p className="rounded-xl border-2 border-dashed border-border px-4 py-3.5 text-[0.9375rem] text-muted-foreground">
                 {studies.length > 0 ? (
                   "There's no lesson for this week yet. You can choose one for this Lifeline."
                 ) : (

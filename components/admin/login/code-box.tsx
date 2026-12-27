@@ -119,13 +119,13 @@ export function CodeBox({
         void check(code)
       }}
     >
-      <p id={`${id}-sent`} className="text-[17px] leading-snug">
+      <p id={`${id}-sent`} className="text-[1.0625rem] leading-snug">
         {/* All of it, because a slip in it is why no email comes. */}
         We sent a code to <strong className="break-words font-extrabold">{sent.email}</strong>. It works for 10 minutes.
       </p>
       {/* What comes up under the box is read out, even when the cursor was in it already. */}
       <div aria-live="assertive" className="space-y-1.5">
-        <label htmlFor={id} className="block text-[15px] font-bold">
+        <label htmlFor={id} className="block text-[0.9375rem] font-bold">
           6-digit code
         </label>
         <input
@@ -162,7 +162,7 @@ export function CodeBox({
       ) : (
         <>
           <div className="flex min-h-11 items-center justify-between gap-3">
-            <p role="status" className="text-[15px] leading-snug text-muted-foreground">
+            <p role="status" className="text-[0.9375rem] leading-snug text-muted-foreground">
               {again ? "Sent. Only the new one works now." : "Look in Spam too."}
             </p>
             <Button variant="outline" size="sm" className="tabular-nums" disabled={wait > 0} busy={sending} busyLabel="Sending" onClick={send}>

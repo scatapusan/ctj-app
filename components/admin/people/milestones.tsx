@@ -58,7 +58,7 @@ export function Milestones({
       <h2 id="seminars" className="title-lg">
         Seminars
       </h2>
-      <p className="mt-1 text-[15px] text-muted-foreground">
+      <p className="mt-1 text-[0.9375rem] text-muted-foreground">
         {SEMINARS.some(({ key }) => member[key]) ? "Tap one to record it." : "No record yet. Tap one to record it."}
       </p>
       <div className="relative mt-2 max-w-lg">

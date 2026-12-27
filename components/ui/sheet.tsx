@@ -107,7 +107,7 @@ export function Sheet({
             <div className={cn("min-w-0 pt-1.5", hideTitle && "sr-only")}>
               <Dialog.Title className="title-lg">{title}</Dialog.Title>
               {description && (
-                <Dialog.Description className="mt-1 text-[15px] text-muted-foreground">{description}</Dialog.Description>
+                <Dialog.Description className="mt-1 text-[0.9375rem] text-muted-foreground">{description}</Dialog.Description>
               )}
             </div>
             {dismissible && (

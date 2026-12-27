@@ -198,14 +198,14 @@ export function FollowUp() {
       <div className="space-y-5">
         {error && <StaleNote message={error} onRetry={reload} />}
         {!nobody && (
-          <p role="status" className="-mt-3 text-[17px] font-semibold text-muted-foreground">
+          <p role="status" className="-mt-3 text-[1.0625rem] font-semibold text-muted-foreground">
             {waiting === 0
               ? "Everyone's been reached."
               : `${waiting} ${waiting === 1 ? "person" : "people"} to say hello to.`}
           </p>
         )}
         {!enabled && (
-          <p className="rounded-lg bg-secondary px-3.5 py-3 text-[15px] font-semibold">
+          <p className="rounded-lg bg-secondary px-3.5 py-3 text-[0.9375rem] font-semibold">
             The app can&apos;t remember who&apos;s been messaged yet. That starts after the database update. Until then, agree in
             your group chat who messages who.
           </p>
@@ -229,7 +229,7 @@ export function FollowUp() {
               <h2 id="new-faces" className="title-lg">
                 New faces
               </h2>
-              <p className="mb-3 mt-0.5 text-[15px] text-muted-foreground">A hello within two days means the most.</p>
+              <p className="mb-3 mt-0.5 text-[0.9375rem] text-muted-foreground">A hello within two days means the most.</p>
               <PeopleList people={firstTimers} card={card} />
             </section>
           )}
@@ -244,7 +244,7 @@ export function FollowUp() {
                 {missing.length > 0 ? (
                   <PeopleList people={missing} card={card} />
                 ) : (
-                  <p className="rounded-xl border-2 border-dashed border-border px-3.5 py-3 text-[15px]">
+                  <p className="rounded-xl border-2 border-dashed border-border px-3.5 py-3 text-[0.9375rem]">
                     We can&apos;t tell yet. It takes two events in a row where someone counted the room and the list nearly
                     matched it. Count before people start going home, and this fills in by itself.
                   </p>
@@ -255,7 +255,7 @@ export function FollowUp() {
             {unsure.length > 0 && (
               <div ref={unsureRef} tabIndex={-1} className="outline-none">
                 <Disclosure title="Not sure" detail={unsure.length} className="border-t-2 border-foreground pt-2">
-                  <p className="mb-3 text-[15px] text-muted-foreground">
+                  <p className="mb-3 text-[0.9375rem] text-muted-foreground">
                     They aren&apos;t on the last few lists, but we can&apos;t be sure those lists had everyone, so they may well
                     have been there. If you remember seeing them, add them.
                   </p>
@@ -266,7 +266,7 @@ export function FollowUp() {
           </div>
         </div>
 
-        <p className="border-t-2 border-disabled pt-4 text-[15px] text-muted-foreground">
+        <p className="border-t-2 border-disabled pt-4 text-[0.9375rem] text-muted-foreground">
           Worried about someone&apos;s safety? Talk to the pastor, or whoever is in charge of child protection, in person, not in
           an app.
         </p>

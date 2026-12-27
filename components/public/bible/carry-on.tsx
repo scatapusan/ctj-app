@@ -50,7 +50,7 @@ export function CarryOn({ plans }: { plans: Pick<PlanBrief, "slug" | "title" | "
       {/* About as long every time, so nothing below it moves once the phone has been asked. */}
       <span className="min-w-0 flex-1">
         <span className="title-md block leading-tight">{title}</span>
-        <span className="mt-0.5 block text-[15px] text-muted-foreground">{about}</span>
+        <span className="mt-0.5 block text-[0.9375rem] text-muted-foreground">{about}</span>
       </span>
       <Chevron />
     </Link>

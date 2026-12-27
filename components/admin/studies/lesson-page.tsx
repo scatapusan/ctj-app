@@ -288,7 +288,7 @@ function HideOrDelete({
       <h2 id="remove" className="title-md">
         {study.published ? "Not for now?" : "Don't need it?"}
       </h2>
-      <p className="mt-0.5 text-[15px] text-muted-foreground">
+      <p className="mt-0.5 text-[0.9375rem] text-muted-foreground">
         {study.published ? "Hiding it takes it off the Study page and keeps it here as a draft." : "A draft can stay here as long as you like."}
       </p>
       <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2.5">

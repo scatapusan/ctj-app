@@ -37,8 +37,8 @@ export function Toaster() {
             title: "text-base font-extrabold leading-snug",
             description: "mt-0.5 text-sm font-semibold leading-snug text-on-ink",
             actionButton:
-              "min-h-11 shrink-0 rounded-lg bg-primary px-4 text-[15px] font-extrabold text-foreground hover:bg-primary-hover",
-            cancelButton: "-mr-1.5 min-h-11 shrink-0 rounded-lg px-1.5 text-[15px] font-extrabold underline underline-offset-4",
+              "min-h-11 shrink-0 rounded-lg bg-primary px-4 text-[0.9375rem] font-extrabold text-foreground hover:bg-primary-hover",
+            cancelButton: "-mr-1.5 min-h-11 shrink-0 rounded-lg px-1.5 text-[0.9375rem] font-extrabold underline underline-offset-4",
             closeButton: "hidden",
             icon: "hidden",
             error: "border-l-8 border-destructive",

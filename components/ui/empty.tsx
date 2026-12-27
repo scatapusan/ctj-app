@@ -15,7 +15,7 @@ export function Empty({
   return (
     <div className={cn("rounded-2xl border-2 border-dashed border-border px-5 py-8 text-center", className)}>
       <p className="title-md">{title}</p>
-      {children && <p className="mx-auto mt-1 max-w-sm text-[15px] text-muted-foreground">{children}</p>}
+      {children && <p className="mx-auto mt-1 max-w-sm text-[0.9375rem] text-muted-foreground">{children}</p>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
   )

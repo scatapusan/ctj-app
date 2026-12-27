@@ -62,7 +62,7 @@ export function TheirYear({ detail }: { detail: PersonDetail }) {
           )}
         </div>
       ) : (
-        <p className={cn("text-[15px] text-muted-foreground", points.length > 0 ? "mt-4" : "mt-1")}>
+        <p className={cn("text-[0.9375rem] text-muted-foreground", points.length > 0 ? "mt-4" : "mt-1")}>
           No events yet. When they check in at the door, it shows here.
         </p>
       )}

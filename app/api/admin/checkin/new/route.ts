@@ -120,7 +120,7 @@ async function addNewFace(
     const member = made
     afterResponse(async () => {
       await pushNewcomerToSheets(member)
-      await pushAttendanceToSheets(supabase, member, eventId, attendedAt)
+      await pushAttendanceToSheets(supabase, member, eventId)
     })
   }
   return NextResponse.json({ ok: true, memberId, attendanceId, attendedAt })

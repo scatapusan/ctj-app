@@ -69,7 +69,7 @@ export function QuestionsField({ questions, onChange }: { questions: Questions; 
 
   return (
     <fieldset className="min-w-0">
-      <legend className="text-[15px] font-bold">Talk about it</legend>
+      <legend className="text-[0.9375rem] font-bold">Talk about it</legend>
       <p className="mt-0.5 text-sm text-muted-foreground">Five or six are plenty. You can paste them all at once, each on its own line.</p>
       <p role="status" className="sr-only">
         {moved}

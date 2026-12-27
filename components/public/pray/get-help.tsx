@@ -17,7 +17,7 @@ export function GetHelp({
   children?: React.ReactNode
 }) {
   return (
-    <div className="space-y-4 text-[17px] leading-relaxed [text-wrap:pretty]">
+    <div className="space-y-4 text-[1.0625rem] leading-relaxed [text-wrap:pretty]">
       <div className="space-y-2.5">
         {children}
         <p>If someone is hurting you, or you want to hurt yourself, please don&apos;t carry it alone.</p>

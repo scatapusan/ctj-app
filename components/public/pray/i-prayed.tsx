@@ -13,7 +13,7 @@ export function IPrayed({ prayer, prayed, dark }: { prayer: WallPrayer; prayed: 
       aria-pressed={prayed}
       onClick={() => setPrayed(prayer, !prayed)}
       className={cn(
-        "-mr-1 ml-auto inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border-2 py-1 pl-2.5 pr-4 text-[15px] font-extrabold",
+        "-mr-1 ml-auto inline-flex min-h-11 max-w-full shrink-0 items-center gap-2 rounded-full border-2 py-1 pl-2.5 pr-4 text-left text-[0.9375rem] font-extrabold leading-tight",
         dark
           ? prayed ? "border-background bg-background text-foreground" : "border-background hover:bg-ink-line"
           : prayed ? "border-foreground bg-foreground text-background" : "border-foreground bg-card hover:bg-secondary",
@@ -22,7 +22,7 @@ export function IPrayed({ prayer, prayed, dark }: { prayer: WallPrayer; prayed: 
       {/* Dashed for not yet, solid for done, as everywhere. */}
       <span
         aria-hidden="true"
-        className={cn("grid size-[22px] place-items-center rounded-full border-2", prayed ? "border-primary bg-primary text-foreground" : "border-dashed border-current")}
+        className={cn("grid size-[22px] shrink-0 place-items-center rounded-full border-2", prayed ? "border-primary bg-primary text-foreground" : "border-dashed border-current")}
       >
         {prayed && (
           <svg viewBox="0 0 16 16" className="pop-in size-3.5">

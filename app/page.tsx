@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button"
 import type { StudyBrief } from "@/lib/api-types"
 import { mayOffer } from "@/lib/install-offer"
 import { manilaDay } from "@/lib/manila"
-import { lastNights, momentOf, nextChange, onNow } from "@/lib/on-now"
+import { isToCome, lastNights, momentOf, nextChange, onNow } from "@/lib/on-now"
 import { rememberedIds } from "@/lib/people-cookie"
 import { getPublicEvents, howManyGoing, type PublicEvent } from "@/lib/public-events"
 import { getThisWeek } from "@/lib/studies/public"
@@ -27,9 +27,11 @@ import { cn } from "@/lib/utils"
 // made for the visitor before: last Sunday's, with last Sunday's event.
 export const dynamic = "force-dynamic"
 
-/** What's on now, a fellowship before a retreat; then last night's, for a night that runs late; then the next one. */
+/** What's on or still to come today, a fellowship before a retreat; then what's over today; then last night's, for a night that runs late; then the next one. */
 function mainEvent(events: PublicEvent[], fellowships: PublicEvent[], now: Date): PublicEvent | undefined {
-  return onNow(fellowships, now)[0] ?? onNow(events, now)[0] ?? lastNights(fellowships, now)[0] ?? events.find((event) => event.window === "upcoming")
+  const [fellowship] = onNow(fellowships, now)
+  if (fellowship && isToCome(fellowship, now)) return fellowship
+  return onNow(events, now)[0] ?? lastNights(fellowships, now)[0] ?? events.find((event) => event.window === "upcoming")
 }
 
 export default async function Home() {
@@ -150,7 +152,7 @@ function ThisWeek({ chosen, keep }: { chosen: Promise<StudyBrief | null>; /** Ha
         <span className="flex min-w-0 flex-1 items-center gap-3 px-4 py-4">
           <span className="min-w-0 flex-1">
             <span className="title-md block break-words leading-tight">{lesson.title}</span>
-            <span className="mt-1 block text-[15px] font-semibold text-muted-foreground">{lesson.passage}</span>
+            <span className="mt-1 block text-[0.9375rem] font-semibold text-muted-foreground">{lesson.passage}</span>
           </span>
           <Chevron />
         </span>
@@ -173,7 +175,7 @@ function ArriveButtons({ event, today, oneOfMany }: { event: PublicEvent | null;
           <OnTheWay>I&apos;m new here</OnTheWay>
         </Link>
       </Button>
-      <p className="text-[15px] text-muted-foreground">
+      <p className="text-[0.9375rem] text-muted-foreground">
         {oneOfMany
           ? "There's more than one on today. We'll ask you which one."
           : event && event.day < today

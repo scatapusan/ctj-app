@@ -89,7 +89,7 @@ export function WithoutSignal({ plans }: { plans: PlanBrief[] }) {
         <h1 className="title-xl">{down ? "The app isn't working right now." : "No signal right now."}</h1>
         {!down && <NoBars />}
       </div>
-      <p className="mt-3 min-h-[3.25rem] text-[17px]">
+      <p className="mt-3 min-h-[3.25rem] text-[1.0625rem]">
         {down
           ? "It's not your phone. It's on our side, and this page opens again as soon as it works."
           : address !== null && (WANTED.find(([wanted]) => wanted.test(address))?.[1] ?? "This page needs signal to open.")}
@@ -133,7 +133,7 @@ function TryAgain({ down, onBack }: { down: boolean; onBack: () => void }) {
       <Button size="lg" className="mt-4 w-full" busy={trying} busyLabel={down ? "Trying again" : "Looking for signal"} onClick={tryAgain}>
         Try again
       </Button>
-      <p role="status" className="mt-2 min-h-6 text-center text-[15px] font-bold text-muted-foreground">
+      <p role="status" className="mt-2 min-h-6 text-center text-[0.9375rem] font-bold text-muted-foreground">
         {stillNo && !trying && (down ? "Still not working." : "Still no signal.")}
       </p>
     </>
@@ -190,7 +190,7 @@ function Opens({ here, plans }: { here: PagesHere; plans: PlanBrief[] }) {
             <Link href={here.books ? "/bible" : refHref((whole && last) || parseRef("Matthew 1")!)} prefetch={false} className={row}>
               <EventPrint seed="the-word" {...print} />
               <span className="min-w-0 flex-1">
-                <span className="block text-[17px] font-extrabold leading-tight">
+                <span className="block text-[1.0625rem] font-extrabold leading-tight">
                   {whole ? "The whole Bible" : `${books} ${books === 1 ? "book" : "books"} of the Bible`}
                 </span>
                 <span className="mt-1 block text-sm text-muted-foreground">
@@ -211,7 +211,7 @@ function Opens({ here, plans }: { here: PagesHere; plans: PlanBrief[] }) {
             <Link href={href} prefetch={false} className={row}>
               <PlanPrint slug={slug} {...print} />
               <span className="min-w-0 flex-1">
-                <span className="block text-[17px] font-extrabold leading-tight">{title}</span>
+                <span className="block text-[1.0625rem] font-extrabold leading-tight">{title}</span>
                 <span className="mt-1 block text-sm text-muted-foreground">{next ? `Day ${next} is next` : `You've read all ${days} days`}</span>
               </span>
               <Chevron />

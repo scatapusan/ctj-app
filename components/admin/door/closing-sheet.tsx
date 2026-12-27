@@ -182,7 +182,7 @@ function CountTheRoom({
           />
           <Step label="One more" sign="plus" onClick={() => step(1)} />
         </div>
-        <p aria-live="polite" className="mt-4 min-h-12 text-[17px] font-bold leading-snug">
+        <p aria-live="polite" className="mt-4 min-h-12 text-[1.0625rem] font-bold leading-snug">
           {count !== null &&
             (gap === 0
               ? "Same as the list. Good to go."
@@ -195,12 +195,12 @@ function CountTheRoom({
       </form>
       <FormError>{error}</FormError>
       {waitingWords(waiting) && (
-        <p className="mt-3 rounded-lg bg-secondary px-3.5 py-3 text-[15px] font-semibold">
+        <p className="mt-3 rounded-lg bg-secondary px-3.5 py-3 text-[0.9375rem] font-semibold">
           {waitingWords(waiting)} still waiting on this phone. Keep the app open until there&apos;s signal.
         </p>
       )}
       {!canSave && (
-        <p className="mt-3 rounded-lg bg-secondary px-3.5 py-3 text-[15px] font-semibold">
+        <p className="mt-3 rounded-lg bg-secondary px-3.5 py-3 text-[0.9375rem] font-semibold">
           The number can&apos;t be kept until an admin has run the database update. You can still see how it went.
         </p>
       )}
@@ -262,7 +262,7 @@ function HowItWent({
     >
       <div ref={top} tabIndex={-1} className="outline-none">
         {waitingWords(waiting) && (
-          <p className="mb-4 rounded-lg bg-secondary px-3.5 py-3 text-[15px] font-semibold">
+          <p className="mb-4 rounded-lg bg-secondary px-3.5 py-3 text-[0.9375rem] font-semibold">
             {waitingWords(waiting)} still waiting for signal, and not counted here yet.
           </p>
         )}
@@ -276,7 +276,7 @@ function HowItWent({
       </div>
       {onRecount && event.doorClosedAt && (
         <div className="mt-7 border-t-2 border-muted pt-5">
-          <p className="text-[15px] text-muted-foreground">Someone came late? Reopening clears the count.</p>
+          <p className="text-[0.9375rem] text-muted-foreground">Someone came late? Reopening clears the count.</p>
           <div className="mt-3 flex flex-wrap gap-2.5">
             <Button variant="outline" size="sm" onClick={onRecount}>
               Change the count

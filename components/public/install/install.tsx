@@ -73,7 +73,7 @@ export function InstallPage({ link, guess }: { link: string; guess: Phone }) {
         <HomeScreen there />
         <div>
           <Title>You&apos;re in the app</Title>
-          <p className="mt-2 text-[17px]">
+          <p className="mt-2 text-[1.0625rem]">
             To read without signal, open the{" "}
             <Link href="/bible" className="link">
               Bible
@@ -89,7 +89,7 @@ export function InstallPage({ link, guess }: { link: string; guess: Phone }) {
         <HomeScreen there />
         <div>
           <Title>It&apos;s on its way</Title>
-          <p role="status" className="mt-2 text-[17px]">
+          <p role="status" className="mt-2 text-[1.0625rem]">
             Give it a minute, then look for the yellow CTJ on your home screen. From now on, open it there.
           </p>
         </div>
@@ -102,7 +102,7 @@ export function InstallPage({ link, guess }: { link: string; guess: Phone }) {
           <div>
             <Title>Put CTJ on your phone</Title>
             <p className="mt-3 text-xl">Point your phone&apos;s camera at this code. It opens there, and shows you how.</p>
-            <p className="mt-3 text-[17px] text-muted-foreground">Or go to {link.replace(/^https?:\/\//, "")} on your phone.</p>
+            <p className="mt-3 text-[1.0625rem] text-muted-foreground">Or go to {link.replace(/^https?:\/\//, "")} on your phone.</p>
             {ask && (
               <Button variant="outline" className="mt-6" onClick={() => void ask()}>
                 Put it on this computer too
@@ -121,7 +121,7 @@ export function InstallPage({ link, guess }: { link: string; guess: Phone }) {
         {ask && <HomeScreen there={false} />}
         <div>
           <Title ref={heading}>Put CTJ on your phone</Title>
-          <p className="mt-2 text-[17px]">It opens with one tap, like your other apps. It&apos;s free, and there&apos;s no app store.</p>
+          <p className="mt-2 text-[1.0625rem]">It opens with one tap, like your other apps. It&apos;s free, and there&apos;s no app store.</p>
         </div>
         {ask ? (
           <Button size="xl" className="w-full" onClick={() => void ask()}>
@@ -193,7 +193,7 @@ function Steps({ way, apple, link }: { way: Way; apple: boolean; link: string })
             </div>
             <div className="break-words">
               <p className="text-[1.1875rem] font-semibold leading-snug">{words}</p>
-              {or && <p className="mt-1.5 text-[15px] leading-snug text-muted-foreground">{or}</p>}
+              {or && <p className="mt-1.5 text-[0.9375rem] leading-snug text-muted-foreground">{or}</p>}
             </div>
           </li>
         ))}

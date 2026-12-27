@@ -135,7 +135,7 @@ export function Yours({ today: whenItLoaded, onGone }: { today: string; /** Take
         >
           <span className="min-w-0">
             <span className="title-md">Yours</span>
-            <span className="ml-2 text-[15px] font-semibold text-muted-foreground">Written on this phone</span>
+            <span className="ml-2 text-[0.9375rem] font-semibold text-muted-foreground">Written on this phone</span>
           </span>
           <span className="flex shrink-0 items-center gap-2">
             {news.length > 0 && !open && <Tag tone="new">News</Tag>}
@@ -168,7 +168,7 @@ export function Yours({ today: whenItLoaded, onGone }: { today: string; /** Take
                 .filter((one) => !prayers.some((prayer) => prayer.id === one.id))
                 .map((one) => (
                   <li key={one.id} className="flex items-center justify-between gap-3 py-3">
-                    <p className="text-[15px]">
+                    <p className="text-[0.9375rem]">
                       What was written on {shortDay(one.day, today)} isn&apos;t here anymore. Prayers go away after 30 days, and leaders can delete one.
                     </p>
                     <Button variant="outline" size="sm" onClick={() => forget(one.id)}>
@@ -178,7 +178,7 @@ export function Yours({ today: whenItLoaded, onGone }: { today: string; /** Take
                 ))}
             </ul>
           )}
-          <Button variant="link" className="mt-1 px-0 text-[15px] text-muted-foreground" onClick={forgetAll}>
+          <Button variant="link" className="mt-1 px-0 text-[0.9375rem] text-muted-foreground" onClick={forgetAll}>
             Forget them on this phone
           </Button>
         </div>
@@ -222,7 +222,7 @@ function Mine({
     <div className="space-y-3">
       <div>
         <p className="whitespace-pre-line break-words text-[1.1875rem] font-extrabold leading-snug">{words}</p>
-        <p className="mt-1 text-[15px] font-semibold text-muted-foreground">{howFar(day, today)}</p>
+        <p className="mt-1 text-[0.9375rem] font-semibold text-muted-foreground">{howFar(day, today)}</p>
       </div>
       {reason === "help" ? (
         <GetHelp words={words}>
@@ -239,7 +239,7 @@ function Mine({
       {updates.map((update, i) => (
         <div key={i} className="border-l-4 border-border pl-3">
           <p className="whitespace-pre-line break-words font-bold">{update.words}</p>
-          <p className="text-[15px] text-muted-foreground">
+          <p className="text-[0.9375rem] text-muted-foreground">
             {howFar(update.day, today)}. {whereTheUpdateIs[update.place]}
           </p>
         </div>

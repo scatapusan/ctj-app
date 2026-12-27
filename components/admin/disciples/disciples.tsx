@@ -91,7 +91,7 @@ function Views({ value, onChange }: { value: View; onChange: (view: View) => voi
           type="button"
           aria-pressed={view === value}
           onClick={() => onChange(view)}
-          className={cn("min-h-11 rounded-full text-[15px] font-extrabold", view === value ? "bg-foreground text-background" : "hover:bg-secondary")}
+          className={cn("min-h-11 rounded-full text-[min(0.9375rem,4.7vw,21px)] font-extrabold", view === value ? "bg-foreground text-background" : "hover:bg-secondary")}
         >
           {VIEWS[view]}
         </button>

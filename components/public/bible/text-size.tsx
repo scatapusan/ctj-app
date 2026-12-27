@@ -27,7 +27,7 @@ export function TextSize() {
   return (
     <div role="group" aria-label="Text size" className="-mr-2.5 flex print:hidden">
       {!arrived && <script dangerouslySetInnerHTML={{ __html: straightAway }} />}
-      <Step label="Smaller text" className="text-[17px]" disabled={size === 0} onClick={() => keep("ctj-text-size", String(size - 1))} />
+      <Step label="Smaller text" className="text-[1.0625rem]" disabled={size === 0} onClick={() => keep("ctj-text-size", String(size - 1))} />
       <Step label="Bigger text" className="text-[26px]" disabled={size === SIZES.length - 1} onClick={() => keep("ctj-text-size", String(size + 1))} />
     </div>
   )

@@ -49,7 +49,7 @@ export function SeriesCard({
               <h3 className="title-md break-words">{name}</h3>
               {tag}
             </span>
-            {about && <span className="mt-0.5 block text-[15px] leading-snug text-muted-foreground">{about}</span>}
+            {about && <span className="mt-0.5 block text-[0.9375rem] leading-snug text-muted-foreground">{about}</span>}
           </span>
           <svg viewBox="0 0 16 16" aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180">
             <path d="M3 5.5l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />

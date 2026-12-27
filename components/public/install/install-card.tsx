@@ -64,7 +64,7 @@ export function InstallCard({
           <h2 id="install" className="title-md">
             {done ? "It's on its way" : "Put CTJ on your phone"}
           </h2>
-          <p role="status" className="mt-0.5 text-[15px] leading-snug text-muted-foreground">
+          <p role="status" className="mt-0.5 text-[0.9375rem] leading-snug text-muted-foreground">
             {done ? "Look for it on your home screen in a minute." : "It opens with one tap, and you can keep the whole Bible on it."}
           </p>
         </div>

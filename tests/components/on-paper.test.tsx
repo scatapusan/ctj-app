@@ -2,10 +2,11 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen, within } from "@testing-library/react"
 import AllReadyLessonsPage from "@/app/admin/(dashboard)/studies/ready/all/page"
 import { OpenOnPaper } from "@/components/admin/open-on-paper"
 import { Button } from "@/components/ui/button"
+import { TOPICS } from "@/lib/bible/topics"
 import { STARTERS } from "@/lib/studies/starters"
 
 /** What a page looks like once somebody prints it. */
@@ -47,6 +48,10 @@ describe("on paper", () => {
     // Its name is in the box too, which can end up on a page of its own.
     expect(boxes).toEqual(STARTERS.map(({ title }) => `${title} Good as it is Change this:`))
     expect(screen.getByRole("heading", { name: "If someone tells you something serious" })).toBeInTheDocument()
+    // And what comes first in the Bible search, all of it.
+    const search = screen.getByRole("heading", { name: "What comes first in the Bible search" }).parentElement!
+    expect(within(search).getAllByRole("listitem")).toHaveLength(TOPICS.length)
+    expect(search).toHaveTextContent(/love: 1 Corinthians 13:4, John 3:16/)
   })
 
   it("the guide is all there, and folded again afterwards", () => {

@@ -46,7 +46,7 @@ export function CheckRow({
       <label
         htmlFor={id}
         className={cn(
-          "flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border-2 bg-secondary px-3.5 py-3.5 text-[15px] font-semibold leading-snug",
+          "flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border-2 bg-secondary px-3.5 py-3.5 text-[0.9375rem] font-semibold leading-snug",
           error ? "border-destructive" : "border-foreground",
         )}
       >

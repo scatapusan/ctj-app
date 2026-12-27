@@ -159,7 +159,7 @@ export function NewFaceSheet({
             <li key={person.memberId} className="flex items-center gap-3 rounded-xl border-2 border-dashed border-foreground bg-card py-2.5 pl-3.5 pr-2.5">
               <div className="min-w-0 flex-1">
                 <p className="break-words text-lg font-extrabold leading-tight">{person.name}</p>
-                <p className="mt-0.5 text-[15px] text-muted-foreground">
+                <p className="mt-0.5 text-[0.9375rem] text-muted-foreground">
                   {person.nickname && <>Called {person.nickname}. </>}
                   {lastHere(person.lastSeen)}.
                 </p>

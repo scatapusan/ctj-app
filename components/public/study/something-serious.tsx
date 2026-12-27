@@ -70,7 +70,8 @@ export function WhoToCall({
                   href={telHref(number)}
                   className={cn(
                     "inline-flex min-h-11 shrink-0 items-center font-extrabold tabular-nums",
-                    toYou ? "rounded-full border-2 border-foreground bg-card px-[14px] text-lg hover:bg-secondary" : "link",
+                    // Very big letters stop where a whole number still fits in its box on the smallest phone.
+                    toYou ? "rounded-full border-2 border-foreground bg-card px-[14px] text-[min(1.125rem,8vw)] hover:bg-secondary" : "link",
                   )}
                 >
                   {number}
@@ -80,7 +81,7 @@ export function WhoToCall({
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-[15px] text-muted-foreground">If a number doesn&apos;t connect, try the next one, or call 911.</p>
+      <p className="mt-2 text-[0.9375rem] text-muted-foreground">If a number doesn&apos;t connect, try the next one, or call 911.</p>
     </>
   )
 }

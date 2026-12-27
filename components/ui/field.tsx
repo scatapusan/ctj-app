@@ -29,7 +29,7 @@ export function Field({ label, optional, hint, error, className, children }: Fie
   const errorId = error ? `${id}-error` : undefined
   return (
     <div className={cn("min-w-0 space-y-1.5", className)}>
-      <label htmlFor={id} className="block text-[15px] font-bold">
+      <label htmlFor={id} className="block text-[0.9375rem] font-bold">
         {label}
         {optional && <span className="font-semibold text-muted-foreground"> (optional)</span>}
       </label>
@@ -56,7 +56,7 @@ export function Field({ label, optional, hint, error, className, children }: Fie
 export function FormError({ children }: { children: React.ReactNode }) {
   if (!children) return null
   return (
-    <p role="alert" className="rounded-lg border-2 border-destructive bg-card px-3.5 py-3 text-[15px] font-bold text-destructive">
+    <p role="alert" className="rounded-lg border-2 border-destructive bg-card px-3.5 py-3 text-[0.9375rem] font-bold text-destructive">
       {children}
     </p>
   )

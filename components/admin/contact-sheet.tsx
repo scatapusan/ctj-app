@@ -103,7 +103,7 @@ export function ContactSheet({
       ) : (
         <div className="space-y-4">
           {guardian && (
-            <p className="rounded-lg bg-secondary px-3.5 py-3 text-[15px]">
+            <p className="rounded-lg bg-secondary px-3.5 py-3 text-[0.9375rem]">
               {person?.name} is under 18 or has no birthday on file, so messages go to a parent or guardian. Ask{" "}
               {person?.name} first if that&apos;s okay.
             </p>
@@ -115,8 +115,8 @@ export function ContactSheet({
               <span className="block tabular-nums [text-wrap:balance]">{contact.number ?? "No number on file"}</span>
             </p>
           </div>
-          <p className="select-text rounded-lg border-2 border-border bg-card px-3.5 py-3 text-[15px] leading-relaxed">{contact.message}</p>
-          {tooSoon && <p className="text-[15px] font-bold">It&apos;s {tooSoon}. Better to send this after 8 in the morning.</p>}
+          <p className="select-text rounded-lg border-2 border-border bg-card px-3.5 py-3 text-[0.9375rem] leading-relaxed">{contact.message}</p>
+          {tooSoon && <p className="text-[0.9375rem] font-bold">It&apos;s {tooSoon}. Better to send this after 8 in the morning.</p>}
           <div className="grid grid-cols-two gap-2.5">
             {number && (
               <Button asChild className="col-span-2">

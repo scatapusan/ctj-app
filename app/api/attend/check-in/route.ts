@@ -112,7 +112,7 @@ export async function DELETE(request: Request) {
     if (own.includes(false)) return askALeader()
     for (const row of rows) {
       await takeBack(supabase, row)
-      afterResponse(() => takeBackInSheets(supabase, row.member_id, event.id))
+      afterResponse(() => takeBackInSheets(supabase, row.member_id, event.id, row.attended_at ?? row.checked_in_at))
     }
   } catch (error) {
     console.error("check-in undo error:", error)

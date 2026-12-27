@@ -146,7 +146,7 @@ function SoundsSerious({ onClose, onYes }: { onClose: () => void; onYes: () => v
         </Button>
       }
     >
-      <div className="space-y-4 text-[17px] leading-relaxed">
+      <div className="space-y-4 text-[1.0625rem] leading-relaxed">
         <p>
           It stays off the wall, and the phone that wrote it will show who to call and ask them to come to one of us. That&apos;s the only way to answer
           them, because nobody can know who it is.

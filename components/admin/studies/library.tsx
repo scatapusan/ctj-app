@@ -133,7 +133,7 @@ function ThisWeek({ data: { studies, thisWeekId }, show }: { data: StudiesRespon
             </PrintStrip>
             <span className="min-w-0 flex-1 self-center px-3.5 py-3">
               <span className="title-md line-clamp-3 break-words">{now.title}</span>
-              <span className="mt-0.5 block text-[15px] text-muted-foreground">{now.passage}</span>
+              <span className="mt-0.5 block text-[0.9375rem] text-muted-foreground">{now.passage}</span>
             </span>
           </Link>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-3.5 py-3">

@@ -224,7 +224,7 @@ export function FirstTimer({
   return (
     <Step title="Welcome! Tell us about yourself." intro="It takes about a minute." announce={announce}>
       {continuing && (
-        <div className="mb-5 rounded-xl bg-secondary px-4 py-3 text-[15px]">
+        <div className="mb-5 rounded-xl bg-secondary px-4 py-3 text-[0.9375rem]">
           <p>
             We kept what <strong className="break-words font-extrabold">{continuing}</strong> started typing.
           </p>
@@ -277,7 +277,7 @@ export function FirstTimer({
               {minor && (
                 <fieldset className="panel min-w-0 px-4 pb-4">
                   <legend className="title-md -ml-1.5 px-1.5">Your parent or guardian</legend>
-                  <p className="mt-1 text-[15px] text-muted-foreground">So we know who to call in an emergency.</p>
+                  <p className="mt-1 text-[0.9375rem] text-muted-foreground">So we know who to call in an emergency.</p>
                   <div className="mt-4 space-y-4">
                     <Field label="Their name" error={problems.guardianName}>
                       <Input {...text("guardianName")} autoComplete="off" autoCapitalize="words" maxLength={120} />
@@ -316,12 +316,12 @@ export function FirstTimer({
                   />
                 </Field>
                 {slip && (
-                  <button type="button" onClick={() => set("email", slip)} className="link min-h-11 break-all text-left text-[15px]">
+                  <button type="button" onClick={() => set("email", slip)} className="link min-h-11 break-all text-left text-[0.9375rem]">
                     Did you mean {slip}?
                   </button>
                 )}
                 {emailTaken && (
-                  <button type="button" onClick={() => onBeenHere(card.email.trim())} className="link min-h-11 text-left text-[15px]">
+                  <button type="button" onClick={() => onBeenHere(card.email.trim())} className="link min-h-11 text-left text-[0.9375rem]">
                     That&apos;s me, find me
                   </button>
                 )}
@@ -355,7 +355,7 @@ export function FirstTimer({
               <div className="space-y-3">
                 <SendError failure={failure} />
                 {missing > 0 && !failure && (
-                  <p role="alert" className="text-[15px] font-bold text-destructive">
+                  <p role="alert" className="text-[0.9375rem] font-bold text-destructive">
                     {missing === 1 ? "One thing still needs fixing." : `${missing} things still need fixing.`}
                   </p>
                 )}

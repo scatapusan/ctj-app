@@ -117,7 +117,7 @@ export function Pray({ first, verses }: { first: WallResponse | null; verses: { 
               <h1 ref={heading} tabIndex={-1} className="title-xl outline-none">
                 Let&apos;s pray for each other
               </h1>
-              <p className="mt-2 text-[17px] text-muted-foreground">Nobody can see who wrote what, not even the leaders.</p>
+              <p className="mt-2 text-[1.0625rem] text-muted-foreground">Nobody can see who wrote what, not even the leaders.</p>
             </div>
             <div className="grid grid-cols-two gap-3">
               {(["ask", "thanks"] as const).map((one) => (

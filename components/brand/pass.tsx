@@ -33,9 +33,10 @@ function nameSize(name: string): string {
   return "text-[2rem]"
 }
 
-function Box({ label, value, detail }: { label: string; value: string; detail?: string }) {
+/** Side by side for as long as their words fit. With big letters they go below each other, and nothing runs over the next one. */
+function Box({ label, value, detail, className }: { label: string; value: string; detail?: string; className: string }) {
   return (
-    <div className="min-w-0 px-3 pb-3 pt-2.5">
+    <div className={cn("-ml-0.5 -mt-0.5 min-w-min border-l-2 border-t-2 border-foreground px-3 pb-3 pt-2.5", className)}>
       <dt className="text-xs font-bold text-muted-foreground">{label}</dt>
       <dd>
         <span className="block text-xl font-black tabular-nums leading-tight tracking-[-0.02em]">{value}</span>
@@ -66,7 +67,7 @@ export function Pass({ eventId, eventName, day, firstName, lastName, state, time
         className={cn("h-24 border-b-2 border-foreground", !present && "border-dashed")}
       />
       <div className="px-4 pb-4 pt-3.5">
-        <p className="text-[15px] font-bold leading-snug text-muted-foreground">{eventName}</p>
+        <p className="text-[0.9375rem] font-bold leading-snug text-muted-foreground">{eventName}</p>
         <h2 className={cn("mt-1.5 break-words font-black leading-[0.95] tracking-[-0.04em]", nameSize(firstName))}>
           {firstName}
         </h2>
@@ -74,32 +75,32 @@ export function Pass({ eventId, eventName, day, firstName, lastName, state, time
       </div>
       <dl
         className={cn(
-          "grid grid-cols-[1fr_1.1fr_0.9fr] divide-x-2 divide-foreground border-t-2 border-foreground",
-          !present && "divide-dashed border-dashed",
+          "flex flex-wrap overflow-hidden border-t-2 border-foreground",
+          !present && "border-dashed [&>div]:border-dashed",
         )}
       >
-        <Box label="Day" value={weekday(day, "short")} detail={fullDay(day)} />
+        <Box label="Day" value={weekday(day, "short")} detail={fullDay(day)} className="flex-[10_1_30%]" />
         {present ? (
-          <Box label="Time in" value={time ? clockTime(time) : "Now"} />
+          <Box label="Time in" value={time ? clockTime(time) : "Now"} className="flex-[11_1_33%]" />
         ) : (
-          <Box label="Status" value="Coming" detail="See you there!" />
+          <Box label="Status" value="Coming" detail="See you there!" className="flex-[11_1_33%]" />
         )}
         {arrival ? (
-          <Box label="Arrival" value={`#${arrival}`} detail={tag ?? undefined} />
+          <Box label="Arrival" value={`#${arrival}`} detail={tag ?? undefined} className="flex-[9_1_27%]" />
         ) : starts ? (
-          <Box label="Time" value={timeShort(starts)} />
+          <Box label="Time" value={timeShort(starts)} className="flex-[9_1_27%]" />
         ) : (
-          <Box label="Group" value={tag || "CTJ"} />
+          <Box label="Group" value={tag || "CTJ"} className="flex-[9_1_27%]" />
         )}
       </dl>
-      <div className="relative flex min-h-[6.5rem] items-center border-t-2 border-dashed border-foreground bg-secondary px-4 py-4">
-        <div className={cn("text-sm font-bold leading-snug", present && "max-w-[7.25rem] max-[350px]:max-w-[5.25rem]")}>
+      <div className="flex min-h-[6.5rem] flex-wrap items-center gap-3 border-t-2 border-dashed border-foreground bg-secondary px-4 py-4">
+        <div className="min-w-0 flex-[1_1_4.5rem] text-sm font-bold leading-snug">
           {note ?? (present ? "Show this to a leader if they ask." : "A leader will stamp this when you arrive.")}
         </div>
         {present && (
           <span
             role="img"
-            className="stamp-in absolute right-3 top-1/2 -mt-7 rotate-[-8deg] rounded-lg border-4 border-leaf-deep px-3 pb-2 pt-1.5 text-[1.75rem] font-black leading-none tracking-[0.02em] text-leaf-deep"
+            className="stamp-in -mr-1 ml-auto shrink-0 rotate-[-8deg] rounded-lg border-4 border-leaf-deep px-3 pb-2 pt-1.5 text-[1.75rem] font-black leading-none tracking-[0.02em] text-leaf-deep"
             aria-label="Present"
           >
             PRESENT

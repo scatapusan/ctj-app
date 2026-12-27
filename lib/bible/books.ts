@@ -44,7 +44,7 @@ EZK|Ezekiel|48|ezek ezk eze ezequiel
 DAN|Daniel|12|dan dn
 HOS|Hosea|14|hos oseas
 JOL|Joel|3|jol jl
-AMO|Amos|9|amo am
+AMO|Amos|9|am
 OBA|Obadiah|1|obad oba ob obadias
 JON|Jonah|4|jon jonas
 MIC|Micah|7|mic mi mikas
@@ -116,21 +116,26 @@ const nameOf = (typed: string) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f.]/g, "")
     .trim()
-    // 'The gospel of John', 'aklat ng mga Awit'.
-    .replace(/^(?:(?:the|ang)\s+)?(?:gospel|book|letter|epistle|ebanghelyo|aklat|sulat)\s+(?:of|to|according to|ni|ng|sa|ayon kay)\s+(?:(?:the|san|st|saint)\s+)?/, "")
-    .replace(/^(?:first|1st|i)\s+(?=[a-z])/, "1 ")
-    .replace(/^(?:second|2nd|ii)\s+(?=[a-z])/, "2 ")
-    .replace(/^(?:third|3rd|iii)\s+(?=[a-z])/, "3 ")
+    .replace(/^(?:first|1st|i|unang?)\s+(?=[a-z])/, "1 ")
+    .replace(/^(?:second|2nd|ii|ikalawang?|pangalawang)\s+(?=[a-z])/, "2 ")
+    .replace(/^(?:third|3rd|iii|ikatlong?|pangatlong)\s+(?=[a-z])/, "3 ")
+    // 'The gospel of John', 'aklat ng mga Awit', 'first letter to the Corinthians'.
+    .replace(/^([123]\s+)?(?:(?:the|ang)\s+)?(?:gospel|book|letter|epistle|ebanghelyo|aklat|sulat)\s+(?:of|to|according to|ni|ng|sa|ayon kay)\s+(?:(?:the|san|st|saint)\s+)?/, "$1")
+    // '1 Mga Taga-Corinto' is how it's printed.
+    .replace(/^([123]\s*)?(?:mga\s+)?taga[\s-]+(?=[a-z])/, "$1")
     .replace(/\s+/g, "")
 
 /** Whatever way it's typed: 1 Cor, I Corinthians, First Corinthians, 1 Corinto. */
 export const findBook = (typed: string): Book | null => byName.get(nameOf(typed)) ?? null
 
+/** Everyday words that look like a book's Tagalog name, or an English one: 'tawa' is laughter, and Gawa is Acts. */
+const NO_BOOKS = new Set("tawa tita bilanggo romance".split(" "))
+
 /** Phillipians, Isaih and Jonh are books too. One slip, or two in a longer name. Null when it could just as well be another book. */
 export function nearestBook(typed: string): Book | null {
   const name = nameOf(typed)
   const exactly = byName.get(name)
-  if (exactly || name.length < 4) return exactly ?? null
+  if (exactly || name.length < 4 || NO_BOOKS.has(name)) return exactly ?? null
   let nearest: Book | null = null
   let least = name.length > 6 ? 2.1 : 1.1
   for (const [other, book] of byName) {

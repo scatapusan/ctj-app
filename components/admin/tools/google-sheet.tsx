@@ -41,14 +41,14 @@ export function GoogleSheet() {
 
   return (
     <div className="space-y-3.5">
-      <p className="text-[15px]">
+      <p className="text-[0.9375rem]">
         Copies everyone and every check-in, replacing everything in the Members and Attendance tabs. Only people who came are
         listed, not people who signed up and weren&apos;t marked. Prospect Disciples stays empty, because leaders share the Sheet. It can take
         a minute.
       </p>
       <FormError>{error}</FormError>
       {done && (
-        <p role="status" className="rounded-lg bg-secondary px-3.5 py-3 text-[15px] font-bold">
+        <p role="status" className="rounded-lg bg-secondary px-3.5 py-3 text-[0.9375rem] font-bold">
           {done}
         </p>
       )}

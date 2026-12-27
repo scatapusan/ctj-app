@@ -25,7 +25,7 @@ export function Elsewhere({ refs }: { refs: Ref[] }) {
                 href={bibleAppHref(ref, version)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center rounded-full border-2 border-foreground bg-card px-4 text-[15px] font-extrabold text-foreground hover:bg-secondary active:bg-secondary"
+                className="inline-flex min-h-11 items-center rounded-full border-2 border-foreground bg-card px-4 text-[0.9375rem] font-extrabold text-foreground hover:bg-secondary active:bg-secondary"
               >
                 {name}
                 <span className="sr-only"> (opens another site)</span>

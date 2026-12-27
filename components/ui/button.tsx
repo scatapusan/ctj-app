@@ -35,7 +35,7 @@ const buttonVariants = cva(
         xl: "min-h-16 px-6 py-2 text-[1.375rem] font-black tracking-[-0.01em]",
         lg: "min-h-14 px-6 py-2 text-lg",
         default: "min-h-12 px-5 text-base",
-        sm: "min-h-11 px-4 text-[15px]",
+        sm: "min-h-11 px-4 text-[0.9375rem]",
         icon: "size-11",
       },
     },

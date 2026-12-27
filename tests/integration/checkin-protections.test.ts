@@ -69,7 +69,7 @@ describe("I'm coming", () => {
     const past = await addEvent("Over", addDays(today, -5))
     const { status, body } = await reply(await going(request("POST", { eventId: past, memberIds: [memberId], going: true })))
     expect(status).toBe(409)
-    expect(body.error).toMatch(/already over/)
+    expect(body).toMatchObject({ error: "This event is over.", code: "OVER" })
     expect(await rowsFor(past)).toEqual([])
   })
 })

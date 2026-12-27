@@ -175,6 +175,10 @@ it("asks for a start time when the event has none, and only then", async () => {
     else expect(screen.queryByText(/no start time/)).toBeNull()
     cleanup()
   }
+  // Also when last Sunday's door is still open, and it's only the next one.
+  answer = homeWith({ focus: { event: event({ name: "Worship Night", phase: "past" }), why: "unclosed" }, next: { ...sunday, noTime: true } })
+  show()
+  expect(await screen.findByRole("link", { name: /Sunday Fellowship\s*It has no start time yet\./ })).toHaveAttribute("href", "/admin/events/e1")
 })
 
 it("puts a missing security update before everything else, not among the things to tidy up", async () => {

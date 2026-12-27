@@ -81,7 +81,7 @@ export function PastMeetings({
         When {who} met
       </h2>
       {met.length === 0 ? (
-        <p className="rounded-xl border-2 border-dashed border-border px-4 py-3.5 text-[15px] text-muted-foreground">
+        <p className="rounded-xl border-2 border-dashed border-border px-4 py-3.5 text-[0.9375rem] text-muted-foreground">
           {who === "you"
             ? "No record yet. After you meet, tap We met. It takes a few seconds, and this page fills up."
             : "No record yet. After they meet, whoever leads it taps We met, and this page fills up."}
@@ -111,7 +111,7 @@ export function PastMeetings({
         </ul>
       )}
       {error && (
-        <p role="alert" className="mt-2.5 px-1 text-[15px] font-bold text-destructive">
+        <p role="alert" className="mt-2.5 px-1 text-[0.9375rem] font-bold text-destructive">
           {error}
         </p>
       )}

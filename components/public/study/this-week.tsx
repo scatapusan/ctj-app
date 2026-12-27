@@ -17,12 +17,12 @@ export function ThisWeek({ lesson: { slug, title, passage, bigIdea } }: { lesson
         <PassagePlate passage={passage} className="absolute bottom-4 left-4" />
       </div>
       <div className="px-4 pb-6 pt-4">
-        <p className="text-[15px] font-bold text-accent">This week&apos;s lesson</p>
+        <p className="text-[0.9375rem] font-bold text-accent">This week&apos;s lesson</p>
         <h1 className="title-xl mt-1 break-words">{title}</h1>
-        <p className="mt-2 text-[17px] font-semibold text-muted-foreground">
+        <p className="mt-2 text-[1.0625rem] font-semibold text-muted-foreground">
           <PassageName passage={passage} />
         </p>
-        {bigIdea && <p className="mt-3 break-words text-[17px] leading-snug">{bigIdea}</p>}
+        {bigIdea && <p className="mt-3 break-words text-[1.0625rem] leading-snug">{bigIdea}</p>}
         <Button size="xl" className="mt-5 w-full" asChild>
           <Link href={`/study/${slug}`}>
             <Opening />

@@ -30,7 +30,7 @@ export function ChoiceGroup<T extends string>({
   const name = React.useId()
   return (
     <fieldset className={cn("min-w-0", className)} aria-describedby={error ? `${name}-error` : undefined}>
-      <legend className={cn("mb-1.5 text-[15px] font-bold", hideLegend && "sr-only")}>{legend}</legend>
+      <legend className={cn("mb-1.5 text-[0.9375rem] font-bold", hideLegend && "sr-only")}>{legend}</legend>
       <div className={cn("grid gap-2.5", columns === 2 && "grid-cols-two", columns === 3 && "grid-cols-3")}>
         {options.map((option) => {
           const chosen = option.value === value
@@ -107,7 +107,7 @@ export function FilterChips<T extends string>({
             aria-pressed={on}
             onClick={() => onChange(option.value)}
             className={cn(
-              "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 px-4 text-[15px] font-extrabold",
+              "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 px-4 text-[0.9375rem] font-extrabold",
               on ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:border-foreground",
             )}
           >

@@ -54,7 +54,7 @@ export function NameDraw({ event, room }: { event: ConsoleEvent; room: RoomPerso
         <Button size="xl" onClick={() => pick(drawNext)} disabled={inTheDraw.length === 0} className="w-full">
           Pick someone
         </Button>
-        <p className="mt-3.5 text-[15px] tabular-nums text-muted-foreground">
+        <p className="mt-3.5 text-[0.9375rem] tabular-nums text-muted-foreground">
           {inTheDraw.length === 0
             ? "Only leaders are here so far. Turn this on to include them."
             : left === 0
@@ -84,11 +84,11 @@ export function NameDraw({ event, room }: { event: ConsoleEvent; room: RoomPerso
           )}
         </div>
         {picked.length === 0 ? (
-          <p className="text-[15px] text-muted-foreground">Nobody yet.</p>
+          <p className="text-[0.9375rem] text-muted-foreground">Nobody yet.</p>
         ) : (
           <ol className="panel mt-2 divide-y-2 divide-muted px-4">
             {picked.map((person, i) => (
-              <li key={person.id} className="flex min-h-12 items-center gap-3 text-[17px] font-bold">
+              <li key={person.id} className="flex min-h-12 items-center gap-3 text-[1.0625rem] font-bold">
                 <span className="w-6 shrink-0 tabular-nums text-muted-foreground">{i + 1}</span>
                 {person.name}
               </li>
@@ -103,7 +103,7 @@ export function NameDraw({ event, room }: { event: ConsoleEvent; room: RoomPerso
         title={event.name}
         footer={
           <div className="mx-auto flex max-w-2xl flex-col gap-3 sm:flex-row-reverse sm:flex-wrap">
-            <p aria-live="polite" className="text-center text-[15px] font-bold empty:hidden sm:w-full">
+            <p aria-live="polite" className="text-center text-[0.9375rem] font-bold empty:hidden sm:w-full">
               {cameAround && "Everyone has been picked once, so this is a new round."}
             </p>
             <Button size="lg" onClick={() => pick(drawNext)} className="sm:flex-1">

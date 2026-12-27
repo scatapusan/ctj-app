@@ -92,8 +92,16 @@ export function ConsoleProvider({
 
   // A laptop's own screen beside the projector: typed in one window, it's open in both.
   useEffect(() => whenOtherTabsSay("opened", () => waiting.current.length > 0 && settle(true)), [settle])
-  // It may be another leader by now. And a big screen that said "Your sign-in has ended" goes on by itself.
-  useEffect(() => whenOtherTabsSay("signedIn", () => window.location.reload()), [])
+  // It may be another leader by now. A big screen shows the same whoever it is, and one that said "Your sign-in has
+  // ended" goes on. Loaded again, it would close what they've only just opened, and drop out of full screen.
+  useEffect(
+    () =>
+      whenOtherTabsSay("signedIn", () => {
+        if (window.location.pathname === "/admin/live") setEnded(false)
+        else window.location.reload()
+      }),
+    [],
+  )
   function typed() {
     tellOtherTabs("opened")
     settle(true)

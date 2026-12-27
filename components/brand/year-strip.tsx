@@ -55,7 +55,7 @@ export function TurnoutStrip({ points, today, className }: { points: TurnoutPoin
                         title={label}
                         className="group flex min-w-6 max-w-11 flex-1 flex-col items-center rounded-lg"
                       >
-                        <span className="mb-1 text-[15px] font-black tabular-nums leading-none">{event.attended}</span>
+                        <span className="mb-1 text-[0.9375rem] font-black tabular-nums leading-none">{event.attended}</span>
                         {missing > 0 && (
                           <span
                             aria-hidden="true"

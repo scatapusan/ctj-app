@@ -60,7 +60,7 @@ export function WhoWasThere({
   return (
     <section aria-labelledby="who-was-there">
       <div className="mb-2 flex min-h-11 items-center justify-between gap-3">
-        <h3 id="who-was-there" className="text-[15px] font-bold">
+        <h3 id="who-was-there" className="text-[0.9375rem] font-bold">
           Who was there?
         </h3>
         {lifeline && (
@@ -120,7 +120,7 @@ function NewHere({ stays, onChoose, ...props }: TileProps & { stays: boolean; on
               aria-pressed={stays === one}
               onClick={() => onChoose(one)}
               className={cn(
-                "min-h-11 touch-manipulation rounded-lg border-2 border-foreground px-1 py-1 text-[15px] font-extrabold leading-tight [text-wrap:balance]",
+                "min-h-11 touch-manipulation rounded-lg border-2 border-foreground px-1 py-1 text-[0.9375rem] font-extrabold leading-tight [text-wrap:balance]",
                 stays === one ? "bg-foreground text-background" : "bg-card",
               )}
             >

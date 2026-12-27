@@ -13,12 +13,21 @@ import { dayNow } from "@/lib/manila"
 import { newId } from "@/lib/new-id"
 import { toast } from "@/lib/toast"
 
+/** What goes on with somebody's talks. It's kept while the page is open: they can close the sheet and come back to it. */
+export interface TalksOnTheWay {
+  /** What was sent for each day and got no answer. A second try for that day is the same talk. */
+  tried: Map<string, { id: string; at: number }>
+  /** One is being taken back. Whatever is saved before that is through would go with it. */
+  leaving?: Promise<void>
+}
+
 /** "We talked", for whoever disciples someone. It stays open until it's saved, so nobody has to wonder, or taps twice. */
 export function WeTalked({
   disciple,
   memberId,
   pin,
   today,
+  onTheWay,
   onClose,
   onPin,
   onSaved,
@@ -28,16 +37,15 @@ export function WeTalked({
   memberId: string
   pin: string
   today: string
+  onTheWay: TalksOnTheWay
   onClose: () => void
   /** They typed the new one, after it was changed somewhere else. */
   onPin: (pin: string, profile: Profile) => void
-  /** `when` it was, in words. */
-  onSaved: (talk: { id: string; when: string }, circle: MyCircle) => void
+  /** `when` it was, in words. `wasThere` when it was on file already, from this morning or from another phone. */
+  onSaved: (talk: { id: string; when: string; wasThere: boolean }, circle: MyCircle) => void
   /** The last one never happened. */
   onRemove: (talk: { id: string; day: string }) => void
 }) {
-  /** What was sent for each day and got no answer. A second try for that day is the same talk. */
-  const tried = useRef(new Map<string, string>())
   const [saving, setSaving] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   /** What to save once they've typed their new PIN. */
@@ -56,21 +64,16 @@ export function WeTalked({
     const day = chosen ?? today
     setSaving(day)
     setError(null)
-    const id = tried.current.get(day) ?? newId()
-    tried.current.set(day, id)
+    await onTheWay.leaving
+    const id = onTheWay.tried.get(day)?.id ?? newId()
+    onTheWay.tried.set(day, { id, at: Date.now() })
     try {
       const talk = await api<{ id: string; day: string; circle: MyCircle }>("/api/attend/talked", {
         method: "POST",
         body: { memberId, pin: withPin, id, personId: disciple.memberId, day: chosen, now },
       })
-      tried.current.delete(day)
-      // "Not saved. No signal." may have been saved after all, and it was the other day.
-      let { circle } = talk
-      for (const other of tried.current.values()) {
-        const without = await api<{ circle: MyCircle }>("/api/attend/talked", { method: "DELETE", body: { memberId, pin: withPin, id: other } }).catch(() => null)
-        if (without) circle = without.circle
-      }
-      onSaved({ id: talk.id, when: now ? "today" : whenWas(talk.day, dayNow(today)) }, circle)
+      onTheWay.tried.delete(day)
+      onSaved({ id: talk.id, when: now ? "today" : whenWas(talk.day, dayNow(today)), wasThere: talk.id !== id }, talk.circle)
     } catch (failure) {
       if (!here.current) toast.error(`Your talk with ${name} wasn't saved`, { description: messageOf(failure) })
       else if (wantsPin(failure)) setPinChanged({ day: chosen })
@@ -97,7 +100,7 @@ export function WeTalked({
     <TalkedWhenSheet name={name} today={today} saving={saving} onDay={(day) => void save(day)} onClose={onClose}>
       <FormError>{error}</FormError>
       {talked && (
-        <p className="mt-4 flex flex-wrap items-center justify-between gap-x-4 border-t-2 border-muted pt-2.5 text-[15px]">
+        <p className="mt-4 flex flex-wrap items-center justify-between gap-x-4 border-t-2 border-muted pt-2.5 text-[0.9375rem]">
           <span>
             You talked <strong className="font-extrabold">{whenWas(talked.day, today)}</strong>.
           </span>

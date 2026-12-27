@@ -41,8 +41,8 @@ export function Passage({
     <div className={cn("space-y-6 break-words text-[length:var(--reading,1.1875rem)] leading-[1.7]", className)}>
       {parts.map((chapter, i) => (
         <div key={i} className={chapter.poem ? "space-y-1.5" : "space-y-4"}>
-          {heading(parts, i) && <p className="text-[15px] font-extrabold text-muted-foreground">{heading(parts, i)}</p>}
-          {chapter.title && <p className="text-[15px] font-semibold leading-snug text-muted-foreground">{chapter.title}</p>}
+          {heading(parts, i) && <p className="text-[0.9375rem] font-extrabold text-muted-foreground">{heading(parts, i)}</p>}
+          {chapter.title && <p className="text-[0.9375rem] font-semibold leading-snug text-muted-foreground">{chapter.title}</p>}
           {groups(chapter).map((verses) => (
             <p key={verses[0].n} className={chapter.poem ? "pl-7 -indent-7" : undefined}>
               {verses.map((verse) => (

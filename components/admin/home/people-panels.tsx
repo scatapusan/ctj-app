@@ -63,11 +63,11 @@ export function ItsBeenAWhile({
         <h2 id="been-a-while" className="title-lg">
           Your disciples
         </h2>
-        <Link href="/admin/disciples" className="link inline-flex min-h-11 items-center text-[15px]">
+        <Link href="/admin/disciples" className="link inline-flex min-h-11 items-center text-[0.9375rem]">
           {waiting > people.length ? `See all ${waiting}` : "See all"}
         </Link>
       </div>
-      <p className="-mt-1.5 px-4 pb-3 text-[15px] text-muted-foreground">Has it been a while? Tap a name to message them.</p>
+      <p className="-mt-1.5 px-4 pb-3 text-[0.9375rem] text-muted-foreground">Has it been a while? Tap a name to message them.</p>
       <ul className={rows}>
         {people.map((person) => (
           <PersonButton
@@ -108,7 +108,7 @@ export function SayHello({
         <h2 id="say-hello" className="title-lg">
           Follow-ups
         </h2>
-        <Link href="/admin/follow-up" className="link inline-flex min-h-11 items-center text-[15px]">
+        <Link href="/admin/follow-up" className="link inline-flex min-h-11 items-center text-[0.9375rem]">
           {waiting > people.length ? `See all ${waiting}` : "See all"}
         </Link>
       </div>
@@ -174,7 +174,7 @@ export function Birthdays({
         <h2 id="birthdays" className="title-lg">
           Birthdays
         </h2>
-        <p className="text-[15px] text-muted-foreground">
+        <p className="text-[0.9375rem] text-muted-foreground">
           {untilEvent ? `Greet them at ${untilEvent}, ${shortDay(until, until)}` : `Until ${shortDay(until, until)}`}
         </p>
       </div>
@@ -195,7 +195,7 @@ export function Birthdays({
         <button
           type="button"
           onClick={() => setAll(true)}
-          className="min-h-12 w-full border-t-2 border-disabled px-4 text-left text-[15px] font-bold text-accent underline underline-offset-[3px] hover:bg-secondary"
+          className="min-h-12 w-full border-t-2 border-disabled px-4 text-left text-[0.9375rem] font-bold text-accent underline underline-offset-[3px] hover:bg-secondary"
         >
           Show all {people.length}
         </button>

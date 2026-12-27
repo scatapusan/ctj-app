@@ -507,6 +507,62 @@ describe("we talked", () => {
     expect(screen.getByText("Talked yesterday")).toBeInTheDocument()
   })
 
+  it("is also the last day they tapped when they had closed it in between, and says so when that fails", async () => {
+    await openMyPage()
+    trouble = () => {
+      throw new ApiFailure("No signal. Try again in a moment.", 0)
+    }
+    let sheet = await weTalked()
+    await userEvent.click(sheet.getByRole("button", { name: "Today" }))
+    await sheet.findByRole("alert")
+    await userEvent.click(sheet.getByRole("button", { name: "Close" }))
+    await sheetGone()
+    // The next one gets through, and then the signal is gone again.
+    let gone = false
+    trouble = () => {
+      if (gone) throw new ApiFailure("No signal. Try again in a moment.", 0)
+      gone = true
+    }
+    sheet = await weTalked()
+    await userEvent.click(sheet.getByRole("button", { name: "Yesterday" }))
+    expect(await screen.findByText("It may say today as well")).toBeInTheDocument()
+    trouble = null
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }))
+    await waitFor(() => expect(talks()).toHaveLength(4))
+    const [today, , first, second] = talks() as [string, Record<string, unknown>][]
+    expect([first, second].map(([method, { id }]) => [method, id])).toEqual(Array(2).fill(["DELETE", today[1].id]))
+    expect(screen.getByText("Talked yesterday")).toBeInTheDocument()
+  })
+
+  it("is on file when it's tapped again while the Undo is still on its way", async () => {
+    await openMyPage()
+    await userEvent.click((await weTalked()).getByRole("button", { name: "Today" }))
+    await sheetGone()
+    let through = () => {}
+    trouble = () => new Promise<void>((resolve) => (through = resolve))
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }))
+    // They did talk after all.
+    const sheet = await weTalked()
+    await userEvent.click(sheet.getByRole("button", { name: "Today" }))
+    expect(talks().map(([method]) => method)).toEqual(["POST", "DELETE"])
+    trouble = null
+    await act(async () => through())
+    await sheetGone()
+    const [first, , again] = talks() as [string, Record<string, unknown>][]
+    expect(talks().map(([method]) => method)).toEqual(["POST", "DELETE", "POST"])
+    expect(again[1].id).not.toBe(first[1].id)
+    expect(screen.getByText("Talked today")).toBeInTheDocument()
+  })
+
+  it("can't take away what was on file from before", async () => {
+    await openMyPage()
+    api.mockImplementation(async (...call: Call) => (call[0] === "/api/attend/talked" ? { ...((await server(...call)) as object), id: "from-this-morning" } : server(...call)))
+    await userEvent.click((await weTalked()).getByRole("button", { name: "Today" }))
+    await sheetGone()
+    expect(await screen.findByText("That was on file already.")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull()
+  })
+
   it("stays open while it's being saved, so nobody taps it a second time to be sure", async () => {
     await openMyPage()
     let through = () => {}

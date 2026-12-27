@@ -1,69 +1,139 @@
 // @vitest-environment jsdom
-import { act, cleanup, render } from "@testing-library/react"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { useState } from "react"
+import { flushSync } from "react-dom"
+import { act, cleanup, render, screen } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const router = vi.hoisted(() => ({ refresh: vi.fn() }))
+const router = vi.hoisted(() => ({ refresh: () => {} }))
 vi.mock("next/navigation", () => ({ useRouter: () => router }))
 
 import { FreshDay } from "@/components/public/check-in/fresh-day"
+import { manilaDay } from "@/lib/manila"
 
-/** A page that was left open, on a phone whose clock may be off. */
-const server = (clock: string) => Date.parse(`2026-12-27T${clock}:00+08:00`)
+/**
+ * A page that stays open, on a phone whose clock may be off. The server's is
+ * right, and it makes a new page whenever it's asked, as Next does.
+ */
 const MINUTE = 60_000
-/** Opens a page that the server made at eight, on a phone that is `off` minutes fast. */
-function open(off: number, page = <p>the event</p>) {
-  vi.setSystemTime(server("08:00") + off * MINUTE)
-  return render(
+const at = (when: string) => Date.parse(`${when.replace(" ", "T")}:00+08:00`)
+const DOORS = at("2026-12-27 09:00")
+
+/** Minutes that this phone is fast. */
+let off: number
+let signal: boolean
+/** Whatever went to the server, and when: 'time' or 'page'. */
+let asked: { what: "time" | "page"; at: number }[]
+const serverNow = () => Date.now() - off * MINUTE
+const note = (what: "time" | "page") => void asked.push({ what, at: serverNow() })
+
+const make = () => ({ day: manilaDay(serverNow()), now: serverNow(), until: serverNow() < DOORS ? DOORS : null })
+function Page({ children }: { children?: React.ReactNode }) {
+  const [page, setPage] = useState(make)
+  router.refresh = () => {
+    note("page")
+    // At once: inside act() it would only come when the whole day has passed.
+    flushSync(() => setPage(make()))
+  }
+  return (
     <>
-      <FreshDay day="2026-12-27" now={server("08:00")} until={server("09:00")} />
-      {page}
-    </>,
+      <FreshDay {...page} />
+      <p>{page.until ? "Are you coming?" : `Check in, ${page.day}`}</p>
+      {children}
+    </>
   )
 }
+function open(minutesFast: number, children?: React.ReactNode, when = "2026-12-27 08:00") {
+  off = minutesFast
+  vi.setSystemTime(at(when) + off * MINUTE)
+  return render(<Page>{children}</Page>)
+}
 const pass = (minutes: number) => act(() => vi.advanceTimersByTimeAsync(minutes * MINUTE))
+const pages = () => asked.filter(({ what }) => what === "page").length
 
 beforeEach(() => {
   vi.useFakeTimers()
-  router.refresh.mockReset()
+  asked = []
+  signal = true
+  vi.stubGlobal("fetch", async () => {
+    note("time")
+    if (!signal) throw new TypeError("Failed to fetch")
+    return new Response(JSON.stringify({ now: serverNow() }))
+  })
 })
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 
-it("asks for a new page at the right moment, however fast or slow the phone is", async () => {
-  for (const off of [0, -7, 5, 180]) {
-    open(off)
-    await pass(59)
-    const early = router.refresh.mock.calls.length
-    // Its own clock gets a few tries too, for a page that the browser had kept.
-    expect(early, `${off}`).toBeLessThanOrEqual(3)
-    if (off <= 0) expect(early, `${off}`).toBe(0)
-    await pass(1.5)
-    expect(router.refresh.mock.calls.length, `${off}`).toBeGreaterThan(early)
+describe("a page that stays open", () => {
+  it("moves on when the doors open, however wrong the phone's clock is, and hardly asks before", async () => {
+    for (const minutesFast of [0, 5, -5, 120, 24 * 60, -365 * 24 * 60]) {
+      open(minutesFast)
+      await pass(59)
+      expect(screen.getByText("Are you coming?"), `${minutesFast}`).toBeInTheDocument()
+      expect(pages(), `${minutesFast}`).toBe(0)
+      expect(asked.length, `${minutesFast}`).toBeLessThanOrEqual(3)
+      await pass(2)
+      expect(screen.getByText("Check in, 2026-12-27"), `${minutesFast}`).toBeInTheDocument()
+      // And the next morning it's the next day's.
+      await pass(24 * 60)
+      expect(screen.getByText("Check in, 2026-12-28"), `${minutesFast}`).toBeInTheDocument()
+      expect(asked.length, `${minutesFast}`).toBeLessThanOrEqual(3 + 4)
+      const gaps = asked.filter(({ what }) => what === "time").map((one, i, all) => one.at - (all[i - 1]?.at ?? -Infinity))
+      expect(Math.min(...gaps), `${minutesFast}`).toBeGreaterThanOrEqual(25_000)
+      cleanup()
+      asked = []
+    }
+  })
+
+  it("stays as it is without signal: an old page still says when and where, and an error doesn't", async () => {
+    open(0)
+    signal = false
+    await pass(90)
+    expect(screen.getByText("Are you coming?")).toBeInTheDocument()
+    expect(pages()).toBe(0)
+    signal = true
+    await pass(1)
+    expect(screen.getByText("Check in, 2026-12-27")).toBeInTheDocument()
+  })
+
+  it("notices when the browser had kept it since yesterday", async () => {
+    open(0)
+    const kept = { day: "2026-12-26", now: at("2026-12-26 20:00"), until: null }
     cleanup()
-    router.refresh.mockReset()
-  }
+    asked = []
+    router.refresh = () => note("page")
+    render(<FreshDay {...kept} />)
+    await pass(0.1)
+    expect(pages()).toBe(1)
+  })
 })
 
-it("asks again until it has worked, because there may be no signal just then", async () => {
-  open(5)
-  await pass(63)
-  const calls = router.refresh.mock.calls.length
-  await pass(2)
-  expect(router.refresh.mock.calls.length).toBeGreaterThan(calls)
-})
+describe("somebody who is in the middle of something", () => {
+  const goOn = () => expect(screen.getByText("Check in, 2026-12-27")).toBeInTheDocument()
 
-it("waits for somebody who is typing, or has a question open", async () => {
-  const { container } = open(0, <input defaultValue="elijah.quia" />)
-  await pass(70)
-  expect(router.refresh).not.toHaveBeenCalled()
-  container.querySelector("input")!.value = ""
-  await pass(1)
-  expect(router.refresh).toHaveBeenCalled()
-  cleanup()
-  router.refresh.mockReset()
-  open(0, <div role="dialog">Who&apos;s coming?</div>)
-  await pass(70)
-  expect(router.refresh).not.toHaveBeenCalled()
+  it("isn't disturbed while they type, or have a question open", async () => {
+    open(0, <input defaultValue="elijah.quia" />)
+    await pass(55)
+    act(() => void window.dispatchEvent(new Event("input")))
+    await pass(8)
+    expect(pages()).toBe(0)
+    document.querySelector("input")!.value = ""
+    await pass(1)
+    goOn()
+    cleanup()
+    asked = []
+    open(0, <div role="dialog">Who&apos;s coming?</div>)
+    await pass(55)
+    act(() => void window.dispatchEvent(new Event("pointerdown")))
+    await pass(8)
+    expect(pages()).toBe(0)
+  })
+
+  it("isn't waited for all day, or what they typed in the morning goes on the morning's list in the evening", async () => {
+    open(0, <input defaultValue="elijah.quia" />)
+    await pass(61 + 11)
+    goOn()
+  })
 })

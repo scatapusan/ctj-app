@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { useLeaderData, type Loaded } from "@/components/admin/console"
 import { countPhrases } from "@/components/admin/events/planning"
@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils"
 
 export interface EventsResponse {
   today: string
+  /** The server's clock. A laptop at church can be hours off, and nobody notices. */
+  now: number
   /** Newest first. */
   events: ConsoleEvent[]
   /** Time and place can be saved (the follow-ups migration has run). */
@@ -24,9 +26,9 @@ export interface EventsResponse {
 }
 
 /** Today's event, else the last one that happened, else the next one coming. */
-export function likelyEvent(events: ConsoleEvent[]): ConsoleEvent | null {
+export function likelyEvent(events: ConsoleEvent[], now?: Date): ConsoleEvent | null {
   return (
-    todaysEvent(events) ??
+    todaysEvent(events, now) ??
     events.find((event) => event.phase === "today") ??
     events.find((event) => event.phase === "past") ??
     [...events].reverse().find((event) => event.phase === "upcoming") ??
@@ -36,6 +38,20 @@ export function likelyEvent(events: ConsoleEvent[]): ConsoleEvent | null {
 
 /** Often enough to notice that a new day has begun, or that somebody has just added today's event. */
 const REFRESH_MS = 5 * 60_000
+
+/** What time it is by the server's clock, looked at again every half a minute. Null until it has said so: nothing goes by this laptop's. */
+export function useServerMinutes(atServer: number | undefined): Date | null {
+  const [now, setNow] = useState<Date | null>(null)
+  useEffect(() => {
+    if (atServer === undefined) return
+    const behind = atServer - Date.now()
+    const look = () => setNow(new Date(Date.now() + behind))
+    look()
+    const timer = setInterval(look, 30_000)
+    return () => clearInterval(timer)
+  }, [atServer])
+  return now
+}
 
 export interface ChosenEvent extends Loaded<EventsResponse> {
   events: ConsoleEvent[]
@@ -51,7 +67,7 @@ export interface ChosenEvent extends Loaded<EventsResponse> {
 export function useChosenEvent({
   only,
   guess = likelyEvent,
-}: { only?: (event: ConsoleEvent) => boolean; guess?: (events: ConsoleEvent[]) => ConsoleEvent | null } = {}): ChosenEvent {
+}: { only?: (event: ConsoleEvent) => boolean; guess?: (events: ConsoleEvent[], now?: Date) => ConsoleEvent | null } = {}): ChosenEvent {
   const params = useSearchParams()
   const loaded = useLeaderData<EventsResponse>("/api/admin/events", { refreshMs: REFRESH_MS })
   const wanted = params.get("event")
@@ -65,7 +81,7 @@ export function useChosenEvent({
   )
   // A guess is made once. Somebody closing this event's door would change it, and
   // a leader mustn't be moved to another event in the middle of a queue.
-  const event = events.find((one) => one.id === wanted) ?? events.find((one) => one.id === guessed) ?? guess(events)
+  const event = events.find((one) => one.id === wanted) ?? events.find((one) => one.id === guessed) ?? guess(events, loaded.data?.now ? new Date(loaded.data.now) : undefined)
   if (event && event.id !== wanted && event.id !== guessed) setGuessed(event.id)
 
   const choose = useCallback((id: string) => {
@@ -163,7 +179,7 @@ export function EventSwitcher({ events, event, choose }: Pick<ChosenEvent, "even
           <span className="line-clamp-3 font-extrabold leading-tight">{event.name}</span>
           <span className="mt-0.5 block text-sm text-muted-foreground">{relativeDay(event.day)}</span>
         </span>
-        <span className="shrink-0 text-[15px] font-bold underline underline-offset-4">Change</span>
+        <span className="shrink-0 text-[0.9375rem] font-bold underline underline-offset-4">Change</span>
       </button>
       <EventSheet open={open} onClose={() => setOpen(false)} events={events} chosenId={event.id} onChoose={choose} />
     </>

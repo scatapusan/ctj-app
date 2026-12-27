@@ -96,7 +96,7 @@ export function Write({ kind, onClose, onPray }: { kind: PrayerKind; onClose: ()
           title={
             <div>
               <h1 className="title-xl">{ASKS[kind].title}</h1>
-              <p className="mt-2 text-[17px] font-semibold">Nobody can see who wrote it, not even the leaders.</p>
+              <p className="mt-2 text-[1.0625rem] font-semibold">Nobody can see who wrote it, not even the leaders.</p>
             </div>
           }
           label={ASKS[kind].title}
@@ -162,7 +162,7 @@ function Sent({
           {serious ? "Thank you for telling us." : "Thank you. It's sent."}
         </h1>
         {!serious && (
-          <p className="mt-2 text-[17px] leading-relaxed">
+          <p className="mt-2 text-[1.0625rem] leading-relaxed">
             {audience === "leaders" ? "Our leaders will read it and pray. Nobody else will see it." : "A leader reads it first. Then it goes on the wall, where people can pray for it."}
             {remembered && " Come back any time to see how it's going. It's under “Yours”."}
           </p>

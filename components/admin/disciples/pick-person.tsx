@@ -58,7 +58,7 @@ export function PickPerson({ people, suggested = people, detail, onPick, chosen,
           ))}
         </ul>
       )}
-      {!query && people.length > shown.length && <p className="px-1 text-[15px] text-muted-foreground">Someone else? Type a few letters of their name.</p>}
+      {!query && people.length > shown.length && <p className="px-1 text-[0.9375rem] text-muted-foreground">Someone else? Type a few letters of their name.</p>}
       {otherwise?.(query, found.length)}
     </div>
   )
@@ -83,7 +83,7 @@ export function NobodyCalled({ typed, children }: { typed: string; children?: Re
   return (
     <div className="rounded-xl border-2 border-dashed border-border px-4 py-5 text-center">
       <p className="title-md break-words">Nobody called &quot;{typed}&quot;</p>
-      <p className="mt-1 text-[15px] text-muted-foreground">
+      <p className="mt-1 text-[0.9375rem] text-muted-foreground">
         {children ?? "Try their nickname, or fewer letters. People go on file the first time they check in at an event or come to a Lifeline."}
       </p>
     </div>

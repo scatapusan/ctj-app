@@ -47,7 +47,7 @@ export function Birthdays({
   return (
     <div>
       <h3 className="title-md">Birthdays that may be a day early</h3>
-      <p className="mt-1 text-[15px]">
+      <p className="mt-1 text-[0.9375rem]">
         {count(people.length, "birthday")} came from the old app, and that copy probably saved each one a day early. Ask two or
         three of these people first. Uncheck anyone whose saved date is right.
       </p>
@@ -63,7 +63,7 @@ export function Birthdays({
         ))}
       </ul>
       {shown.length < people.length && (
-        <button type="button" onClick={() => setAll(true)} className="link inline-flex min-h-12 items-center text-[15px]">
+        <button type="button" onClick={() => setAll(true)} className="link inline-flex min-h-12 items-center text-[0.9375rem]">
           Show all {people.length}
         </button>
       )}
@@ -111,11 +111,11 @@ function BirthdayRow({
   const id = useId()
   return (
     <li>
-      <label htmlFor={id} className="flex cursor-pointer items-start gap-3 py-2.5 text-[15px] leading-snug">
+      <label htmlFor={id} className="flex cursor-pointer items-start gap-3 py-2.5 text-[0.9375rem] leading-snug">
         <Checkbox id={id} checked={late} disabled={disabled} onCheckedChange={(on) => onChange(on === true)} />
         <span className="min-w-0">
           <span className="block break-words font-extrabold">{name}</span>
-          <span className="flex flex-wrap gap-x-1.5 tabular-nums text-muted-foreground [&>span]:whitespace-nowrap">
+          <span className="flex flex-wrap gap-x-1.5 tabular-nums text-muted-foreground">
             <span>Saved as {stored},</span>
             <span>probably {probably}</span>
           </span>

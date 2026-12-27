@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { findBook, sameNamed } from "@/lib/bible/books"
+import { findBook, nearestBook, sameNamed } from "@/lib/bible/books"
 import { lookUp } from "@/lib/bible/look-up"
 import { formatRef, formatRefs } from "@/lib/bible/refs"
 import { understand } from "@/lib/bible/understand"
@@ -50,6 +50,52 @@ describe("a book by itself", () => {
     expect(names("peter")).toEqual(["1 Peter", "2 Peter"])
     expect(names("kings")).toEqual(["1 Kings", "2 Kings"])
     for (const typed of ["king", "love", "time", "faith"]) expect(names(typed), typed).toEqual([])
+  })
+
+  it("isn't an everyday word that looks like one: laughter, aunt, boss and prisoner", () => {
+    for (const typed of ["tawa", "tita", "amo", "bilanggo", "romance"]) expect(nearestBook(typed)?.name, typed).toBeUndefined()
+    for (const [typed, name] of [["gawa", "Acts"], ["mga gawa", "Acts"], ["tito", "Titus"], ["amos", "Amos"], ["romanz", "Romans"], ["malakias", "Malachi"]]) expect(nearestBook(typed)?.name, typed).toBe(name)
+  })
+})
+
+describe("a place with words around it", () => {
+  it("is still that place", () => {
+    for (const typed of [
+      "john 3:16 meaning",
+      "what does john 3:16 mean",
+      "What does John 3:16 say?",
+      "read john 3:16",
+      "explain John 3:16 please",
+      "ano ibig sabihin ng john 3:16",
+      "ano ang ibig sabihin ng Juan 3:16",
+      "bible verse john 3:16",
+      "Juan 3:16 sa Tagalog",
+      "john 3:16 meaning tagalog",
+    ]) {
+      expect(read(typed), typed).toBe("John 3:16")
+    }
+    for (const typed of ["what does faith mean", "read the bible", "verse about love", "meaning of christmas"]) expect(understand(typed), typed).toBeNull()
+  })
+
+  it("can have the name that's printed in a Tagalog Bible", () => {
+    for (const [typed, ref] of [
+      ["unang corinto 13", "1 Corinthians 13"],
+      ["ikalawang corinto 5:17", "2 Corinthians 5:17"],
+      ["1 mga taga corinto 13", "1 Corinthians 13"],
+      ["1 Mga Taga-Corinto 13:4", "1 Corinthians 13:4"],
+      ["taga filipos 4:13", "Philippians 4:13"],
+      ["mga taga-Efeso 2:8", "Ephesians 2:8"],
+      ["mga taga-roma 8:28", "Romans 8:28"],
+      ["first letter to the corinthians 13", "1 Corinthians 13"],
+    ]) {
+      expect(read(typed), typed).toBe(ref)
+    }
+  })
+
+  it("isn't Psalm 15:1 when somebody counts to 151", async () => {
+    expect(await places("psalm 151")).toBeNull()
+    expect(await places("psalm 231")).toEqual(["Psalm 23:1"])
+    expect(await places("john 316")).toEqual(["John 3:16"])
   })
 })
 

@@ -8,10 +8,11 @@ import type { Results } from "@/lib/bible/search"
 /**
  * For somebody who types what hurts into the Bible's search box: "suicide",
  * "gusto ko na mamatay". The numbers come first, then a place to say it and
- * psalms to pray. Whoever is only looking for the word finds it at the end.
+ * psalms to pray. Under them are a few verses to hold on to, when many look for
+ * those. Or else whoever is only looking for the word finds it at the end.
  */
 export function WhatHurts({ q, part, results }: { q: string; part?: Book["part"]; results: Results }) {
-  const count = results.total.old + results.total.new
+  const count = results.topic ? 0 : results.total.old + results.total.new
   return (
     <>
       <section aria-labelledby="hurts" className="space-y-4">
@@ -20,6 +21,7 @@ export function WhatHurts({ q, part, results }: { q: string; part?: Book["part"]
         </h2>
         <WhereToGo q={q} />
       </section>
+      {results.topic && <SearchResults q={q} part={part} results={{ ...results, verses: [], total: { old: 0, new: 0 } }} />}
       {count > 0 && (
         <details className="group rounded-2xl border-2 border-border px-4 py-1 [&_summary]:min-h-11">
           <summary className="flex cursor-pointer items-center font-extrabold">Verses with “{q}”</summary>

@@ -17,7 +17,7 @@ export function NoEvent({ loaded }: { loaded: boolean }) {
       />
       <div className="px-4 pb-5 pt-4">
         <h1 className="title-xl">{loaded ? "Nothing on right now." : "Are you here?"}</h1>
-        <p className="mt-2 text-[17px] font-semibold text-muted-foreground">
+        <p className="mt-2 text-[1.0625rem] font-semibold text-muted-foreground">
           {loaded
             ? "The next event isn't set yet. It'll be here as soon as it is, and in our group chat."
             : "We couldn't load today's event. Tap I'm here to try again, or go to a leader at the door."}
@@ -33,7 +33,7 @@ export function MyPageLink() {
     <Link href="/me" className="flex items-center gap-3 border-t-2 border-dashed border-border pt-5">
       <span className="min-w-0 flex-1">
         <span className="title-md block">My page</span>
-        <span className="block text-[15px] text-muted-foreground">
+        <span className="block text-[0.9375rem] text-muted-foreground">
           The events you&apos;ve been to, and your details.
         </span>
       </span>

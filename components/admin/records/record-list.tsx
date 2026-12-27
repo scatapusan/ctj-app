@@ -89,7 +89,7 @@ function PhoneList({ records, event, onOpen }: RecordListProps) {
               className="flex min-h-[68px] w-full items-center gap-3 px-3.5 py-2.5 text-left -outline-offset-4 hover:bg-secondary"
             >
               <span className="min-w-0 flex-1">
-                <RecordName record={record} className="line-clamp-2 break-words text-[17px]" />
+                <RecordName record={record} className="line-clamp-2 break-words text-[1.0625rem]" />
                 <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                   <GroupTag group={record.category} core={record.is_core} />
                   <span className="text-sm tabular-nums text-muted-foreground">
@@ -143,7 +143,7 @@ function DeskTable({ records, event, sort, onSort, onOpen }: RecordListProps) {
                   <button
                     type="button"
                     onClick={() => onSort({ by, down: on && !sort.down })}
-                    className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[15px] font-extrabold -outline-offset-2 hover:underline"
+                    className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[0.9375rem] font-extrabold -outline-offset-2 hover:underline"
                   >
                     {label}
                     <svg

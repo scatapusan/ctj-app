@@ -34,7 +34,7 @@ export function DailyVerse({ verse: { reference, href, words } }: { verse: Verse
     // A printer leaves out the ink behind it, so on paper its words are ink themselves.
     <section className="on-ink overflow-hidden rounded-2xl bg-foreground text-background print:border-2 print:border-foreground print:bg-background print:text-foreground">
       <div className="px-5 pb-5 pt-4">
-        <h2 className="text-[15px] font-bold text-on-ink print:text-foreground">Verse for today</h2>
+        <h2 className="text-[0.9375rem] font-bold text-on-ink print:text-foreground">Verse for today</h2>
         <blockquote
           className={cn(
             "mt-2.5 break-words font-black tracking-[-0.02em] text-primary print:text-foreground",

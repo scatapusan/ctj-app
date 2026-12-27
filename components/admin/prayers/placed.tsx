@@ -117,7 +117,7 @@ function Placed({
   const button = fromLeaders ? "ink" : "outline"
   return (
     <article className={cn("rounded-2xl border-2 border-foreground px-4 pb-3 pt-3.5", colorsOf(prayer))}>
-      <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[15px] font-semibold", quiet)}>
+      <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[0.9375rem] font-semibold", quiet)}>
         {isSerious && <Tag tone="new">Serious</Tag>}
         {fromLeaders ? (
           <span className="font-bold text-primary">From the leaders</span>
@@ -138,7 +138,7 @@ function Placed({
           <div key={update.id} className={cn("mt-3.5 border-l-4 pl-3", fromLeaders ? "border-ink-line" : "border-border")}>
             {update.answered && <AnsweredPlate className="mb-1.5 inline-block text-base" />}
             <p className="whitespace-pre-line break-words font-semibold">{update.words}</p>
-            <p className={cn("flex flex-wrap items-center gap-x-3 text-[15px]", quiet)}>
+            <p className={cn("flex flex-wrap items-center gap-x-3 text-[0.9375rem]", quiet)}>
               {howFar(update.day, today)}
               {place === "wall" && update.place === "leaders" && <span className="font-bold">Only we see this one</span>}
               <button type="button" onClick={() => onChange(update)} className={cn("link min-h-11", quiet, fromLeaders && "hover:text-background")}>

@@ -9,23 +9,30 @@ import { parseRef, type Ref } from "@/lib/bible/refs"
 export const BY_HEART: [ref: string, ...asTyped: string[]][] = [
   ["Genesis 1:1", "nang pasimula ay nilikha ng Diyos ang langit at ang lupa"],
   ["Exodus 20:12", "igalang mo ang iyong ama at ang iyong ina"],
-  ["Joshua 1:9", "magpakatatag ka at lakasan mo ang iyong loob huwag kang matakot", "magpakalakas ka at magpakatapang na mabuti huwag kang matakot"],
+  ["Exodus 20:13", "you shall not kill", "thou shalt not kill", "huwag kang papatay"],
+  ["Joshua 1:9", "magpakatatag ka at lakasan mo ang iyong loob huwag kang matakot", "magpakalakas ka at magpakatapang na mabuti huwag kang matakot", "magpakatatag ka at magpakatapang"],
   ["Joshua 24:15", "ako at ang aking sambahayan ay maglilingkod sa Panginoon"],
   ["1 Samuel 16:7", "ang tao ay tumitingin sa panlabas na anyo ngunit ang Panginoon ay tumitingin sa puso"],
   ["Nehemiah 8:10", "ang kagalakan sa Panginoon ang inyong kalakasan"],
+  ["Job 1:21", "the Lord gives and the Lord takes away"],
   ["Psalm 23:1", "ang Panginoon ang aking pastol hindi ako magkukulang", "si Yahweh ang aking pastol", "ang Panginoon ay aking pastor hindi ako mangangailangan"],
-  ["Psalm 23:4", "dumaan man ako sa libis ng lilim ng kamatayan wala akong katatakutan"],
+  ["Psalm 23:4", "dumaan man ako sa libis ng lilim ng kamatayan wala akong katatakutan", "kahit ako'y dumaan sa madilim na libis ng kamatayan hindi ako matatakot sa anumang kasamaan"],
   ["Psalm 27:1", "ang Panginoon ang aking liwanag at kaligtasan sino ang aking katatakutan"],
   ["Psalm 34:8", "tikman ninyo at tingnan ang Panginoon ay mabuti"],
-  ["Psalm 34:18", "malapit ang Panginoon sa mga may wasak na puso"],
+  ["Psalm 34:18", "malapit ang Panginoon sa mga may wasak na puso", "malapit ang Panginoon sa mga may pusong wasak"],
   ["Psalm 37:4", "sa Panginoon mo hanapin ang kaligayahan at ang pangarap mo ay iyong makakamtan", "ibibigay niya ang nasa ng iyong puso"],
   ["Psalm 46:1", "ang Diyos ang ating kanlungan at kalakasan saklolo sa kabagabagan"],
   ["Psalm 46:10", "tumigil kayo at kilalanin na ako ang Diyos", "manahimik kayo at kilalanin ninyo na ako ang Diyos"],
   ["Psalm 51:10", "likhaan mo ako ng isang malinis na puso o Diyos", "isang pusong tapat sa akin likhain"],
+  ["Psalm 103:1", "purihin ang Panginoon kaluluwa ko"],
+  ["Psalm 107:1", "magpasalamat kayo sa Panginoon sapagkat siya ay mabuti ang kanyang pag-ibig ay walang hanggan"],
+  ["Psalm 118:6", "ang Panginoon ay kasama ko hindi ako matatakot"],
+  ["Psalm 118:17", "hindi ako mamamatay kundi mabubuhay"],
   ["Psalm 118:24", "ito ang araw na ginawa ng Panginoon tayo ay magalak at matuwa"],
   ["Psalm 119:9", "how can a young person stay on the path of purity", "paano mapapanatiling malinis ng kabataan ang kanyang buhay"],
   ["Psalm 119:105", "ang salita mo ay ilawan sa aking mga paa at liwanag sa aking landas", "ang salita mo ay tanglaw sa aking landas"],
   ["Psalm 121:1", "titingin ako sa mga bundok saan manggagaling ang aking tulong", "sa mga burol ako ay napatingin ang tulong sa akin saan manggagaling"],
+  ["Psalm 121:2", "ang aking tulong ay mula sa Panginoon na gumawa ng langit at lupa"],
   ["Psalm 139:14", "kahanga-hanga at kataka-taka ang pagkakalikha sa akin"],
   ["Proverbs 1:7", "ang pagkatakot sa Panginoon ay pasimula ng kaalaman"],
   ["Proverbs 3:5", "magtiwala ka sa Panginoon nang buong puso mo at huwag kang manalig sa sarili mong kaunawaan", "kay Yahweh ka magtiwala buong puso at lubusan"],
@@ -33,15 +40,17 @@ export const BY_HEART: [ref: string, ...asTyped: string[]][] = [
   ["Proverbs 16:3", "commit to the Lord whatever you do and he will establish your plans", "ipagkatiwala mo sa Panginoon ang iyong mga gawain at magtatagumpay ang iyong mga balak"],
   ["Proverbs 22:6", "turuan mo ang bata sa daan na dapat niyang lakaran", "ituro sa bata ang daang dapat lakaran"],
   ["Proverbs 27:17", "bakal ang nagpapatalas sa bakal"],
-  ["Ecclesiastes 3:1", "may panahon para sa lahat ng bagay", "sa bawat bagay ay may kapanahunan"],
+  ["Ecclesiastes 1:2", "vanity of vanities all is vanity"],
+  ["Ecclesiastes 3:1", "may panahon para sa lahat ng bagay", "may takdang panahon ang lahat", "sa bawat bagay ay may kapanahunan"],
   ["Ecclesiastes 12:1", "alalahanin mo ang lumikha sa iyo sa panahon ng iyong kabataan"],
   ["Isaiah 9:6", "ipinanganak ang isang sanggol sa atin ibinigay ang isang anak na lalaki"],
   ["Isaiah 40:31", "ang umaasa sa Panginoon ay magpapanibagong lakas lilipad silang tulad ng mga agila"],
-  ["Isaiah 41:10", "huwag kang matakot sapagkat ako ay sumasaiyo huwag kang mabalisa ako ang iyong Diyos"],
+  ["Isaiah 41:10", "huwag kang matakot sapagkat ako ay sumasaiyo huwag kang mabalisa ako ang iyong Diyos", "huwag kang matakot kasama mo ako"],
   ["Isaiah 53:5", "sa pamamagitan ng kanyang mga sugat ay gumaling tayo", "sa kanyang mga latay ay nagsigaling tayo"],
   ["Jeremiah 29:11", "alam ko ang mga plano ko para sa inyo mga planong para sa inyong ikabubuti kinabukasang puno ng pag-asa", "ako ang nakakaalam ng mga panukala ko para sa inyo"],
   ["Jeremiah 33:3", "tumawag ka sa akin at ako ay sasagot sa iyo"],
   ["Micah 6:8", "gumawa ng makatarungan mahalin ang kaawaan at lumakad nang may kababaang-loob kasama ng iyong Diyos"],
+  ["Matthew 5:6", "mapalad ang nagugutom at nauuhaw sa katuwiran", "gutom at uhaw sa katuwiran"],
   ["Matthew 5:13", "kayo ang asin ng lupa"],
   ["Matthew 5:14", "kayo ang ilaw ng sanlibutan"],
   ["Matthew 5:16", "paliwanagin ninyo ang inyong ilaw sa harap ng mga tao"],
@@ -54,17 +63,25 @@ export const BY_HEART: [ref: string, ...asTyped: string[]][] = [
   ["Matthew 16:24", "take up your cross and follow me", "pasanin ang kanyang krus at sumunod sa akin"],
   ["Matthew 18:20", "kung saan may dalawa o tatlong nagkakatipon sa aking pangalan naroon ako sa gitna nila"],
   ["Matthew 19:26", "sa Diyos ang lahat ng bagay ay maaaring mangyari", "sa Diyos ay posible ang lahat ng bagay"],
+  ["Matthew 22:37", "ibigin mo ang Panginoon mong Diyos nang buong puso buong kaluluwa at buong pag-iisip"],
   ["Matthew 22:39", "ibigin mo ang iyong kapwa gaya ng iyong sarili", "mahalin mo ang iyong kapwa tulad ng iyong sarili"],
+  ["Matthew 26:52", "those who live by the sword die by the sword"],
+  ["Matthew 27:46", "Diyos ko Diyos ko bakit mo ako pinabayaan"],
   ["Matthew 28:19", "humayo kayo at gawin ninyong alagad ang lahat ng mga bansa bautismuhan ninyo sila", "gawin ninyong alagad ko ang mga tao sa lahat ng bansa"],
   ["Mark 16:15", "humayo kayo sa buong mundo at ipangaral ang mabuting balita sa lahat", "ipangaral ninyo ang magandang balita sa lahat ng tao"],
   ["Luke 1:37", "nothing is impossible with God", "for with God nothing shall be impossible", "walang imposible sa Diyos"],
   ["Luke 6:38", "magbigay kayo at kayo ay bibigyan"],
+  ["Luke 9:23", "itakwil ang kanyang sarili pasanin ang kanyang krus araw-araw at sumunod sa akin"],
+  ["Luke 23:34", "Ama patawarin mo sila hindi nila alam ang kanilang ginagawa"],
   ["John 1:1", "nang pasimula ay naroon na ang Salita ang Salita ay kasama ng Diyos at ang Salita ay Diyos"],
   ["John 3:16", "gayon na lamang ang pag-ibig ng Diyos sa sangkatauhan kaya ibinigay niya ang kanyang kaisa-isang Anak", "sapagkat gayon na lamang ang pagmamahal ng Diyos sa mundo sa sanlibutan ibinigay niya ang kanyang bugtong na Anak buhay na walang hanggan"],
+  ["John 6:35", "ako ang tinapay ng buhay ang lumalapit sa akin ay hindi magugutom"],
+  ["John 8:12", "ako ang ilaw ng sanlibutan ang sumusunod sa akin ay hindi lalakad sa kadiliman"],
   ["John 8:32", "ang katotohanan ang magpapalaya sa inyo", "makikilala ninyo ang katotohanan at ang katotohanan ay magpapalaya sa inyo"],
   ["John 10:10", "naparito ako upang sila ay magkaroon ng buhay na masagana at ganap"],
   ["John 10:11", "ako ang mabuting pastol ibinibigay ang buhay para sa mga tupa"],
   ["John 11:25", "ako ang muling pagkabuhay at ang buhay ang nananampalataya sa akin ay mabubuhay"],
+  ["John 11:35", "umiyak si Jesus", "tumangis si Jesus"],
   ["John 13:34", "mag-ibigan kayo kung paanong inibig ko kayo", "magmahalan kayo sa isa't isa"],
   ["John 14:1", "huwag mabagabag ang inyong puso manalig kayo sa Diyos"],
   ["John 14:6", "ako ang daan ang katotohanan at ang buhay walang makakapunta sa Ama kundi sa pamamagitan ko"],
@@ -74,16 +91,18 @@ export const BY_HEART: [ref: string, ...asTyped: string[]][] = [
   ["Acts 1:8", "tatanggap kayo ng kapangyarihan pagbaba sa inyo ng Espiritu Santo at kayo ay magiging mga saksi ko"],
   ["Acts 16:31", "manampalataya ka sa Panginoong Jesus at maliligtas ka ikaw at ang iyong sambahayan"],
   ["Romans 3:23", "sapagkat ang lahat ay nagkasala at hindi nakaabot sa kaluwalhatian ng Diyos"],
-  ["Romans 5:8", "noong tayo ay makasalanan pa namatay si Cristo para sa atin"],
+  ["Romans 5:8", "noong tayo ay makasalanan pa namatay si Cristo para sa atin", "namatay si Jesus para sa atin"],
   ["Romans 6:23", "ang kabayaran ng kasalanan ay kamatayan ngunit ang kaloob ng Diyos ay buhay na walang hanggan"],
-  ["Romans 8:28", "sa lahat ng bagay ang Diyos ay gumagawa para sa ikabubuti ng mga umiibig sa kanya"],
-  ["Romans 8:31", "kung ang Diyos ay kakampi natin sino ang laban sa atin", "kung ang Diyos ay para sa atin sino ang makakalaban"],
+  ["Romans 8:28", "sa lahat ng bagay ang Diyos ay gumagawa para sa ikabubuti ng mga umiibig sa kanya", "sa lahat ng bagay gumagawa ang Diyos sa ikabubuti"],
+  ["Romans 8:31", "kung ang Diyos ay kakampi natin sino ang laban sa atin", "kung ang Diyos ay para sa atin sino ang makakalaban", "kung ang Diyos ay panig sa atin sinong laban sa atin"],
+  ["Romans 8:39", "walang makapaghihiwalay sa atin sa pag-ibig ng Diyos", "nothing can separate us from the love of God"],
   ["Romans 10:9", "kung ipapahayag ng iyong bibig na si Jesus ay Panginoon at mananampalataya ka sa iyong puso maliligtas ka"],
   ["Romans 12:2", "huwag kayong umayon sa takbo ng mundong ito magbago kayo sa pagbabago ng inyong isip", "huwag kayong makiayon sa sanlibutang ito"],
   ["1 Corinthians 6:19", "ang inyong katawan ay templo ng Espiritu Santo"],
   ["1 Corinthians 10:13", "hindi niya ipapahintulot na kayo ay tuksuhin nang higit sa inyong makakaya"],
   ["1 Corinthians 13:4", "ang pag-ibig ay matiyaga at mabait hindi maiinggitin hindi mayabang", "ang pag-ibig ay mapagpahinuhod at magandang-loob"],
   ["1 Corinthians 13:13", "ang pananampalataya pag-asa at pag-ibig ngunit ang pinakadakila sa mga ito ay ang pag-ibig"],
+  ["1 Corinthians 15:3", "namatay siya para sa ating mga kasalanan"],
   ["1 Corinthians 15:31", "I die daily"],
   ["2 Corinthians 5:7", "namumuhay kami sa pananampalataya at hindi sa nakikita"],
   ["2 Corinthians 5:17", "kung ang sinuman ay na kay Cristo siya ay bagong nilalang ang mga dating bagay ay lumipas na"],
@@ -94,12 +113,14 @@ export const BY_HEART: [ref: string, ...asTyped: string[]][] = [
   ["Galatians 6:9", "huwag tayong magsawa sa paggawa ng mabuti"],
   ["Ephesians 2:8", "sa biyaya kayo ay naligtas sa pamamagitan ng pananampalataya ito ay kaloob ng Diyos"],
   ["Ephesians 4:32", "maging mabait at maawain kayo sa isa't isa at magpatawad gaya ng pagpapatawad ng Diyos"],
+  ["Ephesians 5:18", "do not be drunk with wine"],
   ["Ephesians 6:1", "mga anak sundin ninyo ang inyong mga magulang"],
   ["Ephesians 6:11", "isuot ninyo ang buong baluti ng Diyos", "isuot ang kasuotang pandigma na kaloob ng Diyos"],
   ["Philippians 1:6", "ang nagpasimula ng mabuting gawa sa inyo ay siyang tatapos nito"],
   ["Philippians 4:4", "magalak kayong lagi sa Panginoon"],
   ["Philippians 4:6", "don't worry about anything instead pray about everything", "huwag kayong mabalisa tungkol sa anumang bagay", "huwag kayong mag-alala sa anumang bagay"],
   ["Philippians 4:7", "ang kapayapaan ng Diyos na hindi kayang maunawaan ng tao ang mag-iingat sa inyong mga puso"],
+  ["Philippians 4:8", "whatsoever things are true whatsoever things are honest"],
   ["Philippians 4:13", "lahat ng bagay ay magagawa ko dahil sa lakas na kaloob sa akin ni Cristo", "ang lahat ay aking magagawa sa pamamagitan niya na nagpapalakas sa akin"],
   ["Colossians 3:23", "anuman ang inyong ginagawa gawin ninyo nang buong puso na parang sa Panginoon"],
   ["1 Thessalonians 5:16", "magalak kayong lagi"],
@@ -111,14 +132,15 @@ export const BY_HEART: [ref: string, ...asTyped: string[]][] = [
   ["2 Timothy 4:7", "nakipaglaban ako ng mabuting pakikipaglaban natapos ko na ang takbuhin iningatan ko ang pananampalataya"],
   ["Hebrews 4:12", "ang salita ng Diyos ay buhay at mabisa mas matalas kaysa tabak na may dalawang talim"],
   ["Hebrews 11:1", "ang pananampalataya ay katiyakan ng mga bagay na inaasahan at katunayan ng mga bagay na hindi nakikita"],
-  ["Hebrews 13:5", "I will never leave you nor forsake you", "hindi kita iiwan ni pababayaan man"],
+  ["Hebrews 13:5", "I will never leave you nor forsake you", "hindi kita iiwan ni pababayaan man", "hindi niya ako iiwan", "hindi niya tayo iiwan"],
   ["Hebrews 13:8", "si Jesu-Cristo ay siya pa rin kahapon ngayon at magpakailanman"],
+  ["James 1:2", "count it all joy when you fall into various trials"],
   ["James 1:5", "kung nagkukulang ng karunungan ang sinuman sa inyo humingi siya sa Diyos"],
   ["James 1:22", "do not merely listen to the word do what it says", "maging tagatupad kayo ng salita at huwag tagapakinig lamang"],
   ["James 2:26", "ang pananampalatayang walang gawa ay patay"],
   ["James 4:7", "labanan ninyo ang diyablo at lalayo siya sa inyo"],
   ["James 4:8", "lumapit kayo sa Diyos at lalapit siya sa inyo"],
-  ["1 Peter 5:7", "ipagkatiwala ninyo sa kanya ang lahat ng inyong alalahanin sapagkat siya ay nagmamalasakit sa inyo", "ilagak ninyo sa kanya ang inyong kabalisahan"],
+  ["1 Peter 5:7", "ipagkatiwala ninyo sa kanya ang lahat ng inyong alalahanin sapagkat siya ay nagmamalasakit sa inyo", "ilagak ninyo sa kanya ang inyong kabalisahan", "ipagkatiwala ninyo sa kanya ang inyong mga kabalisahan"],
   ["1 Peter 5:8", "ang diyablo ang inyong kaaway ay parang leong umuungal na naghahanap ng masisila"],
   ["1 John 1:9", "kung ipapahayag natin ang ating mga kasalanan siya ay tapat at patatawarin tayo"],
   ["1 John 4:8", "ang Diyos ay pag-ibig"],
@@ -130,9 +152,12 @@ export const BY_HEART: [ref: string, ...asTyped: string[]][] = [
 /** Words that are in every other sentence, and say little about which verse it is. */
 const SMALL = new Set(
   ("ang ng nang sa mga na ay at o si ni kay ka ko mo ako ikaw siya niya kanya kanyang kaniya kaniyang tayo natin ating atin kami namin aming kayo ninyo inyo inyong iyong iyo aking akin sila nila kanilang " +
-    "ito nito itong iyan iyon doon dito para kung kundi ngunit sapagkat dahil lamang lang din rin pa po ba man may walang wala hindi huwag kaya upang bawat lahat isang nasa " +
+    "ito nito itong iyan iyon doon dito para kung kundi ngunit sapagkat dahil lamang lang din rin pa po ba man may walang wala hindi huwag kaya upang bawat lahat isang nasa hanggang " +
     "the a an of to and in is it for that you your he his him i my me we us our be are was with on as by at not do what this").split(" "),
 )
+
+/** These are in a dozen of them. 'Mahal ka ng Diyos' isn't Micah 6:8 because both words are somewhere in it. */
+const COMMON = new Set("diyos panginoon jesus cristo pagibig mahal buhay puso kasama god lord love life heart".split(" "))
 
 interface ByHeart {
   ref: Ref
@@ -164,9 +189,14 @@ let verses: ByHeart[] | undefined
 /** How much of what they typed is in it: its words, and whether they follow each other. A little more when it's in there just like that, and more when that's all of it. */
 function likeness(typed: string, words: string[], known: ByHeart["known"][number]): number {
   const has = (word: string) => known.telling.some((one) => one === word || (word.length > 4 && one.length > 4 && (one.startsWith(word) || word.startsWith(one))))
-  const there = words.filter(has).length
+  const found = words.filter(has)
+  const there = found.length
   const pairs = words.slice(1).filter((word, i) => known.telling.some((one, at) => one === words[i] && known.telling[at + 1] === word)).length
+  const common = found.filter((word) => COMMON.has(word)).length
+  if (pairs < words.length - 1 && common > 0 && (words.length === 2 || common === there)) return 0
   const justLikeThat = known.all === typed ? 0.2 : ` ${known.all} `.includes(` ${typed} `) ? 0.1 : 0
+  // 'Pastol' finds the shepherds. But of 'ayaw nila sa akin' only 'ayaw' is in a verse, and it's another sentence.
+  if (words.length === 1 && !justLikeThat && typed.split(" ").length > 2) return 0
   return (there + pairs) / (2 * words.length - 1) + justLikeThat
 }
 

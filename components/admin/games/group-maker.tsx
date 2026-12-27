@@ -106,7 +106,7 @@ export function GroupMaker({ event, room }: { event: ConsoleEvent; room: RoomPer
             </Button>
           </div>
           <div role="status">
-            {late.length === 0 && placed && <p className="rounded-xl bg-secondary px-4 py-3 text-[15px] font-bold">Added {placed}.</p>}
+            {late.length === 0 && placed && <p className="rounded-xl bg-secondary px-4 py-3 text-[0.9375rem] font-bold">Added {placed}.</p>}
             {late.length > 0 && (
               <div className="flex items-center justify-between gap-3 rounded-xl border-2 border-dashed border-foreground bg-card py-2 pl-4 pr-2">
                 <p className="font-bold">
@@ -127,7 +127,7 @@ export function GroupMaker({ event, room }: { event: ConsoleEvent; room: RoomPer
       ) : (
         <div className="hidden rounded-2xl border-2 border-dashed border-border px-6 py-20 text-center lg:block">
           <p className="title-md">The groups go here</p>
-          <p className="mt-1 text-[15px] text-muted-foreground">Leaders are listed first. Nothing is saved to anyone&apos;s record.</p>
+          <p className="mt-1 text-[0.9375rem] text-muted-foreground">Leaders are listed first. Nothing is saved to anyone&apos;s record.</p>
         </div>
       )}
 
@@ -173,7 +173,7 @@ function Rules({
             <path d="M3 8h10M8 3v10" />
           </StepButton>
         </div>
-        <p aria-live="polite" className="mt-2.5 text-[15px] tabular-nums text-muted-foreground">
+        <p aria-live="polite" className="mt-2.5 text-[0.9375rem] tabular-nums text-muted-foreground">
           {preview.length <= 1
             ? size > SMALLEST && makeGroups(room, { size: SMALLEST, apart, leaderEach }, (items) => [...items]).length > 1
               ? "That puts everyone in one group. Try a smaller number."
@@ -244,7 +244,7 @@ function GroupCard({ group, added }: { group: NamedGroup; added: string[] }) {
       </div>
       <ul className="space-y-1.5 px-3 py-2.5 sm:px-4">
         {group.people.map((person) => (
-          <li key={person.id} className="flex flex-wrap items-center gap-x-1.5 text-[17px] font-bold leading-snug">
+          <li key={person.id} className="flex flex-wrap items-center gap-x-1.5 text-[1.0625rem] font-bold leading-snug">
             <span className="min-w-0 break-words">{person.name}</span>
             {person.leader && <Tag tone="core">Leader</Tag>}
             {added.includes(person.id) && <Tag tone="new">New</Tag>}

@@ -346,21 +346,21 @@ export function WeMet({
               </Field>
             </div>
           )}
-          <p role="status" className="pt-2 text-[17px] font-bold empty:hidden">
+          <p role="status" className="pt-2 text-[1.0625rem] font-bold empty:hidden">
             {onFile && `${onFile.recordedBy ?? "Someone"} recorded this day already.`}
           </p>
           {onFile && (
             <div className="space-y-0.5 rounded-xl border-2 border-foreground bg-card px-3.5 py-3">
               <p className="font-extrabold">{onFile.title ?? onFile.what ?? "You read nothing that time"}</p>
-              {onFile.title && <p className="text-[15px]">{onFile.what}</p>}
-              {(lifelineId || onFile.people.length > 1) && <p className="text-[15px] text-muted-foreground">{list(onFile.people)}</p>}
+              {onFile.title && <p className="text-[0.9375rem]">{onFile.what}</p>}
+              {(lifelineId || onFile.people.length > 1) && <p className="text-[0.9375rem] text-muted-foreground">{list(onFile.people)}</p>}
             </div>
           )}
         </div>
 
         {!onFile && people.length > 1 && (
           <fieldset data-part="people" className="min-w-0" aria-describedby={problems.people ? `${formId}-people` : undefined}>
-            <legend className="mb-1.5 text-[15px] font-bold">Who was there?</legend>
+            <legend className="mb-1.5 text-[0.9375rem] font-bold">Who was there?</legend>
             <div className="grid grid-cols-two gap-2">
               {lifelineId && (
                 <Tick
@@ -434,7 +434,7 @@ export function WeMet({
         )}
 
         {!onFile && (
-          <p className="text-[15px] text-muted-foreground">
+          <p className="text-[0.9375rem] text-muted-foreground">
             What you talked about stays between you, so there&apos;s nowhere to write it. If anyone is in danger, tell the pastor the same day.
           </p>
         )}

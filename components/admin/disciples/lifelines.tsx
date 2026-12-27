@@ -49,7 +49,7 @@ export function Lifelines({ data, change }: { data: DisciplesResponse; change: (
             <h2 id="lifelines" className="title-xl">
               No Lifelines yet
             </h2>
-            <p className="mt-2 text-[17px] text-muted-foreground">
+            <p className="mt-2 text-[1.0625rem] text-muted-foreground">
               A Lifeline is a few people who meet every week to read the Bible and pray. Say who leads it, when and where, and the app helps with the rest.
             </p>
             <Button size="lg" className="mt-5" onClick={() => setStarting(true)} aria-haspopup="dialog">

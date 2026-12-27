@@ -12,7 +12,7 @@ import { nextForTwo, whatTheyRead } from "@/lib/discipling-rules"
 import { SEMINARS } from "@/lib/insights"
 
 /** Three beside each other, also on the smallest phone. */
-const small = "px-1 text-[14px] min-[360px]:px-2 min-[400px]:text-[15px]"
+const small = "px-1 text-[0.875rem] min-[360px]:px-2 min-[400px]:text-[0.9375rem]"
 
 /** One disciple: when you last talked, met and read, and what's next. The top of the card opens their page. */
 export function DiscipleCard({
@@ -48,7 +48,7 @@ export function DiscipleCard({
             {/* Also with very big letters, a last name like "Panganiban" stays in one piece. */}
             <PersonName person={person} className="line-clamp-3 break-words text-[min(1.25rem,9vw)]" />
           </h3>
-          <span className="mt-1 block text-[15px] font-bold leading-snug">
+          <span className="mt-1 block text-[0.9375rem] font-bold leading-snug">
             {lastOneOnOne ? (
               <>
                 Met {onDay(lastOneOnOne.day, data.today)}
@@ -62,7 +62,7 @@ export function DiscipleCard({
               "No one-on-one yet"
             )}
           </span>
-          {seminar && <span className="block text-[15px] leading-snug text-muted-foreground">Next seminar: {seminar.label}</span>}
+          {seminar && <span className="block text-[0.9375rem] leading-snug text-muted-foreground">Next seminar: {seminar.label}</span>}
         </span>
         <Chevron className="mt-5" />
       </Link>

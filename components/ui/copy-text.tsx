@@ -28,7 +28,7 @@ export function CopyText({ title, note, text, className }: { title: string; note
     <div className={cn("rounded-xl border-2 border-foreground bg-card p-4 print:hidden", className)}>
       <h3 className="title-md">{title}</h3>
       {note && <p className="mt-0.5 text-sm text-muted-foreground">{note}</p>}
-      <p className="mt-2.5 select-text whitespace-pre-line break-words rounded-lg bg-secondary px-3.5 py-3 text-[15px] leading-relaxed">{text}</p>
+      <p className="mt-2.5 select-text whitespace-pre-line break-words rounded-lg bg-secondary px-3.5 py-3 text-[0.9375rem] leading-relaxed">{text}</p>
       <div className="mt-3 flex flex-wrap gap-2.5">
         <Button size="sm" variant="outline" onClick={copy}>
           <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>

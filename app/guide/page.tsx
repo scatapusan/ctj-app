@@ -21,7 +21,7 @@ export default async function WalkingWithSomeonePage() {
   return (
     <PublicShell tab="me">
       <h1 className="title-xl">Walking with someone</h1>
-      <p className="mt-2 text-[17px] text-muted-foreground">For whoever disciples someone, or leads a Lifeline. Read the last part before you need it.</p>
+      <p className="mt-2 text-[1.0625rem] text-muted-foreground">For whoever disciples someone, or leads a Lifeline. Read the last part before you need it.</p>
       <OpenByLink />
       <OpenOnPaper />
       <div className="mt-6 divide-y-2 divide-foreground border-y-2 border-foreground">

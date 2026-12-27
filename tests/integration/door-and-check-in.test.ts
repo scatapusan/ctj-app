@@ -451,12 +451,13 @@ describe("I'm coming", () => {
     expect(await stateOf(memberId, event)).toBe("none")
   })
 
-  it("can't be used to take back a real check-in, or for a retreat or tonight", async () => {
-    const memberId = await id("vince.alcantara@example.com")
+  it("can't be used to take back a real check-in, or for a retreat", async () => {
+    const [here] = await app.sql<{ member_id: string }>("select member_id from attendance where event_id = $1 and status = 'attended' limit 1", [app.todayEventId])
     const [retreat] = await app.sql<{ id: string }>("select id from events where registration_mode = 'retreat' limit 1")
-    for (const event of [app.todayEventId, retreat.id]) {
-      expect((await going(request("POST", { eventId: event, memberIds: [memberId], going: false }))).status).toBe(409)
+    for (const eventId of [app.todayEventId, retreat.id]) {
+      expect((await going(request("POST", { eventId, memberIds: [here.member_id], going: false }))).status).toBe(409)
     }
+    expect(await app.sql("select status from attendance where event_id = $1 and member_id = $2", [app.todayEventId, here.member_id])).toEqual([{ status: "attended" }])
   })
 
   it("goes back to signed up when a mark at the door is undone", async () => {

@@ -23,7 +23,7 @@ export function NewPinField({
   const [shown, setShown] = useState(false)
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-[15px] font-bold">
+      <label htmlFor={id} className="block text-[0.9375rem] font-bold">
         {label}
       </label>
       <div className="relative">
@@ -43,7 +43,7 @@ export function NewPinField({
         <button
           type="button"
           onClick={() => setShown(!shown)}
-          className="absolute inset-y-1.5 right-1.5 min-w-[5rem] rounded-lg px-3 text-[15px] font-extrabold underline underline-offset-4"
+          className="absolute inset-y-1.5 right-1.5 min-w-[5rem] rounded-lg px-3 text-[0.9375rem] font-extrabold underline underline-offset-4"
         >
           <span key={String(shown)}>{shown ? "Hide" : "Show"}</span>
           <span className="sr-only"> the PIN</span>

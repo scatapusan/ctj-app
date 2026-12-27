@@ -1,5 +1,6 @@
 import type { SheetCopy } from "@/lib/api-types"
 import { isSheetsConfigured, removeAttendanceFromSheet, removeFromSheet, syncAttendanceToSheet, syncMembersToSheet, syncMemberToSheet } from "@/lib/google-sheets"
+import { came } from "@/lib/insights"
 import { loadWalks } from "@/lib/sheet-walks"
 import { MEMBER_COLUMNS } from "@/lib/supabase"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
@@ -25,34 +26,47 @@ async function bestEffort(what: string, copy: () => Promise<unknown>): Promise<v
   }
 }
 
+type Someone = Pick<Member, "id" | "first_name" | "last_name" | "email">
+
 /** A brand-new member and their first check-in. */
 export const pushRegistrationToSheets = (supabase: SupabaseClient, member: Member, eventId: string) =>
   bestEffort("registration", async () => {
-    const name = await eventName(supabase, eventId)
     await syncMemberToSheet(member)
-    await syncAttendanceToSheet(`${member.first_name} ${member.last_name}`, member.email, name, new Date().toISOString())
+    await addLine(supabase, member, eventId)
   })
 
 /** Only the check-in, for someone whose own row is in the sheet already. */
-export const pushAttendanceToSheets = (
-  supabase: SupabaseClient,
-  member: { first_name: string; last_name: string; email: string },
-  eventId: string,
-  at: string = new Date().toISOString(),
-) =>
-  bestEffort("check-in", async () => {
-    const name = await eventName(supabase, eventId)
-    await syncAttendanceToSheet(`${member.first_name} ${member.last_name}`, member.email, name, at)
-  })
+export const pushAttendanceToSheets = (supabase: SupabaseClient, member: Someone, eventId: string) =>
+  bestEffort("check-in", () => addLine(supabase, member, eventId))
 
-/** A check-in that was taken back: the wrong person was tapped, or they weren't there yet. */
-export const takeBackInSheets = (supabase: SupabaseClient, memberId: string, eventId: string) =>
+/** When they came, as it's on file. Null when they aren't on the list, or not anymore. */
+async function cameAt(supabase: SupabaseClient, memberId: string, eventId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("attendance")
+    .select("status, checked_in_at, attended_at")
+    .eq("event_id", eventId)
+    .eq("member_id", memberId)
+    .maybeSingle()
+  if (error) throw new Error(error.message)
+  return data && came(data) ? ((data.attended_at ?? data.checked_in_at) as string) : null
+}
+
+async function addLine(supabase: SupabaseClient, member: Someone, eventId: string): Promise<void> {
+  const [name, at] = await Promise.all([eventName(supabase, eventId), cameAt(supabase, member.id, eventId)])
+  if (!at) return
+  await syncAttendanceToSheet(`${member.first_name} ${member.last_name}`, member.email, name, at)
+  // Google can take seconds. Whoever took it back in the meantime looked for this line before it was there.
+  if ((await cameAt(supabase, member.id, eventId)) !== at) await removeAttendanceFromSheet(member.email, name, at)
+}
+
+/** A check-in that was taken back: the wrong person was tapped, or they weren't there yet. `at` is when it was made. */
+export const takeBackInSheets = (supabase: SupabaseClient, memberId: string, eventId: string, at: string) =>
   bestEffort("check-in taken back", async () => {
     const [name, { data: member }] = await Promise.all([
       eventName(supabase, eventId),
       supabase.from("members").select("email").eq("id", memberId).maybeSingle(),
     ])
-    if (member) await removeAttendanceFromSheet(member.email, name)
+    if (member) await removeAttendanceFromSheet(member.email, name, at)
   })
 
 /** Someone put on file a moment ago. Nobody can have connected them to anyone yet, so there's nothing to look up. */

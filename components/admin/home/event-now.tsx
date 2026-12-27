@@ -37,7 +37,7 @@ function LiveCount({ event }: { event: ConsoleEvent }) {
 
 function DoorCount({ event }: { event: ConsoleEvent }) {
   return (
-    <p className="mt-3 text-[17px] font-semibold">
+    <p className="mt-3 text-[1.0625rem] font-semibold">
       The door is closed.{" "}
       {event.headcount === null
         ? `${event.attended} on the list.`
@@ -70,13 +70,13 @@ export function EventNow({ focus: { event, why, noTime }, today }: { focus: NonN
         <DatePlate day={event.day} className="absolute bottom-3.5 left-4" />
       </div>
       <div className="px-4 pb-5 pt-4 sm:px-5">
-        <p className="text-[15px] font-bold text-accent">{soon}</p>
+        <p className="text-[0.9375rem] font-bold text-accent">{soon}</p>
         <h2 id="event-now" className="title-xl mt-1 break-words">
           {event.name}
         </h2>
         {why !== "unclosed" && details && <p className="mt-1.5 font-semibold text-muted-foreground">{details}</p>}
         {noTime && (
-          <p className="mt-1.5 text-[15px]">
+          <p className="mt-1.5 text-[0.9375rem]">
             It has no start time yet.{" "}
             <Link href={`/admin/events/${event.id}`} className="link">
               Add it
@@ -90,7 +90,7 @@ export function EventNow({ focus: { event, why, noTime }, today }: { focus: NonN
 
         {why === "today" && (closed ? <DoorCount event={event} /> : <LiveCount event={event} />)}
         {why === "unclosed" && (
-          <p className="mt-2.5 text-[17px] font-semibold">
+          <p className="mt-2.5 text-[1.0625rem] font-semibold">
             How many were in the room? There {event.attended === 1 ? "is" : "are"} {event.attended} on the list.
           </p>
         )}
@@ -123,7 +123,7 @@ export function EventNow({ focus: { event, why, noTime }, today }: { focus: NonN
 }
 
 /** The event after the main one, in a row. */
-export function ComingUp({ event, today }: { event: ConsoleEvent; today: string }) {
+export function ComingUp({ event, noTime = false, today }: { event: ConsoleEvent; noTime?: boolean; today: string }) {
   return (
     <Link
       href={`/admin/events/${event.id}`}
@@ -133,6 +133,7 @@ export function ComingUp({ event, today }: { event: ConsoleEvent; today: string 
       <span className="min-w-0">
         <span className="block text-sm font-bold text-muted-foreground">Next, {relativeDay(event.day, today).toLowerCase()}</span>
         <span className="line-clamp-3 font-extrabold leading-tight">{event.name}</span>
+        {noTime && <span className="mt-0.5 block text-sm">It has no start time yet.</span>}
       </span>
     </Link>
   )
@@ -144,7 +145,7 @@ export function NothingPlanned() {
       <h2 id="event-now" className="title-xl">
         Nothing planned yet
       </h2>
-      <p className="mt-2 text-[17px] text-muted-foreground">Set a date and everyone sees it on the front page.</p>
+      <p className="mt-2 text-[1.0625rem] text-muted-foreground">Set a date and everyone sees it on the front page.</p>
       <Button asChild size="lg" className="mt-5">
         <Link href="/admin/events?new=1">Set the next one</Link>
       </Button>

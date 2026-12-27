@@ -213,7 +213,7 @@ export function PeopleList() {
           <Loading label="Loading people" rows={8} />
         ) : (
           <>
-            <p role="status" className={cn("px-1 text-[15px] font-bold text-muted-foreground", shown.length === 0 && "sr-only")}>
+            <p role="status" className={cn("px-1 text-[0.9375rem] font-bold text-muted-foreground", shown.length === 0 && "sr-only")}>
               {seminar ? `${count} with no ${seminar.label} record yet` : count}
             </p>
             {shown.length === 0 ? (
@@ -297,7 +297,7 @@ function PersonRow({ person, today, onOpen }: { person: ListPerson; today: strin
         <span className="flex min-w-0 items-center gap-3">
           <PersonAvatar name={`${callName(person)} ${person.lastName}`} photoUrl={person.photoUrl} seed={memberId} />
           <span className="min-w-0 flex-1">
-            <PersonName person={person} className="line-clamp-2 text-[17px]" />
+            <PersonName person={person} className="line-clamp-2 text-[1.0625rem]" />
             <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 lg:hidden">
               <Tags person={person} />
               <span className="text-sm text-muted-foreground">{lastHere(lastSeen, today)}</span>
@@ -307,7 +307,7 @@ function PersonRow({ person, today, onOpen }: { person: ListPerson; today: strin
         <span className="hidden flex-wrap gap-1 lg:flex">
           <Tags person={person} />
         </span>
-        <span className="hidden text-[15px] lg:block">{lastSeen ? (lastSeen.day === today ? "Today" : shortDay(lastSeen.day, today)) : "Not yet"}</span>
+        <span className="hidden text-[0.9375rem] lg:block">{lastSeen ? (lastSeen.day === today ? "Today" : shortDay(lastSeen.day, today)) : "Not yet"}</span>
         <span className="hidden grid-cols-4 justify-items-center lg:grid">
           <span className="sr-only">{recorded.length ? `Seminars recorded: ${recorded.join(", ")}` : "No seminars recorded yet"}</span>
           {SEMINARS.map(({ key }) => (

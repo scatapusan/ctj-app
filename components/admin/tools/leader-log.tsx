@@ -16,15 +16,15 @@ export function LeaderLog() {
   const [shown, setShown] = useState(PAGE)
 
   if (!data) return error ? <LoadError message={error} onRetry={reload} /> : <Loading label="Loading what leaders did" rows={3} />
-  if (!data.enabled) return <p className="text-[15px]">This starts once the database update has run.</p>
+  if (!data.enabled) return <p className="text-[0.9375rem]">This starts once the database update has run.</p>
   if (data.entries.length === 0) {
-    return <p className="text-[15px]">Nothing yet. Downloads, deletes and changes to who has access will be listed here.</p>
+    return <p className="text-[0.9375rem]">Nothing yet. Downloads, deletes and changes to who has access will be listed here.</p>
   }
   return (
     <>
       <ul className="divide-y-2 divide-disabled border-y-2 border-disabled">
         {data.entries.slice(0, shown).map((entry) => (
-          <li key={entry.id} className="py-2.5 text-[15px] leading-snug">
+          <li key={entry.id} className="py-2.5 text-[0.9375rem] leading-snug">
             <span className="break-words font-semibold">{whatHappened(entry)}</span>
             <time dateTime={entry.at} className="block text-sm tabular-nums text-muted-foreground">
               {momentLabel(entry.at)}

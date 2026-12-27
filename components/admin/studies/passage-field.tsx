@@ -91,8 +91,8 @@ export function PassageField({
       </p>
       {found && (
         <div className="max-h-52 overflow-y-auto overscroll-contain rounded-xl bg-secondary px-3.5 py-3" tabIndex={0} role="group" aria-label={found.passage}>
-          <p className="mb-1.5 text-[15px] font-extrabold">{found.passage}</p>
-          <LessonPassage reading={{ passages: found.read }} textClass="space-y-3 text-[15px] leading-relaxed" />
+          <p className="mb-1.5 text-[0.9375rem] font-extrabold">{found.passage}</p>
+          <LessonPassage reading={{ passages: found.read }} textClass="space-y-3 text-[0.9375rem] leading-relaxed" />
         </div>
       )}
     </div>

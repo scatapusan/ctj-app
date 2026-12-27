@@ -80,7 +80,7 @@ export function RecordSheet({ id, event, listed, place, onMove, onClose, onOther
         place.of > 1 && (
           <div className="flex items-center justify-between gap-3">
             <MoveButton label="Previous" to={place.previous} onMove={onMove} />
-            <span aria-live="polite" aria-atomic="true" className="whitespace-nowrap text-[15px] font-bold tabular-nums text-muted-foreground">
+            <span aria-live="polite" aria-atomic="true" className="whitespace-nowrap text-[0.9375rem] font-bold tabular-nums text-muted-foreground">
               {/* Heard, not seen: the title above has changed, and the cursor is still down here. */}
               <span className="sr-only">{name}, </span>
               {place.number} of {place.of}
@@ -221,7 +221,7 @@ function RecordDetails({ record, event, onCategory, onCancelled }: { record: Ful
             .filter(Boolean)
             .join(", ")}
         </p>
-        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[15px] tabular-nums text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[0.9375rem] tabular-nums text-muted-foreground">
           <StatusTag status={record.status} mode={event.mode} />
           <span>
             {arrived && `Arrived ${arrivalLabel(arrived, event.day)}`}
@@ -250,7 +250,7 @@ function RecordDetails({ record, event, onCategory, onCancelled }: { record: Ful
       </dl>
 
       {!retreat && minor && (
-        <p className="text-[15px] text-muted-foreground">
+        <p className="text-[0.9375rem] text-muted-foreground">
           {firstName} {record.age === null ? "has no birthday on file, so may be under 18" : "is under 18"}. Look for a
           parent or guardian&apos;s number on their profile.
         </p>
@@ -361,7 +361,7 @@ function BabyPhoto({ url, name }: { url: string | null; name: string }) {
     <section>
       <h3 className="title-md">Baby photo</h3>
       {!url || broken ? (
-        <p className="mt-1 text-[15px] text-muted-foreground">
+        <p className="mt-1 text-[0.9375rem] text-muted-foreground">
           There&apos;s a photo, but it couldn&apos;t be shown. Close this record and open it again.
         </p>
       ) : (
@@ -383,7 +383,7 @@ function BabyPhoto({ url, name }: { url: string | null; name: string }) {
                 : "size-28 rounded-xl border-2 border-foreground bg-muted object-cover"
             }
           />
-          <span className="flex min-h-11 items-center text-[15px] font-bold underline underline-offset-4">
+          <span className="flex min-h-11 items-center text-[0.9375rem] font-bold underline underline-offset-4">
             {large ? "Make it smaller" : "Make it bigger"}
           </span>
         </button>

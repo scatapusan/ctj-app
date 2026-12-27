@@ -233,7 +233,7 @@ export function EventForm({ list, event, forStudy = false, onClose, onSaved, onU
       >
         <form id={formId} onSubmit={save} noValidate className="space-y-5 pt-1">
           {carriedOn && (
-            <p className="flex items-center justify-between gap-3 rounded-lg bg-secondary px-3.5 py-1.5 text-[15px]">
+            <p className="flex items-center justify-between gap-3 rounded-lg bg-secondary px-3.5 py-1.5 text-[0.9375rem]">
               <span>Here&apos;s what you were typing.</span>
               <button
                 type="button"
@@ -373,5 +373,5 @@ function DayNote({ day, today }: { day: string; today: string }) {
 }
 
 function Notice({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-lg bg-secondary px-3.5 py-2.5 text-[15px] font-bold">{children}</p>
+  return <p className="rounded-lg bg-secondary px-3.5 py-2.5 text-[0.9375rem] font-bold">{children}</p>
 }

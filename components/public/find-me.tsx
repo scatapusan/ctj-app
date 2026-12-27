@@ -176,7 +176,7 @@ export function FindMe({
           />
         </Field>
         {slip && (fieldError || notFound) && (
-          <button type="button" onClick={() => edit(slip)} className="link !mt-1 min-h-11 break-all text-left text-[15px]">
+          <button type="button" onClick={() => edit(slip)} className="link !mt-1 min-h-11 break-all text-left text-[0.9375rem]">
             Did you mean {slip}?
           </button>
         )}
@@ -190,7 +190,7 @@ export function FindMe({
         {several && (
           <div className="space-y-2.5">
             <h2 className="title-lg">{forSomeone ? "Which one are they?" : "Which one is you?"}</h2>
-            <p className="text-[15px] text-muted-foreground">
+            <p className="text-[0.9375rem] text-muted-foreground">
               {forSomeone ? "They share a number, so ask for their name." : "You share a number, so pick your name."}
             </p>
             <ul className="space-y-2.5">
@@ -212,7 +212,7 @@ export function FindMe({
         {notFound && (
           <div className="rounded-2xl border-2 border-dashed border-foreground px-4 py-4">
             <h2 className="title-md">We can&apos;t find {forSomeone ? "them" : "you"}</h2>
-            <p className="mt-1 break-words text-[15px]">
+            <p className="mt-1 break-words text-[0.9375rem]">
               <strong className="font-extrabold">{notFound}</strong> isn&apos;t on our list. {forSomeone ? "They" : "You"} may have used
               another email or number before, or a parent&apos;s. Try that too.
             </p>
@@ -226,11 +226,11 @@ export function FindMe({
         )}
       </div>
 
-      {ifNew && !notFound && <p className="text-[15px] text-muted-foreground">{ifNew}</p>}
+      {ifNew && !notFound && <p className="text-[0.9375rem] text-muted-foreground">{ifNew}</p>}
 
       {onNew && newHint && !several && !notFound && (
         <div className="border-t-2 border-dashed border-border pt-5">
-          <p className="text-[15px] font-semibold">{newHint}</p>
+          <p className="text-[0.9375rem] font-semibold">{newHint}</p>
           <Button variant="outline" size="lg" className="mt-3 w-full" disabled={busy || !ready} onClick={() => onNew(typed())}>
             {newLabel}
           </Button>

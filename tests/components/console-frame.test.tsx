@@ -8,9 +8,11 @@ const phone = vi.hoisted(() => ({ opens: [] as string[] }))
 vi.mock("@/components/public/offline/worker", () => ({ opensWithoutSignal: async (address: string) => phone.opens.includes(address) }))
 
 let path = "/admin"
+let query = ""
 const push = vi.fn()
 vi.mock("next/navigation", () => ({
   usePathname: () => path,
+  useSearchParams: () => new URLSearchParams(query),
   useRouter: () => ({ push, replace: vi.fn(), refresh: vi.fn() }),
 }))
 
@@ -286,6 +288,21 @@ describe("a quick second tap", () => {
     expect(undone).not.toHaveBeenCalled()
     tap(undo, { at: 628 })
     expect(undone).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("the menu", () => {
+  it("opens the big screen on the event whose door they're at, and by itself anywhere else", async () => {
+    const bigScreen = () => screen.getAllByRole("link", { name: "Big screen", hidden: true }).map((link) => link.getAttribute("href"))
+    path = "/admin/checkin"
+    query = `?event=${NOVEMBER}`
+    openPage()
+    expect(bigScreen()).toEqual([`/admin/live?event=${NOVEMBER}`])
+    cleanup()
+    path = "/admin/attendance"
+    openPage()
+    expect(bigScreen()).toEqual(["/admin/live"])
+    query = ""
   })
 })
 

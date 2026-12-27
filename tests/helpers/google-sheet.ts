@@ -33,6 +33,7 @@ const tabs = new Map<string, FakeTab>()
 const sent: string[] = []
 let refuse: (call: string) => boolean = () => false
 let silent = false
+let slow: (call: string) => number = () => 0
 
 const cellAt = (tab: FakeTab, row: number, column: number): Cell => {
   tab.cells[row] ??= []
@@ -49,7 +50,10 @@ export const google = {
     sent.length = 0
     refuse = () => false
     silent = false
+    slow = () => 0
   },
+  /** How long it takes for a call like this one, in ms. What it does, it does at the end of that. */
+  takesFor: (rule: typeof slow) => void (slow = rule),
   /** Answer calls like this one with an error. */
   refuseWhen: (rule: typeof refuse) => void (refuse = rule),
   /** Stop answering at all. */
@@ -128,6 +132,7 @@ export class GoogleAuth {
     const call = `${method} ${path.replace(/\?.*/, "")}${what ? ` ${what}` : ""}`.trim()
     sent.push(call)
     if (silent) await new Promise(() => {})
+    if (slow(call)) await new Promise((resolve) => setTimeout(resolve, slow(call)))
     // As Google's own library does it, with the whole request in the error.
     if (refuse(call)) throw Object.assign(new Error(`no to ${call}`), { config: { url, method, body: JSON.stringify(data) } })
 

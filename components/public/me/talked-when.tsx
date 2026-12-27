@@ -6,6 +6,9 @@ import { Input } from "@/components/ui/input"
 import { Sheet } from "@/components/ui/sheet"
 import { addDays, dayNow } from "@/lib/manila"
 
+/** "Not saved. No signal." may have been saved after all. Another day that's tapped this soon after it is meant in place of it. */
+export const SAME_GO_MS = 10 * 60_000
+
 interface Props {
   today: string
   /** That day came from the server a moment ago. If not, the page may have been open since before midnight. */
@@ -62,7 +65,7 @@ function AnotherDay({ today, saving, onDay }: { today: string; saving: boolean; 
       }}
     >
       {/* With very big letters the date needs the whole width. */}
-      <label className="min-w-0 flex-[1_1_11rem] text-[15px] font-bold">
+      <label className="min-w-0 flex-[1_1_11rem] text-[0.9375rem] font-bold">
         Which day?
         <Input
           type="date"
@@ -82,7 +85,7 @@ function AnotherDay({ today, saving, onDay }: { today: string; saving: boolean; 
         Save
       </Button>
       {problem && (
-        <p id={`${id}-problem`} role="alert" className="basis-full text-[15px] font-bold text-destructive">
+        <p id={`${id}-problem`} role="alert" className="basis-full text-[0.9375rem] font-bold text-destructive">
           {problem}
         </p>
       )}

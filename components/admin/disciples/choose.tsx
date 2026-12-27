@@ -81,7 +81,7 @@ export function DisciplerFor({
     >
       {now && (
         <div className="flex items-center justify-between gap-3 rounded-xl bg-secondary py-1 pl-3.5 pr-1.5">
-          <p className="min-w-0 text-[15px]">
+          <p className="min-w-0 text-[0.9375rem]">
             Now: <strong className="font-extrabold">{`${now.firstName} ${now.lastName}`}</strong>
           </p>
           {onNobody && (
@@ -125,10 +125,10 @@ export function LifelineFor({
               >
                 <span className="min-w-0 flex-1">
                   <span className="title-md line-clamp-3 break-words">{lifeline.name}</span>
-                  <span className="block text-[15px] leading-snug text-muted-foreground">
+                  <span className="block text-[0.9375rem] leading-snug text-muted-foreground">
                     {[meetsWhen(lifeline), lifeline.place].filter(Boolean).join(", ") || "No set day"}
                   </span>
-                  <span className="block text-[15px] font-bold leading-snug">{whoLeads(lifeline, data)}</span>
+                  <span className="block text-[0.9375rem] font-bold leading-snug">{whoLeads(lifeline, data)}</span>
                 </span>
                 <Chevron />
               </button>

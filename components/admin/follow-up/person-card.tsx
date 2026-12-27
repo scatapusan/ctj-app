@@ -63,9 +63,9 @@ export function PersonCard({
     >
       <PersonLine person={person} detail={whyThem(person, today)} />
       {/* The line under it says so already. */}
-      {company && latest?.action !== "disciples" && <p className="mt-2 text-[15px]">{company}</p>}
+      {company && latest?.action !== "disciples" && <p className="mt-2 text-[0.9375rem]">{company}</p>}
       {latest && (
-        <p className="mt-2.5 text-[15px] font-bold">
+        <p className="mt-2.5 text-[0.9375rem] font-bold">
           {whoHasIt(latest, today)}
           {settled && <span className="font-medium">. Off the list until they come again.</span>}
         </p>

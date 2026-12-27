@@ -34,7 +34,7 @@ export const HereAlready = ({ event }: { event: Pick<PublicEvent, "id"> }) => (
 /** Right under "I'm coming", because that's the button a friend who was sent the link looks at. */
 export function JustComeNote() {
   return (
-    <p className="mb-1 text-[15px]">
+    <p className="mb-1 text-[0.9375rem]">
       <strong className="font-extrabold">New here? Just come.</strong> You don&apos;t need an account, and someone will be there to
       welcome you.
     </p>

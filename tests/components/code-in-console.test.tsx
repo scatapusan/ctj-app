@@ -123,6 +123,17 @@ describe("\"Your PIN first\"", () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
+  it("leaves the big screen as it is then: loaded again, it would close what they've only just opened", async () => {
+    const reload = vi.fn()
+    vi.stubGlobal("location", { ...window.location, pathname: "/admin/live", reload })
+    answer = () => ({ body: { authenticated: false } })
+    inConsole({}, <p>12 here</p>)
+    expect(await screen.findByRole("dialog", { name: "Your sign-in has ended" })).toBeInTheDocument()
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "ctj-signed-in", newValue: "1" })))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(reload).not.toHaveBeenCalled()
+  })
+
   it("says whose PIN, without the whole address, and lets anybody else sign in", async () => {
     inConsole({}, <Details />)
     await tap("closed")

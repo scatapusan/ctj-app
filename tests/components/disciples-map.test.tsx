@@ -5,9 +5,10 @@ import userEvent from "@testing-library/user-event"
 
 type Said = { kind: string; message: string; id?: string; description?: string; action?: { label: string; onClick: () => void }; other?: { label: string; onClick: () => void } }
 const toasts = vi.hoisted(() => [] as Said[])
+const dismissed = vi.hoisted(() => [] as string[])
 vi.mock("@/lib/toast", () => {
   const note = (kind: string) => (message: string, options?: Omit<Said, "kind" | "message">) => void toasts.push({ kind, message, ...options })
-  return { toast: { success: note("success"), error: note("error"), info: note("info"), warning: note("warning") } }
+  return { toast: { success: note("success"), error: note("error"), info: note("info"), warning: note("warning"), dismiss: (id: string) => void dismissed.push(id) } }
 })
 vi.mock("next/navigation", async () => (await import("../helpers/navigation")).navigation)
 vi.mock("@/components/ui/steady-taps", () => ({ SteadyTaps: ({ children }: { children: React.ReactNode }) => children }))
@@ -348,6 +349,30 @@ describe("we talked", () => {
     act(() => toasts.at(-1)!.action!.onClick())
     await once(() => expect(server.saved).toHaveLength(3))
     expect(new Set(server.saved.map((one) => one.body!.id)).size).toBe(1)
+  })
+
+  it("is only the day they said last, when an earlier one may have got through without an answer", async () => {
+    await open("map")
+    const say = async (day: string) => {
+      await userEvent.click(someone(/Zeke/, web(/^You/)))
+      await tap(day, dialog())
+    }
+    server.instead = ({ method }) => (method === "POST" ? "no signal" : null)
+    await say("Today")
+    await once(() => expect(toasts).toMatchObject([{ kind: "error", message: "Not saved for Zeke" }]))
+    const lost = server.saved[0].body!.id
+    // The right day gets through. Then taking the other one away doesn't, and says so.
+    dismissed.length = 0
+    server.instead = ({ method }) => (method === "DELETE" ? "no signal" : null)
+    await say("Yesterday")
+    await once(() => expect(toasts.map(({ message }) => message)).toEqual(["Not saved for Zeke", "You talked with Zeke yesterday", "It may say today for Zeke as well"]))
+    expect(dismissed).toEqual([lost])
+    expect(server.saved.slice(1).map(({ method, body }) => [method, body!.day ?? body!.id])).toEqual([["POST", "2026-12-25"], ["DELETE", lost]])
+    server.instead = () => null
+    act(() => toasts[2].action!.onClick())
+    await once(() => expect(server.saved.at(-1)).toMatchObject({ method: "DELETE", body: { id: lost } }))
+    expect(server.saved).toHaveLength(4)
+    expect(toasts).toHaveLength(3)
   })
 
   it("is one talk when it's tapped twice, or once more while its message is up", async () => {

@@ -118,7 +118,7 @@ export function RetreatFlow({ event, today, walkIn }: RetreatFlowProps) {
           {poster && (
             <section>
               {walkIn === "early" && (
-                <p className="mb-5 rounded-xl border-2 border-dashed border-foreground px-4 py-3 text-[15px] font-bold leading-snug">
+                <p className="mb-5 rounded-xl border-2 border-dashed border-foreground px-4 py-3 text-[0.9375rem] font-bold leading-snug">
                   For leaders: it isn&apos;t the day yet, so this signs people up. It doesn&apos;t check them in.
                 </p>
               )}
@@ -248,7 +248,7 @@ function SignedUpPass({ event, signedUp, atDoor, doorLink, onEdit, onNext, onNot
         </Button>
       )}
       {known && (
-        <p className="mb-5 rounded-xl bg-secondary px-4 py-3 text-[15px] font-bold">
+        <p className="mb-5 rounded-xl bg-secondary px-4 py-3 text-[0.9375rem] font-bold">
           {atDoor
             ? "We had them on file already, so we kept the details we had. They can change them on My page."
             : "We had you on file already, so we kept the details we had. You can change them on My page."}
@@ -287,7 +287,7 @@ function SignedUpPass({ event, signedUp, atDoor, doorLink, onEdit, onNext, onNot
             <>
               <section>
                 <h2 className="title-lg">On the day</h2>
-                <p className="mt-1.5 text-[17px] [text-wrap:pretty]">
+                <p className="mt-1.5 text-[1.0625rem] [text-wrap:pretty]">
                   <strong className="font-extrabold">{whenLong(event.day)}</strong>
                   {place ? `, ${place}.` : ". The time and place will be in the group chat."} When you arrive, look for a leader.
                   They&apos;ll check you in.
@@ -296,7 +296,7 @@ function SignedUpPass({ event, signedUp, atDoor, doorLink, onEdit, onNext, onNot
               </section>
               <section>
                 <h2 className="title-lg">Did something change?</h2>
-                <p className="mt-1.5 text-[17px] [text-wrap:pretty]">You can still change your group, guardian and photo.</p>
+                <p className="mt-1.5 text-[1.0625rem] [text-wrap:pretty]">You can still change your group, guardian and photo.</p>
                 <Button size="lg" variant="outline" className="mt-4 w-full" onClick={onEdit}>
                   Change my details
                 </Button>

@@ -170,6 +170,55 @@ describe("finding something in the Bible", () => {
     }
   })
 
+  it("shows what comforts under the numbers, and not the story with that word in it", async () => {
+    for (const q of ["depression", "rape", "what does the bible say about rape", "pregnant", "suicide"]) {
+      await search({ q })
+      const page = screen.getByRole("main").textContent!
+      const [numbers, verse] = ["Is this about you?", "About “"].map((words) => page.indexOf(words))
+      expect(verse, q).toBeGreaterThan(numbers)
+      expect(numbers, q).toBeGreaterThan(-1)
+      expect(under(/^About/).length, q).toBeGreaterThan(2)
+      expect(document.querySelector("details"), q).toBeNull()
+      expect(document.body, q).not.toHaveTextContent(/Judges|mildew/)
+      cleanup()
+    }
+  })
+
+  it("opens the verses for Easter, and not Esther", async () => {
+    await search({ q: "Easter" })
+    expect(under(/^About “Easter”/)).toEqual(["Luke 24:6", "1 Corinthians 15:20", "John 11:25"])
+    expect(screen.queryByRole("list", { name: /Chapters of/ })).toBeNull()
+    cleanup()
+    await search({ q: "easterr" })
+    expect(under(/^About “easter”/)).toHaveLength(3)
+    expect(screen.queryByRole("list", { name: /Chapters of/ })).toBeNull()
+    cleanup()
+    // Children, laughter and a boss aren't books either.
+    for (const q of ["mga bata", "tawa", "kahinaan", "malakas", "tita", "amo", "bilanggo", "romance", "jose", "debut"]) {
+      await search({ q })
+      expect(screen.queryByRole("list", { name: /Chapters of/ }), q).toBeNull()
+      cleanup()
+    }
+  })
+
+  it("says how many psalms there are to someone who asks for one more", async () => {
+    await search({ q: "psalm 151" })
+    expect(screen.getByRole("heading", { name: "Psalms has 150 chapters" })).toBeInTheDocument()
+  })
+
+  it("asks if they meant another word, and leaves it to them", async () => {
+    await search({ q: "sleepover" })
+    expect(screen.getByRole("heading", { name: "Nothing with “sleepover”" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Did you mean “sleeper”?" })).toHaveAttribute("href", "/bible?q=sleeper")
+    cleanup()
+    await search({ q: "the lord is my shepard" })
+    expect(screen.getByRole("link", { name: "Did you mean “the lord is my shepherd”?" })).toBeInTheDocument()
+    cleanup()
+    await search({ q: "forgivness" })
+    expect(screen.queryByRole("link", { name: /Did you mean/ })).toBeNull()
+    expect(screen.getByRole("heading", { name: "About “forgiveness”" })).toBeInTheDocument()
+  })
+
   it("can't be broken by what's in the address", async () => {
     for (const q of ["<script>alert(1)</script>", "%", "((((", "a".repeat(5000), ["love", "hope"]]) {
       await search({ q })

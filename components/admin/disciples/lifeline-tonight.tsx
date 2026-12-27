@@ -50,7 +50,7 @@ export function LifelineTonight({
         </h3>
         {place && <p className="mt-0.5 font-semibold text-muted-foreground">{place}</p>}
         {met ? (
-          <p className="mt-3 text-[17px] font-bold">
+          <p className="mt-3 text-[1.0625rem] font-bold">
             You met. {howManyThere(met.people.length)}
             {read && (
               <>

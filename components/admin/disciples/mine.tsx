@@ -100,7 +100,7 @@ export function Mine({
         {disciples.length > 0 ? (
           <section aria-labelledby="my-disciples">
             <SectionTitle id="my-disciples" title="Your disciples" onAdd={() => setAdding("disciple")} addLabel="Add a disciple" />
-            <p className="-mt-1.5 mb-3 text-[15px] text-muted-foreground">
+            <p className="-mt-1.5 mb-3 text-[0.9375rem] text-muted-foreground">
               {disciples.length > 1 && "Whoever has waited longest is first. "}Each mark is a week, up to this one.
             </p>
             <ul className="space-y-3">
@@ -131,7 +131,7 @@ export function Mine({
         <NamesAboutMe data={data} links={links} hoping />
         {hoped.length > 0 ? (
           <>
-            <p className="-mt-1.5 mb-3 text-[15px] text-muted-foreground">Pray for them, then ask them. Only leaders see this list.</p>
+            <p className="-mt-1.5 mb-3 text-[0.9375rem] text-muted-foreground">Pray for them, then ask them. Only leaders see this list.</p>
             <ul className="space-y-2.5">
               {hoped.map((person) => (
                 <Hoped
@@ -151,7 +151,7 @@ export function Mine({
             </ul>
           </>
         ) : (
-          <p className="rounded-xl border-2 border-dashed border-border px-4 py-3.5 text-[15px] text-muted-foreground">
+          <p className="rounded-xl border-2 border-dashed border-border px-4 py-3.5 text-[0.9375rem] text-muted-foreground">
             Is there someone you&apos;ve been praying for? Add them, so you don&apos;t forget to ask. Only leaders see this list.
           </p>
         )}
@@ -183,7 +183,7 @@ export function Mine({
 
 function SectionTitle({ id, title, onAdd, addLabel }: { id: string; title: string; onAdd: () => void; addLabel: string }) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-3">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <h2 id={id} tabIndex={-1} className="title-lg outline-none">
         {title}
       </h2>
@@ -223,14 +223,14 @@ function Beginning({ seed, waiting, onChoose }: { seed: string; waiting: number;
         <h2 id="my-disciples" className="title-xl">
           Who will you walk with?
         </h2>
-        <p className="mt-2 text-[17px] text-muted-foreground">
+        <p className="mt-2 text-[1.0625rem] text-muted-foreground">
           Start with one person. Meet when you can, read the Bible together, and pray for each other. The app remembers when you met and what to read next.
         </p>
         <Button size="lg" className="mt-5" onClick={onChoose} aria-haspopup="dialog">
           Choose someone
         </Button>
         {waiting > 0 && (
-          <Button variant="link" className="mt-2 block whitespace-normal px-0 text-left text-[15px]" onClick={() => replaceInAddress("view", "everyone")}>
+          <Button variant="link" className="mt-2 block whitespace-normal px-0 text-left text-[0.9375rem]" onClick={() => replaceInAddress("view", "everyone")}>
             {waiting === 1 ? "1 person doesn't" : `${waiting} people don't`} have a discipler yet
           </Button>
         )}

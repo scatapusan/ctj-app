@@ -24,7 +24,7 @@ import { getPublicEvent, getPublicEvents, howManyGoing, type PublicEvent } from 
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 
 interface Props {
-  searchParams: Promise<Partial<Record<"event" | "new" | "going" | "here" | "pick", string | string[]>>>
+  searchParams: Promise<Partial<Record<"event" | "new" | "going" | "here" | "pick" | "pass", string | string[]>>>
 }
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)
@@ -95,6 +95,7 @@ export default async function AttendPage({ searchParams }: Props) {
   const isNew = one(params.new) === "1"
   /** The codes at the door have this in them, and so does "I'm here already". */
   const here = one(params.here) === "1"
+  const isComing = one(params.going) === "1"
   const now = new Date()
   const today = manilaDay(now)
 
@@ -110,7 +111,7 @@ export default async function AttendPage({ searchParams }: Props) {
   if (chosen?.mode === "retreat") redirect(`/retreat?event=${chosen.id}`)
 
   // Earlier that day most of them are still at home. Whoever isn't says so, or is on the list already: all of them that this phone knows.
-  const early = Boolean(chosen?.doorsOpen) && !isNew && !here && !(await areAllIn(chosen!))
+  const early = Boolean(chosen?.doorsOpen) && !isNew && !here && (isComing || !(await areAllIn(chosen!)))
   if (chosen?.window === "open" && !early) {
     const [{ remembered, passes }, session, askInviter] = await Promise.all([
       whoWeKnow(chosen),
@@ -127,6 +128,7 @@ export default async function AttendPage({ searchParams }: Props) {
         next={next}
         leaderPhone={session !== null}
         isNew={isNew}
+        show={one(params.pass)}
         askInviter={askInviter}
         others={around.some((event) => event.id !== chosen.id)}
         // The code on the wall leads to whatever is on, so a tab that stays open has to move on. A link is about its own event.
@@ -160,7 +162,7 @@ export default async function AttendPage({ searchParams }: Props) {
               remembered={remembered.filter((person) => person.state !== "attended")}
               passes={passes}
               leaderPhone={session !== null}
-              ask={one(params.going) === "1"}
+              ask={isComing}
             />
             <ShareAndSave event={chosen} />
             {current && (

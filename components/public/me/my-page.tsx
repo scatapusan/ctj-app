@@ -55,7 +55,7 @@ export function MyPage({
           <PersonAvatar name={name} photoUrl={member.photo_url} seed={member.id} className="size-16 text-[20px]" />
           <span className="min-w-0">
             My page
-            <span className="mt-1 block break-words text-[17px] font-bold leading-tight tracking-normal text-muted-foreground">{name}</span>
+            <span className="mt-1 block break-words text-[1.0625rem] font-bold leading-tight tracking-normal text-muted-foreground">{name}</span>
           </span>
         </span>
       }
@@ -101,7 +101,7 @@ function Seminars({ member }: { member: Member }) {
           Baptized in water
         </p>
       )}
-      {open && <p className="mt-4 text-[15px] text-muted-foreground">Finished one that isn&apos;t here? Tell your leader.</p>}
+      {open && <p className="mt-4 text-[0.9375rem] text-muted-foreground">Finished one that isn&apos;t here? Tell your leader.</p>}
     </section>
   )
 }
@@ -122,7 +122,7 @@ function Year({ events, today }: { events: Profile["events"]; today: string }) {
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="title-md">{thisYear ? `Your ${today.slice(0, 4)}` : "Your last twelve months"}</h2>
         {recent.length > 0 && (
-          <p className="shrink-0 text-[15px] font-bold tabular-nums">
+          <p className="shrink-0 text-[0.9375rem] font-bold tabular-nums">
             {recent.length} {recent.length === 1 ? "event" : "events"}
           </p>
         )}

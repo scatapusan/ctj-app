@@ -51,7 +51,7 @@ export function PersonLine({
     <span className={cn("flex min-w-0 items-center gap-3 text-left", className)}>
       <PersonAvatar name={`${callName(person)} ${person.lastName}`} photoUrl={person.photoUrl} seed={person.memberId} />
       <span className="min-w-0 flex-1">
-        <PersonName person={person} className="line-clamp-2 text-[17px]" />
+        <PersonName person={person} className="line-clamp-2 text-[1.0625rem]" />
         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
           <GroupTag group={person.group} core={person.core} />
           {tags}

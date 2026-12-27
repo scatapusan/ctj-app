@@ -160,14 +160,22 @@ export async function syncAttendanceToSheet(memberName: string, email: string, e
   await sheet().append("'Attendance'!A:D", [attendanceToRow(memberName, email, eventName, checkedInAt)])
 }
 
-/** Take their last line about this event out of the Attendance tab again. */
-export async function removeAttendanceFromSheet(email: string, eventName: string) {
-  const tab = (await appTabs()).find(({ title }) => title === "Attendance")
-  if (!tab) return
-  const rows = await sheet().read("'Attendance'!B:C")
-  const at = rows.findLastIndex(([who, event], row) => row > 0 && tidy(who) === tidy(email) && event === eventName)
-  if (at < 0) return
-  await sheet().change([{ deleteDimension: { range: { sheetId: tab.id, dimension: "ROWS", startIndex: at, endIndex: at + 1 } } }])
+/** Taking a line out moves the ones below it up. So the next one is only looked for once this one has gone. */
+let turn: Promise<unknown> = Promise.resolve()
+
+/** Take one line out of the Attendance tab again. Last month's fellowship can have the same name, so it goes by the time as well. */
+export function removeAttendanceFromSheet(email: string, eventName: string, checkedInAt: string): Promise<void> {
+  const line = attendanceToRow("", email, eventName, checkedInAt)
+  const mine = turn.then(async () => {
+    const tab = (await appTabs()).find(({ title }) => title === "Attendance")
+    if (!tab) return
+    const rows = await sheet().read("'Attendance'!B:D")
+    const at = rows.findLastIndex(([who, event, when], row) => row > 0 && tidy(who) === tidy(line[1]) && event === line[2] && when === line[3])
+    if (at < 0) return
+    await sheet().change([{ deleteDimension: { range: { sheetId: tab.id, dimension: "ROWS", startIndex: at, endIndex: at + 1 } } }])
+  })
+  turn = mine.catch(() => {})
+  return mine
 }
 
 /**
