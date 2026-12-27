@@ -10,10 +10,10 @@ const number = (n: number) => n.toLocaleString("en-PH")
 const searchHref = (q: string, part?: Book["part"]) => `/bible?${new URLSearchParams({ q, ...(part && { in: part }) })}`
 
 /** What a search found. */
-export function SearchResults({ q: typed, part, results: { verses, total, close, instead } }: { q: string; part?: Book["part"]; results: Results }) {
+export function SearchResults({ q: typed, part, results: { verses, total, byHeart, close, instead } }: { q: string; part?: Book["part"]; results: Results }) {
   const q = instead ?? typed
   const all = total.old + total.new
-  if (all === 0 && close.length === 0) return <NothingFound q={typed} />
+  if (all + byHeart.length + close.length === 0) return <NothingFound q={typed} />
   const parts = [
     { name: "All", part: undefined, count: all },
     { name: "New Testament", part: "new", count: total.new },
@@ -22,6 +22,12 @@ export function SearchResults({ q: typed, part, results: { verses, total, close,
   const shown = part ? total[part] : all
   return (
     <div className="space-y-8">
+      {byHeart.length > 0 && (
+        <section>
+          <h2 className="title-lg">{byHeart.length === 1 ? "Is it this one?" : "Is it one of these?"}</h2>
+          <VerseList found={byHeart} />
+        </section>
+      )}
       {all > 0 && (
         <section>
           <h2 className="title-lg break-words">
@@ -117,7 +123,8 @@ function NothingFound({ q }: { q: string }) {
     <section className="rounded-2xl border-2 border-dashed border-border px-5 py-7">
       <h2 className="title-lg break-words">Nothing with “{q}”</h2>
       <p className="mt-2 text-muted-foreground">
-        This finds the Bible&apos;s English words. Check the spelling, or try one or two you&apos;re sure of. If you know where it is, type that: John 15, or Juan 15.
+        This finds the Bible&apos;s English words, and the best-known verses in Tagalog too. Check the spelling, or try one or two you&apos;re sure of. If you
+        know where it is, type that: John 15, or Juan 15.
       </p>
       <ul aria-label="Words to try" className="mt-4 flex flex-wrap gap-2">
         {["hope", "forgive", "afraid", "friend"].map((word) => (

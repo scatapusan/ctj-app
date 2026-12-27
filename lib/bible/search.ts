@@ -1,4 +1,5 @@
 import { BOOKS, type Book } from "@/lib/bible/books"
+import { byHeart } from "@/lib/bible/by-heart"
 import type { Ref } from "@/lib/bible/refs"
 import { readChapter } from "@/lib/bible/text"
 import { slips } from "@/lib/slips"
@@ -19,6 +20,8 @@ export interface Results {
   verses: Found[]
   /** How many there are altogether, in each half of the Bible. */
   total: { old: number; new: number }
+  /** What people know by heart in those words, in Tagalog or from another Bible. Ours has it in others. */
+  byHeart: Found[]
   /** When there are hardly any, the ones that come closest. */
   close: Found[]
   /** What it looked for in place of what they typed, when that had a slip in it: 'forgiveness'. */
@@ -162,13 +165,17 @@ function closest({ lines, places }: Pick<Bible, "lines" | "places">, query: stri
     .map(([i]) => toFound(lines[i], (word) => stems.includes(stem(word))))
 }
 
+const isAt = ({ book, chapter, n }: Line, ref: Ref) => book.code === ref.book && chapter === ref.chapter && n === ref.verse
+
 /** `part` is for looking in half of the Bible only. */
 export async function searchBible(typed: string, part?: Book["part"]): Promise<Results> {
-  if (!plain(typed)) return { verses: [], total: { old: 0, new: 0 }, close: [] }
+  if (!plain(typed)) return { verses: [], total: { old: 0, new: 0 }, byHeart: [], close: [] }
   bible ??= readAll()
   const { lines, places, vocabulary } = await bible
+  const known = byHeart(typed)
   const asTyped = plain(typed).split(" ")
-  const query = asTyped.map((word) => meant(word, vocabulary)).join(" ")
+  // Tagalog isn't English with slips in it.
+  const query = known.refs.length > 0 ? asTyped.join(" ") : asTyped.map((word) => meant(word, vocabulary)).join(" ")
   const words = [...new Set(query.split(" "))]
   const found = lines.filter((line) => words.every((word) => line.words.includes(needle(word))))
   const wanted = part ? found.filter((line) => line.book.part === part) : found
@@ -176,10 +183,16 @@ export async function searchBible(typed: string, part?: Book["part"]): Promise<R
   const wordForWord = wanted.filter((line) => line.words.includes(phrase))
   const rest = wanted.filter((line) => !line.words.includes(phrase))
   const isTyped = (word: string) => words.some((one) => ` ${word} `.startsWith(needle(one)))
+  const verses = [...wordForWord, ...rest].slice(0, MOST)
+  const hardlyAny = wordForWord.length === 0 && found.length < HARDLY_ANY
+  const inOtherWords = known.sure || hardlyAny ? known.refs.flatMap((ref) => lines.find((line) => isAt(line, ref)) ?? []).filter((line) => !verses.includes(line)) : []
+  // Once it's found like that, what else has a word or two in common only gets in the way.
+  const near = hardlyAny && inOtherWords.length === 0 ? closest({ lines, places }, query, found) : []
   return {
-    verses: [...wordForWord, ...rest].slice(0, MOST).map((line) => toFound(line, isTyped)),
+    verses: verses.map((line) => toFound(line, isTyped)),
     total: { old: found.filter((line) => line.book.part === "old").length, new: found.filter((line) => line.book.part === "new").length },
-    close: wordForWord.length === 0 && found.length < HARDLY_ANY ? closest({ lines, places }, query, found) : [],
+    byHeart: inOtherWords.slice(0, MOST_CLOSE).map((line) => toFound(line, isTyped)),
+    close: near,
     ...(query !== asTyped.join(" ") && { instead: query }),
   }
 }

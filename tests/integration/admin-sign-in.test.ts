@@ -15,6 +15,7 @@ import { GET as disciples } from "@/app/api/admin/disciples/route"
 import { GET as events } from "@/app/api/admin/events/route"
 import { GET as home } from "@/app/api/admin/home/route"
 import { POST as login } from "@/app/api/admin/login/route"
+import { GET as me } from "@/app/api/admin/me/route"
 import { GET as people } from "@/app/api/admin/members/route"
 import { GET as person } from "@/app/api/admin/members/[id]/route"
 import { GET as prayers } from "@/app/api/admin/prayers/route"
@@ -110,6 +111,34 @@ describe("the laptop with the big screen, in front of everybody", () => {
     const { memberId } = all.find((one) => one.state === "none")!
     expect((await tapIn(request("POST", { eventId: app.todayEventId, memberId }))).status).toBe(200)
     await app.sql("delete from attendance where member_id = $1 and event_id = $2", [memberId, app.todayEventId])
+  })
+
+  it("isn't where anybody can lock its leader out of their own phone", async () => {
+    await signIn()
+    await screenOpens()
+    // A kid taps Close and guesses.
+    const typed = async (pin: string) => (await confirmPin(request("POST", { pin }))).status
+    for (let i = 0; i < 8; i++) expect(await typed("0000")).toBe(401)
+    expect(await typed("1357")).toBe(429)
+    // Paolo's own phone, where he signed in weeks ago.
+    clearCookies()
+    await signIn()
+    expect(await typed("1357")).toBe(200)
+  })
+
+  it("stays closed when the sign-in is renewed in the same second", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    await signIn()
+    vi.setSystemTime(Date.now() + 2 * 24 * 60 * 60 * 1000)
+    const before = cookieValue(SESSION_COOKIE)!
+    await me(request("GET", undefined, { url: "/?look" }))
+    expect(cookieValue(SESSION_COOKIE)).toBe(before)
+    await screenOpens()
+    // From any other page, a day later, it's renewed and closed all the same.
+    vi.setSystemTime(Date.now() + 2 * 24 * 60 * 60 * 1000)
+    expect((await reply(await me(request("GET")))).body).toMatchObject({ authenticated: true, screen: true })
+    expect(cookieValue(SESSION_COOKIE)).not.toBe(before)
+    expect((await people()).status).toBe(401)
   })
 
   it("is only for leaders to open", async () => {

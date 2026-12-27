@@ -31,7 +31,7 @@ Know what you'll be reading? Say so in the event's form. Whoever checks in can t
 
 1. Open **Door**. It opens on today's event by itself.
 2. Put the poster where people can see it. Anyone can scan it and check themselves in, first-timers too.
-3. Got a TV or projector? **Big screen**, under More, shows the QR code and how many are in, and says hello to people by nickname as they arrive. A new face gets "Welcome, new friend!", without a name. Tap **Hide names** if you'd rather it showed nobody's. Once it's open, everything else on that laptop asks for your PIN first, so you can leave it alone in front of everybody. Is it somebody else's laptop? Sign out on it before you go home.
+3. Got a TV or projector? **Big screen**, under More, shows the QR code and how many are in, and says hello to people by nickname as they arrive. A new face gets "Welcome, new friend!", without a name. Tap **Hide names** if you'd rather it showed nobody's. Once it's open, everything else on that laptop asks for your PIN first, so you can leave it alone in front of everybody. Did you type your PIN there to look something up? It asks again once the big screen is back in front, or after five minutes of nobody touching the rest. Is it somebody else's laptop? Sign out on it before you go home.
 
 ### While people arrive
 

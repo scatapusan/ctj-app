@@ -7,6 +7,7 @@ import { useDoor } from "@/components/admin/door/use-door"
 import { useSendLeftovers } from "@/components/admin/door/waiting-line"
 import { useChosenEvent } from "@/components/admin/event-switcher"
 import { roomName } from "@/components/admin/games/room"
+import { closeTheRest, useKeepsTheRestClosed } from "@/components/admin/live/beside-the-screen"
 import { ScanToCheckIn } from "@/components/admin/live/scan-to-check-in"
 import { callName } from "@/components/admin/person-line"
 import { EventPrint } from "@/components/brand/event-print"
@@ -27,6 +28,7 @@ export function BigScreen({ origin }: { /** Where the code on it leads. */ origi
   const { events, event, choose, error, loading, reload } = useChosenEvent()
   useWakeLock()
   useSendLeftovers()
+  useKeepsTheRestClosed()
 
   // Just after midnight the list of events still has this one down as today's.
   if (event) return <Room key={event.id} chosen={event} today={todaysEvent(events.filter((one) => one.id !== event.id))} onChoose={choose} origin={origin} />
@@ -127,9 +129,9 @@ function Room({ chosen, today, onChoose, origin }: { chosen: ConsoleEvent; today
 
         <div className="-ml-2 flex min-h-11 flex-wrap items-center gap-x-2 text-[15px] font-bold text-muted-foreground">
           {/* The app has no Back of its own on an iPhone or a laptop. What it leads to asks for a PIN: see close-the-rest.tsx. */}
-          <Link href="/admin" className="inline-flex min-h-11 items-center rounded-lg px-2 hover:bg-muted hover:text-foreground">
+          <a href="/admin" onClick={leave} className="inline-flex min-h-11 items-center rounded-lg px-2 hover:bg-muted hover:text-foreground">
             Close
-          </Link>
+          </a>
           {!empty && count !== null && (
             <button type="button" onClick={toggleNames} className="min-h-11 rounded-lg px-2 hover:bg-muted hover:text-foreground">
               {namesHidden ? "Show names" : "Hide names"}
@@ -160,6 +162,13 @@ function Room({ chosen, today, onChoose, origin }: { chosen: ConsoleEvent; today
       </section>
     </main>
   )
+}
+
+/** Whoever taps "Close" may just be passing by. So the rest is closed first, also when somebody has typed a PIN beside it in the meantime. */
+async function leave(event: React.MouseEvent) {
+  event.preventDefault()
+  await closeTheRest().catch(() => {})
+  window.location.assign("/admin")
 }
 
 /** iPhones can't fill the screen with a web page, so the button isn't offered there. */

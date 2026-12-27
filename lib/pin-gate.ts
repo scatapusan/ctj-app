@@ -21,10 +21,17 @@ const tries = (scope: string, id: string, limit: number): Limit[] => [
 /** At their own page, whichever part of it asks. */
 const triesAtMyPage = (memberId: string) => tries("pin", memberId, 10)
 export const triesAtSignIn = (email: string) => tries("login", email, 8)
-/** The same in a browser where they've signed in before: see lib/known-browser.ts. */
-export const triesWhereKnown = (known: string) => tries("login-known", known, 8)
-/** At "Your PIN first", in the console. */
-export const triesAtDetails = (memberId: string) => tries("confirm-pin", memberId, 8)
+/**
+ * The same in a browser where they've signed in before: see lib/known-browser.ts.
+ * `pinMark` is of the PIN they have now, so with a new one from an admin they
+ * start afresh there too.
+ */
+export const triesWhereKnown = (known: string, pinMark: string) => tries("login-known", `${known}:${pinMark}`, 8)
+/**
+ * At "Your PIN first", in the console. Counted for that browser: whoever plays
+ * with the laptop at the front mustn't lock its leader out on their own phone.
+ */
+export const triesAtDetails = (known: string) => tries("confirm-pin", known, 8)
 
 /** Count one try against each limit, the short one first. The last answer is the refusal, if there is one. */
 export async function countTry(supabase: SupabaseClient, limits: Limit[]): Promise<ThrottleResult> {
@@ -43,7 +50,7 @@ export async function forgetTries(supabase: SupabaseClient, limits: Limit[]): Pr
 
 /** An admin has just given them a new PIN. It has to work now, however often the old one was tried. */
 export const forgetAllTries = (supabase: SupabaseClient, { id, email }: { id: string; email: string }) =>
-  forgetTries(supabase, [...triesAtMyPage(id), ...triesAtSignIn(email), ...triesAtDetails(id)])
+  forgetTries(supabase, [...triesAtMyPage(id), ...triesAtSignIn(email)])
 
 /** Wrong ones from one address, whoever they're about. Trying one easy PIN on everybody ends at three hundred a day. */
 export const wrongOnes = (scope: string) => ({ scope, limit: 100, windowSeconds: 15 * 60, aDay: 300 })

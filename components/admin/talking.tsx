@@ -51,27 +51,59 @@ export function useHearTalks(listener: Listener) {
   }, [])
 }
 
-/** What this leader noted since they opened the app, by whom, when and how. `before` is how the person stood then. */
-const known = new Map<string, { id: string; before: DisciplePerson | null; sending: boolean }>()
+interface Known {
+  id: string
+  /** How the person stood before it. */
+  before: DisciplePerson | null
+  /** On its way. Resolves to whether it was saved. */
+  sending?: Promise<boolean>
+  /** We heard back: when, and how to say so again. */
+  saved?: { at: number; tell: () => void }
+}
+/** What this leader noted since they opened the app, by whom, when and how. */
+const known = new Map<string, Known>()
+/** For as long as its message is up, a second tap is the same tap. */
+const STILL_UP_MS = 10_000
 
 /** Asks which day it was, after all. Without an answer it stays as it is. Always there: see TalkHost. */
-let askWhen: ((person: Whom, answered: (day: string | null) => void) => void) | null = null
+let askWhen: ((person: Whom, today: string, answered: (day: string | null) => void) => void) | null = null
 
 const SAID: Record<HowTalked, string> = { talked: "You talked with", called: "You called", messaged: "You messaged" }
 /** For anyone under 18 it was their parent who got the message, or the call. */
 const whom = (person: Whom, how: HowTalked) => (person.minor && how !== "talked" ? `${callName(person)}'s parent` : callName(person))
 
-type Call = ReturnType<typeof useConsole>["call"]
+type Leader = { call: ReturnType<typeof useConsole>["call"]; me: string }
+
+interface More {
+  /** The day it is at the church, when a phone may think otherwise. */
+  today?: string
+  /** For whoever has more to say about it than "Not saved". */
+  onFailed?: (why: string) => void
+}
+
+const keyOf = ({ me }: Leader, { memberId }: Whom, how: HowTalked, day: string) => [me, memberId, how, day].join()
 
 /** Without a day it's now, whatever day this phone thinks it is. Resolves to whether it was saved. */
-async function note({ call, me }: { call: Call; me: string }, person: Whom, how: HowTalked, chosen?: string): Promise<boolean> {
+function note(leader: Leader, person: Whom, how: HowTalked, chosen?: string, more: More = {}): Promise<boolean> {
+  const key = keyOf(leader, person, how, chosen ?? manilaDay())
+  const earlier = known.get(key)
+  if (earlier?.sending) return earlier.sending
+  if (earlier?.saved && Date.now() - earlier.saved.at < STILL_UP_MS) {
+    earlier.saved.tell()
+    return Promise.resolve(true)
+  }
+  // It may have been saved, and only the answer got lost: then a second try goes by the same id.
+  // If the answer did come, this is a tap of its own, and the server knows whether it's on file still.
+  const one: Known = earlier && !earlier.saved ? earlier : { id: newId(), before: personNow(person.memberId) }
+  known.set(key, one)
+  one.sending = save(leader, person, how, chosen, more, one).finally(() => (one.sending = undefined))
+  return one.sending
+}
+
+async function save(leader: Leader, person: Whom, how: HowTalked, chosen: string | undefined, { today, onFailed }: More, one: Known): Promise<boolean> {
+  const { call, me } = leader
   const now = chosen === undefined
   let day = chosen ?? manilaDay()
-  const key = [me, person.memberId, how, day].join()
-  const earlier = known.get(key)
-  if (earlier?.sending) return false
-  const one = { id: earlier?.id ?? newId(), before: earlier?.before ?? personNow(person.memberId), sending: true }
-  known.set(key, one)
 
   const talk = (): Noted => ({ id: one.id, person, how, day })
   function show() {
@@ -84,27 +116,35 @@ async function note({ call, me }: { call: Call; me: string }, person: Whom, how:
   }
 
   show()
+  /** From this morning, from another phone, or from a tab that's closed by now. This tap changed nothing, so there's nothing to take back. */
+  let wasThere = false
   try {
     const saved = await call<{ id: string; day: string }>("/api/admin/talks", { method: "POST", body: { id: one.id, personId: person.memberId, day, how, now } })
-    // Noted before, on another phone or in another tab. Or it's another day than this phone thinks.
-    if (saved.id !== one.id || saved.day !== day) {
+    wasThere = saved.id !== one.id
+    // Or it's another day than this phone thinks.
+    if (wasThere || saved.day !== day) {
       hide()
+      known.delete(keyOf(leader, person, how, day))
       one.id = saved.id
       day = saved.day
+      known.set(keyOf(leader, person, how, day), one)
       show()
     }
   } catch (failure) {
     hide()
     // The database can't remember this yet. After a message or a call, that isn't what they're here for.
-    if (how !== "talked" && failure instanceof ApiFailure && failure.status === 409) return false
-    // It may have been saved, and only the answer got lost. So a second try goes by the same id.
-    toast.error(`Not saved for ${callName(person)}`, {
-      description: messageOf(failure),
-      action: { label: "Try again", onClick: () => void note({ call, me }, person, how, chosen) },
-    })
+    if (how !== "talked" && failure instanceof ApiFailure && failure.status === 409) {
+      // Follow-ups could remember a message before it, and then nobody else writes to the same parent.
+      if (how === "messaged") void call("/api/admin/follow-ups", { method: "POST", body: { id: one.id, memberId: person.memberId, action: how } }).catch(() => {})
+      return false
+    }
+    if (onFailed) onFailed(messageOf(failure))
+    else
+      toast.error(`Not saved for ${callName(person)}`, {
+        description: messageOf(failure),
+        action: { label: "Try again", onClick: () => void note(leader, person, how, chosen) },
+      })
     return false
-  } finally {
-    one.sending = false
   }
 
   async function undo() {
@@ -114,7 +154,7 @@ async function note({ call, me }: { call: Call; me: string }, person: Whom, how:
   async function remove() {
     try {
       await call("/api/admin/talks", { method: "DELETE", body: { id: one.id } })
-      known.delete(key)
+      known.delete(keyOf(leader, person, how, day))
       // What there was before it, the server knows best.
       void reload()
     } catch (failure) {
@@ -122,27 +162,37 @@ async function note({ call, me }: { call: Call; me: string }, person: Whom, how:
       toast.error("Couldn't undo that", { description: messageOf(failure), action: { label: "Try again", onClick: () => void undo() } })
     }
   }
-  const notToday = {
-    label: "Not today",
-    onClick: () =>
-      askWhen?.(person, async (instead) => {
-        // They closed it, or it was today after all. It still says so, and can still be taken back.
-        if (instead === null) return tell()
-        hide()
-        // First the right day, and only then does this one go. Whatever the signal does in between, they did talk.
-        if (await note({ call, me }, person, how, instead)) return remove()
-        show()
-        tell()
-      }),
+  /** First the right day, and only then does this one go. Whatever the signal does in between, they did talk. */
+  async function moveTo(instead: string) {
+    hide()
+    const onFailed = (why: string) => {
+      show()
+      // In place of "You talked today", and a second try does all of it.
+      toast.error(`Not saved for ${callName(person)}`, {
+        id: one.id,
+        description: `${why} It still says today.`,
+        action: { label: "Try again", onClick: () => void moveTo(instead) },
+      })
+    }
+    if (await note(leader, person, how, instead, { today: day, onFailed })) await remove()
   }
+  /** One that was on file already is about another talk, and stays. */
+  const addAnother = (other: string) => void note(leader, person, how, other, { today: day })
+
+  const asks = how === "talked" && now
   function tell() {
-    toast.success(`${SAID[how]} ${whom(person, how)} ${now ? "today" : onDay(day, manilaDay())}`, {
-      // A second one about the same talk takes the place of the first.
-      id: one.id,
-      action: { label: "Undo", onClick: () => void undo() },
-      other: how === "talked" && now && askWhen ? notToday : undefined,
-    })
+    const message = `${SAID[how]} ${whom(person, how)} ${now ? "today" : onDay(day, today ?? manilaDay())}`
+    // A second message about the same talk takes the place of the first. Nobody has to answer: then it stays as it says.
+    const ask = (answered: (day: string) => void) => () => askWhen?.(person, day, (other) => (other === null || other === day ? tell() : answered(other)))
+    if (wasThere) toast.success(message, { id: one.id, description: "That was on file already.", action: asks && askWhen ? { label: "Another day", onClick: ask(addAnother) } : undefined })
+    else
+      toast.success(message, {
+        id: one.id,
+        action: { label: "Undo", onClick: () => void undo() },
+        other: asks && askWhen ? { label: "Not today", onClick: ask((other) => void moveTo(other)) } : undefined,
+      })
   }
+  one.saved = { at: Date.now(), tell }
   tell()
   return true
 }
@@ -159,7 +209,7 @@ export function useSay(): Say {
 export function TalkHost() {
   const [asking, setAsking] = useState<{ person: Whom; today: string; answered: (day: string | null) => void } | null>(null)
   useLayoutEffect(() => {
-    askWhen = (person, answered) => setAsking({ person, today: manilaDay(), answered })
+    askWhen = (person, today, answered) => setAsking({ person, today, answered })
     return () => {
       askWhen = null
     }
@@ -169,5 +219,5 @@ export function TalkHost() {
     setAsking(null)
     asking!.answered(day)
   }
-  return <TalkedWhenSheet name={callName(asking.person)} today={asking.today} onClose={() => answer(null)} onDay={(day) => answer(day ?? null)} />
+  return <TalkedWhenSheet name={callName(asking.person)} today={asking.today} justAsked onClose={() => answer(null)} onDay={(day) => answer(day ?? null)} />
 }

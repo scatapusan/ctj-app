@@ -89,7 +89,28 @@ export function PinDialog({ open, onDone, onCancel }: { open: boolean; onDone: (
           </Button>
         </div>
       )}
+      <NotYou />
     </Sheet>
+  )
+}
+
+/** On a laptop that somebody else signed in on. Their own PIN wouldn't open it, and every try would count. */
+function NotYou() {
+  const { email } = useConsole()
+  const [leaving, setLeaving] = useState(false)
+  async function leave() {
+    setLeaving(true)
+    await api("/api/admin/logout", { method: "POST" }).catch(() => {})
+    window.location.assign("/admin/login")
+  }
+  return (
+    <p className="mt-4 border-t-2 border-muted pt-2 text-[15px] text-muted-foreground">
+      {/* Enough for whoever it is to know. This can be up in front of everybody. */}
+      Signed in as {email.slice(0, 2)}…@{email.split("@")[1]}.{" "}
+      <Button variant="link" size="sm" className="px-0" busy={leaving} busyLabel="Signing out" onClick={() => void leave()}>
+        Not you? Sign out
+      </Button>
+    </p>
   )
 }
 

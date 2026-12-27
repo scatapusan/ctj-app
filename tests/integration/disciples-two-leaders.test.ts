@@ -49,7 +49,7 @@ describe("a page that's a minute old", () => {
       expect(await disciplerOf("Chloe")).toBe("Hannah")
     }
     // Now he knows, and says yes. Undo is the other way round.
-    expect((await give("Paolo", "Chloe", "Hannah")).status).toBe(200)
+    expect(await give("Paolo", "Chloe", "Hannah")).toEqual({ status: 200, body: { ok: true, was: await id("Hannah") } })
     expect(await disciplerOf("Chloe")).toBe("Paolo")
     expect((await give("Hannah", "Chloe", "Paolo")).status).toBe(200)
     expect(await disciplerOf("Chloe")).toBe("Hannah")
@@ -69,8 +69,8 @@ describe("a page that's a minute old", () => {
     expect(await disciplerOf("Chloe")).toBeNull()
   })
 
-  it("still moves someone whose discipler was taken off in the meantime: nobody loses them", async () => {
-    expect((await give("Paolo", "Chloe", "Hannah")).status).toBe(200)
+  it("still moves someone whose discipler was taken off in the meantime, and says so for the Undo", async () => {
+    expect(await give("Paolo", "Chloe", "Hannah")).toEqual({ status: 200, body: { ok: true, was: null } })
     expect(await disciplerOf("Chloe")).toBe("Paolo")
   })
 })

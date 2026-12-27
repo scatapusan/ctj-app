@@ -61,7 +61,8 @@ export function Home({ origin }: { origin: string }) {
       const now = data?.disciples.people.find((one) => one.memberId === talk.person.memberId)
       if (!now) return
       if (!before.current.has(talk.id)) before.current.set(talk.id, now.talked)
-      put(talk, { day: talk.day, how: talk.how, by: "You" })
+      // "Not today" can go further back than what was there.
+      if (talk.day >= (now.talked?.day ?? "")) put(talk, { day: talk.day, how: talk.how, by: "You" })
     },
     gone: (talk) => {
       if (before.current.has(talk.id)) put(talk, before.current.get(talk.id)!)

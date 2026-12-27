@@ -9,7 +9,9 @@ vi.mock("next/headers", async () => {
 import { clearCookies, reply, request, startApp } from "./app"
 import { addDays, manilaDay } from "@/lib/manila"
 import { __resetRateLimit } from "@/lib/rate-limit"
+import { POST as confirmPin } from "@/app/api/admin/confirm-pin/route"
 import { POST as login } from "@/app/api/admin/login/route"
+import { POST as screenOpens } from "@/app/api/admin/screen/route"
 import { POST as setupPin } from "@/app/api/attend/pin-setup/route"
 import { POST as register } from "@/app/api/attend/register/route"
 import { PATCH as change, POST as signUp } from "@/app/api/attend/retreat-register/route"
@@ -379,6 +381,10 @@ describe("a walk-in, on a leader's phone", () => {
     expect((await send({ ...body, walkIn: true })).status).toBe(403)
 
     await asLeader()
+    // The big screen came up in the next tab while they were filling it in. This form has no box for a PIN, so it says where there is one.
+    await screenOpens()
+    expect(await send({ ...body, walkIn: true })).toMatchObject({ status: 401, body: { error: expect.stringMatching(/Open the door list in another tab, type it there, and tap again/) } })
+    expect((await confirmPin(request("POST", { pin: "1357" }))).status).toBe(200)
     expect((await send({ ...body, walkIn: true })).status).toBe(200)
     expect(await onList(vince)).toMatchObject({ status: "attended", category: "ya", baby_photo_url: null })
   })

@@ -69,7 +69,11 @@ export function FollowUp() {
       setTapped(memberId)
       show(memberId, { action: how, by: ME, at: new Date().toISOString() })
     },
-    gone: ({ id, person: { memberId } }) => before.current.has(id) && show(memberId, before.current.get(id)!),
+    gone: ({ id, person: { memberId } }) => {
+      if (before.current.has(id)) show(memberId, before.current.get(id)!)
+      // It was noted on another page, so what came before it only the server knows. It's told in a moment.
+      else setTimeout(() => void reload(), 700)
+    },
   })
 
   function tap(person: CarePerson, action: FollowUpAction) {

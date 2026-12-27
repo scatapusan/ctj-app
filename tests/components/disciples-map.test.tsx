@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
-type Said = { kind: string; message: string; action?: { label: string; onClick: () => void }; other?: { label: string; onClick: () => void } }
+type Said = { kind: string; message: string; id?: string; description?: string; action?: { label: string; onClick: () => void }; other?: { label: string; onClick: () => void } }
 const toasts = vi.hoisted(() => [] as Said[])
 vi.mock("@/lib/toast", () => {
   const note = (kind: string) => (message: string, options?: Omit<Said, "kind" | "message">) => void toasts.push({ kind, message, ...options })
@@ -29,11 +29,13 @@ const WITH_TALKS: DisciplesResponse = { ...DATA, people: DATA.people.map((person
 /** What's under the finger or the mouse. In here nothing has a place. */
 let under: Element | null
 
+/** A few minutes later each time: what was noted in the test before is remembered, as in an app that stays open. */
+let minutes = 0
 beforeEach(() => {
   toasts.length = 0
   under = null
   document.elementFromPoint = () => under
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-26T17:00:00+08:00") })
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(Date.parse("2026-12-26T17:00:00+08:00") + 5 * 60_000 * minutes++) })
 })
 afterEach(() => {
   cleanup()
@@ -144,6 +146,8 @@ describe("moving someone", () => {
     under = document.querySelector('[data-tray] [data-give-to="josh"]')
     pointer("pointermove", window, { x: 80, y: 500 }, "touch")
     await once(() => expect(screen.getByText("Drop Kyla on Josh Reyes")).toBeInTheDocument())
+    // And on the card they're holding, which may be right over those words.
+    expect(screen.getByText("to Josh Reyes")).toBeInTheDocument()
     fireEvent.keyDown(window, { key: "Escape" })
   })
 
@@ -320,9 +324,15 @@ describe("we talked", () => {
     act(() => toasts[1].other!.onClick())
     await screen.findByRole("dialog")
     await tap("Yesterday", dialog())
-    await once(() => expect(toasts.map((one) => one.message)).toContain("Not saved for Zeke"))
+    // One message, in place of the one that says today. Trying again does the rest as well: today's goes.
+    await once(() => expect(toasts.at(-1)).toMatchObject({ id: server.saved[0].body!.id, message: "Not saved for Zeke", description: expect.stringMatching(/It still says today\.$/), action: { label: "Try again" } }))
     await once(() => expect(card(/Zeke/)).toHaveTextContent(/Talked: today, with you/))
     expect(server.saved.map(({ method }) => method)).toEqual(["POST", "POST"])
+    zekeOnFile({ day: "2026-12-25", how: "talked", by: "paolo" })
+    act(() => toasts.at(-1)!.action!.onClick())
+    await once(() => expect(server.saved.slice(2).map(({ method, body }) => [method, body!.day ?? body!.id])).toEqual([["POST", "2026-12-25"], ["DELETE", server.saved[0].body!.id]]))
+    await once(() => expect(card(/Zeke/)).toHaveTextContent(/Talked: yesterday, with you/))
+    expect(server.saved[2].body!.id).toBe(server.saved[1].body!.id)
   })
 
   it("goes back when it couldn't be saved, and trying again is the same talk", async () => {
@@ -340,28 +350,49 @@ describe("we talked", () => {
     expect(new Set(server.saved.map((one) => one.body!.id)).size).toBe(1)
   })
 
-  it("is one talk when it's tapped twice, or once more an hour later", async () => {
+  it("is one talk when it's tapped twice, or once more while its message is up", async () => {
     await open("mine")
     const button = screen.getByRole("button", { name: "We talked: Zeke" })
     fireEvent.click(button)
     fireEvent.click(button)
     await once(() => expect(toasts).toHaveLength(1))
-    expect(server.saved).toHaveLength(1)
+    vi.setSystemTime(Date.now() + 5_000)
     await tap("We talked: Zeke")
     await once(() => expect(toasts).toHaveLength(2))
-    expect(server.saved[1].body!.id).toBe(server.saved[0].body!.id)
-    // And one Undo is enough.
+    expect(server.saved).toHaveLength(1)
+    // The same message again, and one Undo is enough.
+    expect(toasts[1]).toMatchObject({ id: toasts[0].id, message: "You talked with Zeke today", other: { label: "Not today" } })
     act(() => toasts[1].action!.onClick())
     await once(() => expect(card(/Zeke/)).toHaveTextContent(/Talked: Nov 26, Hannah messaged/))
   })
 
-  it("goes by what the server has kept already, from another phone of theirs", async () => {
+  it("takes nothing away that was on file already, and can add yesterday's to it", async () => {
     await open("mine")
-    server.instead = ({ method }) => (method === "POST" ? { json: { ok: true, id: "kept-before", day: "2026-12-26" } } : null)
+    server.instead = ({ method, body }) => (method === "POST" ? { json: { ok: true, id: body!.now ? "this-morning" : body!.id, day: body!.day } } : null)
+    await tap("We talked: Zeke")
+    await once(() => expect(toasts).toMatchObject([{ id: "this-morning", message: "You talked with Zeke today", description: "That was on file already.", action: { label: "Another day" } }]))
+    // There's nothing to undo: this tap changed nothing.
+    expect(toasts[0].other).toBeUndefined()
+    expect(card(/Zeke/)).toHaveTextContent(/Talked: today, with you/)
+    act(() => toasts[0].action!.onClick())
+    await screen.findByRole("dialog")
+    await tap("Yesterday", dialog())
+    await once(() => expect(toasts.at(-1)).toMatchObject({ message: "You talked with Zeke yesterday", action: { label: "Undo" } }))
+    expect(server.saved.map(({ method, body }) => [method, body!.day])).toEqual([["POST", "2026-12-26"], ["POST", "2026-12-25"]])
+    // The later one is what counts.
+    expect(card(/Zeke/)).toHaveTextContent(/Talked: today, with you/)
+  })
+
+  it("is a new one, with its own Undo, once the message has gone and it isn't on file anymore", async () => {
+    await open("mine")
     await tap("We talked: Zeke")
     await once(() => expect(toasts).toHaveLength(1))
-    act(() => toasts[0].action!.onClick())
-    await once(() => expect(server.saved.at(-1)).toMatchObject({ method: "DELETE", body: { id: "kept-before" } }))
+    // Somebody removed it on Zeke's own page.
+    vi.setSystemTime(Date.now() + 60_000)
+    await tap("We talked: Zeke")
+    await once(() => expect(toasts).toHaveLength(2))
+    expect(server.saved[1].body!.id).not.toBe(server.saved[0].body!.id)
+    expect(toasts[1]).toMatchObject({ action: { label: "Undo" } })
   })
 
   // Pages stay open over midnight, and some phones are a day off.
@@ -371,6 +402,13 @@ describe("we talked", () => {
     await tap("We talked: Zeke")
     await once(() => expect(toasts).toMatchObject([{ message: "You talked with Zeke today" }]))
     expect(card(/Zeke/)).toHaveTextContent(/Talked: Dec 27, with you/)
+    // And so is the day before it.
+    act(() => toasts[0].other!.onClick())
+    await screen.findByRole("dialog")
+    server.instead = ({ method, body }) => (method === "POST" ? { json: { ok: true, id: body!.id, day: body!.day } } : null)
+    await tap("Yesterday", dialog())
+    await once(() => expect(toasts.at(-1)).toMatchObject({ message: "You talked with Zeke yesterday" }))
+    expect(server.saved[1].body).toMatchObject({ day: "2026-12-26", now: false })
   })
 
   it("can be undone, or put on another day, from the page after this one", async () => {
@@ -403,14 +441,28 @@ describe("we talked", () => {
     await once(() => expect(card(/Zeke/)).toHaveTextContent(/Talked: Nov 26, Hannah messaged/))
   })
 
+  const MRS_TAN = { json: { who: "guardian", name: "Mrs. Tan", number: "09185550001", message: "Hello po", missingGuardian: false } }
+
   it("is noted by itself when they message them, and says that it went to a parent", async () => {
     await open("mine")
-    server.instead = ({ url }) =>
-      url.includes("/follow-ups/contact") ? { json: { who: "guardian", name: "Mrs. Tan", number: "09185550001", message: "Hello po", missingGuardian: false } } : null
+    server.instead = ({ url }) => (url.includes("/follow-ups/contact") ? MRS_TAN : null)
     await tap("Message Zeke")
     fireEvent.click(await within(dialog()).findByRole("link", { name: "Open in Messages" }))
     await once(() => expect(toasts).toMatchObject([{ message: "You messaged Zeke's parent today" }]))
     expect(server.saved.map(said)).toEqual([["POST", "talks", { personId: "ezekiel", day: "2026-12-26", how: "messaged", now: true }]])
+  })
+
+  // The third database update isn't there yet, and the first two are.
+  it("is kept with the follow-ups while the database can't remember talks", async () => {
+    await open("mine")
+    const NEEDS_UPDATE = { status: 409, json: { error: "This needs the database update first." } }
+    server.instead = ({ url }) => (url.includes("/follow-ups/contact") ? MRS_TAN : url.endsWith("/talks") ? NEEDS_UPDATE : null)
+    await tap("Message Zeke")
+    fireEvent.click(await within(dialog()).findByRole("link", { name: "Open in Messages" }))
+    await once(() => expect(server.saved).toHaveLength(2))
+    expect(server.saved[1]).toMatchObject({ method: "POST", url: "/api/admin/follow-ups", body: { memberId: "ezekiel", action: "messaged" } })
+    // The message is what they came for. Nobody needs to hear about the database.
+    expect(toasts).toEqual([])
   })
 
   it("shows twelve weeks, and reads them out only where something happened", async () => {

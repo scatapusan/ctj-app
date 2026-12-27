@@ -34,7 +34,7 @@ export function WhatHurts({ q, part, results }: { q: string; part?: Book["part"]
         <details className="group rounded-2xl border-2 border-border px-4 py-1 [&_summary]:min-h-11">
           <summary className="flex cursor-pointer items-center font-extrabold">Verses with “{q}”</summary>
           <div className="pb-3 pt-1">
-            <SearchResults q={q} part={part} results={{ ...results, close: [] }} />
+            <SearchResults q={q} part={part} results={{ ...results, byHeart: [], close: [] }} />
           </div>
         </details>
       )}

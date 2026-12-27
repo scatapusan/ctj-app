@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { FormError } from "@/components/ui/field"
 import { api, ApiFailure, messageOf } from "@/lib/api-client"
 import { whenLong } from "@/lib/event-texts"
+import { useNotesTouches } from "@/lib/last-touch"
 import type { PublicEvent } from "@/lib/public-events"
 import { toast } from "@/lib/toast"
 import { categoryLabel } from "@/lib/types"
@@ -42,6 +43,8 @@ export function RetreatFlow({ event, today, walkIn }: RetreatFlowProps) {
   /** Bumped to throw a half-finished form away and start with an empty one. */
   const [formNumber, setFormNumber] = useState(0)
   const atDoor = walkIn === "open"
+  // A long form, and the big screen may be up beside it.
+  useNotesTouches(walkIn !== null)
 
   function found(person: FoundPerson, answers: RetreatAnswers | null) {
     if (person.state === "none") return go({ at: "form", person })

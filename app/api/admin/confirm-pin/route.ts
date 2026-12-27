@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { requireRoleOrScreen } from "@/lib/admin-auth"
 import { hasPin, nowSeconds, writeSession } from "@/lib/admin-session"
+import { knownAs } from "@/lib/known-browser"
 import { canSendMail } from "@/lib/mail"
 import { isPinShape } from "@/lib/pin"
 import { countTry, forgetTries, triesAtDetails } from "@/lib/pin-gate"
@@ -20,11 +21,12 @@ export async function POST(request: Request) {
   if (!isPinShape(pin)) return NextResponse.json({ error: "Your PIN has 4 to 8 digits." }, { status: 400 })
 
   const supabase = createRouteHandlerClient()
-  const limits = triesAtDetails(guard.session.memberId)
+  const { memberId, email, pinMark } = guard.session
+  const limits = triesAtDetails(`${(await knownAs(email)) ?? memberId}:${pinMark}`)
   const allowed = await countTry(supabase, limits)
   if (!allowed.ok) return tooMany(allowed, "tries", canSendMail() ? "use a code" : "ask an admin for a new PIN")
 
-  const valid = await verifyPinServer(supabase, guard.session.memberId, pin)
+  const valid = await verifyPinServer(supabase, memberId, pin)
   if (valid === null) return NextResponse.json({ error: "Couldn't check that just now. Please try again." }, { status: 503 })
   if (!valid) return NextResponse.json({ error: "That's not your PIN. Try again." }, { status: 401 })
 

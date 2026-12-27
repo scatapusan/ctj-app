@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs"
 import { useState } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { cleanup, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { ChangePinSheet } from "@/components/admin/change-pin-sheet"
 import { ConsoleProvider, useConsole } from "@/components/admin/console"
@@ -77,6 +77,29 @@ describe("\"Your PIN first\"", () => {
     expect(asked("PUT", MY_CODE)[0].body).toEqual({ code: "482913" })
     expect(await screen.findByRole("button", { name: "Hannah" })).toBeInTheDocument()
     expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  // The door list on the laptop's own screen, and the big screen on the projector.
+  it("goes on by itself once they've typed it in another window", async () => {
+    inConsole({}, <Details />)
+    await tap("closed")
+    expect(await screen.findByRole("dialog", { name: "Your PIN first" })).toBeInTheDocument()
+    proven = true
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "ctj-console-open", newValue: "1" })))
+    expect(await screen.findByRole("button", { name: "Hannah" })).toBeInTheDocument()
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("says whose PIN, without the whole address, and lets anybody else sign in", async () => {
+    inConsole({}, <Details />)
+    await tap("closed")
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Signed in as pa…@example.com.")
+    expect(screen.getByRole("dialog")).not.toHaveTextContent(PAOLO)
+    const goTo = vi.fn()
+    vi.stubGlobal("location", { ...window.location, assign: goTo })
+    await tap("Not you? Sign out")
+    await waitFor(() => expect(goTo).toHaveBeenCalledWith("/admin/login"))
+    expect(asked("POST", "/api/admin/logout")).toHaveLength(1)
   })
 
   it("starts with the code for someone who never chose a PIN", async () => {

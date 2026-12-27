@@ -307,6 +307,22 @@ describe("asking and guessing without end", () => {
     expect((await signInWithPin(request("POST", { email: PAOLO, pin: "1357" }))).status).toBe(200)
   })
 
+  it("starts afresh on that phone too, once an admin has given them a new PIN", async () => {
+    const withPin = (pin: string) => signInWithPin(request("POST", { email: PAOLO, pin }))
+    await withPin("1357")
+    const phone = cookieValue("ctj_known")!
+    // He has forgotten it, and tries whatever comes to mind.
+    for (let i = 0; i < 9; i++) await withPin("0000")
+    expect((await withPin("1357")).status).toBe(429)
+    clearCookies()
+    await signInWithPin(request("POST", { email: "admin@example.com", pin: "2468" }))
+    const { body } = await reply(await changePerson(request("PATCH", { action: "resetPin" }), withId(await idOf(PAOLO))))
+    clearCookies()
+    jar.set("ctj_known", phone)
+    expect((await withPin(body.pin)).status).toBe(200)
+    await app.sql("update members set pin = '1357' where email = $1", [PAOLO])
+  })
+
   it("gives that phone no more tries than any other, and none for anyone else's email", async () => {
     await signInWithPin(request("POST", { email: PAOLO, pin: "1357" }))
     const tries = async (email: string) => {
@@ -353,7 +369,7 @@ describe("a leader who never chose a PIN", () => {
     await typeIn(await codeFor(BEA))
     expect((await people()).status).toBe(200)
     expect(await openHannah()).toBe(200)
-    expect((await reply(await me())).body).toMatchObject({ authenticated: true, role: "core", pinFresh: true })
+    expect((await reply(await me(request("GET")))).body).toMatchObject({ authenticated: true, role: "core", pinFresh: true })
     // The PIN way stays shut: 1234 is still not a PIN.
     expect(await reply(await confirmPin(request("POST", { pin: "1234" })))).toMatchObject({ status: 409, body: { error: expect.stringContaining("haven't chosen a PIN") } })
     clearCookies()

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { pinMark } from "@/lib/admin-session"
 import { leaderWithEmail, signIn, type Leader } from "@/lib/leader-check"
 import { knownAs } from "@/lib/known-browser"
 import { canSendMail } from "@/lib/mail"
@@ -43,9 +44,17 @@ export async function POST(request: Request) {
   const supabase = createRouteHandlerClient()
   const known = await knownAs(email)
   const byEmail = triesAtSignIn(email)
-  const own = known ? triesWhereKnown(known) : byEmail
+  let own = byEmail
+  try {
+    // Somebody has signed in here with this email, so looking first tells nobody anything.
+    const theirs = known && (await leaderWithEmail(supabase, email))
+    if (theirs) own = triesWhereKnown(known, pinMark(theirs.id, theirs.pin))
+  } catch (error) {
+    console.error("sign-in lookup error:", error)
+    return COULDNT()
+  }
   const [forIp, forEmail] = await Promise.all([
-    known ? { ok: true, retryAfter: 0 } : throttle(supabase, { scope: "login-ip", id: getClientIp(request), limit: 40, windowSeconds: 15 * 60 }),
+    own !== byEmail ? { ok: true, retryAfter: 0 } : throttle(supabase, { scope: "login-ip", id: getClientIp(request), limit: 40, windowSeconds: 15 * 60 }),
     countTry(supabase, own),
   ])
   if (!forEmail.ok) return tooMany(forEmail, "tries", canSendMail() ? "sign in with a code" : "ask an admin for a new PIN")

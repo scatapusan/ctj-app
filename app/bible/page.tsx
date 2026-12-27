@@ -57,9 +57,9 @@ export default async function BiblePage(props: Props) {
     )
   }
 
-  // 'Mark' may be the book or just a word, so that one gets both. 'Jude' has one chapter to open.
+  // 'Mark' may be the book or just a word, so that one gets both. 'Jude' has one chapter to open. 'Judas' is Jude in Tagalog, and more often somebody else.
   const named = findBook(q)
-  const places = named && named.chapters > 1 ? null : await lookUp(q)
+  const places = named && (named.chapters > 1 || named.name.toLowerCase() !== q.toLowerCase()) ? null : await lookUp(q)
   const refs = places?.map(({ ref }) => ref)
   if (refs && isOnePage(refs) && places!.every(({ begins }) => begins)) redirect(lookUpHref(refs))
 

@@ -131,17 +131,72 @@ describe("before it opens", () => {
   })
 })
 
-it("a tab that was open already loads itself again, and the screen itself doesn't", () => {
+describe("beside the rest of the console", () => {
+  /** Whether everything else is closed in this browser, as the server knows it. */
+  let closed: boolean
   const reload = vi.fn()
-  for (const [pathname, times] of [["/admin/members/kyla", 1], ["/admin/live", 0]] as const) {
-    vi.stubGlobal("location", { ...window.location, pathname, reload })
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ authenticated: true }))))
+  const goTo = vi.fn()
+  const asked = vi.fn()
+  beforeEach(() => {
+    closed = true
+    for (const one of [reload, goTo, asked]) one.mockReset()
+    const answers = globalThis.fetch
+    vi.stubGlobal("fetch", async (url: string, options?: RequestInit) => {
+      if (url.startsWith("/api/admin/me")) return new Response(JSON.stringify({ authenticated: true, screen: closed }))
+      if (url !== "/api/admin/screen") return answers(url, options)
+      asked()
+      closed = true
+      return new Response(JSON.stringify({ ok: true }))
+    })
+  })
+  const at = (pathname: string) => vi.stubGlobal("location", { ...window.location, pathname, reload, assign: goTo })
+  const comesIntoView = () => act(async () => void document.dispatchEvent(new Event("visibilitychange")))
+  /** Somebody types a PIN in another tab, or opened this one again with Back. */
+  const opened = () => void (closed = false)
+
+  it("closes the rest again whenever it comes into view, because a PIN may have been typed in between", async () => {
+    await show()
+    expect(asked).not.toHaveBeenCalled()
+    opened()
+    await comesIntoView()
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1))
+    // The other tabs hear of it.
+    expect(window.localStorage.getItem("ctj-big-screen")).toMatch(/^\d+$/)
+    cleanup()
+    // Back brings it up from the browser's memory, without asking the server for the page.
+    opened()
+    await show()
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(2))
+  })
+
+  it("lets a leader work on the laptop beside the projector, until nobody has for five minutes", async () => {
+    await show()
+    opened()
+    window.localStorage.setItem("ctj-console-used", String(Date.now()))
+    await act(() => vi.advanceTimersByTimeAsync(31_000))
+    expect(asked).not.toHaveBeenCalled()
+    window.localStorage.setItem("ctj-console-used", String(Date.now() - 6 * 60_000))
+    await act(() => vi.advanceTimersByTimeAsync(31_000))
+    expect(asked).toHaveBeenCalledTimes(1)
+  })
+
+  it("closes it before Close leads anywhere", async () => {
+    await show()
+    at("/admin/live")
+    opened()
+    tap(screen.getByRole("link", { name: "Close" }))
+    await waitFor(() => expect(goTo).toHaveBeenCalledWith("/admin"))
+    expect([asked.mock.calls.length, closed]).toEqual([1, true])
+  })
+
+  it("makes a tab that was open already load itself again, and notes when the console was last used", () => {
+    at("/admin/members/kyla")
     asLeader(<p>Kyla&apos;s address</p>)
     act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "something-else", newValue: "1" })))
     expect(reload).not.toHaveBeenCalled()
     act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "ctj-big-screen", newValue: "1" })))
-    expect(reload).toHaveBeenCalledTimes(times)
-    reload.mockClear()
-    cleanup()
-  }
+    expect(reload).toHaveBeenCalledTimes(1)
+    act(() => void window.dispatchEvent(new MouseEvent("pointerdown")))
+    expect(window.localStorage.getItem("ctj-console-used")).toMatch(/^\d+$/)
+  })
 })

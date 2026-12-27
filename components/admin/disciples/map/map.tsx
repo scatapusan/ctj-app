@@ -7,7 +7,7 @@ import { disciplerOf, personIn, walkingWith } from "@/components/admin/disciples
 import { DisciplerFor } from "@/components/admin/disciples/choose"
 import { Face } from "@/components/admin/disciples/map/face"
 import { Holdable, inRows, LaceLine, Spider } from "@/components/admin/disciples/map/spider"
-import { Held, NOBODY, Tray } from "@/components/admin/disciples/map/tray"
+import { Held, NOBODY, ontoWhom, Tray } from "@/components/admin/disciples/map/tray"
 import { giveTo, useDrag } from "@/components/admin/disciples/map/use-drag"
 import { namesOf, websOf } from "@/components/admin/disciples/map/web"
 import { WhoSheet } from "@/components/admin/disciples/map/who-sheet"
@@ -196,7 +196,9 @@ export function DisciplesMap({
       </div>
 
       {dragged?.touch && <Tray dragged={dragged} now={disciplerOf(data, dragged.person.memberId)} disciplers={[...webs.map(({ hub }) => hub), ...free]} today={today} nameOf={nameOf} />}
-      {dragged && <Held ref={heldRef} dragged={dragged} name={nameOf(dragged.person)} today={today} />}
+      {dragged && (
+        <Held ref={heldRef} dragged={dragged} name={nameOf(dragged.person)} today={today} onto={ontoWhom(dragged.over, data.people, nameOf)} />
+      )}
 
       {about && (
         <WhoSheet

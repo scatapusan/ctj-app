@@ -74,7 +74,7 @@ describe("searching the Bible", () => {
 
   it("finds nothing when there is nothing", async () => {
     for (const typed of ["", " ,. ", "wifi", "the wifi", "asdf qwer"]) {
-      expect(await searchBible(typed), typed).toEqual({ verses: [], total: { old: 0, new: 0 }, close: [] })
+      expect(await searchBible(typed), typed).toEqual({ verses: [], total: { old: 0, new: 0 }, byHeart: [], close: [] })
     }
   })
 })
@@ -96,8 +96,8 @@ describe("a verse remembered from another Bible", () => {
       ["cast all your cares upon him", "1 Peter 5:7"],
       ["above all else guard your heart", "Proverbs 4:23"],
     ]) {
-      const { verses, close } = await searchBible(typed)
-      expect(names([...verses, ...close]).slice(0, 3), typed).toContain(meant)
+      const { byHeart, verses, close } = await searchBible(typed)
+      expect(names([...byHeart, ...verses, ...close]).slice(0, 3), typed).toContain(meant)
     }
   })
 
@@ -109,8 +109,8 @@ describe("a verse remembered from another Bible", () => {
 
   it("never shows the same verse twice", async () => {
     for (const typed of ["greater is he that is in you", "wings like eagles run weary", "weary burdened rest"]) {
-      const { verses, close } = await searchBible(typed)
-      const all = names([...verses, ...close])
+      const { byHeart, verses, close } = await searchBible(typed)
+      const all = names([...byHeart, ...verses, ...close])
       expect(new Set(all).size, typed).toBe(all.length)
     }
   })

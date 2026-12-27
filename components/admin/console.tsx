@@ -1,12 +1,14 @@
 "use client"
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
-import { useCloseWithTheScreen } from "@/components/admin/live/other-tabs"
+import { useClosesWithTheRest } from "@/components/admin/live/beside-the-screen"
 import { PinDialog } from "@/components/admin/pin-dialog"
 import { StillLoading } from "@/components/public/still-loading"
 import { Button } from "@/components/ui/button"
 import { Sheet } from "@/components/ui/sheet"
 import { api, ApiFailure, messageOf, type ApiOptions } from "@/lib/api-client"
+import { useNotesTouches } from "@/lib/last-touch"
+import { tellOtherTabs, whenOtherTabsSay } from "@/lib/other-tabs"
 import type { Proof } from "@/lib/sign-in-code"
 
 export interface Leader {
@@ -87,6 +89,13 @@ export function ConsoleProvider({
     resolvers.forEach((resolve) => resolve(ok))
   }, [])
 
+  // A laptop's own screen beside the projector: typed in one window, it's open in both.
+  useEffect(() => whenOtherTabsSay("opened", () => waiting.current.length > 0 && settle(true)), [settle])
+  function typed() {
+    tellOtherTabs("opened")
+    settle(true)
+  }
+
   const saves = useRef<Saves>({ pending: 0, sent: 0 })
   const call = useCallback(
     async <T,>(url: string, options?: ApiOptions): Promise<T> => {
@@ -117,7 +126,7 @@ export function ConsoleProvider({
   useEffect(() => {
     async function visit() {
       if (document.visibilityState !== "visible") return
-      const me = await api<{ authenticated: boolean }>("/api/admin/me").catch(() => null)
+      const me = await api<{ authenticated: boolean }>(`/api/admin/me${window.location.pathname === "/admin/live" ? "?look" : ""}`).catch(() => null)
       if (me && !me.authenticated) setEnded(true)
     }
     void visit()
@@ -125,7 +134,8 @@ export function ConsoleProvider({
     return () => document.removeEventListener("visibilitychange", visit)
   }, [])
 
-  useCloseWithTheScreen()
+  useClosesWithTheRest()
+  useNotesTouches()
 
   const { memberId, email, role } = leader
   const value = useMemo<ConsoleValue>(
@@ -137,7 +147,7 @@ export function ConsoleProvider({
     <ConsoleContext.Provider value={value}>
       {children}
       <StillLoading />
-      <PinDialog open={asking} onDone={() => settle(true)} onCancel={() => settle(false)} />
+      <PinDialog open={asking} onDone={typed} onCancel={() => settle(false)} />
       <Sheet
         open={ended}
         onClose={() => setEnded(false)}

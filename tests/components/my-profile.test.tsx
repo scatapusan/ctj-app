@@ -239,6 +239,13 @@ describe("a person's own page", () => {
     expect(screen.queryByText(/Pascual/)).not.toBeInTheDocument()
   })
 
+  it("locks itself at once when the big screen comes up in the next tab", async () => {
+    await openMyPage()
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "ctj-big-screen", newValue: "1" })))
+    expect(await screen.findByText(/We locked your page/)).toBeInTheDocument()
+    expect(screen.queryByText(/Pascual/)).not.toBeInTheDocument()
+  })
+
   it("doesn't show the address we made up for someone who never gave an email", async () => {
     member.email = "guest-f0c364e3@guest.local"
     await openMyPage()

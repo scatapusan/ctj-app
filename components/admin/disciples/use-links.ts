@@ -60,7 +60,9 @@ export function useLinks({ data, change, reload }: Pick<Disciples, "data" | "cha
     return () => void (here.current = false)
   }, [])
 
-  async function send(from: DiscipleLink[], to: DiscipleLink[]) {
+  /** Resolves to who they were taken from, as the server knows it. Null when that was nobody. */
+  async function send(from: DiscipleLink[], to: DiscipleLink[]): Promise<string | null | undefined> {
+    let was: string | null | undefined
     const next = disciplerIn(to)
     // A new discipler takes the place of the one before by themselves, and of their own hope.
     const gone = from.filter((link) => !to.some((one) => same(one, link)) && !(next && (link.kind === "disciple" || link.disciplerId === next)))
@@ -69,12 +71,14 @@ export function useLinks({ data, change, reload }: Pick<Disciples, "data" | "cha
     for (const link of added) {
       // Who they're taken from, as far as this phone knows. If it's somebody else by now, the server says so instead.
       const insteadOf = link.kind === "disciple" ? disciplerIn(from) : undefined
-      await call("/api/admin/disciples", { method: "POST", body: { ...link, insteadOf } })
+      const answer = await call<{ was?: string | null }>("/api/admin/disciples", { method: "POST", body: { ...link, insteadOf } })
+      if (link.kind === "disciple") was = answer.was
     }
+    return was
   }
 
-  /** Make who disciples this person, or hopes to, exactly `to`. */
-  function save(person: DisciplePerson, from: DiscipleLink[], to: DiscipleLink[]): Promise<Outcome> {
+  /** Make who disciples this person, or hopes to, exactly `to`. `onOther` hears it when they were taken from somebody else than `from` says. */
+  function save(person: DisciplePerson, from: DiscipleLink[], to: DiscipleLink[], onOther?: (was: string | null) => void): Promise<Outcome> {
     const { memberId } = person
     const line = lines.current.get(memberId) ?? { saved: from, waiting: 0, tail: Promise.resolve() }
     lines.current.set(memberId, line)
@@ -83,7 +87,8 @@ export function useLinks({ data, change, reload }: Pick<Disciples, "data" | "cha
     line.waiting++
     const sent = line.tail.then(async (): Promise<Outcome> => {
       try {
-        await send(line.saved, to)
+        const was = await send(line.saved, to)
+        if (was !== undefined && was !== disciplerIn(to) && was !== (disciplerIn(line.saved) ?? null)) onOther?.(was)
         line.saved = to
         return true
       } catch (failure) {
@@ -131,17 +136,21 @@ export function useLinks({ data, change, reload }: Pick<Disciples, "data" | "cha
     return outcome
   }
 
-  const move = (person: DisciplePerson, from: DiscipleLink[], to: DiscipleLink[], said: string, options?: Options & { description?: string }) =>
-    withUndo(
-      () => save(person, from, to),
+  function move(person: DisciplePerson, from: DiscipleLink[], to: DiscipleLink[], said: string, options?: Options & { description?: string }) {
+    // Another leader may have taken theirs back while this one was being asked. Undo mustn't bring that back.
+    let before = from
+    const really = (was: string | null) => (before = was ? givenTo(was, person.memberId, from) : from.filter((link) => link.kind !== "disciple"))
+    return withUndo(
+      () => save(person, from, to, really),
       async () => {
-        const outcome = await save(person, to, from)
+        const outcome = await save(person, to, before)
         orSay(person, outcome)
         return outcome
       },
       said,
       options,
     )
+  }
 
   /** Take names off the profiles they were typed on, or put them back. */
   function retype(typed: TypedName[], there: boolean): Promise<boolean> {

@@ -79,7 +79,11 @@ export async function POST(request: Request) {
     // Anyone could otherwise mark themselves present from home.
     const guard = await requireRole("admin", "core")
     if (!guard.ok) {
-      return guard.response.status === 403 ? refuse("You've been signed out. Sign in again from the door list.", 403) : guard.response
+      const { status } = guard.response
+      if (status === 403) return refuse("You've been signed out. Sign in again from the door list.", 403)
+      // The big screen came up in this browser after the form did. There's no box for a PIN here, and nothing they typed goes away.
+      if (status === 401) return refuse("The big screen is open on this device, so your PIN is needed first. Open the door list in another tab, type it there, and tap again.", 401)
+      return guard.response
     }
   }
   const event = await openRetreat(body.eventId, walkIn)

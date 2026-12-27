@@ -81,7 +81,7 @@ export function Face({
       <span className={cn("flex max-w-full flex-col rounded-md bg-[--ground] pt-[4px]", !bare && "px-1")}>
         {twoLines ? (
           inLines(name).map((line, i, all) => (
-            <span key={line} className={cn("truncate font-extrabold leading-tight", line.length > 7 ? "text-[13px]" : "text-[14px]")}>
+            <span key={line} className={cn("truncate font-extrabold leading-tight", line.length > 8 ? "text-[12px]" : line.length > 7 ? "text-[13px]" : "text-[14px]")}>
               {/* The space is for whoever hears it. */}
               {i < all.length - 1 ? `${line} ` : line}
             </span>

@@ -1,0 +1,29 @@
+/**
+ * What the tabs and windows of one browser tell each other: a laptop with the
+ * big screen on the projector and the door list beside it. Only the others hear
+ * it, never the one that says it.
+ */
+const KEYS = {
+  /** The big screen has just closed everything else here. */
+  closed: "ctj-big-screen",
+  /** Somebody typed their PIN, and everything is open again. */
+  opened: "ctj-console-open",
+}
+type News = keyof typeof KEYS
+
+export function tellOtherTabs(news: News): void {
+  try {
+    window.localStorage.setItem(KEYS[news], String(Date.now()))
+  } catch {
+    // A browser that keeps nothing. Each tab asks for itself, then.
+  }
+}
+
+/** Gives back how to stop listening. */
+export function whenOtherTabsSay(news: News, then: () => void): () => void {
+  const hear = ({ key, newValue }: StorageEvent) => {
+    if (key === KEYS[news] && newValue) then()
+  }
+  window.addEventListener("storage", hear)
+  return () => window.removeEventListener("storage", hear)
+}

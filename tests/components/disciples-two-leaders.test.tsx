@@ -40,9 +40,12 @@ function twoLeaders(people = PEOPLE) {
       const { firstName, lastName, nickname } = people.find((one) => one.memberId === now)!
       return { status: 409, json: { error: `${firstName} ${lastName} disciples them now.`, code: "SOMEONE_ELSE", discipler: { memberId: now, firstName, lastName, nickname } } }
     }
-    if (method === "POST") truth.set(discipleId, disciplerId)
-    else truth.delete(discipleId)
-    return null
+    if (method !== "POST") {
+      truth.delete(discipleId)
+      return null
+    }
+    truth.set(discipleId, disciplerId)
+    return { json: { ok: true, was: now ?? null } }
   }
 }
 async function open(view: string, data: DisciplesResponse = DATA) {
@@ -89,6 +92,22 @@ describe("someone who has a discipler since this page loaded", () => {
     expect(server.saved.at(-1)!.body).toEqual({ disciplerId: "paolo", discipleId: "chloe", kind: "disciple", insteadOf: "hannah" })
     toasts[0].action!.onClick()
     await once(() => expect(truth.get("chloe")).toBe("hannah"))
+  })
+
+  // Hannah said yes and then Undo, while Paolo was reading the question.
+  it("goes back to nobody when the other leader had taken it back by then", async () => {
+    await open("everyone")
+    truth.set("chloe", "hannah")
+    await chooseMe()
+    await screen.findByRole("alertdialog")
+    truth.delete("chloe")
+    await aMoment()
+    await tap("Move Chloe")
+    await once(() => expect(toasts).toHaveLength(1))
+    expect(truth.get("chloe")).toBe("paolo")
+    toasts[0].action!.onClick()
+    await once(() => expect(truth.has("chloe")).toBe(false))
+    expect(await screen.findByRole("button", { name: "Choose a discipler for Chloe" })).toBeInTheDocument()
   })
 
   it("is asked about again when a third leader was quicker still", async () => {

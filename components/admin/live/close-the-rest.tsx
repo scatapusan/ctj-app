@@ -1,8 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { useConsole } from "@/components/admin/console"
-import { tellTheOtherTabs } from "@/components/admin/live/other-tabs"
+import { closeTheRest } from "@/components/admin/live/beside-the-screen"
 import { LoadError } from "@/components/ui/load-error"
 import { messageOf } from "@/lib/api-client"
 
@@ -12,19 +11,17 @@ import { messageOf } from "@/lib/api-client"
  * opens, everything else in this browser closes until somebody types a PIN.
  */
 export function CloseTheRest() {
-  const { call } = useConsole()
   const [error, setError] = useState<string | null>(null)
   const close = useCallback(async () => {
     setError(null)
     try {
-      await call("/api/admin/screen", { method: "POST" })
-      tellTheOtherTabs()
+      await closeTheRest()
       // Loaded afresh, so that nothing the console still remembers is one Back away.
       window.location.reload()
     } catch (failure) {
       setError(messageOf(failure))
     }
-  }, [call])
+  }, [])
   useEffect(() => void close(), [close])
 
   return (

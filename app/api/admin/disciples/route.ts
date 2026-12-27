@@ -153,6 +153,9 @@ export async function POST(request: Request) {
 
   const supabase = createRouteHandlerClient()
   const by = guard.session.memberId
+  // Whom they're really taken from, for the Undo. The page they were moved on may be older than that.
+  const before =
+    kind === "disciple" ? await supabase.from("disciples").select("discipler_id").eq("disciple_id", discipleId).eq("kind", kind).maybeSingle() : null
   const { data: now, error } =
     kind === "disciple"
       ? await supabase.rpc("set_discipler", { p_disciple: discipleId, p_discipler: disciplerId, p_by: by, p_before: insteadOf })
@@ -173,7 +176,7 @@ export async function POST(request: Request) {
   if (kind === "prospect") return NextResponse.json({ ok: true })
   if (now !== disciplerId) return someoneElse(supabase, now)
   afterResponse(() => pushWalksToSheets([discipleId, disciplerId, ...(insteadOf ? [insteadOf] : [])]))
-  return NextResponse.json({ ok: true })
+  return NextResponse.json({ ok: true, was: before?.data?.discipler_id ?? null })
 }
 
 /**

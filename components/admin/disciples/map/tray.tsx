@@ -31,16 +31,15 @@ export function Tray({
 }) {
   // The message about the last one lies where the faces come up, so it goes to the top.
   useCoversThePage(true)
-  const under = disciplers.find(({ memberId }) => memberId === over)
-  const onto = under ? (nameOf(under) === "You" ? "you" : `${under.firstName} ${under.lastName}`) : over === NOBODY ? "nobody" : "someone"
+  const onto = ontoWhom(over, disciplers, nameOf) ?? "someone"
   const choices = disciplers.filter(({ memberId }) => memberId !== now?.memberId && memberId !== person.memberId)
   const small = choices.length > FEW
-  const target = "grid place-items-center rounded-xl border-2 border-dashed border-border py-1"
+  const target = "grid grid-cols-[minmax(0,1fr)] items-center justify-items-center rounded-xl border-2 border-dashed border-border py-1"
   const landing = "border-solid border-foreground bg-primary"
   return (
     <div className="sheet-in fixed inset-x-0 bottom-0 z-50 border-t-2 border-foreground bg-background px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-2.5">
       {/* The names under the faces are short, and there may be two of the same. */}
-      <p className="mb-2 break-words text-center text-[15px] font-extrabold leading-tight">
+      <p key={onto} className="mb-2 break-words text-center text-[15px] font-extrabold leading-tight">
         Drop {nameOf(person)} on {onto}
       </p>
       <ul data-tray className="mx-auto grid max-h-[50vh] max-w-xl grid-cols-5 gap-1.5 overflow-hidden">
@@ -62,16 +61,32 @@ export function Tray({
   )
 }
 
-/** Whoever is held. From here on `at` moves them: see useDrag. */
-export const Held = forwardRef<HTMLDivElement, { dragged: Dragged; name: string; today: string }>(function Held({ dragged, name, today }, at) {
+/** Who would get them: 'you', 'nobody', or a whole name, because two of the faces may say John Paul D. */
+export function ontoWhom(over: string | null, disciplers: DisciplePerson[], nameOf: (person: DisciplePerson) => string): string | null {
+  if (over === NOBODY) return "nobody"
+  const under = disciplers.find(({ memberId }) => memberId === over)
+  return under ? (nameOf(under) === "You" ? "you" : `${under.firstName} ${under.lastName}`.trim()) : null
+}
+
+/**
+ * Whoever is held. From here on `at` moves them: see useDrag. It says who would
+ * get them, too. That's where people are looking, and it covers what's above the
+ * finger.
+ */
+export const Held = forwardRef<HTMLDivElement, { dragged: Dragged; name: string; today: string; onto: string | null }>(function Held({ dragged, name, today, onto }, at) {
   return (
     <div
       ref={at}
       aria-hidden="true"
-      className="pointer-events-none fixed left-0 top-0 z-[60] w-[84px] rounded-2xl border-2 border-foreground bg-card py-1.5 shadow-pop will-change-transform"
+      className={cn(
+        "pointer-events-none fixed left-0 top-0 z-[60] overflow-hidden rounded-2xl border-2 border-foreground bg-card pt-1.5 shadow-pop will-change-transform",
+        onto ? "w-[150px]" : "w-[84px] pb-1.5",
+      )}
       style={{ transform: heldAt(dragged.from, dragged.touch) }}
     >
       <Face person={dragged.person} name={name} today={today} />
+      {/* New words are a new element: on a page that Chrome translates, changing the old ones wouldn't show. */}
+      {onto && <p key={onto} className="mt-1.5 break-words border-t-2 border-foreground bg-primary px-2 py-1 text-center text-[14px] font-extrabold leading-tight">to {onto}</p>}
     </div>
   )
 })

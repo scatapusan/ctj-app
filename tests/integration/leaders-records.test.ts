@@ -94,7 +94,7 @@ describe("when the database doesn't answer", () => {
     vi.spyOn(console, "error").mockImplementation(() => {})
     const loading = await reply(await home())
     const saving = await reply(await logFollowUp(request("POST", { memberId: randomUUID(), action: "claimed" })))
-    const asking = await reply(await me())
+    const asking = await reply(await me(request("GET")))
     vi.restoreAllMocks()
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", url!)
     for (const { status, body } of [loading, saving, asking]) {

@@ -8,6 +8,8 @@ import { addDays, dayNow } from "@/lib/manila"
 
 interface Props {
   today: string
+  /** That day came from the server a moment ago. If not, the page may have been open since before midnight. */
+  justAsked?: boolean
   title?: string
   /** The day that's being saved. Until then nothing else can be tapped. */
   saving?: string | null
@@ -16,8 +18,8 @@ interface Props {
 }
 
 /** The day they talked, in a tap or two. There's nowhere to write what about. */
-export function TalkedWhen({ today: whenItLoaded, title, saving = null, onDay }: Props) {
-  const [today] = useState(() => dayNow(whenItLoaded))
+export function TalkedWhen({ today: given, justAsked = false, title, saving = null, onDay }: Props) {
+  const [today] = useState(() => (justAsked ? given : dayNow(given)))
   const yesterday = addDays(today, -1)
   const [another, setAnother] = useState(false)
   const quick = (day: string) => ({ size: "sm" as const, className: "px-2", busy: saving === day, busyLabel: "Saving", disabled: saving !== null && saving !== day, onClick: () => onDay(day) })

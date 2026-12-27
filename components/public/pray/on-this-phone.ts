@@ -23,26 +23,43 @@ type Wish = "wall" | "mine" | "write" | "update" | "take down" | "prayed" | "not
  * comes from: see app/api/prayers/route.ts.
  */
 export function withoutName<T = Record<string, unknown>>(wish: Wish, body: Record<string, unknown> = {}): Promise<T> {
-  // What they write goes in place of one that means nothing.
-  if (wish === "write" || wish === "update") clearTimeout(meaningNothing.pop())
+  // What they write goes in place of the next one that means nothing.
+  if (wish === "write" || wish === "update") planNext()
   return api<T>("/api/prayers", { method: "POST", body: filledUp({ do: wish, ...body }), credentials: "omit", referrerPolicy: "no-referrer" })
 }
 
-let meaningNothing: ReturnType<typeof setTimeout>[] = []
+/** As long as somebody may take to write. After that a page is only open. */
+const GOES_ON_MS = 20 * 60_000
+const between = (least: number, most: number) => least + Math.random() * (most - least)
+
+let next: ReturnType<typeof setTimeout> | undefined
+let until = 0
+
+function planNext() {
+  clearTimeout(next)
+  if (Date.now() > until) return
+  next = setTimeout(() => {
+    const send = () => document.visibilityState === "visible" && void withoutName("mine", { keys: [] }).catch(() => {})
+    send()
+    planNext()
+    // Whoever has sent something goes back to the wall, and that asks for it again.
+    if (Math.random() < 0.5) setTimeout(() => Date.now() < until && send(), between(4_000, 25_000))
+  }, between(40_000, 140_000))
+}
 
 /**
  * Whoever writes something sends a request for it, by itself. Our host can note
- * when a phone sends one, so everyone who opens Pray sends one or two like that,
- * some time in the next minutes. What comes back isn't looked at. Gives back how
- * to stop, for when they leave.
+ * when a phone sends one, and somebody who has been writing for a long time may
+ * have the most to say. So every phone that has Pray open sends one like that
+ * every minute or two. What comes back isn't looked at. Gives back how to stop,
+ * for when they leave.
  */
 export function sendAsMuchAsAnyone(): () => void {
-  meaningNothing = Array.from({ length: Math.random() < 0.5 ? 1 : 2 }, () =>
-    setTimeout(() => void withoutName("mine", { keys: [] }).catch(() => {}), 15_000 + Math.random() * 150_000),
-  )
+  until = Date.now() + GOES_ON_MS
+  planNext()
   return () => {
-    meaningNothing.forEach(clearTimeout)
-    meaningNothing = []
+    until = 0
+    clearTimeout(next)
   }
 }
 

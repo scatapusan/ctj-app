@@ -226,7 +226,7 @@ describe("taking access away", () => {
     expect((await people()).status).toBe(200)
     await app.sql("update members set is_youth_ya_core = false where email = $1", [CORE.email])
     expect((await people()).status).toBe(403)
-    expect((await reply(await me())).body).toEqual({ authenticated: false })
+    expect((await reply(await me(request("GET")))).body).toEqual({ authenticated: false })
     await app.sql("update members set is_youth_ya_core = true where email = $1", [CORE.email])
   })
 
