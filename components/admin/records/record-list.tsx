@@ -129,7 +129,7 @@ function DeskTable({ records, event, sort, onSort, onOpen }: RecordListProps) {
     <div className="panel hidden overflow-hidden md:block">
       <table className="w-full text-left">
         <caption className="sr-only">{event.name}. Choose a name to open the record.</caption>
-        <thead className="border-b-2 border-foreground bg-secondary">
+        <thead className="border-b-2 border-edge bg-secondary">
           <tr>
             {columns.map(({ by, label }) => {
               const on = sort.by === by

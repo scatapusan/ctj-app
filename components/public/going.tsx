@@ -179,7 +179,7 @@ export function Going({
             <li key={pass.memberId}>
               <Link
                 href={`${eventPath(event)}&here=1&pass=${pass.memberId}`}
-                className="flex min-h-14 items-center justify-between gap-3 rounded-xl border-2 border-foreground bg-leaf px-3.5 py-2"
+                className="flex min-h-14 items-center justify-between gap-3 rounded-xl border-2 border-edge bg-leaf px-3.5 py-2"
               >
                 <span className="min-w-0">
                   <span className="block break-words text-lg font-extrabold leading-tight">

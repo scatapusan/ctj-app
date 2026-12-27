@@ -18,10 +18,10 @@ export function LessonRow({
 }) {
   return (
     <Link href={href} prefetch={false} className="flex min-h-[72px] items-center gap-3 px-3 py-2.5 -outline-offset-4 hover:bg-secondary active:bg-secondary">
-      <span className="relative grid size-[52px] shrink-0 place-items-center overflow-hidden rounded-lg border-2 border-foreground">
+      <span className="relative grid size-[52px] shrink-0 place-items-center overflow-hidden rounded-lg border-2 border-edge">
         <EventPrint seed={lesson.slug} width={52} height={52} tile={12} className="absolute inset-0" />
         {number && (
-          <span className="relative grid h-7 min-w-7 place-items-center rounded-md border-2 border-foreground bg-background px-1 text-[min(0.9375rem,20px)] font-black tabular-nums leading-none">
+          <span className="relative grid h-7 min-w-7 place-items-center rounded-md border-2 border-edge bg-background px-1 text-[min(0.9375rem,20px)] font-black tabular-nums leading-none">
             {number}
           </span>
         )}

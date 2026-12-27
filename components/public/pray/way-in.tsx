@@ -10,7 +10,7 @@ export function CanWePray({ className }: { className?: string }) {
       href="/pray"
       prefetch={false}
       className={cn(
-        "flex items-center gap-4 rounded-2xl border-2 border-foreground bg-card px-4 py-4 hover:bg-secondary active:bg-secondary",
+        "flex items-center gap-4 rounded-2xl border-2 border-edge bg-card px-4 py-4 hover:bg-secondary active:bg-secondary",
         className,
       )}
     >

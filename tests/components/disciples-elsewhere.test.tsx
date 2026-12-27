@@ -377,7 +377,7 @@ describe("home", () => {
     const wrote = vi.fn(async () => {})
     vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText: wrote }, share: undefined }))
     await open(home())
-    const main = () => screen.getByRole("article").querySelector(".bg-primary")!.textContent
+    const main = () => screen.getByRole("article").querySelector(".bg-action")!.textContent
     expect(main()).toBe("Tell the group")
     await tap("Tell the group")
     expect(wrote).toHaveBeenCalledWith("Lifeline tonight, 7 PM, at Paolo's house. We're reading John 15:1-11: https://ctj.test/study/the-vine")

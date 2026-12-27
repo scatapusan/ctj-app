@@ -5,11 +5,11 @@ const TONES = {
   cream: "bg-secondary text-foreground",
   youth: "bg-river text-foreground",
   ya: "bg-leather text-foreground",
-  core: "bg-foreground text-primary",
+  core: "on-ink bg-foreground text-primary",
   present: "bg-leaf text-foreground",
   /** Signed up, not here yet. */
-  expected: "border-2 border-dashed border-foreground bg-card text-foreground !py-0",
-  new: "bg-primary text-foreground",
+  expected: "border-2 border-dashed border-edge bg-card text-foreground !py-0",
+  new: "bg-primary text-primary-foreground",
 } as const
 
 export type TagTone = keyof typeof TONES

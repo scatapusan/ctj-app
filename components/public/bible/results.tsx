@@ -51,7 +51,7 @@ export function SearchResults({ q: typed, part, results: { verses, total, byHear
                   )}
                 >
                   {name}
-                  <span className={cn("tabular-nums", one === part ? "text-on-ink" : "text-muted-foreground")}>{number(count)}</span>
+                  <span className={cn("tabular-nums", one === part ? "text-on-chosen" : "text-muted-foreground")}>{number(count)}</span>
                 </Link>
               ))}
             </nav>
@@ -84,7 +84,7 @@ function VerseList({ found }: { found: Found[] }) {
             <span className="mt-0.5 block text-[1.0625rem] leading-relaxed">
               {pieces.map(({ text, marked }, i) =>
                 marked ? (
-                  <mark key={i} className="rounded-sm bg-primary text-foreground">
+                  <mark key={i} className="rounded-sm bg-primary text-primary-foreground">
                     {text}
                   </mark>
                 ) : (
@@ -144,7 +144,7 @@ function NothingFound({ q, offer }: { q: string; offer?: string }) {
       <ul aria-label="Words to try" className="mt-4 flex flex-wrap gap-2">
         {["hope", "forgive", "afraid", "friend"].map((word) => (
           <li key={word}>
-            <Link href={searchHref(word)} prefetch={false} className="inline-flex min-h-11 items-center rounded-full border-2 border-foreground bg-card px-4 font-extrabold hover:bg-secondary active:bg-secondary">
+            <Link href={searchHref(word)} prefetch={false} className="inline-flex min-h-11 items-center rounded-full border-2 border-edge bg-card px-4 font-extrabold hover:bg-secondary active:bg-secondary">
               {word}
             </Link>
           </li>

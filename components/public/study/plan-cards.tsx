@@ -32,9 +32,9 @@ export function PlanCard({ plan, next }: { plan: PlanBrief; /** The day they're 
     <Link
       href={`/study/plans/${plan.slug}`}
       prefetch={false}
-      className="flex h-full flex-col overflow-hidden rounded-2xl border-2 border-foreground bg-card hover:bg-secondary active:bg-secondary"
+      className="flex h-full flex-col overflow-hidden rounded-2xl border-2 border-edge bg-card hover:bg-secondary active:bg-secondary"
     >
-      <PlanPrint slug={plan.slug} width={232} height={84} tile={18} pivot={0.9} className="h-[84px] shrink-0 border-b-2 border-foreground" />
+      <PlanPrint slug={plan.slug} width={232} height={84} tile={18} pivot={0.9} className="h-[84px] shrink-0 border-b-2 border-edge" />
       <span className="flex flex-1 flex-col px-3.5 pb-3.5 pt-3">
         <span className="title-md leading-tight">{plan.title}</span>
         <span className="mb-3 mt-1 text-[0.9375rem] leading-snug text-muted-foreground">{plan.about}</span>

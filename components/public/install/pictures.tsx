@@ -13,7 +13,7 @@ const [WIDTH, HEIGHT] = [160, 136]
 /** One end of a phone. Which end it is says where to look. */
 function Screen({ end, children }: { end: "top" | "bottom"; children: React.ReactNode }) {
   return (
-    <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="block w-full rounded-xl border-2 border-foreground bg-muted" aria-hidden="true">
+    <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="block w-full rounded-xl border-2 border-edge bg-muted" aria-hidden="true">
       <rect x={12} y={end === "top" ? 10 : -40} width={136} height={HEIGHT + 30} rx={18} fill="#fff" stroke={INK} strokeWidth={2.5} />
       {children}
       {end === "bottom" && <path d="M62 121h36" stroke={GRAY} strokeWidth={3} strokeLinecap="round" />}

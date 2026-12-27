@@ -45,7 +45,7 @@ export function LessonHead({
 }) {
   return (
     <header className="lg:grid lg:grid-cols-2 lg:items-center lg:gap-x-12">
-      <div className="relative -mx-4 border-y-2 border-foreground lg:mx-0 lg:overflow-hidden lg:rounded-2xl lg:border-2 print:mx-0 print:overflow-hidden print:rounded-lg print:border-2">
+      <div className="relative -mx-4 border-y-2 border-edge lg:mx-0 lg:overflow-hidden lg:rounded-2xl lg:border-2 print:mx-0 print:overflow-hidden print:rounded-lg print:border-2">
         <EventPrint seed={slug} width={390} height={190} pivotAt={[0.84, 0.16]} className="h-[clamp(9rem,42vw,12rem)] lg:h-60 print:h-14" />
         <PassagePlate passage={lesson.passage} className="absolute bottom-4 left-4 print:hidden" />
       </div>
@@ -82,7 +82,7 @@ export function LessonParts({ lesson, reading }: { lesson: StudyText; reading: R
       {reading.passages.length > 0 && (
         <section
           aria-labelledby="read"
-          className="-mx-4 border-y-2 border-foreground bg-card px-4 pb-4 pt-5 lg:sticky lg:top-6 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mx-0 lg:rounded-2xl lg:border-2 lg:px-6 print:mx-0 print:border-0 print:p-0"
+          className="-mx-4 border-y-2 border-edge bg-card px-4 pb-4 pt-5 lg:sticky lg:top-6 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mx-0 lg:rounded-2xl lg:border-2 lg:px-6 print:mx-0 print:border-0 print:p-0"
         >
           {/* People come straight here from their pass, so it says what they're reading. Several each have their own name below. */}
           <h2 id="read" className="title-lg scroll-mt-5">
@@ -111,7 +111,7 @@ export function LessonParts({ lesson, reading }: { lesson: StudyText; reading: R
                 <li key={i} className="flex gap-3.5 print:break-inside-avoid">
                   <span
                     aria-hidden="true"
-                    className="grid size-9 shrink-0 place-items-center rounded-full border-2 border-foreground bg-primary font-black tabular-nums leading-none"
+                    className="grid size-9 shrink-0 place-items-center rounded-full border-2 border-edge bg-primary text-primary-foreground font-black tabular-nums leading-none"
                   >
                     {i + 1}
                   </span>
@@ -134,7 +134,7 @@ export function LessonParts({ lesson, reading }: { lesson: StudyText; reading: R
         )}
 
         {liveIt && (
-          <section aria-labelledby="live" className="rounded-2xl border-2 border-dashed border-foreground bg-secondary px-4 py-4 print:break-inside-avoid">
+          <section aria-labelledby="live" className="rounded-2xl border-2 border-dashed border-edge bg-secondary px-4 py-4 print:break-inside-avoid">
             <h2 id="live" className="title-lg">
               Live it
             </h2>
@@ -146,7 +146,7 @@ export function LessonParts({ lesson, reading }: { lesson: StudyText; reading: R
         {prayer && (
           <section
             aria-labelledby="pray"
-            className="rounded-2xl bg-foreground px-4 py-5 text-background print:break-inside-avoid print:bg-transparent print:p-0 print:text-foreground"
+            className="on-ink rounded-2xl bg-foreground px-4 py-5 text-background print:break-inside-avoid print:bg-transparent print:p-0 print:text-foreground"
           >
             <h2 id="pray" className="title-lg">
               Pray

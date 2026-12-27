@@ -96,7 +96,7 @@ const inWriting = (typed: string) =>
 
 /** Chosen by hand, and people look here on hard days. So whoever answers for what's taught gets to see all of them. */
 const FirstInTheSearch = () => (
-  <section className="mt-14 space-y-3 border-t-2 border-foreground pt-6 print:mt-0 print:break-before-page print:border-0 print:pt-0">
+  <section className="mt-14 space-y-3 border-t-2 border-edge pt-6 print:mt-0 print:break-before-page print:border-0 print:pt-0">
     <h2 className="title-xl">What comes first in the Bible search</h2>
     <p className="print:text-[10pt]">
       When someone looks for one of these in the app&apos;s Bible, these verses come first, and then every verse with that word in it. They were picked with
@@ -115,7 +115,7 @@ const FirstInTheSearch = () => (
 function OnPaper({ lesson, reading, of }: { lesson: Starter; reading: Reading; of: string }) {
   const { title, passage, bigIdea, opener, questions, liveIt, prayer, leaderNotes } = lesson
   return (
-    <article className="space-y-5 border-t-2 border-foreground pt-6 print:break-before-page print:space-y-2.5 print:border-0 print:pt-0 print:text-[10pt] print:leading-[1.4]">
+    <article className="space-y-5 border-t-2 border-edge pt-6 print:break-before-page print:space-y-2.5 print:border-0 print:pt-0 print:text-[10pt] print:leading-[1.4]">
       <header>
         <p className="text-[0.9375rem] font-bold text-accent">{of}</p>
         <h2 className="title-xl break-words print:text-[1.75rem]">{title}</h2>
@@ -160,7 +160,7 @@ function OnPaper({ lesson, reading, of }: { lesson: Starter; reading: Reading; o
         </section>
       )}
       {/* With its name, for when it lands on a page of its own, and for a photo of only this. */}
-      <div className="hidden rounded-lg border-2 border-foreground px-3 pb-3 pt-2 print:block print:break-inside-avoid">
+      <div className="hidden rounded-lg border-2 border-edge px-3 pb-3 pt-2 print:block print:break-inside-avoid">
         <p className="flex gap-x-5 font-extrabold">
           {title}
           <span className="shrink-0">
@@ -178,7 +178,7 @@ function OnPaper({ lesson, reading, of }: { lesson: Starter; reading: Reading; o
   )
 }
 
-const ToTick = () => <span aria-hidden="true" className="mr-0.5 inline-block size-[0.85em] border-2 border-foreground align-[-0.08em]" />
+const ToTick = () => <span aria-hidden="true" className="mr-0.5 inline-block size-[0.85em] border-2 border-edge align-[-0.08em]" />
 
 /** On paper its name goes in the same line, like this: "Live it. Pick one thing". */
 const Part = ({ name, children }: { name: string; children: React.ReactNode }) => (

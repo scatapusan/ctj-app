@@ -59,7 +59,7 @@ export function NewPinSheet({ signIn, onDone }: { signIn: SignIn | null; onDone:
         <div className="space-y-4">
           {signIn.pin ? (
             <>
-              <p className="select-all rounded-xl border-2 border-foreground bg-secondary py-5 pl-[0.12em] text-center text-5xl font-black tabular-nums tracking-[0.12em]">
+              <p className="select-all rounded-xl border-2 border-edge bg-secondary py-5 pl-[0.12em] text-center text-5xl font-black tabular-nums tracking-[0.12em]">
                 {signIn.pin}
               </p>
               <p className="font-bold">Give it to them yourself. It won&apos;t be shown again.</p>

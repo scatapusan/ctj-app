@@ -32,7 +32,7 @@ export function PublicTabs({ current }: { current: PublicTab }) {
     <nav
       aria-label="Main"
       className={cn(
-        "scrolls-when-short safe-bottom fixed inset-x-0 bottom-0 z-40 border-t-2 border-foreground bg-background lg:hidden print:hidden",
+        "scrolls-when-short safe-bottom fixed inset-x-0 bottom-0 z-40 border-t-2 border-edge bg-background lg:hidden print:hidden",
         typing && "hidden",
       )}
     >
@@ -47,7 +47,7 @@ export function PublicTabs({ current }: { current: PublicTab }) {
               className="flex min-h-[60px] flex-col items-center justify-center gap-1 text-[min(0.75rem,15px)] font-extrabold leading-[1.35]"
             >
               <OnItsWay is={(yes) => setGoing((now) => (yes ? key : now === key ? null : now))} />
-              <span className={cn("rounded-full px-[14px] py-0.5", key === (going ?? current) && "bg-primary", key === going && "animate-pulse")}>
+              <span className={cn("rounded-full px-[14px] py-0.5", key === (going ?? current) && "bg-primary text-primary-foreground", key === going && "animate-pulse")}>
                 <Icon className="size-[22px]" strokeWidth={2.4} aria-hidden="true" />
               </span>
               {label}
@@ -78,7 +78,7 @@ export function PublicLinks({ current }: { current: PublicTab }) {
               href={href}
               prefetch={false}
               aria-current={key === current ? "page" : undefined}
-              className={cn("inline-flex min-h-11 items-center rounded-full px-4 font-extrabold", key === current ? "bg-primary" : "hover:bg-muted")}
+              className={cn("inline-flex min-h-11 items-center rounded-full px-4 font-extrabold", key === current ? "bg-primary text-primary-foreground" : "hover:bg-muted")}
             >
               {label}
             </Link>

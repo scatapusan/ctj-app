@@ -138,7 +138,7 @@ function AddLeader({ onClose, onAdded }: { onClose: () => void; onAdded: (signIn
         </div>
         <ul className="space-y-2.5">
           {alike.map((one) => (
-            <li key={one.memberId} className="rounded-xl border-2 border-dashed border-foreground bg-card px-3.5 py-3">
+            <li key={one.memberId} className="rounded-xl border-2 border-dashed border-edge bg-card px-3.5 py-3">
               <p className="break-words text-lg font-extrabold leading-tight">{one.name}</p>
               <p className="mt-1 break-words text-[0.9375rem] text-muted-foreground">
                 {one.nickname && `Called ${one.nickname}. `}
@@ -309,7 +309,7 @@ export const ADMIN_CAN = "Everything a core leader can, plus adding and removing
 /** An adult decision, so it is said plainly before anyone taps yes. */
 export function MinorWarning({ name, age }: { name: string; age: number | null }) {
   return (
-    <p className="rounded-lg border-2 border-foreground bg-secondary px-3.5 py-3 text-[0.9375rem] font-bold text-foreground">
+    <p className="rounded-lg border-2 border-edge bg-secondary px-3.5 py-3 text-[0.9375rem] font-bold text-foreground">
       {age === null ? `${name} has no birthday on file and may be under 18.` : `${name} is ${age}, under 18.`} This opens other young
       people&apos;s addresses, numbers and parents&apos; details to them.
     </p>

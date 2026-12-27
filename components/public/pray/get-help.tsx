@@ -22,7 +22,7 @@ export function GetHelp({
         {children}
         <p>If someone is hurting you, or you want to hurt yourself, please don&apos;t carry it alone.</p>
       </div>
-      <div className="rounded-2xl border-2 border-foreground bg-card px-4 pb-1 pt-3.5 text-base leading-normal text-foreground">
+      <div className="rounded-2xl border-2 border-edge bg-card px-4 pb-1 pt-3.5 text-base leading-normal text-foreground">
         <h2 className="title-md mb-2.5">You can call someone now</h2>
         <WhoToCall toYou hurtingThemselves={whatIsSerious(words) === "themselves"} />
       </div>

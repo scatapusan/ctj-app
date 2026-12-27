@@ -3,52 +3,29 @@
 @tailwind utilities;
 
 /*
- * "Tara!" — the Barkada theme, made in Marikina. See docs/design-tokens.md.
+ * Two looks, both made in Marikina. "Barkada" is a rubber shoe: sunshine, thick
+ * outlines, and a sole for every event. "Young adult" is what goes with a suit:
+ * navy, tan and a thin line, and an upper with its stitches and punched holes.
+ * Everybody chooses on their own phone (lib/look.ts), and for the dark as well.
+ * The colors and measures are in lib/look-tokens.ts. See docs/design-tokens.md.
  *
  * Rules that keep it from drifting:
  *   - Outline carries state. Dashed = expected, not yet. Solid = done, present.
  *   - A shadow means "you can press this". Panels are flat.
  *   - Never fade text, borders or disabled things with /NN opacity. It vanishes
  *     in daylight, which is where most of these screens are used.
- * Every pair below was measured with the WCAG 2.1 formula.
  */
 @layer base {
   :root {
-    --background: 46.7 100% 98.2%; /* #FFFDF6 paper */
-    --foreground: 224.3 42.6% 21.2%; /* #1F2B4D ink — 13.7 on paper */
-    --card: 0 0% 100%;
-    --card-foreground: 224.3 42.6% 21.2%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 224.3 42.6% 21.2%;
-    --primary: 42.1 100% 62%; /* #FFC53D sunshine — fills only, never lines or text on light */
-    --primary-foreground: 224.3 42.6% 21.2%; /* 8.8 */
-    --primary-hover: 42 100% 70%; /* #FFD166 */
-    --secondary: 44.3 100% 91%; /* #FFF3D1 cream */
-    --secondary-foreground: 224.3 42.6% 21.2%;
-    --muted: 43.2 55.6% 91.2%; /* #F5EEDC */
-    --muted-foreground: 227.3 23.2% 43.9%; /* #56618A slate — 5.9 on paper */
-    --accent: 15.5 77.1% 39.4%; /* #B23F17 coral ink — small text and links, 5.7 on paper */
-    --accent-foreground: 0 0% 100%;
-    --coral: 15.4 73% 45.1%; /* #C74A1F — the lace and prints */
-    --destructive: 3.2 71.3% 41%; /* #B3261E */
-    --destructive-foreground: 0 0% 100%;
-    --border: 227.7 17.5% 56.3%; /* #7C84A3 soft outline — 3.6 on paper */
-    --input: 224.3 42.6% 21.2%;
-    --ring: 224.3 42.6% 21.2%;
-
-    --leaf: 130.9 44.7% 75.9%; /* #A6DDB0 — "present", and nothing else */
-    --leaf-deep: 147.6 62.3% 23.9%; /* #17633A — the stamp, 7.2 on paper */
-    --river: 200.7 64.7% 83.3%; /* #B9DDF0 — Youth */
-    --leather: 34 65.2% 72.9%; /* #E7C08D — Young Adults */
-    --sky: 224.4 67.2% 54.5%; /* #3D6BD9 — charts */
-    --disabled: 43.2 43.9% 88.8%; /* #EFE8D6 */
-    --on-ink: 226.2 27.7% 81.6%; /* #C3C9DD — secondary text on ink, 8.4 */
-    --ink-line: 224.7 36.6% 31.6%; /* #33426E — rules on ink */
-
     --t-press: 90ms;
     --t-ui: 160ms;
     --t-enter: 240ms;
     --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @media screen {
+    [data-mode="dark"] {
+      color-scheme: dark;
+    }
   }
 
   * {
@@ -66,7 +43,11 @@
   }
 
   body {
+    --font-sans: var(--font-youth);
     @apply bg-background font-medium text-foreground antialiased;
+  }
+  [data-look="young-adult"] body {
+    --font-sans: var(--font-young-adult);
   }
 
   /*
@@ -98,7 +79,7 @@
 @layer components {
   /* A flat panel. Only things you can press get a shadow. */
   .panel {
-    @apply rounded-2xl border-2 border-foreground bg-card;
+    @apply rounded-2xl border-2 border-edge bg-card;
   }
 
   .link {
@@ -117,16 +98,43 @@
   }
 }
 
+@layer components {
+  [data-look="young-adult"] .title-xl {
+    letter-spacing: -0.034em;
+    line-height: 1.06;
+  }
+  [data-look="young-adult"] .title-lg {
+    letter-spacing: -0.02em;
+  }
+  [data-look="young-adult"] .title-md {
+    letter-spacing: -0.012em;
+  }
+}
+
 @layer utilities {
   .shadow-pop {
-    box-shadow: 3px 3px 0 0 hsl(var(--foreground));
+    box-shadow: 3px 3px 0 0 hsl(var(--pop));
   }
   .shadow-pop-sm {
-    box-shadow: 2px 2px 0 0 hsl(var(--foreground));
+    box-shadow: 2px 2px 0 0 hsl(var(--pop));
   }
   /* The pass, and only the pass. */
   .shadow-pop-lg {
-    box-shadow: 6px 6px 0 0 hsl(var(--foreground));
+    box-shadow: 6px 6px 0 0 hsl(var(--pop));
+  }
+  /* Here it's light from above, and what's pressed lies flat the same way. */
+  [data-look="young-adult"] .shadow-pop,
+  [data-look="young-adult"] .shadow-pop-sm {
+    box-shadow: 0 1px 2px hsl(var(--pop) / 0.16);
+  }
+  [data-look="young-adult"] .shadow-pop-lg {
+    box-shadow:
+      0 1px 2px hsl(var(--pop) / 0.06),
+      0 18px 40px -18px hsl(var(--pop) / 0.28);
+  }
+  /* "Not yet" is a dashed line in both. In ink a thin one looks like a coupon. */
+  [data-look="young-adult"] .border-dashed {
+    border-color: hsl(var(--border));
   }
 
   .scrollbar-none {
@@ -179,6 +187,13 @@
   }
   .thud {
     animation: thud 200ms var(--ease-out) 330ms both;
+  }
+  /* Nothing gets stamped or shaken here. It's simply there. */
+  [data-look="young-adult"] .stamp-in {
+    animation: fade-in var(--t-enter) var(--ease-out) 120ms both;
+  }
+  [data-look="young-adult"] .thud {
+    animation: none;
   }
   .sheet-in {
     animation: sheet-in var(--t-enter) var(--ease-out) both;

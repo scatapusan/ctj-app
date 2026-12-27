@@ -94,7 +94,7 @@ function EventLine({ entry, today }: { entry: Entry; today: string }) {
       >
         <span
           aria-hidden="true"
-          className={cn("size-10 shrink-0 overflow-hidden rounded-lg border-2 border-foreground", !attended && "border-dashed")}
+          className={cn("size-10 shrink-0 overflow-hidden rounded-lg border-2 border-edge", !attended && "border-dashed")}
         >
           {attended && <EventPrint seed={entry.eventId} width={40} height={40} tile={11} pivot={0.62} className="h-full" />}
         </span>

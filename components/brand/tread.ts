@@ -23,14 +23,14 @@ const PAIRS = [
 const FIELDS = ["herringbone", "wave", "bars"] as const
 const ANGLES = [0, 90, 45, -45] as const
 /** Where the pivot circle sits, as fractions of width and height. */
-const PIVOTS = [
+export const PIVOTS = [
   [0.84, 0.16],
   [0.14, 0.2],
   [0.86, 0.9],
   [0.5, 0],
 ] as const
 
-function hash(text: string): number {
+export function hash(text: string): number {
   let h = 2166136261
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i)

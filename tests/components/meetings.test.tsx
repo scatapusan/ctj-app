@@ -504,21 +504,21 @@ describe("a Lifeline with nobody in it but its leader", () => {
     expect(add).toHaveLength(1)
     // Where We met is later on: the one big button, right under the name.
     expect(add[0].closest("header")).toHaveTextContent("Concepcion Lifeline")
-    expect(add[0]).toHaveClass("bg-primary", "min-h-14")
+    expect(add[0]).toHaveClass("bg-action", "min-h-14")
     expect(screen.queryByRole("button", { name: "We met" })).not.toBeInTheDocument()
     expect(parts()).toEqual(["Who's in it 1"])
 
     await tap("Add people")
     await userEvent.click(within(dialog()).getByRole("button", { name: /Chloe/ }))
     await tap("Done", dialog())
-    expect(screen.getByRole("button", { name: "We met" })).toHaveClass("bg-primary")
+    expect(screen.getByRole("button", { name: "We met" })).toHaveClass("bg-action")
     expect(parts()).toEqual(["What you're reading", "For the group chat", "Who's in it 2", "When you met"])
     expect(screen.getAllByRole("button", { name: "Add people" })).toHaveLength(1)
   })
 
   it("still has when they met, once the others have left", async () => {
     await open(withLifeline(alone))
-    expect(screen.getByRole("button", { name: "Add people" })).toHaveClass("bg-primary")
+    expect(screen.getByRole("button", { name: "Add people" })).toHaveClass("bg-action")
     expect(parts()).toEqual(["Who's in it 1", "When you met"])
   })
 })

@@ -40,7 +40,7 @@ export function PlanDayRead({ plan, day, others }: { plan: PlanBrief; day: numbe
         ) : (
           <>
             <p role="status" className="flex items-center gap-2.5 font-extrabold">
-              <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-foreground text-primary">
+              <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full on-ink bg-foreground text-primary">
                 <svg viewBox="0 0 16 16" className="size-4">
                   <path d="M3 8.5l3.2 3.2L13 5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>

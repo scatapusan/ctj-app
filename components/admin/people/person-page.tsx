@@ -123,7 +123,7 @@ export function PersonPage({ id }: { id: string }) {
           </div>
         </div>
       ) : failure instanceof PinDeclined ? (
-        <div className="mt-6 rounded-2xl border-2 border-dashed border-foreground px-5 py-6">
+        <div className="mt-6 rounded-2xl border-2 border-dashed border-edge px-5 py-6">
           <p className="title-md">The rest opens with your PIN</p>
           <p className="mt-1 max-w-md text-[0.9375rem] text-muted-foreground">
             Their number, address and parents&apos; details are here, along with their seminars and events.

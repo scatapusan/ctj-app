@@ -13,7 +13,7 @@ function MeetsPlate({ day, startTime }: Pick<Lifeline, "day" | "startTime">) {
   const time = timeShort(startTime)
   if (day === null && !time) return null
   return (
-    <span aria-hidden="true" className="block min-w-14 rounded-md border-2 border-foreground bg-background px-1.5 py-1.5 text-center font-extrabold leading-none">
+    <span aria-hidden="true" className="block min-w-14 rounded-md border-2 border-edge bg-background px-1.5 py-1.5 text-center font-extrabold leading-none">
       {day !== null && <span className="block py-1 text-[min(1.25rem,28px)] font-black tracking-[-0.02em]">{WEEKDAYS[day].slice(0, 3)}</span>}
       {time && <span className="mt-1.5 block pb-0.5 text-[min(0.75rem,15px)] tabular-nums">{time}</span>}
     </span>
@@ -25,7 +25,7 @@ export function WhenPlate({ day, startTime, isToday }: Pick<Lifeline, "day" | "s
   const time = timeShort(startTime)
   const when = isToday ? laterToday({ startTime }).split(",")[0] : day === null ? "No set day" : `${WEEKDAYS[day]}s`
   return (
-    <p className="absolute bottom-3.5 left-4 rounded-lg border-2 border-foreground bg-background px-3 pb-2 pt-1.5 font-extrabold leading-none">
+    <p className="absolute bottom-3.5 left-4 rounded-lg border-2 border-edge bg-background px-3 pb-2 pt-1.5 font-extrabold leading-none">
       <span className={time ? "block text-[0.8125rem]" : "block py-1 text-xl font-black"}>{when}</span>
       {time && <span className="mt-1 block text-[2rem] font-black tabular-nums tracking-[-0.03em]">{time}</span>}
     </p>

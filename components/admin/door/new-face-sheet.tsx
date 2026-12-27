@@ -156,7 +156,7 @@ export function NewFaceSheet({
       >
         <ul className="space-y-2">
           {alike.map((person) => (
-            <li key={person.memberId} className="flex items-center gap-3 rounded-xl border-2 border-dashed border-foreground bg-card py-2.5 pl-3.5 pr-2.5">
+            <li key={person.memberId} className="flex items-center gap-3 rounded-xl border-2 border-dashed border-edge bg-card py-2.5 pl-3.5 pr-2.5">
               <div className="min-w-0 flex-1">
                 <p className="break-words text-lg font-extrabold leading-tight">{person.name}</p>
                 <p className="mt-0.5 text-[0.9375rem] text-muted-foreground">

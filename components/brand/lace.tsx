@@ -1,10 +1,10 @@
 import { cn } from "@/lib/utils"
 
-const INK = "#1F2B4D"
-const CORD = "#C74A1F"
-const SUN = "#FFC53D"
-const PAPER = "#FFFDF6"
-const TIP = "#E7C08D"
+const INK = "hsl(var(--foreground))"
+const CORD = "hsl(var(--cord))"
+const SUN = "hsl(var(--eyelet))"
+const PAPER = "hsl(var(--background))"
+const TIP = "hsl(var(--leather))"
 
 interface LaceProps {
   /** One entry per eyelet: threaded or still open. */
@@ -50,10 +50,11 @@ export function Lace({ steps, className, animate }: LaceProps) {
             cx={p.x}
             cy={p.y}
             r={16}
-            fill={steps[i].done ? SUN : "#fff"}
+            fill={steps[i].done ? SUN : "hsl(var(--card))"}
             stroke={INK}
             strokeWidth={2.5}
             strokeDasharray={steps[i].done ? undefined : "4 4"}
+            className="ya:[stroke-width:1.5]"
           />
         ))}
         <path
@@ -63,7 +64,7 @@ export function Lace({ steps, className, animate }: LaceProps) {
           strokeWidth={12}
           pathLength={animate ? 400 : undefined}
           strokeDasharray={animate ? 400 : undefined}
-          className={animate ? "lace-draw" : undefined}
+          className={cn("ya:hidden", animate && "lace-draw")}
         />
         <path
           d={cord}
@@ -72,20 +73,20 @@ export function Lace({ steps, className, animate }: LaceProps) {
           strokeWidth={7.5}
           pathLength={animate ? 400 : undefined}
           strokeDasharray={animate ? 400 : undefined}
-          className={animate ? "lace-draw" : undefined}
+          className={cn("ya:[stroke-width:4]", animate && "lace-draw")}
         />
         {loose && (
           <>
-            <path d={`M${tip.x} ${tip.y}h15`} stroke={INK} strokeWidth={10} strokeLinecap="round" />
-            <path d={`M${tip.x + 1} ${tip.y}h13`} stroke={TIP} strokeWidth={5} strokeLinecap="round" />
+            <path d={`M${tip.x} ${tip.y}h15`} stroke={INK} strokeWidth={10} strokeLinecap="round" className="ya:[stroke-width:5]" />
+            <path d={`M${tip.x + 1} ${tip.y}h13`} stroke={TIP} strokeWidth={5} strokeLinecap="round" className="ya:hidden" />
           </>
         )}
         {points.map((p, i) =>
           steps[i].done ? (
             // The front edge of the eyelet, so the cord passes through and not over.
-            <path key={i} d={`M${p.x - 16} ${p.y}a16 16 0 0 1 32 0`} fill="none" stroke={INK} strokeWidth={2.5} />
+            <path key={i} d={`M${p.x - 16} ${p.y}a16 16 0 0 1 32 0`} fill="none" stroke={INK} strokeWidth={2.5} className="ya:[stroke-width:1.5]" />
           ) : (
-            <circle key={i} cx={p.x} cy={p.y} r={6} fill={PAPER} stroke={INK} strokeWidth={2.5} />
+            <circle key={i} cx={p.x} cy={p.y} r={6} fill={PAPER} stroke={INK} strokeWidth={2.5} className="ya:[stroke-width:1.5]" />
           ),
         )}
       </svg>
@@ -112,11 +113,11 @@ export function LaceProgress({ step, of, label }: { step: number; of: number; la
     <div className="flex items-center gap-3">
       <svg viewBox={`0 0 ${width} 28`} className="h-7 w-[200px] shrink-0" aria-hidden="true">
         {xs.map((x, i) => (
-          <circle key={x} cx={x} cy={14} r={9.5} fill={i < step ? SUN : PAPER} stroke={INK} strokeWidth={2.5} />
+          <circle key={x} cx={x} cy={14} r={9.5} fill={i < step ? SUN : PAPER} stroke={INK} strokeWidth={2.5} className="ya:[stroke-width:1.5]" />
         ))}
-        <path d={`M-6 14L${at + (loose ? 20 : 0)} 14`} stroke={INK} strokeWidth={8} />
-        <path d={`M-6 14L${at + (loose ? 20 : 0)} 14`} stroke={CORD} strokeWidth={4.5} />
-        {loose && <path d={`M${at + 22} 14h8`} stroke={INK} strokeWidth={7} strokeLinecap="round" />}
+        <path d={`M-6 14L${at + (loose ? 20 : 0)} 14`} stroke={INK} strokeWidth={8} className="ya:hidden" />
+        <path d={`M-6 14L${at + (loose ? 20 : 0)} 14`} stroke={CORD} strokeWidth={4.5} className="ya:[stroke-width:3]" />
+        {loose && <path d={`M${at + 22} 14h8`} stroke={INK} strokeWidth={7} strokeLinecap="round" className="ya:[stroke-width:4]" />}
         {xs.map((x, i) => (i >= step ? <circle key={x} cx={x} cy={14} r={3.5} fill={INK} /> : null))}
       </svg>
       <p className="text-[0.8125rem] font-bold text-muted-foreground">

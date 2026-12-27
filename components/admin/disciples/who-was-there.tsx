@@ -102,14 +102,14 @@ interface TileProps {
 
 /** Someone who may have been there. As at the door: dashed until they're tapped, then solid and green. */
 function Tile({ here, ...props }: TileProps) {
-  return <Face {...props} here={here} className={cn("rounded-xl border-2 border-foreground", here ? "bg-leaf" : "border-dashed bg-card")} />
+  return <Face {...props} here={here} className={cn("rounded-xl border-2 border-edge", here ? "bg-leaf" : "border-dashed bg-card")} />
 }
 
 /** Someone who isn't in this Lifeline. Nobody joins it without a word, so it says which of the two it is. */
 function NewHere({ stays, onChoose, ...props }: TileProps & { stays: boolean; onChoose: (stays: boolean) => void }) {
   const { here, isMe, person } = props
   return (
-    <div className={cn("rounded-xl border-2 border-foreground", here ? "bg-leaf" : "border-dashed bg-card")}>
+    <div className={cn("rounded-xl border-2 border-edge", here ? "bg-leaf" : "border-dashed bg-card")}>
       <Face {...props} tag={<Tag tone="new">New here</Tag>} />
       {here && (
         <div role="group" aria-label={`Will ${isMe ? "you" : callName(person)} come again?`} className="grid grid-cols-[6fr_5fr] gap-2 px-2.5 pb-2.5">
@@ -120,7 +120,7 @@ function NewHere({ stays, onChoose, ...props }: TileProps & { stays: boolean; on
               aria-pressed={stays === one}
               onClick={() => onChoose(one)}
               className={cn(
-                "min-h-11 touch-manipulation rounded-lg border-2 border-foreground px-1 py-1 text-[0.9375rem] font-extrabold leading-tight [text-wrap:balance]",
+                "min-h-11 touch-manipulation rounded-lg border-2 border-edge px-1 py-1 text-[0.9375rem] font-extrabold leading-tight [text-wrap:balance]",
                 stays === one ? "bg-foreground text-background" : "bg-card",
               )}
             >
@@ -144,7 +144,7 @@ function Face({ person, here, isMe, onTap, tag, className }: TileProps & { tag?:
       <span className="relative flex shrink-0">
         <PersonAvatar name={`${callName(person)} ${person.lastName}`} photoUrl={person.photoUrl} seed={person.memberId} className="size-10" />
         {here && (
-          <span className="absolute inset-0 grid place-items-center rounded-full bg-foreground text-primary">
+          <span className="absolute inset-0 grid place-items-center rounded-full on-ink bg-foreground text-primary">
             <Tick className="size-5" />
           </span>
         )}

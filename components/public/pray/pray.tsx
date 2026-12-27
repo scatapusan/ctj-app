@@ -84,7 +84,7 @@ export function Pray({ first, verses }: { first: WallResponse | null; verses: { 
 
   if (view === "through") {
     // Which ones come first is something only the phone knows.
-    if (!ready) return <div className="min-h-dvh bg-foreground" />
+    if (!ready) return <div className="on-ink min-h-dvh bg-foreground" />
     return (
       <PrayThrough
         prayers={prayers}

@@ -11,13 +11,13 @@ const Switch = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SwitchPrimitives.Root
     className={cn(
-      "peer inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full border-2 border-foreground transition-colors duration-ui data-[state=checked]:bg-primary data-[state=unchecked]:bg-card disabled:cursor-not-allowed disabled:border-dashed disabled:border-border disabled:bg-disabled",
+      "peer inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full border-2 border-input transition-colors duration-ui data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=unchecked]:bg-card disabled:cursor-not-allowed disabled:border-dashed disabled:border-border disabled:bg-disabled",
       className,
     )}
     {...props}
     ref={ref}
   >
-    <SwitchPrimitives.Thumb className="pointer-events-none ml-1 block size-5 rounded-full border-2 border-foreground bg-card transition-transform duration-ui data-[state=checked]:translate-x-6 data-[state=checked]:bg-foreground" />
+    <SwitchPrimitives.Thumb className="pointer-events-none ml-1 block size-5 rounded-full border-2 border-input bg-card transition-transform duration-ui data-[state=checked]:translate-x-6 data-[state=checked]:bg-primary-foreground" />
   </SwitchPrimitives.Root>
 ))
 Switch.displayName = SwitchPrimitives.Root.displayName

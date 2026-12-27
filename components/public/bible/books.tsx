@@ -11,7 +11,7 @@ const PARTS = [
   {
     title: "New Testament",
     shelves: [
-      { about: "Jesus and the first church", from: "MAT", to: "ACT", spine: "bg-primary" },
+      { about: "Jesus and the first church", from: "MAT", to: "ACT", spine: "bg-primary text-primary-foreground" },
       { about: "Letters", from: "ROM", to: "REV", spine: "bg-river" },
     ],
   },
@@ -20,7 +20,7 @@ const PARTS = [
     shelves: [
       { about: "How it all began", from: "GEN", to: "DEU", spine: "bg-coral" },
       { about: "The story of Israel", from: "JOS", to: "EST", spine: "bg-leather" },
-      { about: "Songs and wisdom", from: "JOB", to: "SNG", spine: "bg-primary" },
+      { about: "Songs and wisdom", from: "JOB", to: "SNG", spine: "bg-primary text-primary-foreground" },
       { about: "Prophets", from: "ISA", to: "MAL", spine: "bg-river" },
     ],
   },
@@ -49,9 +49,9 @@ export function BookList({ onPick }: { onPick: (book: Book) => void }) {
                         event.preventDefault()
                         onPick(book)
                       }}
-                      className="flex h-full min-h-[52px] items-stretch overflow-hidden rounded-lg border-2 border-foreground bg-card font-bold leading-tight hover:bg-secondary active:bg-secondary"
+                      className="flex h-full min-h-[52px] items-stretch overflow-hidden rounded-lg border-2 border-edge bg-card font-bold leading-tight hover:bg-secondary active:bg-secondary"
                     >
-                      <span aria-hidden="true" className={cn("w-2.5 shrink-0 border-r-2 border-foreground", spine)} />
+                      <span aria-hidden="true" className={cn("w-2.5 shrink-0 border-r-2 border-edge", spine)} />
                       <span className="min-w-0 self-center break-words px-2.5 py-1.5">{book.name}</span>
                     </Link>
                   </li>
@@ -98,7 +98,7 @@ function ChapterNumber({ on, children }: { on: boolean; children: number }) {
     <span
       className={cn(
         "flex min-h-[52px] items-center justify-center rounded-lg border-2 text-[min(1.125rem,24px)] font-extrabold tabular-nums",
-        on || pending ? "border-foreground bg-primary" : "border-border bg-card hover:border-foreground active:bg-secondary",
+        on || pending ? "border-foreground bg-primary text-primary-foreground" : "border-border bg-card hover:border-foreground active:bg-secondary",
       )}
     >
       {children}

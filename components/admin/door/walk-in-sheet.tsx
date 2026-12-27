@@ -43,7 +43,7 @@ export function WalkInSheet({
         <p className="mt-0.5 text-[0.9375rem] text-muted-foreground">
           They scan this and answer a few questions. Their name shows up here by itself, then you tap them in.
         </p>
-        <div className="mx-auto mt-4 w-full max-w-[13rem] rounded-xl border-2 border-foreground bg-card p-4">
+        <div className="by-day mx-auto mt-4 w-full max-w-[13rem] rounded-xl border-2 border-edge bg-card p-4">
           {open && <QrCode text={`${ourAddress()}/retreat?event=${eventId}`} label="QR code for signing up" />}
         </div>
       </section>

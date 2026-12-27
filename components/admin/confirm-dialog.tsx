@@ -114,7 +114,7 @@ export function ConfirmDialog({
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onCancel()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="scrim-in fixed inset-0 z-[70] bg-foreground/60" />
+        <Dialog.Overlay className="scrim-in fixed inset-0 z-[70] bg-scrim/60" />
         <Dialog.Content
           role="alertdialog"
           onOpenAutoFocus={(event) => {
@@ -127,7 +127,7 @@ export function ConfirmDialog({
           }}
           onInteractOutside={(event) => onAMessage(event) && event.preventDefault()}
           className={cn(
-            "sheet-in fixed inset-x-0 bottom-0 z-[70] mx-auto w-full max-w-md space-y-5 overflow-y-auto rounded-t-2xl border-2 border-b-0 border-foreground bg-background px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-6 outline-none sm:rounded-2xl sm:border-b-2",
+            "sheet-in fixed inset-x-0 bottom-0 z-[70] mx-auto w-full max-w-md space-y-5 overflow-y-auto rounded-t-2xl border-2 border-b-0 border-edge bg-background px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-6 outline-none sm:rounded-2xl sm:border-b-2",
             DIALOG_BOX,
           )}
           {...(body ? {} : { "aria-describedby": undefined })}

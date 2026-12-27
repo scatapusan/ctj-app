@@ -198,7 +198,7 @@ function SectionTitle({ id, title, onAdd, addLabel }: { id: string; title: strin
 function Hoped({ person, detail, onStart, onRemove }: { person: DisciplePerson; detail: string; onStart: () => void; onRemove: () => void }) {
   const name = callName(person)
   return (
-    <li className="rounded-xl border-2 border-dashed border-foreground bg-card">
+    <li className="rounded-xl border-2 border-dashed border-edge bg-card">
       <Link href={personHref(person.memberId, "disciples")} className="block rounded-[10px] px-3 pt-3 hover:text-accent">
         <PersonLine person={person} detail={detail} />
       </Link>
@@ -217,7 +217,7 @@ function Hoped({ person, detail, onStart, onRemove }: { person: DisciplePerson; 
 /** Nobody yet. The one thing to do is to choose someone. */
 function Beginning({ seed, waiting, onChoose }: { seed: string; waiting: number; onChoose: () => void }) {
   return (
-    <section aria-labelledby="my-disciples" className="overflow-hidden rounded-2xl border-2 border-dashed border-foreground bg-card">
+    <section aria-labelledby="my-disciples" className="overflow-hidden rounded-2xl border-2 border-dashed border-edge bg-card">
       <EventPrint seed={seed} width={360} height={84} pivotAt={[0.16, 1]} pivot={0.9} className="h-[5.25rem]" />
       <div className="px-5 pb-6 pt-5">
         <h2 id="my-disciples" className="title-xl">

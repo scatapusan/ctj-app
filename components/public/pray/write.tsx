@@ -175,7 +175,7 @@ function Sent({
         </GetHelp>
       ) : (
         // Dashed, because it isn't there yet.
-        <p className={cn("pop-in whitespace-pre-line break-words rounded-2xl border-2 border-dashed border-foreground px-4 py-4", sizeOf(words))}>{words}</p>
+        <p className={cn("pop-in whitespace-pre-line break-words rounded-2xl border-2 border-dashed border-edge px-4 py-4", sizeOf(words))}>{words}</p>
       )}
       <div className="space-y-2.5">
         {onPray && !serious && (

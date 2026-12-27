@@ -5,7 +5,7 @@ import { useState } from "react"
 import { cn } from "@/lib/utils"
 
 /** A fixed tint per person, so two people without photos don't look the same. Never leaf: that means "present". */
-const TINTS = ["bg-secondary", "bg-river", "bg-leather", "bg-foreground text-primary", "bg-primary"]
+const TINTS = ["bg-secondary", "bg-river", "bg-leather", "on-ink bg-foreground text-primary", "bg-primary text-primary-foreground"]
 
 function tintFor(seed: string): string {
   let h = 0
@@ -43,7 +43,7 @@ export function PersonAvatar({
   return (
     <span
       className={cn(
-        "relative inline-flex size-11 shrink-0 overflow-hidden rounded-full border-2 border-foreground text-[15px]",
+        "relative inline-flex size-11 shrink-0 overflow-hidden rounded-full border-2 border-edge text-[15px]",
         className,
       )}
     >

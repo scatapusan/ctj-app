@@ -24,7 +24,7 @@ export default async function WalkingWithSomeonePage() {
       <p className="mt-2 text-[1.0625rem] text-muted-foreground">For whoever disciples someone, or leads a Lifeline. Read the last part before you need it.</p>
       <OpenByLink />
       <OpenOnPaper />
-      <div className="mt-6 divide-y-2 divide-foreground border-y-2 border-foreground">
+      <div className="mt-6 divide-y-2 divide-edge border-y-2 border-edge">
         {sections.map((section) => (
           <Disclosure key={section.id} id={section.id} title={section.title} className="py-2">
             <div className="pb-4">

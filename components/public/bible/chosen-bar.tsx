@@ -46,7 +46,7 @@ export function ChosenBar({ here, text, chosen, onClear }: { here: Ref; text: Ch
   return (
     <section
       aria-label={`${reference}, chosen`}
-      className="fixed inset-x-0 bottom-0 z-[45] border-t-2 border-foreground bg-secondary pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 print:hidden"
+      className="fixed inset-x-0 bottom-0 z-[45] border-t-2 border-edge bg-secondary pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 print:hidden"
     >
       <div className="mx-auto max-w-md px-4 lg:max-w-2xl">
         <div className="flex items-center justify-between gap-3">

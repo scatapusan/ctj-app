@@ -8,7 +8,7 @@ export function ScanToCheckIn({ event, open, large, origin }: { event: ConsoleEv
   if (!open) {
     if (event.mode !== "retreat" || event.phase === "past") return null
     return (
-      <p className="relative w-full max-w-[28rem] rounded-2xl border-4 border-foreground bg-card p-[4vh] text-[clamp(1.5rem,5vh,3.25rem)] font-black leading-[1.08] tracking-[-0.02em] lg:max-w-[27vw]">
+      <p className="relative w-full max-w-[28rem] rounded-2xl border-4 border-edge bg-card p-[4vh] text-[clamp(1.5rem,5vh,3.25rem)] font-black leading-[1.08] tracking-[-0.02em] lg:max-w-[27vw]">
         Find a leader at the door to check in.
       </p>
     )
@@ -17,7 +17,7 @@ export function ScanToCheckIn({ event, open, large, origin }: { event: ConsoleEv
   return (
     <div
       className={cn(
-        "relative w-full max-w-[20rem] rounded-2xl border-4 border-foreground bg-card p-7",
+        "by-day relative w-full max-w-[20rem] rounded-2xl border-4 border-edge bg-card p-7 text-foreground",
         large ? "lg:max-w-[min(38vw,64vh)] lg:p-[2.8vw]" : "lg:max-w-[min(27vw,56vh)] lg:p-[2.4vw]",
       )}
     >

@@ -246,7 +246,7 @@ export function PeopleList() {
               <div className="panel overflow-hidden">
                 <div
                   aria-hidden="true"
-                  className={cn("hidden border-b-2 border-foreground bg-secondary px-4 py-2.5 pr-11 text-[min(0.875rem,16px)] font-extrabold leading-5", COLUMNS)}
+                  className={cn("hidden border-b-2 border-edge bg-secondary px-4 py-2.5 pr-11 text-[min(0.875rem,16px)] font-extrabold leading-5", COLUMNS)}
                 >
                   <span className="pl-14">Name</span>
                   <span>Group</span>

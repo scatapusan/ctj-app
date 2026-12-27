@@ -271,7 +271,7 @@ export function AnswersForm({
       {birthday}
 
       {tooYoung ? (
-        <p role="status" className="rounded-2xl border-2 border-dashed border-foreground px-4 py-4 font-bold">
+        <p role="status" className="rounded-2xl border-2 border-dashed border-edge px-4 py-4 font-bold">
           The retreat is for ages 12 and up. Please talk to a leader first. They can help you.
         </p>
       ) : (
@@ -314,7 +314,7 @@ export function AnswersForm({
           </div>
 
           {minor && (
-            <section className="space-y-4 rounded-2xl border-2 border-foreground bg-card px-4 pb-5 pt-4">
+            <section className="space-y-4 rounded-2xl border-2 border-edge bg-card px-4 pb-5 pt-4">
               <div>
                 <h2 className="title-md">Your parent or guardian</h2>
                 <p className="mt-0.5 text-[0.9375rem] text-muted-foreground">

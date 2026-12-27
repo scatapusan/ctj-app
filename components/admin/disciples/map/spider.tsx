@@ -5,7 +5,7 @@ import type { DisciplePerson } from "@/lib/api-types"
 import { laceOf, type Lace } from "@/lib/keeping-up"
 import { cn } from "@/lib/utils"
 
-const INK = "#1F2B4D"
+const INK = "hsl(var(--foreground))"
 
 /** From one person to another. Thick when they've talked lately, thin when it's been a while, dotted when it's been long. */
 export function LaceLine({ d, lace, drawn = false }: { d: string; lace: Lace; drawn?: boolean }) {
@@ -19,8 +19,8 @@ export function LaceLine({ d, lace, drawn = false }: { d: string; lace: Lace; dr
   if (lace === "dashed") return <path {...line} stroke={INK} strokeWidth={2.5} strokeDasharray="1 8" />
   return (
     <>
-      <path {...line} stroke={INK} strokeWidth={lace === "tight" ? 9 : 5.5} />
-      <path {...line} stroke={lace === "tight" ? "#C74A1F" : "#FFFDF6"} strokeWidth={lace === "tight" ? 5 : 2} />
+      <path {...line} stroke={INK} strokeWidth={lace === "tight" ? 9 : 5.5} className={cn(line.className, lace === "tight" ? "ya:hidden" : "ya:[stroke-width:3.5]")} />
+      <path {...line} stroke={lace === "tight" ? "hsl(var(--cord))" : "hsl(var(--background))"} strokeWidth={lace === "tight" ? 5 : 2} className={cn(line.className, lace === "tight" ? "ya:[stroke-width:4]" : "ya:[stroke-width:1.75]")} />
     </>
   )
 }

@@ -13,7 +13,7 @@ export function OnFileAlready({ met, data, me }: { met: Met; data: DisciplesResp
       <p className="mb-2.5 text-[1.0625rem] font-bold">
         {whoRecorded(met, data, me) ?? "Someone"} recorded {onDay(met.day, today)} already.
       </p>
-      <div className="rounded-xl border-2 border-foreground bg-card px-3.5 py-3">
+      <div className="rounded-xl border-2 border-edge bg-card px-3.5 py-3">
         <MetRow
           day={`${weekday(met.day, "short")}, ${shortDay(met.day, today)}`}
           study={studies.find(({ id }) => id === met.studyId)}

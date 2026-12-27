@@ -14,17 +14,19 @@ import { cn } from "@/lib/utils"
  * A label goes on to a second line only when there's no room left beside it, as
  * for someone with very big letters. No rounder than 40px: that's round for any
  * button with one line, and the corners of a taller one would cut off its words.
+ *
+ * How it looks is in the tokens, because there are two looks: lib/look-tokens.ts.
  */
 const buttonVariants = cva(
-  "inline-flex max-w-full shrink-0 select-none items-center justify-center gap-2 text-balance rounded-[40px] border-2 py-1.5 text-center font-extrabold leading-tight transition-transform duration-press disabled:pointer-events-none disabled:border-dashed disabled:border-border disabled:bg-disabled disabled:text-muted-foreground disabled:shadow-none aria-busy:pointer-events-none [&_svg]:shrink-0",
+  "inline-flex max-w-full shrink-0 select-none items-center justify-center gap-2 text-balance rounded-button border-2 py-1.5 text-center font-extrabold leading-tight transition-transform duration-press disabled:pointer-events-none disabled:border-dashed disabled:border-border disabled:bg-disabled disabled:text-muted-foreground disabled:shadow-none aria-busy:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "border-foreground bg-primary text-primary-foreground shadow-pop hover:bg-primary-hover active:translate-x-[3px] active:translate-y-[3px] active:shadow-none",
+          "border-action-edge bg-action text-action-foreground shadow-pop hover:bg-action-hover active:translate-x-press active:translate-y-press active:scale-press active:shadow-none",
         destructive:
-          "border-foreground bg-destructive text-destructive-foreground shadow-pop active:translate-x-[3px] active:translate-y-[3px] active:shadow-none",
-        outline: "border-foreground bg-card text-foreground hover:bg-secondary active:scale-[0.98]",
+          "border-destructive-edge bg-destructive text-destructive-foreground shadow-pop active:translate-x-press active:translate-y-press active:scale-press active:shadow-none",
+        outline: "border-button-edge bg-card text-foreground hover:bg-secondary active:scale-[0.98]",
         ghost: "border-transparent text-foreground hover:bg-muted active:bg-muted disabled:border-transparent disabled:bg-transparent",
         /** On an ink surface. */
         ink: "border-background bg-transparent text-background hover:bg-ink-line active:scale-[0.98]",

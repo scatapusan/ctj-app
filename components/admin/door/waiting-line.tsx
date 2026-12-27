@@ -41,7 +41,7 @@ export function WaitingLine() {
   return (
     <div role="status">
       {words && (
-        <p className="appear-late scrolls-when-short fixed inset-x-0 bottom-[calc(62px+env(safe-area-inset-bottom))] z-30 border-t-2 border-dashed border-foreground bg-secondary px-4 py-2 text-center text-sm font-bold leading-snug lg:bottom-0 lg:left-60 print:hidden">
+        <p className="appear-late scrolls-when-short fixed inset-x-0 bottom-[calc(62px+env(safe-area-inset-bottom))] z-30 border-t-2 border-dashed border-edge bg-secondary px-4 py-2 text-center text-sm font-bold leading-snug lg:bottom-0 lg:left-60 print:hidden">
           {words} waiting on this phone. {left.marks + left.undos === 1 ? "It goes by itself" : "They go by themselves"} when there&apos;s signal.
         </p>
       )}

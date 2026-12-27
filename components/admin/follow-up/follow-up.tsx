@@ -254,7 +254,7 @@ export function FollowUp() {
 
             {unsure.length > 0 && (
               <div ref={unsureRef} tabIndex={-1} className="outline-none">
-                <Disclosure title="Not sure" detail={unsure.length} className="border-t-2 border-foreground pt-2">
+                <Disclosure title="Not sure" detail={unsure.length} className="border-t-2 border-edge pt-2">
                   <p className="mb-3 text-[0.9375rem] text-muted-foreground">
                     They aren&apos;t on the last few lists, but we can&apos;t be sure those lists had everyone, so they may well
                     have been there. If you remember seeing them, add them.

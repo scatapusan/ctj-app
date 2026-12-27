@@ -177,7 +177,7 @@ function Room({
 
       <section
         className={cn(
-          "relative flex shrink-0 items-center justify-center border-foreground p-6 max-lg:border-t-2 lg:border-l-4",
+          "relative flex shrink-0 items-center justify-center border-edge p-6 max-lg:border-t-2 lg:border-l-4",
           empty ? "lg:w-[52vw]" : "lg:w-[37vw]",
         )}
       >

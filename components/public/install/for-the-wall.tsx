@@ -7,9 +7,9 @@ import { EventPrint } from "@/components/brand/event-print"
 /** A code for a phone's camera, on a laptop or a TV. */
 export function BigCode({ link }: { link: string }) {
   return (
-    <div className="relative overflow-hidden rounded-2xl border-2 border-foreground p-8 print:hidden">
+    <div className="relative overflow-hidden rounded-2xl border-2 border-edge p-8 print:hidden">
       <EventPrint seed="ctj-marikina" width={440} height={440} tile={26} pivotAt={[0.9, 0.06]} className="absolute inset-0" />
-      <div className="relative rounded-xl border-2 border-foreground bg-card p-6">
+      <div className="by-day relative rounded-xl border-2 border-edge bg-card p-6">
         <QrCode text={link} label={`QR code for ${link}`} />
       </div>
     </div>

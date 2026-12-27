@@ -116,7 +116,7 @@ function Placed({
   const quiet = fromLeaders ? "text-on-ink" : "text-muted-foreground"
   const button = fromLeaders ? "ink" : "outline"
   return (
-    <article className={cn("rounded-2xl border-2 border-foreground px-4 pb-3 pt-3.5", colorsOf(prayer))}>
+    <article className={cn("rounded-2xl border-2 border-edge px-4 pb-3 pt-3.5", colorsOf(prayer))}>
       <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[0.9375rem] font-semibold", quiet)}>
         {isSerious && <Tag tone="new">Serious</Tag>}
         {fromLeaders ? (

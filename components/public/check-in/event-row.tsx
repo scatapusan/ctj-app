@@ -17,9 +17,9 @@ export function EventRow({ event, today }: { event: PublicEvent; today: string }
   return (
     <Link
       href={eventPath(event)}
-      className="flex min-h-[72px] items-center gap-3 rounded-xl border-2 border-foreground bg-card p-2 pr-3.5 hover:bg-secondary active:bg-secondary"
+      className="flex min-h-[72px] items-center gap-3 rounded-xl border-2 border-edge bg-card p-2 pr-3.5 hover:bg-secondary active:bg-secondary"
     >
-      <span className="size-[52px] shrink-0 overflow-hidden rounded-md border-2 border-foreground">
+      <span className="size-[52px] shrink-0 overflow-hidden rounded-md border-2 border-edge">
         <EventPrint seed={event.id} width={52} height={52} tile={12} className="h-full" />
       </span>
       <span className="min-w-0 flex-1">

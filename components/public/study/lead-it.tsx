@@ -240,7 +240,7 @@ function Done({ heading, lesson: { slug, title, passage }, verse }: { heading: H
   }
   return (
     <div className="max-w-2xl space-y-5">
-      <EventPrint seed={slug} width={360} height={84} pivotAt={[0.84, 0.2]} className="h-20 rounded-2xl border-2 border-foreground" />
+      <EventPrint seed={slug} width={360} height={84} pivotAt={[0.84, 0.2]} className="h-20 rounded-2xl border-2 border-edge" />
       <div>
         <h1 ref={heading} tabIndex={-1} className="title-xl outline-none">
           Well done!

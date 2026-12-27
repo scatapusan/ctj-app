@@ -10,6 +10,7 @@ import { EventHero, WhatWeRead } from "@/components/public/event-hero"
 import { InstallCard } from "@/components/public/install/install-card"
 import { KeepForLater } from "@/components/public/offline/keep-for-later"
 import { CanWePray } from "@/components/public/pray/way-in"
+import { PickALook } from "@/components/look/pick-a-look"
 import { PublicShell } from "@/components/public/shell"
 import { DailyVerse, verseFor } from "@/components/public/study/daily-verse"
 import { Button } from "@/components/ui/button"
@@ -118,6 +119,11 @@ export default async function Home() {
         <DailyVerse verse={verse} />
         <CanWePray className="lg:col-span-2" />
         <WhoWeAre />
+        <section className="lg:col-span-2">
+          <h2 className="title-lg">Pick your look</h2>
+          <p className="mt-1.5 text-muted-foreground">It changes at once, and only on this phone.</p>
+          <PickALook className="mt-3" />
+        </section>
       </div>
       {offer && <InstallCard remembered={remembered.length > 0} busy={onToday} />}
     </PublicShell>
@@ -146,9 +152,9 @@ function ThisWeek({ chosen, keep }: { chosen: Promise<StudyBrief | null>; /** Ha
       <Link
         href={`/study/${lesson.slug}`}
         prefetch={false}
-        className="mt-3 flex items-stretch overflow-hidden rounded-2xl border-2 border-foreground bg-card hover:bg-secondary active:bg-secondary"
+        className="mt-3 flex items-stretch overflow-hidden rounded-2xl border-2 border-edge bg-card hover:bg-secondary active:bg-secondary"
       >
-        <EventPrint seed={lesson.slug} width={96} height={112} tile={16} className="w-24 shrink-0 border-r-2 border-foreground" />
+        <EventPrint seed={lesson.slug} width={96} height={112} tile={16} className="w-24 shrink-0 border-r-2 border-edge" />
         <span className="flex min-w-0 flex-1 items-center gap-3 px-4 py-4">
           <span className="min-w-0 flex-1">
             <span className="title-md block break-words leading-tight">{lesson.title}</span>

@@ -75,7 +75,7 @@ export function AskPin({
   if (!status.needed) return <EnterPin memberId={memberId} note={note} onOpen={onOpen} onUnset={check} />
   if (status.inConsole) {
     return (
-      <div className="rounded-2xl border-2 border-dashed border-foreground px-4 py-4">
+      <div className="rounded-2xl border-2 border-dashed border-edge px-4 py-4">
         <h2 className="title-md">Choose your PIN first</h2>
         <p className="mt-1 text-[0.9375rem]">
           You&apos;re signed in as a leader, so you can do that yourself. Open the leaders&apos; pages, tap More, then Choose a PIN. After
@@ -91,7 +91,7 @@ export function AskPin({
   }
   if (status.askLeader) {
     return (
-      <div className="rounded-2xl border-2 border-dashed border-foreground px-4 py-4">
+      <div className="rounded-2xl border-2 border-dashed border-edge px-4 py-4">
         <h2 className="title-md">You&apos;ll need a leader for this</h2>
         <p className="mt-1 text-[0.9375rem]">
           You don&apos;t have a PIN yet. Tell a leader, and an admin will set your first one, so we&apos;re sure it&apos;s you. Once you

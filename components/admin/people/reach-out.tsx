@@ -175,7 +175,7 @@ function NumberLine({ label, who, number, note }: { label: string; who?: string 
 /** Dashed: something we'd expect to have, and don't yet. */
 function Missing({ children, action, onAction }: { children: React.ReactNode; action: string; onAction: () => void }) {
   return (
-    <div className="rounded-xl border-2 border-dashed border-foreground px-3.5 py-3">
+    <div className="rounded-xl border-2 border-dashed border-edge px-3.5 py-3">
       <p className="text-[0.9375rem] font-semibold">{children}</p>
       <Button variant="outline" size="sm" className="mt-2.5" onClick={onAction}>
         {action}

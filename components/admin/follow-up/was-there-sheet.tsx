@@ -36,7 +36,7 @@ export function WasThereSheet({
             <button
               type="button"
               onClick={() => onChoose(event)}
-              className="block min-h-16 w-full rounded-xl border-2 border-foreground bg-card px-3.5 py-2.5 text-left hover:bg-secondary"
+              className="block min-h-16 w-full rounded-xl border-2 border-edge bg-card px-3.5 py-2.5 text-left hover:bg-secondary"
             >
               <span className="block font-extrabold leading-tight">{event.name}</span>
               <span className="mt-0.5 block text-sm tabular-nums text-muted-foreground">

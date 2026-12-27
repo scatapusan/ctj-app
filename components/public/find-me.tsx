@@ -210,7 +210,7 @@ export function FindMe({
           </div>
         )}
         {notFound && (
-          <div className="rounded-2xl border-2 border-dashed border-foreground px-4 py-4">
+          <div className="rounded-2xl border-2 border-dashed border-edge px-4 py-4">
             <h2 className="title-md">We can&apos;t find {forSomeone ? "them" : "you"}</h2>
             <p className="mt-1 break-words text-[0.9375rem]">
               <strong className="font-extrabold">{notFound}</strong> isn&apos;t on our list. {forSomeone ? "They" : "You"} may have used

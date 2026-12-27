@@ -13,7 +13,7 @@ export function DatePlate({ day, size = "md", className }: { day: string; size?:
     <time
       dateTime={day}
       className={cn(
-        "relative inline-block border-2 border-foreground bg-background font-extrabold leading-none text-foreground",
+        "relative inline-block border-2 border-edge bg-background font-extrabold leading-none text-foreground",
         size === "md" ? "rounded-lg px-3 pb-2 pt-1.5 text-[min(0.8125rem,18px)]" : "rounded-md px-2 pb-1.5 pt-1 text-[min(0.75rem,15px)]",
         className,
       )}

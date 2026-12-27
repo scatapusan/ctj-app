@@ -137,7 +137,7 @@ function OneLifeline({
       <div className="min-w-0 space-y-8">
         <header className="panel overflow-hidden">
           <div className="relative">
-            <EventPrint seed={lifeline.id} width={480} height={150} pivotAt={[0.84, 0.16]} className="h-[7.5rem] border-b-2 border-foreground sm:h-36" />
+            <EventPrint seed={lifeline.id} width={480} height={150} pivotAt={[0.84, 0.16]} className="h-[7.5rem] border-b-2 border-edge sm:h-36" />
             <WhenPlate {...lifeline} isToday={isToday} />
           </div>
           <div className="px-4 pb-5 pt-4 sm:px-5">

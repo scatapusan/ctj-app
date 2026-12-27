@@ -12,9 +12,9 @@ const OTHERS = [
 /** Where the app goes. Dashed until it's there, like everything here that hasn't happened yet. */
 export function HomeScreen({ there }: { there: boolean }) {
   return (
-    <div className="relative h-32 overflow-hidden rounded-2xl border-2 border-foreground">
+    <div className="relative h-32 overflow-hidden rounded-2xl border-2 border-edge">
       <EventPrint seed="ctj-marikina" width={360} height={132} pivotAt={[0.84, 0.1]} className="h-full" />
-      <div className="absolute inset-x-3.5 inset-y-4 rounded-xl border-2 border-foreground bg-background">
+      <div className="absolute inset-x-3.5 inset-y-4 rounded-xl border-2 border-edge bg-background">
         <svg viewBox="0 0 320 92" className="size-full" aria-hidden="true">
           {OTHERS.map(({ x, path }) => (
             <g key={x} transform={`translate(${x} 39)`} strokeLinecap="round" strokeLinejoin="round">

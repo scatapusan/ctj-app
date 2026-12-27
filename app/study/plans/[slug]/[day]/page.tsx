@@ -50,7 +50,7 @@ export default async function PlanDayPage({ params }: Props) {
       <h1 className="title-xl mb-5 mt-1">{reading.passage}</h1>
       <TappablePassage book={passages[0].ref.book} parts={passages.flatMap(({ parts }) => parts)} />
       {reading.note && (
-        <section className="mt-8 rounded-2xl border-2 border-foreground bg-card px-4 py-4">
+        <section className="mt-8 rounded-2xl border-2 border-edge bg-card px-4 py-4">
           <h2 className="font-extrabold">Good to know</h2>
           <p className="mt-1 text-[1.0625rem] leading-snug">{reading.note}</p>
         </section>

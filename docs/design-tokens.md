@@ -1,10 +1,15 @@
 # How the app looks, and why
 
-The theme is **Barkada**: warm paper, navy ink, sunshine yellow, 2px outlines, offset shadows. One idea runs through it: **it's made in Marikina.** Every event and every lesson has a printed shoe-sole tread, every arrival gets a pass like the label on a shoebox, and every sequence is a shoelace. The words do the inviting.
+There are two looks, and everybody picks one for their own phone. One idea runs through both: **it's made in Marikina.** Every event and every lesson has a print that comes from its id, every arrival gets a pass like the label on a shoebox, and every sequence is a shoelace. The words do the inviting.
+
+- **Barkada** ("Youth" in the app, and what everyone starts with) is a rubber shoe: warm paper, navy ink, sunshine yellow, 2px outlines, offset shadows. The print is the tread of a sole.
+- **Young adult** is what goes with a suit: shirt white, navy, tan, one thin line. The print is the upper of a leather shoe: a piece sewn on another, its stitches, and punched holes.
+
+Either can be light, dark, or like the phone.
 
 Someone who has never thought about shoes should still just see a pattern, a ticket and a progress line. If something needs the idea explained, leave it out. No footprints, no sneakers, no step counts.
 
-The values live in `app/globals.css` and `tailwind.config.ts`. This page is about how to use them.
+The colors and measures live in `lib/look-tokens.ts`, `tailwind.config.ts` makes variables of them, and `lib/look.ts` puts the right ones on the page before it's drawn. This page is about how to use them.
 
 ## Rules
 
@@ -21,34 +26,36 @@ The values live in `app/globals.css` and `tailwind.config.ts`. This page is abou
 
 ## Colors
 
-Contrast is measured with the WCAG 2.1 formula against paper unless it says otherwise. Text needs 4.5, large text and outlines 3.
+Each look has a set by day and one at night. A class names what a color is for (`bg-card`, `text-muted-foreground`), so a page is right in all four when it uses these names and no color of its own. `tests/lib/look-tokens.test.ts` measures every pair that's read together: 4.5 for text, 3 for outlines and shapes.
 
-| Token | Hex | Used for | Contrast |
-|---|---|---|---|
-| `background` | `#FFFDF6` | Paper, the page | |
-| `foreground` | `#1F2B4D` | Ink: text, outlines, focus | 13.7 |
-| `card` | `#FFFFFF` | Panels, fields | |
-| `primary` | `#FFC53D` | Sunshine: main buttons, the current tab. A fill only, never a line or text on paper | ink on it 8.8 |
-| `secondary` | `#FFF3D1` | Cream: a focused field, a gentle highlight | ink on it 12.6 |
-| `muted` | `#F5EEDC` | Quiet fills | |
-| `muted-foreground` | `#56618A` | Secondary text | 5.9 |
-| `accent` | `#B23F17` | Links, one accent line | 5.7 |
-| `coral` | `#C74A1F` | The lace, prints | |
-| `leaf` / `leaf-deep` | `#A6DDB0` / `#17633A` | Present / the stamp | ink on leaf 9.0 / 7.2 |
-| `river` | `#B9DDF0` | Youth | ink on it 9.7 |
-| `leather` | `#E7C08D` | Young Adults | ink on it 8.2 |
-| `destructive` | `#B3261E` | Errors, deleting | 6.4 |
-| `border` | `#7C84A3` | Softer outlines | 3.6 |
-| `disabled` | `#EFE8D6` | Disabled fill, skeletons | |
-| `on-ink` / `ink-line` | `#C3C9DD` / `#33426E` | Secondary text / rules on an ink surface | 8.4 on ink |
+| Token | Barkada | At night | Young adult | At night | Used for |
+|---|---|---|---|---|---|
+| `background` | `#FFFDF6` | `#111A2C` | `#F8FAFC` | `#10141E` | The page |
+| `foreground` | `#1F2B4D` | `#FCF6E8` | `#172036` | `#EBEFF4` | Ink: text, and an outline that says something |
+| `card` | `#FFFFFF` | `#1B253B` | `#FFFFFF` | `#1B202D` | Panels, fields |
+| `action` | `#FFC53D` | `#FFC53D` | `#1C2A4A` | `#ECD3B1` | The main button |
+| `primary` | `#FFC53D` | `#FFC53D` | `#ECD3B1` | `#DDC19C` | The current tab, a new tag. A fill only, with `primary-foreground` on it |
+| `secondary` | `#FFF3D1` | `#27304E` | `#ECF1F8` | `#252C3C` | A focused field, a gentle highlight |
+| `muted-foreground` | `#56618A` | `#AAB3CF` | `#565E71` | `#A1AABA` | Secondary text |
+| `accent` | `#B23F17` | `#F7A07E` | `#254C93` | `#92BEF6` | Links, one accent line |
+| `edge` | ink | `#546289` | `#D6DDE5` | `#343C4C` | What holds things together: a panel, a picture, a bar |
+| `border`, `input` | `#7C84A3`, ink | `#7F88A8`, `#A0A9C6` | `#7B8699` | `#7A8495` | What can be chosen or filled in |
+| `leaf`, `leaf-deep` | `#A6DDB0`, `#17633A` | `#2B5F43`, `#9CDDAE` | `#C7E6D4`, `#1A5B3B` | `#285240`, `#99D6B4` | Present, the stamp |
+| `river`, `leather` | `#B9DDF0`, `#E7C08D` | `#2F556F`, `#6F5334` | `#CFE0F1`, `#ECD3B1` | `#324A67`, `#645037` | Youth, Young Adults |
+| `cord` | `#C74A1F` | `#E77B4B` | `#762E33` | `#D1757B` | The laces |
 
-On an ink surface, wrap the area in `on-ink` so the focus ring turns yellow.
+- **`border-edge` or `border-foreground`?** The first for a panel, the second when the outline says that something is chosen. In the young adults' look the first is a thin gray line.
+- **Ink on yellow is `text-primary-foreground`**, never `text-foreground`: at night that one is light.
+- **An ink surface is ink at night too.** Give it `on-ink` with `bg-foreground text-background`. What's on it then goes by the day's colors, and the focus ring turns yellow. A chosen chip has no `on-ink`, and turns light at night.
+- **What a camera has to read is `by-day`**: a QR code stays dark on white.
+- **On paper it's always light**, whatever the phone has on.
+- For the few things no token can say there's `ya:`, for the young adults' look, and `night:`.
 
-Don't put sunshine on paper as a line or as text (1.5), coral text on cream, ink on coral, or slate text on leaf, river or leather.
+Don't put sunshine on paper as a line or as text (1.5), or coral text on cream.
 
 ## Type
 
-Gabarito, in one 34 KB file that comes with the app. Use `tabular-nums` for counts, times and dates.
+Gabarito, in one 34 KB file that comes with the app, and Instrument Sans (29 KB) for the young adults' look. A phone only gets the second once somebody has picked that look. The weights are tokens as well: `font-black` is 900 in one and 670 in the other. Use `tabular-nums` for counts, times and dates.
 
 | Class | Size | For |
 |---|---|---|
@@ -57,7 +64,7 @@ Gabarito, in one 34 KB file that comes with the app. Use `tabular-nums` for coun
 | `title-md` | 18px, 800 | A card |
 | (default) | 16px, 500 | Everything else |
 
-The font has no peso sign, check mark, cross, star, arrow or non-breaking hyphen. Draw them as small SVGs, or use a word: a missing letter falls back to another font and looks like a mistake.
+Gabarito has no peso sign, check mark, cross, star, arrow or non-breaking hyphen. Draw them as small SVGs, or use a word: a missing letter falls back to another font and looks like a mistake.
 
 **When someone's letters are very big**, the letters grow and the room around them doesn't: Tailwind's steps (`p-4`, `gap-3`, `size-11`) are in px here. A label goes on to a second line, never out of its button. Two things side by side are `grid-cols-two`, which puts them under each other when there's no room for both. Letters in something that can't grow, like the tab bar or a small date plate, stop where it ends: `text-[min(0.75rem,15px)]`. The widths where a second column begins go by the letters as well (`lg` is 64em, so write `min-[22.5em]:` and not `min-[360px]:`): a laptop whose browser has its font size at 200% gets the page of a phone. To see it, set the font size of the root to 200% on a page that's 360px wide, and for a laptop set it in the browser's own settings. Nothing may overlap, be cut off, or scroll sideways.
 

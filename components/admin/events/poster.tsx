@@ -159,7 +159,7 @@ export function Poster({ content, children }: { content: PosterContent; children
           Save as picture
         </Button>
       </div>
-      <div className="overflow-hidden rounded-lg border-2 border-foreground lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-start print:rounded-none print:border-0">
+      <div className="overflow-hidden rounded-lg border-2 border-edge lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-start print:rounded-none print:border-0">
         {layout ? (
           <Page layout={layout} title={title} />
         ) : (

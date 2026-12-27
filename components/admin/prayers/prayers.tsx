@@ -43,7 +43,7 @@ export function PrayersPage() {
   return (
     <>
       <PageHeader title="Prayers" />
-      <div role="group" aria-label="Show" className="mb-5 grid max-w-md grid-cols-3 rounded-full border-2 border-foreground bg-card p-1 print:hidden">
+      <div role="group" aria-label="Show" className="mb-5 grid max-w-md grid-cols-3 rounded-full border-2 border-edge bg-card p-1 print:hidden">
         {(Object.keys(VIEWS) as View[]).map((one) => (
           <button
             key={one}

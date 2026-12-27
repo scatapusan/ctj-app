@@ -38,7 +38,7 @@ export function LifelineTonight({
   return (
     <article className="panel overflow-hidden">
       <div className="relative">
-        <EventPrint seed={id} width={360} height={120} pivotAt={[0.84, 0.16]} pivot={0.9} className="h-[7.5rem] border-b-2 border-foreground" />
+        <EventPrint seed={id} width={360} height={120} pivotAt={[0.84, 0.16]} pivot={0.9} className="h-[7.5rem] border-b-2 border-edge" />
         <WhenPlate day={null} startTime={startTime} isToday />
       </div>
       <div className="px-4 pb-5 pt-4">

@@ -95,7 +95,7 @@ export function PictureSheet({ verse, open, onClose }: { verse: string; open: bo
       <div className="flex h-[min(50vh,27rem)] items-center justify-center">
         <div
           className={cn(
-            "relative overflow-hidden rounded-xl border-2 border-foreground bg-secondary",
+            "relative overflow-hidden rounded-xl border-2 border-edge bg-secondary",
             shape === "story" ? "aspect-[9/16] h-full" : "aspect-square w-full max-w-[min(50vh,27rem)]",
           )}
         >

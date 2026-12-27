@@ -350,7 +350,7 @@ export function WeMet({
             {onFile && `${onFile.recordedBy ?? "Someone"} recorded this day already.`}
           </p>
           {onFile && (
-            <div className="space-y-0.5 rounded-xl border-2 border-foreground bg-card px-3.5 py-3">
+            <div className="space-y-0.5 rounded-xl border-2 border-edge bg-card px-3.5 py-3">
               <p className="font-extrabold">{onFile.title ?? onFile.what ?? "You read nothing that time"}</p>
               {onFile.title && <p className="text-[0.9375rem]">{onFile.what}</p>}
               {(lifelineId || onFile.people.length > 1) && <p className="text-[0.9375rem] text-muted-foreground">{list(onFile.people)}</p>}

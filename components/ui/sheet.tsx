@@ -66,11 +66,11 @@ export function Sheet({
         <Dialog.Overlay
           // A tap beside a sheet that stays open leaves the cursor in its box, and the keyboard up.
           onMouseDown={(event) => event.preventDefault()}
-          className="scrim-in fixed inset-0 z-50 bg-foreground/60"
+          className="scrim-in fixed inset-0 z-50 bg-scrim/60"
         />
         <Dialog.Content
           className={cn(
-            "sheet-in fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-2xl border-2 border-b-0 border-foreground bg-background outline-none",
+            "sheet-in fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-2xl border-2 border-b-0 border-edge bg-background outline-none",
             "sm:inset-x-4 sm:mx-auto sm:rounded-2xl sm:border-b-2",
             DIALOG_BOX,
             size === "sm" && "sm:max-w-sm",
@@ -131,7 +131,7 @@ export function Sheet({
             {children}
           </div>
           {footer && (
-            <div className="border-t-2 border-foreground px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-4">{footer}</div>
+            <div className="border-t-2 border-edge px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-4">{footer}</div>
           )}
         </Dialog.Content>
       </Dialog.Portal>

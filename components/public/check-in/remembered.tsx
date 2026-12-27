@@ -71,7 +71,7 @@ export function Remembered({
                   <button
                     type="button"
                     onClick={() => onSeePass(person.id)}
-                    className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border-2 border-foreground bg-leaf px-3.5 py-2 text-left"
+                    className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border-2 border-edge bg-leaf px-3.5 py-2 text-left"
                   >
                     <span className="min-w-0">
                       <span className="block break-words text-lg font-extrabold leading-tight">

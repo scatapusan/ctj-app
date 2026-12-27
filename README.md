@@ -83,6 +83,7 @@ npx tsc --noEmit && npm run lint && npm run build
 | `lib/sign-in-code.ts`, `lib/mail.ts` | The codes leaders sign in with, why a stranger learns nothing by trying, and how they're sent |
 | `lib/bible`, `lib/studies` | The Bible text and how references are read, the church's library, the ready-made lessons and the reading plans |
 | `lib/bible/topics.ts`, `lib/bible/hurts.ts` | The verses that come first for what people look for most, in one list that a pastor can read through, and which searches show who to call |
+| `lib/look-tokens.ts`, `lib/look.ts` | The colors and measures of the two looks, by day and at night, and how each phone keeps the one it chose. See [`docs/design-tokens.md`](docs/design-tokens.md) |
 | `lib/prayers.ts`, `lib/prayer-words.ts` | Prayers without names: what the server keeps and never keeps, and what may be in one |
 | `lib/sounds-serious.ts` | Which prayers bring up where to get help, and are read first: by what people say (`lib/serious-phrases.ts`), and by how much it's like hundreds of made-up ones (`scripts/serious-prayers`). It misses some, so the way to the numbers is always there |
 | `content` | The words themselves: the Bible and the ready-made lessons. See [`content/README.md`](content/README.md) |

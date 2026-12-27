@@ -13,7 +13,7 @@ export function NoEvent({ loaded }: { loaded: boolean }) {
         height={196}
         pivotAt={[0.84, 0.16]}
         // When we couldn't ask, people may well be at the door, so the buttons under this come first.
-        className={cn("border-b-2 border-foreground lg:h-52", loaded ? "h-[clamp(9rem,42vw,13rem)]" : "h-[clamp(6.25rem,min(42vw,18vh),13rem)]")}
+        className={cn("border-b-2 border-edge lg:h-52", loaded ? "h-[clamp(9rem,42vw,13rem)]" : "h-[clamp(6.25rem,min(42vw,18vh),13rem)]")}
       />
       <div className="px-4 pb-5 pt-4">
         <h1 className="title-xl">{loaded ? "Nothing on right now." : "Are you here?"}</h1>

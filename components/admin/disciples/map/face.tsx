@@ -71,7 +71,7 @@ export function Face({
           )}
         />
         {has > 0 && (
-          <span className="absolute -right-2 -top-1 min-w-[24px] rounded-full border-2 border-foreground bg-primary px-1 text-center text-[12px] font-extrabold leading-[20px] tabular-nums">
+          <span className="absolute -right-2 -top-1 min-w-[24px] rounded-full border-2 border-edge bg-primary text-primary-foreground px-1 text-center text-[12px] font-extrabold leading-[20px] tabular-nums">
             <span className="sr-only">disciples </span>
             {has}
           </span>

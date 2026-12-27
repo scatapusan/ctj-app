@@ -108,7 +108,7 @@ export function GroupMaker({ event, room }: { event: ConsoleEvent; room: RoomPer
           <div role="status">
             {late.length === 0 && placed && <p className="rounded-xl bg-secondary px-4 py-3 text-[0.9375rem] font-bold">Added {placed}.</p>}
             {late.length > 0 && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border-2 border-dashed border-foreground bg-card py-2 pl-4 pr-2">
+              <div className="flex items-center justify-between gap-3 rounded-xl border-2 border-dashed border-edge bg-card py-2 pl-4 pr-2">
                 <p className="font-bold">
                   {late.length === 1 ? `${late[0].name} just came in.` : `${late.length} more came in.`}
                 </p>
@@ -235,7 +235,7 @@ function StepButton({ label, off, onClick, children }: { label: string; off: boo
 function GroupCard({ group, added }: { group: NamedGroup; added: string[] }) {
   return (
     <li className="panel overflow-hidden">
-      <div className="border-b-2 border-foreground bg-secondary px-3 py-2 sm:px-4">
+      <div className="border-b-2 border-edge bg-secondary px-3 py-2 sm:px-4">
         <h3 className="title-md leading-tight">{group.name}</h3>
         <p className="text-sm font-bold tabular-nums text-muted-foreground">
           {group.bracket && `${BRACKET_LABEL[group.bracket]}, `}
@@ -267,7 +267,7 @@ function BigGroups({ groups }: { groups: NamedGroup[] }) {
         <li key={group.name} className="panel overflow-hidden">
           <h3
             className={cn(
-              "border-b-2 border-foreground bg-primary px-4 py-2 text-[2rem] font-black leading-tight tracking-[-0.02em]",
+              "border-b-2 border-edge bg-primary text-primary-foreground px-4 py-2 text-[2rem] font-black leading-tight tracking-[-0.02em]",
               oneRow ? "lg:text-[5vh]" : "lg:text-[3.6vh]",
             )}
           >

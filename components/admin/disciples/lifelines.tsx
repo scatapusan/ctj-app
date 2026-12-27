@@ -43,7 +43,7 @@ export function Lifelines({ data, change }: { data: DisciplesResponse; change: (
           {cards(open)}
         </section>
       ) : (
-        <section aria-labelledby="lifelines" className="max-w-2xl overflow-hidden rounded-2xl border-2 border-dashed border-foreground bg-card">
+        <section aria-labelledby="lifelines" className="max-w-2xl overflow-hidden rounded-2xl border-2 border-dashed border-edge bg-card">
           <EventPrint seed="lifeline" width={360} height={84} pivotAt={[0.84, 0]} pivot={0.9} className="h-[5.25rem]" />
           <div className="px-5 pb-6 pt-5">
             <h2 id="lifelines" className="title-xl">
@@ -59,7 +59,7 @@ export function Lifelines({ data, change }: { data: DisciplesResponse; change: (
         </section>
       )}
       {closed.length > 0 && (
-        <Disclosure title="Closed" detail={closed.length} className="border-t-2 border-foreground pt-2">
+        <Disclosure title="Closed" detail={closed.length} className="border-t-2 border-edge pt-2">
           {cards(closed)}
         </Disclosure>
       )}

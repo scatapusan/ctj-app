@@ -63,7 +63,7 @@ export function WholeBibleCard() {
   if (can === "off" || (can === "no" && isInstalled())) return null
   return (
     // The second tap of a quick two would land on Cancel, which takes the place of Keep it.
-    <section aria-labelledby="whole-bible" className={`rounded-xl border-2 border-foreground px-4 pb-3.5 pt-3 ${whole ? "bg-card" : "border-dashed"}`}>
+    <section aria-labelledby="whole-bible" className={`rounded-xl border-2 border-edge px-4 pb-3.5 pt-3 ${whole ? "bg-card" : "border-dashed"}`}>
       <SteadyTaps>
         <h2 id="whole-bible" className="title-md">
           {whole ? "The whole Bible is on this phone" : "Keep the whole Bible on this phone"}
@@ -108,9 +108,9 @@ export function WholeBibleCard() {
 function Cord({ part }: { part: number }) {
   return (
     <svg viewBox="0 0 200 12" className="mt-1.5 block w-full" aria-hidden="true">
-      <path d="M5 6H195" stroke="#7C84A3" strokeWidth={2} strokeDasharray="1 7" strokeLinecap="round" />
-      <path d={`M5 6H${5 + 190 * part}`} stroke="#1F2B4D" strokeWidth={9} strokeLinecap="round" />
-      <path d={`M5 6H${5 + 190 * part}`} stroke="#C74A1F" strokeWidth={5} strokeLinecap="round" />
+      <path d="M5 6H195" stroke="hsl(var(--border))" strokeWidth={2} strokeDasharray="1 7" strokeLinecap="round" />
+      <path d={`M5 6H${5 + 190 * part}`} stroke="hsl(var(--foreground))" strokeWidth={9} className="ya:hidden" strokeLinecap="round" />
+      <path d={`M5 6H${5 + 190 * part}`} stroke="hsl(var(--cord))" strokeWidth={5} strokeLinecap="round" />
     </svg>
   )
 }

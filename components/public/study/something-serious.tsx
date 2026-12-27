@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
  */
 export function SomethingSerious() {
   return (
-    <section aria-labelledby="serious" className="rounded-2xl border-2 border-foreground bg-card px-4 pb-4 pt-4">
+    <section aria-labelledby="serious" className="rounded-2xl border-2 border-edge bg-card px-4 pb-4 pt-4">
       <h3 id="serious" className="text-[1.0625rem] font-extrabold">
         If someone tells you something serious
       </h3>
@@ -71,7 +71,7 @@ export function WhoToCall({
                   className={cn(
                     "inline-flex min-h-11 shrink-0 items-center font-extrabold tabular-nums",
                     // Very big letters stop where a whole number still fits in its box on the smallest phone.
-                    toYou ? "rounded-full border-2 border-foreground bg-card px-[14px] text-[min(1.125rem,8vw)] hover:bg-secondary" : "link",
+                    toYou ? "rounded-full border-2 border-edge bg-card px-[14px] text-[min(1.125rem,8vw)] hover:bg-secondary" : "link",
                   )}
                 >
                   {number}

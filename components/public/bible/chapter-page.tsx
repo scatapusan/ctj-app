@@ -31,13 +31,13 @@ export function ChapterPage({ here, text }: { here: Ref; text: ChapterText }) {
       className="mx-auto w-full lg:max-w-2xl"
     >
       <style dangerouslySetInnerHTML={{ __html: ON_PAPER }} />
-      <div className="scrolls-when-short sticky top-0 z-20 -mx-4 mb-5 border-b-2 border-foreground bg-background px-4 lg:mx-0 lg:px-0 print:static print:mx-0 print:px-0">
+      <div className="scrolls-when-short sticky top-0 z-20 -mx-4 mb-5 border-b-2 border-edge bg-background px-4 lg:mx-0 lg:px-0 print:static print:mx-0 print:px-0">
         <Jump here={here} />
       </div>
       {/* Every verse is a button. In Psalm 119 that's a long way to the next chapter for whoever can't tap. */}
       <a
         href="#chapters"
-        className="sr-only focus:not-sr-only focus:mb-4 focus:inline-block focus:rounded-lg focus:bg-primary focus:px-4 focus:py-3 focus:font-extrabold"
+        className="sr-only focus:not-sr-only focus:mb-4 focus:inline-block focus:rounded-lg focus:bg-primary focus:text-primary-foreground focus:px-4 focus:py-3 focus:font-extrabold"
       >
         Skip the verses
       </a>
@@ -55,7 +55,7 @@ export function ChapterPage({ here, text }: { here: Ref; text: ChapterText }) {
         tile={16}
         pivot={1.6}
         pivotAt={[0.5, 0.5]}
-        className="mt-9 h-10 rounded-lg border-2 border-foreground print:hidden"
+        className="mt-9 h-10 rounded-lg border-2 border-edge print:hidden"
       />
       <nav id="chapters" tabIndex={-1} aria-label="Chapters" className="mt-5 grid gap-3 outline-none print:hidden">
         {after && (

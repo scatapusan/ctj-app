@@ -124,7 +124,7 @@ export function Yours({ today: whenItLoaded, onGone }: { today: string; /** Take
   }
 
   return (
-    <section aria-labelledby={id} className="rounded-2xl border-2 border-foreground bg-card">
+    <section aria-labelledby={id} className="rounded-2xl border-2 border-edge bg-card">
       <h2>
         <button
           id={id}
@@ -150,7 +150,7 @@ export function Yours({ today: whenItLoaded, onGone }: { today: string; /** Take
         <div className="px-4 pb-3">
           {!prayers && (error ? <LoadError message={error} onRetry={load} className="mb-3" /> : <Skeleton className="mb-3 h-24" />)}
           {prayers && (
-            <ul className="divide-y-2 divide-foreground border-y-2 border-foreground">
+            <ul className="divide-y-2 divide-edge border-y-2 border-edge">
               {prayers.map((prayer) => (
                 <li key={prayer.id} className="py-4">
                   <Mine

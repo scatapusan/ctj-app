@@ -67,7 +67,7 @@ export function PickPerson({ people, suggested = people, detail, onPick, chosen,
 /** Dashed until they're chosen, then solid with a tick. */
 function Mark({ on }: { on: boolean }) {
   return (
-    <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-full border-2 border-foreground", on ? "bg-foreground text-primary" : "border-dashed")}>
+    <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-full border-2 border-edge", on ? "bg-foreground text-primary" : "border-dashed")}>
       {on ? (
         <Tick className="size-4" />
       ) : (

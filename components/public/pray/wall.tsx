@@ -24,7 +24,7 @@ export function Wall({ prayers, today, yours }: { prayers: WallPrayer[]; today: 
       <button
         type="button"
         onClick={() => beginPraying(prayers, prayed)}
-        className="mt-3 flex min-h-[4.5rem] w-full items-center gap-3.5 rounded-2xl border-2 border-foreground bg-card px-4 py-3 text-left shadow-pop hover:bg-secondary active:translate-x-[3px] active:translate-y-[3px] active:shadow-none"
+        className="mt-3 flex min-h-[4.5rem] w-full items-center gap-3.5 rounded-2xl border-2 border-edge bg-card px-4 py-3 text-left shadow-pop hover:bg-secondary active:translate-x-[3px] active:translate-y-[3px] active:shadow-none"
       >
         <PrayingHands className="size-8 shrink-0" strokeWidth={2} aria-hidden="true" />
         <span className="min-w-0 flex-1">
@@ -72,7 +72,7 @@ export function EmptyWall({ verse, onWrite }: { verse: Verse; onWrite: (kind: Pr
               <button
                 type="button"
                 onClick={() => onWrite(kind)}
-                className="min-h-12 rounded-full border-2 border-dashed border-foreground bg-card px-4 text-[1.0625rem] font-extrabold hover:border-solid hover:bg-secondary"
+                className="min-h-12 rounded-full border-2 border-dashed border-edge bg-card px-4 text-[1.0625rem] font-extrabold hover:border-solid hover:bg-secondary"
               >
                 {idea}
               </button>
@@ -80,7 +80,7 @@ export function EmptyWall({ verse, onWrite }: { verse: Verse; onWrite: (kind: Pr
           ))}
         </ul>
       </div>
-      <figure className="rounded-2xl bg-foreground px-5 py-5 text-background">
+      <figure className="on-ink rounded-2xl bg-foreground px-5 py-5 text-background">
         <blockquote className="text-[1.625rem] font-black leading-[1.14] tracking-[-0.02em] text-primary">{verse.words}</blockquote>
         <figcaption className="mt-3 text-[1.0625rem] font-extrabold">{verse.reference}</figcaption>
       </figure>

@@ -106,7 +106,7 @@ export function RetreatFlow({ event, today, walkIn }: RetreatFlowProps) {
 
         <div className="mt-6 lg:mt-0">
           {atDoor && (
-            <p className="mb-5 rounded-xl bg-foreground px-4 py-3 font-bold leading-snug text-background">
+            <p className="on-ink mb-5 rounded-xl bg-foreground px-4 py-3 font-bold leading-snug text-background">
               Walk-in: whoever you add here is checked in right away.
             </p>
           )}
@@ -118,7 +118,7 @@ export function RetreatFlow({ event, today, walkIn }: RetreatFlowProps) {
           {poster && (
             <section>
               {walkIn === "early" && (
-                <p className="mb-5 rounded-xl border-2 border-dashed border-foreground px-4 py-3 text-[0.9375rem] font-bold leading-snug">
+                <p className="mb-5 rounded-xl border-2 border-dashed border-edge px-4 py-3 text-[0.9375rem] font-bold leading-snug">
                   For leaders: it isn&apos;t the day yet, so this signs people up. It doesn&apos;t check them in.
                 </p>
               )}

@@ -84,7 +84,7 @@ export function Disciples({ origin }: { origin: string }) {
 
 function Views({ value, onChange }: { value: View; onChange: (view: View) => void }) {
   return (
-    <div role="group" aria-label="Show" className="mb-6 grid max-w-md grid-cols-4 rounded-full border-2 border-foreground bg-card p-1">
+    <div role="group" aria-label="Show" className="mb-6 grid max-w-md grid-cols-4 rounded-full border-2 border-edge bg-card p-1">
       {(Object.keys(VIEWS) as View[]).map((view) => (
         <button
           key={view}

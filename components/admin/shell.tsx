@@ -8,15 +8,16 @@ import {
   CalendarDays,
   CircleHelp,
   ClipboardList,
-  DoorOpen,
   Dices,
+  DoorOpen,
   HandHeart,
-  House,
   HeartHandshake,
+  House,
   KeyRound,
   LogOut,
   MonitorPlay,
   MoreHorizontal,
+  Palette,
   Smartphone,
   SquareArrowOutUpRight,
   UsersRound,
@@ -30,6 +31,7 @@ import { TalkHost } from "@/components/admin/talking"
 import { useKeyboardUp } from "@/lib/use-keyboard-up"
 import { useSteadyTaps } from "@/components/admin/use-steady-taps"
 import { Mark } from "@/components/brand/mark"
+import { LookSheet } from "@/components/look/pick-a-look"
 import { PrayingHands } from "@/components/brand/praying-hands"
 import { opensWithoutSignal } from "@/components/public/offline/worker"
 import { Sheet } from "@/components/ui/sheet"
@@ -153,7 +155,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
           aria-current={here ? "page" : undefined}
           className={cn(
             "flex min-h-12 items-center gap-3 rounded-lg px-3.5 font-extrabold [@media(max-height:900px)]:min-h-10",
-            here ? "bg-primary text-foreground" : "text-on-ink hover:bg-ink-line hover:text-background",
+            here ? "bg-primary text-primary-foreground" : "text-on-ink hover:bg-ink-line hover:text-background",
           )}
         >
           <Icon className="size-5" strokeWidth={2.5} aria-hidden="true" />
@@ -170,7 +172,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
     <div onClickCapture={(event) => void stayWithoutSignal(event)} className="min-h-dvh lg:pl-60 print:pl-0">
       <a
         href="#content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-3 focus:font-extrabold"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-primary focus:text-primary-foreground focus:px-4 focus:py-3 focus:font-extrabold"
       >
         Skip to content
       </a>
@@ -193,6 +195,10 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
               <KeyRound className="size-[18px]" strokeWidth={2.5} aria-hidden="true" />
               {proof.hasPin ? "Change my PIN" : "Choose a PIN"}
             </button>
+            <LookSheet className={quietAction}>
+              <Palette className="size-[18px]" strokeWidth={2.5} aria-hidden="true" />
+              Pick your look
+            </LookSheet>
             <Link href="/" className={quietAction}>
               <SquareArrowOutUpRight className="size-[18px]" strokeWidth={2.5} aria-hidden="true" />
               Public site
@@ -215,7 +221,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
       <nav
         aria-label="Leader console"
         className={cn(
-          "scrolls-when-short safe-bottom fixed inset-x-0 bottom-0 z-40 border-t-2 border-foreground bg-background lg:hidden print:hidden",
+          "scrolls-when-short safe-bottom fixed inset-x-0 bottom-0 z-40 border-t-2 border-edge bg-background lg:hidden print:hidden",
           typing && "hidden",
         )}
       >
@@ -229,7 +235,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
                   aria-current={here ? "page" : undefined}
                   className={tab}
                 >
-                  <span className={cn("rounded-full px-3.5 py-0.5", here && "bg-primary")}>
+                  <span className={cn("rounded-full px-3.5 py-0.5", here && "bg-primary text-primary-foreground")}>
                     <item.icon className="size-[22px]" strokeWidth={2.4} aria-hidden="true" />
                   </span>
                   {item.label}
@@ -244,7 +250,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
               aria-haspopup="dialog"
               className={cn(tab, "w-full")}
             >
-              <span className={cn("rounded-full px-3.5 py-0.5", more.some(isHere) && "bg-primary")}>
+              <span className={cn("rounded-full px-3.5 py-0.5", more.some(isHere) && "bg-primary text-primary-foreground")}>
                 <MoreHorizontal className="size-[22px]" strokeWidth={2.4} aria-hidden="true" />
               </span>
               More
@@ -261,7 +267,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
                 href={item.href}
                 onClick={() => setMoreOpen(false)}
                 aria-current={isHere(item) ? "page" : undefined}
-                className={cn(inMore, "min-h-14 font-extrabold", isHere(item) && "bg-primary hover:bg-primary")}
+                className={cn(inMore, "min-h-14 font-extrabold", isHere(item) && "bg-primary text-primary-foreground hover:bg-primary")}
               >
                 <item.icon className="size-6 shrink-0" strokeWidth={2.4} aria-hidden="true" />
                 {item.label}
@@ -270,7 +276,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
             </li>
           ))}
         </ul>
-        <div className={cn(sideBySide, "mt-2 border-t-2 border-foreground pt-2")}>
+        <div className={cn(sideBySide, "mt-2 border-t-2 border-edge pt-2")}>
           <button
             type="button"
             onClick={() => {
@@ -291,6 +297,10 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
             <LogOut className="mx-0.5 size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
             {leaving ? "Signing out" : "Sign out"}
           </button>
+          <LookSheet className={inMore}>
+            <Palette className="mx-0.5 size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
+            Pick your look
+          </LookSheet>
           <Link href="/install" className={inMore}>
             <Smartphone className="mx-0.5 size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
             Put CTJ on your phone

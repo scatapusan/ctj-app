@@ -33,10 +33,10 @@ export function LinkCard({
   }
 
   return (
-    <div className="rounded-xl border-2 border-foreground bg-card p-4">
+    <div className="rounded-xl border-2 border-edge bg-card p-4">
       <h3 className="title-md">The link</h3>
       <p className="mt-0.5 text-sm text-muted-foreground">{opens} In a chat it shows this picture.</p>
-      <div className="relative mt-3 aspect-[1200/630] max-w-md overflow-hidden rounded-lg border-2 border-foreground">
+      <div className="relative mt-3 aspect-[1200/630] max-w-md overflow-hidden rounded-lg border-2 border-edge">
         {state === "loading" && <Skeleton className="absolute inset-0 rounded-none" />}
         {state === "failed" ? (
           <p className="grid h-full place-items-center p-4 text-center text-[0.9375rem] font-bold">

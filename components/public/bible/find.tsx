@@ -48,7 +48,7 @@ export function Find({ q, longest }: { q: string; longest: number }) {
         type="submit"
         aria-label="Search"
         aria-busy={looking}
-        className="absolute right-1.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full border-2 border-foreground bg-primary hover:bg-primary-hover"
+        className="absolute right-1.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full border-2 border-edge bg-primary text-primary-foreground hover:bg-primary-hover"
       >
         {looking ? (
           <span aria-hidden="true" className="size-4 animate-spin rounded-full border-[3px] border-current border-t-transparent" />

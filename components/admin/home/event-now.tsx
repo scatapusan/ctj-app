@@ -65,7 +65,7 @@ export function EventNow({ focus: { event, why, noTime }, today }: { focus: NonN
           width={480}
           height={200}
           pivotAt={[0.84, 0.16]}
-          className="h-[8.5rem] border-b-2 border-foreground sm:h-44"
+          className="h-[8.5rem] border-b-2 border-edge sm:h-44"
         />
         <DatePlate day={event.day} className="absolute bottom-3.5 left-4" />
       </div>
@@ -127,7 +127,7 @@ export function ComingUp({ event, noTime = false, today }: { event: ConsoleEvent
   return (
     <Link
       href={`/admin/events/${event.id}`}
-      className="flex items-center gap-3.5 rounded-2xl border-2 border-foreground bg-card p-2.5 pr-4 hover:bg-secondary"
+      className="flex items-center gap-3.5 rounded-2xl border-2 border-edge bg-card p-2.5 pr-4 hover:bg-secondary"
     >
       <DatePlate day={event.day} size="sm" className="w-14 shrink-0 text-center" />
       <span className="min-w-0">
@@ -141,7 +141,7 @@ export function ComingUp({ event, noTime = false, today }: { event: ConsoleEvent
 
 export function NothingPlanned() {
   return (
-    <section aria-labelledby="event-now" className="rounded-2xl border-2 border-dashed border-foreground px-5 py-8">
+    <section aria-labelledby="event-now" className="rounded-2xl border-2 border-dashed border-edge px-5 py-8">
       <h2 id="event-now" className="title-xl">
         Nothing planned yet
       </h2>

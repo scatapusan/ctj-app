@@ -30,7 +30,7 @@ export default async function ReadyLessonPage({ params }: { params: Promise<{ sl
       <BackLink {...BACK} />
       <article className="space-y-9 print:space-y-5">
         <LessonHead slug={slug} lesson={lesson} above={placeInSeries(lesson)}>
-          <p className="rounded-xl border-2 border-dashed border-foreground px-3.5 py-3">
+          <p className="rounded-xl border-2 border-dashed border-edge px-3.5 py-3">
             This was drafted with AI. Please read all of it, with your Bible open, before you add it.
           </p>
         </LessonHead>

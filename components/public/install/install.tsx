@@ -140,7 +140,7 @@ export function InstallPage({ link, guess }: { link: string; guess: Phone }) {
       <Disclosure
         key={shown}
         title={installed ? "Show someone else how" : "Not your phone? See the others."}
-        className="!mt-10 border-t-2 border-foreground pt-2 print:hidden"
+        className="!mt-10 border-t-2 border-edge pt-2 print:hidden"
       >
         <ul className="panel divide-y-2 divide-muted overflow-hidden">
           {[...(Object.keys(ways) as (keyof typeof ways)[]), "laptop" as const]
@@ -186,7 +186,7 @@ function Steps({ way, apple, link }: { way: Way; apple: boolean; link: string })
             <div className="relative">
               {picture}
               {way.steps.length > 1 && (
-                <span aria-hidden="true" className="absolute -left-2 -top-2 grid size-8 place-items-center rounded-full border-2 border-foreground bg-background text-lg font-black">
+                <span aria-hidden="true" className="absolute -left-2 -top-2 grid size-8 place-items-center rounded-full border-2 border-edge bg-background text-lg font-black">
                   {i + 1}
                 </span>
               )}

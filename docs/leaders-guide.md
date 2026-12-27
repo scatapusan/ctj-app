@@ -6,6 +6,8 @@ You stay signed in for 100 days. When you open someone's personal details it ask
 
 **Put it on your phone.** At the bottom of the front page, tap **Put CTJ on your phone**. It shows you how, for the phone you have. On an iPhone you sign in once more after that, because the app and Safari don't share it.
 
+**Pick your look.** Under **More**: **Youth** or **Young adult**, and light or dark. It only changes on your own phone. Everyone else has it at the bottom of the front page.
+
 - [Fellowships](#fellowships): the door, and the days before and after
 - [Disciples](#disciples) and [Lifelines](#lifelines)
 - [Lessons](#lessons)

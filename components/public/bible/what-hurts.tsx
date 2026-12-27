@@ -37,7 +37,7 @@ export function WhatHurts({ q, part, results }: { q: string; part?: Book["part"]
 /** Beside the verses, for words that are in the Bible too: "no one knows", "worthless". Most of those who type them came for a verse. */
 export function IsItYou({ q }: { q: string }) {
   return (
-    <details className="group rounded-2xl border-2 border-foreground bg-card px-4 py-1">
+    <details className="group rounded-2xl border-2 border-edge bg-card px-4 py-1">
       <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 py-1.5 font-extrabold">
         <span>
           Is this about you? <span className="link">See who you can call.</span>

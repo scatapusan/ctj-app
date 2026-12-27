@@ -39,7 +39,7 @@ export const DoorRow = memo(function DoorRow({ person, here, waiting, time, keep
       onMouseDown={keepFocus ? (event) => event.preventDefault() : undefined}
       onClick={() => onTap(person)}
       className={cn(
-        "flex min-h-[72px] w-full touch-manipulation items-center gap-3 rounded-xl border-2 border-foreground py-2.5 pl-3.5 pr-3 text-left",
+        "flex min-h-[72px] w-full touch-manipulation items-center gap-3 rounded-xl border-2 border-edge py-2.5 pl-3.5 pr-3 text-left",
         here ? "bg-leaf" : "border-dashed bg-card active:bg-secondary",
         waiting && "border-dashed",
       )}
@@ -62,8 +62,8 @@ export const DoorRow = memo(function DoorRow({ person, here, waiting, time, keep
       </span>
       <span
         className={cn(
-          "grid size-[34px] shrink-0 place-items-center rounded-full border-foreground",
-          here ? "bg-foreground text-primary" : "border-[5px] bg-card",
+          "grid size-[34px] shrink-0 place-items-center rounded-full border-edge",
+          here ? "on-ink bg-foreground text-primary" : "border-[5px] bg-card",
         )}
       >
         {here && <Tick className="pop-in size-6" />}

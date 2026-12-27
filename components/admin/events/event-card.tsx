@@ -11,7 +11,7 @@ import { howFar, startTimeLabel } from "@/lib/manila"
 /** The strip of print down the left of a card, with a plate on it. */
 export function PrintStrip({ seed, children }: { seed: string; children: React.ReactNode }) {
   return (
-    <div className="relative grid w-[88px] shrink-0 place-items-center border-r-2 border-foreground">
+    <div className="relative grid w-[88px] shrink-0 place-items-center border-r-2 border-edge">
       <EventPrint seed={seed} width={88} height={148} tile={17} pivot={0.9} className="absolute inset-0" />
       <div className="relative py-3">{children}</div>
     </div>

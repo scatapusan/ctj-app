@@ -55,7 +55,7 @@ export function InstallCard({
     setAsking(false)
   }
   return (
-    <section aria-labelledby="install" className="mt-10 rounded-2xl border-2 border-dashed border-foreground px-4 pb-4 pt-3.5 lg:hidden">
+    <section aria-labelledby="install" className="mt-10 rounded-2xl border-2 border-dashed border-edge px-4 pb-4 pt-3.5 lg:hidden">
       <div className="flex items-center gap-4">
         <svg viewBox="0 0 40 40" className="size-14 shrink-0" aria-hidden="true">
           <OurIcon x={0} y={0} size={40} />

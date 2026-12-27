@@ -187,7 +187,7 @@ export function EventSwitcher({ events, event, choose }: Pick<ChosenEvent, "even
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className="flex w-full items-center gap-3.5 rounded-2xl border-2 border-foreground bg-card p-2.5 pr-4 text-left hover:bg-secondary"
+        className="flex w-full items-center gap-3.5 rounded-2xl border-2 border-edge bg-card p-2.5 pr-4 text-left hover:bg-secondary"
       >
         <DatePlate day={event.day} size="sm" className="w-14 shrink-0 text-center" />
         <span className="min-w-0 flex-1">

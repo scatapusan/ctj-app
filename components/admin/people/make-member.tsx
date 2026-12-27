@@ -36,7 +36,7 @@ export function MakeMember({ id, name, onChange }: { id: string; name: string; o
   }
 
   return (
-    <section aria-labelledby="guest" className="rounded-2xl border-2 border-dashed border-foreground p-4 sm:p-5">
+    <section aria-labelledby="guest" className="rounded-2xl border-2 border-dashed border-edge p-4 sm:p-5">
       <h2 id="guest" className="title-md">
         {name} is on file as a guest
       </h2>

@@ -70,7 +70,7 @@ export function Door() {
 function DoorLoading() {
   return (
     <div className="mx-auto max-w-6xl lg:px-8 lg:pt-8">
-      <div className="bg-foreground px-4 pb-3.5 pt-[max(0.5rem,env(safe-area-inset-top))] text-background lg:bg-background lg:px-0 lg:text-foreground">
+      <div className="max-lg:on-ink bg-foreground px-4 pb-3.5 pt-[max(0.5rem,env(safe-area-inset-top))] text-background lg:bg-background lg:px-0 lg:text-foreground">
         <h1 className="min-h-11 pt-2.5 text-[1.0625rem] font-extrabold leading-snug lg:title-xl">Door</h1>
         <Count value={null} className="h-14 text-[3.5rem] lg:hidden" />
       </div>
@@ -338,7 +338,7 @@ function EventDoor({
 
       <div className="min-w-0">
         <div ref={header} className="scrolls-when-short sticky top-0 z-20 bg-background">
-          <header className="on-ink relative overflow-hidden bg-foreground px-4 pb-3.5 pt-[max(0.5rem,env(safe-area-inset-top))] text-background lg:overflow-visible lg:bg-background lg:px-0 lg:pb-3 lg:pt-8 lg:text-foreground">
+          <header className="max-lg:on-ink relative overflow-hidden bg-foreground px-4 pb-3.5 pt-[max(0.5rem,env(safe-area-inset-top))] text-background lg:overflow-visible lg:bg-background lg:px-0 lg:pb-3 lg:pt-8 lg:text-foreground">
             <div className="flex items-start justify-between gap-4">
               <h1 className="line-clamp-2 min-h-11 min-w-0 break-words pt-2.5 text-[1.0625rem] font-extrabold leading-snug lg:title-xl lg:pt-1">
                 {event?.name ?? "Door"}
@@ -374,7 +374,7 @@ function EventDoor({
             </div>
           </header>
           {today && !typing && (
-            <div className="flex items-center justify-between gap-3 border-b-2 border-foreground bg-primary px-4 py-2 lg:rounded-xl lg:border-2">
+            <div className="flex items-center justify-between gap-3 border-b-2 border-edge bg-primary text-primary-foreground px-4 py-2 lg:rounded-xl lg:border-2">
               <p role="status" className="min-w-0 break-words font-extrabold leading-snug">
                 {today.name} is {whenIsIt(today, now)}.
               </p>

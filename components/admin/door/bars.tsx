@@ -59,7 +59,7 @@ export function Bars({ state, marked, waiting, typing, onRetry, onProblemRead, o
         <button
           type="button"
           onClick={marked.onUndo}
-          className="min-h-12 shrink-0 touch-manipulation rounded-lg bg-primary px-5 text-base font-extrabold text-foreground hover:bg-primary-hover"
+          className="min-h-12 shrink-0 touch-manipulation rounded-lg bg-primary px-5 text-base font-extrabold text-primary-foreground hover:bg-primary-hover"
         >
           Undo
         </button>
@@ -68,20 +68,20 @@ export function Bars({ state, marked, waiting, typing, onRetry, onProblemRead, o
     </div>
   )
   const note = state.note && (
-    <div role="status" className="flex items-center gap-1 rounded-xl border-2 border-foreground bg-secondary py-1.5 pl-4 pr-1.5 text-foreground">
+    <div role="status" className="flex items-center gap-1 rounded-xl border-2 border-edge bg-secondary py-1.5 pl-4 pr-1.5 text-foreground">
       <p className="min-w-0 flex-1 break-words py-1 text-sm font-bold leading-snug">{state.note}</p>
       <Close label="Close this message" onClick={onNoteRead} />
     </div>
   )
   const quiet = waiting ? (
-    <p className="rounded-lg border-2 border-dashed border-foreground bg-secondary px-3.5 py-2 text-sm font-bold leading-snug text-foreground">
+    <p className="rounded-lg border-2 border-dashed border-edge bg-secondary px-3.5 py-2 text-sm font-bold leading-snug text-foreground">
       {state.noSignal && "No signal. "}
       {waiting} waiting on this phone.
     </p>
   ) : (
     state.error &&
     state.people && (
-      <div className="overflow-hidden rounded-lg border-2 border-foreground text-foreground">
+      <div className="overflow-hidden rounded-lg border-2 border-edge text-foreground">
         <StaleNote message="Couldn't refresh the list." onRetry={onRetry} />
       </div>
     )

@@ -44,7 +44,7 @@ export function PersonSheet({
           src={person.photoUrl}
           alt=""
           onError={() => setPhotoGone(true)}
-          className="mb-5 size-28 rounded-lg border-2 border-foreground object-cover"
+          className="mb-5 size-28 rounded-lg border-2 border-edge object-cover"
         />
       )}
       <div className="grid gap-3 pt-1">

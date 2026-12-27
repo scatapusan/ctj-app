@@ -82,7 +82,7 @@ export function ToRead({ prayers, all, today }: { prayers: Prayers; all: LeaderP
 /** The only way anyone can get to somebody without a name, and they chose to leave it. */
 function TheyLeftAWay() {
   return (
-    <div className="mt-3 rounded-xl border-2 border-foreground bg-secondary px-4 py-3">
+    <div className="mt-3 rounded-xl border-2 border-edge bg-secondary px-4 py-3">
       <h2 className="font-extrabold">They left a way to reach them</h2>
       <p className="mt-0.5 text-[0.9375rem]">
         Reach out today, with another leader beside you. Ask first if they&apos;re safe, and if they can talk now. Talk to your pastor before you tell
@@ -108,7 +108,7 @@ function Reading({ prayer, today, prayers, onLater }: { prayer: LeaderPrayer; to
 
   return (
     <article>
-      <div id={READING} tabIndex={-1} className={cn("rounded-2xl border-2 border-foreground px-4 pb-4 pt-3.5 outline-none", colorsOf(prayer))}>
+      <div id={READING} tabIndex={-1} className={cn("rounded-2xl border-2 border-edge px-4 pb-4 pt-3.5 outline-none", colorsOf(prayer))}>
         <p className="flex flex-wrap items-center gap-2">
           {prayer.serious && <Tag tone="new">May be serious</Tag>}
           {prayer.kind === "thanks" && <span className="text-[0.9375rem] font-bold text-accent">Thanking God</span>}

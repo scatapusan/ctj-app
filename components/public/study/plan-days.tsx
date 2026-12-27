@@ -114,13 +114,13 @@ function Cord({ day, last }: { day: number; last: boolean }) {
         (path, i) =>
           path && (
             <g key={i} fill="none">
-              <path d={path} stroke="#1F2B4D" strokeWidth="10" />
-              <path d={path} stroke="#C74A1F" strokeWidth="6" />
+              <path d={path} stroke="hsl(var(--foreground))" strokeWidth="10" className="ya:hidden" />
+              <path d={path} stroke="hsl(var(--cord))" strokeWidth="6" className="ya:[stroke-width:4]" />
             </g>
           ),
       )}
-      {last && <path d={`M${to - side(day) * 5} 88v6`} stroke="#1F2B4D" strokeWidth="9" strokeLinecap="round" />}
-      {last && <path d={`M${to - side(day) * 5} 89v4`} stroke="#E7C08D" strokeWidth="4.5" strokeLinecap="round" />}
+      {last && <path d={`M${to - side(day) * 5} 88v6`} stroke="hsl(var(--foreground))" strokeWidth="9" className="ya:[stroke-width:5]" strokeLinecap="round" />}
+      {last && <path d={`M${to - side(day) * 5} 89v4`} stroke="hsl(var(--leather))" strokeWidth="4.5" className="ya:hidden" strokeLinecap="round" />}
     </svg>
   )
 }

@@ -72,7 +72,7 @@ export function MyPage({
             My details
           </h2>
           <Details member={member} circle={circle} today={today} onEdit={onEdit} />
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border-2 border-foreground bg-card py-3 pl-4 pr-4">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border-2 border-edge bg-card py-3 pl-4 pr-4">
             <h3 className="title-md">PIN</h3>
             <Button id="open-change-pin" variant="outline" size="sm" onClick={onChangePin}>
               Change PIN
@@ -128,11 +128,11 @@ function Year({ events, today }: { events: Profile["events"]; today: string }) {
         )}
       </div>
       <WalkStrip points={recent.map(({ id, name, day }) => ({ eventId: id, name, day }))} today={today} />
-      <Disclosure title="Everything you've been to" className="mt-4 border-t-2 border-foreground pt-1.5">
+      <Disclosure title="Everything you've been to" className="mt-4 border-t-2 border-edge pt-1.5">
         <ul className="space-y-3 pb-2">
           {[...events].reverse().map((event) => (
             <li key={event.id} className="flex items-center gap-3">
-              <span className="size-11 shrink-0 overflow-hidden rounded-lg border-2 border-foreground">
+              <span className="size-11 shrink-0 overflow-hidden rounded-lg border-2 border-edge">
                 <EventPrint seed={event.id} width={44} height={44} tile={11} className="h-full" />
               </span>
               <span className="min-w-0">

@@ -26,7 +26,7 @@ export function AddReady({ lesson, series }: { lesson: StarterBrief; series: Sta
   if (!data) return error ? <LoadError message={error} onRetry={reload} /> : <Skeleton className="h-48 rounded-2xl" />
   if (!data.enabled) {
     return (
-      <p className="rounded-2xl border-2 border-dashed border-foreground px-4 py-4">
+      <p className="rounded-2xl border-2 border-dashed border-edge px-4 py-4">
         To add it to our own library, an admin has to run the discipleship and Bible study update first.
       </p>
     )
@@ -51,7 +51,7 @@ export function AddReady({ lesson, series }: { lesson: StarterBrief; series: Sta
 
   if (!ours) {
     return (
-      <section aria-labelledby="add" className="rounded-2xl border-2 border-foreground bg-secondary px-4 py-5">
+      <section aria-labelledby="add" className="rounded-2xl border-2 border-edge bg-secondary px-4 py-5">
         <h2 id="add" className="title-lg">
           You&apos;ve read it. What now?
         </h2>
@@ -69,7 +69,7 @@ export function AddReady({ lesson, series }: { lesson: StarterBrief; series: Sta
   }
   return (
     <section aria-labelledby="added" className="space-y-5">
-      <div className="rounded-2xl border-2 border-foreground bg-secondary px-4 py-5">
+      <div className="rounded-2xl border-2 border-edge bg-secondary px-4 py-5">
         <h2 id="added" role="status" className="title-lg">
           {ours.published ? "It's in our library" : "It's in our library as a draft"}
         </h2>

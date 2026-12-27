@@ -233,7 +233,7 @@ describe("a quick second tap", () => {
     const sheet = within(await screen.findByRole("dialog", { name: "More" }))
     // Two by two, so the last one is in the corner that More was tapped in.
     const last = [...sheet.getAllByRole("link"), ...sheet.getAllByRole("button")].sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1)).slice(-4)
-    expect(last.map((one) => one.textContent)).toEqual(["Change my PIN", "Public site", "Sign out", "Put CTJ on your phone"])
+    expect(last.map((one) => one.textContent)).toEqual(["Public site", "Sign out", "Pick your look", "Put CTJ on your phone"])
   })
 
   it("on the same button counts, so a number can be tapped up quickly", () => {

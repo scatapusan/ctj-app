@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { Mark } from "@/components/brand/mark"
+import { LookSheet } from "@/components/look/pick-a-look"
 import { StayWithoutSignal } from "@/components/public/bible/stay-without-signal"
 import { StillLoading } from "@/components/public/still-loading"
 import { PublicLinks, PublicTabs, type PublicTab } from "@/components/public/tabs"
@@ -69,6 +70,8 @@ export function PublicShell({
             Put CTJ on your phone
           </Link>
         )}
+        {/* The front page has them to look at. */}
+        {tab && tab !== "home" && <LookSheet className="mr-5 inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">Pick your look</LookSheet>}
         <Link href="/privacy" prefetch={false} className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">
           Privacy policy
         </Link>

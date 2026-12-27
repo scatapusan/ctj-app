@@ -44,9 +44,9 @@ export function CarryOn({ plans }: { plans: Pick<PlanBrief, "slug" | "title" | "
     <Link
       href={href}
       prefetch={false}
-      className="flex min-h-[76px] items-center gap-3 rounded-xl border-2 border-foreground bg-secondary p-2 pr-3.5 hover:bg-primary active:bg-primary"
+      className="flex min-h-[76px] items-center gap-3 rounded-xl border-2 border-edge bg-secondary p-2 pr-3.5 hover:bg-primary hover:text-primary-foreground active:bg-primary"
     >
-      <span className="size-14 shrink-0 overflow-hidden rounded-md border-2 border-foreground">{print}</span>
+      <span className="size-14 shrink-0 overflow-hidden rounded-md border-2 border-edge">{print}</span>
       {/* About as long every time, so nothing below it moves once the phone has been asked. */}
       <span className="min-w-0 flex-1">
         <span className="title-md block leading-tight">{title}</span>

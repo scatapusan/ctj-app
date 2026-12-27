@@ -265,7 +265,7 @@ export function FirstTimer({
 
           <div aria-live="polite">
             {tooYoung && (
-              <div className="rounded-2xl border-2 border-foreground bg-secondary px-4 py-4">
+              <div className="rounded-2xl border-2 border-edge bg-secondary px-4 py-4">
                 <p className="title-lg [text-wrap:balance]">Please find a leader at the door</p>
                 <p className="mt-1 font-semibold">They&apos;ll check you in. If that birthday isn&apos;t right, just change it.</p>
               </div>

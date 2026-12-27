@@ -60,7 +60,7 @@ export function ChoiceGroup<T extends string>({
               <span
                 aria-hidden="true"
                 // The card's own ring needs :has(), which Chrome 104 and older don't know.
-                className="grid size-[22px] shrink-0 place-items-center rounded-full border-2 border-foreground bg-card peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring supports-[selector(:has(a))]:peer-focus-visible:outline-none"
+                className="grid size-[22px] shrink-0 place-items-center rounded-full border-2 border-input bg-card peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring supports-[selector(:has(a))]:peer-focus-visible:outline-none"
               >
                 {chosen && <span className="size-2.5 rounded-full bg-foreground" />}
               </span>
@@ -113,7 +113,7 @@ export function FilterChips<T extends string>({
           >
             {option.label}
             {option.count !== undefined && (
-              <span className={cn("tabular-nums", on ? "text-on-ink" : "text-muted-foreground")}>{option.count}</span>
+              <span className={cn("tabular-nums", on ? "text-on-chosen" : "text-muted-foreground")}>{option.count}</span>
             )}
           </button>
         )

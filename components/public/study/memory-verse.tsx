@@ -54,7 +54,7 @@ function Hidden({ word, firstLetter }: { word: string; firstLetter: boolean }) {
   return (
     <>
       {before}
-      <span aria-hidden="true" className="select-none border-b-[3px] border-foreground">
+      <span aria-hidden="true" className="select-none border-b-[3px] border-edge">
         <span className={cn(!firstLetter && "text-transparent")}>{first}</span>
         <span className="text-transparent">{rest.join("")}</span>
       </span>

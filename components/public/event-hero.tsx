@@ -45,7 +45,7 @@ export function EventHero({
           width={360}
           height={196}
           pivotAt={[0.84, 0.16]}
-          className={cn("border-b-2 border-foreground lg:h-52", short ? "h-[clamp(6.25rem,min(42vw,18vh),13rem)]" : "h-[clamp(9rem,42vw,13rem)]")}
+          className={cn("border-b-2 border-edge lg:h-52", short ? "h-[clamp(6.25rem,min(42vw,18vh),13rem)]" : "h-[clamp(9rem,42vw,13rem)]")}
         />
         <DatePlate day={event.day} className={cn("absolute leading-none", short ? "bottom-2 left-3 lg:bottom-4 lg:left-4" : "bottom-4 left-4")} />
       </div>
@@ -78,8 +78,8 @@ export function WhatWeRead({ event, today, className }: { event: Pick<PublicEven
 export function EventStrip({ event, today, className }: { event: Shown; today: string; className?: string }) {
   const details = whereAndWhen(event)
   return (
-    <div className={cn("flex items-center gap-3 rounded-xl border-2 border-foreground bg-card p-2 pr-3", className)}>
-      <div className="relative size-14 shrink-0 overflow-hidden rounded-lg border-2 border-foreground">
+    <div className={cn("flex items-center gap-3 rounded-xl border-2 border-edge bg-card p-2 pr-3", className)}>
+      <div className="relative size-14 shrink-0 overflow-hidden rounded-lg border-2 border-edge">
         <EventPrint seed={event.id} width={56} height={56} tile={13} className="h-full" />
       </div>
       <p className="min-w-0">

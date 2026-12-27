@@ -24,7 +24,7 @@ export function PassagePlate({ passage, size = "md", className }: { passage: str
     <span
       aria-hidden="true"
       className={cn(
-        "inline-block border-2 border-foreground bg-background text-center font-extrabold leading-none text-foreground",
+        "inline-block border-2 border-edge bg-background text-center font-extrabold leading-none text-foreground",
         size === "md" ? "rounded-lg px-3 pb-2 pt-1.5 text-[min(0.8125rem,18px)]" : "rounded-md px-1 pb-1.5 pt-1 text-[0.75rem] tracking-tight",
         className,
       )}

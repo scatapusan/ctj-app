@@ -127,7 +127,7 @@ function ThisWeek({ data: { studies, thisWeekId }, show }: { data: StudiesRespon
       </h2>
       {now ? (
         <div className="panel overflow-hidden">
-          <Link href={`/admin/studies/${now.id}`} className="flex border-b-2 border-foreground -outline-offset-4 hover:bg-secondary">
+          <Link href={`/admin/studies/${now.id}`} className="flex border-b-2 border-edge -outline-offset-4 hover:bg-secondary">
             <PrintStrip seed={now.slug}>
               <PassagePlate passage={now.passage} size="sm" className="max-w-[86px]" />
             </PrintStrip>

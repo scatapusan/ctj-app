@@ -21,7 +21,7 @@ export function talkedInWords(talked: Talked, data: Pick<DisciplesResponse, "peo
 const LINES = [
   { what: TALKED, title: "Talked", never: "no record in six months", fill: "bg-coral" },
   { what: STUDIED, title: "Bible study", never: "no record yet", fill: "bg-foreground" },
-  { what: CAME, title: "Came", never: "no record yet", fill: "bg-primary" },
+  { what: CAME, title: "Came", never: "no record yet", fill: "bg-primary text-primary-foreground" },
 ] as const
 
 /**
@@ -71,7 +71,7 @@ function Stitches({ weeks, what, fill, today }: { weeks: number[]; what: number;
       <span className="sr-only">{days.length > 0 ? `In the weeks from ${days.join(", ")}` : `Not in the last ${WEEKS} weeks`}</span>
       {weeks.map((week, i) => (
         <span key={i} aria-hidden="true" className="grid h-6 w-[7px] place-items-center">
-          <span className={week & what ? cn("h-[18px] w-[7px] rounded-full border-[1.5px] border-foreground", fill) : "size-1 rounded-full bg-border"} />
+          <span className={week & what ? cn("h-[18px] w-[7px] rounded-full border-[1.5px] border-edge", fill) : "size-1 rounded-full bg-border"} />
         </span>
       ))}
     </span>

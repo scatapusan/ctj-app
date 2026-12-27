@@ -28,7 +28,7 @@ function Step({ label, sign, onClick }: { label: string; sign: "plus" | "minus";
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="grid size-16 shrink-0 touch-manipulation place-items-center rounded-full border-2 border-foreground bg-card hover:bg-secondary active:bg-secondary"
+      className="grid size-16 shrink-0 touch-manipulation place-items-center rounded-full border-2 border-edge bg-card hover:bg-secondary active:bg-secondary"
     >
       <svg viewBox="0 0 16 16" className="size-6" aria-hidden="true">
         <path d={sign === "plus" ? "M8 3v10M3 8h10" : "M3 8h10"} stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />

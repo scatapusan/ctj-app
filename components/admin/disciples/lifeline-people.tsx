@@ -162,7 +162,7 @@ export function PersonInLifeline({
       </div>
       <Link
         href={personHref(person.memberId, `lifeline-${lifeline.id}`)}
-        className="-mx-3 mt-4 flex min-h-14 items-center justify-between gap-3 border-t-2 border-foreground px-3 py-2 font-extrabold hover:bg-muted"
+        className="-mx-3 mt-4 flex min-h-14 items-center justify-between gap-3 border-t-2 border-edge px-3 py-2 font-extrabold hover:bg-muted"
       >
         Open their page
         <Chevron />

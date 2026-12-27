@@ -112,7 +112,7 @@ function NoBars() {
   return (
     <svg viewBox="0 0 64 48" className="h-12 w-16 shrink-0" aria-hidden="true">
       {[0, 1, 2, 3].map((n) => (
-        <rect key={n} x={2 + n * 16} y={34 - n * 11} width={11} height={12 + n * 11} rx={3} fill="none" stroke="#1F2B4D" strokeWidth={2.5} strokeDasharray="4 3.5" />
+        <rect key={n} x={2 + n * 16} y={34 - n * 11} width={11} height={12 + n * 11} rx={3} fill="none" stroke="hsl(var(--foreground))" strokeWidth={2.5} strokeDasharray="4 3.5" />
       ))}
     </svg>
   )
@@ -146,14 +146,14 @@ function CheckInsHere() {
   const words = waitingWords(left)
   if (!words) return null
   return (
-    <p className="mt-3 rounded-xl border-2 border-dashed border-foreground bg-secondary px-4 py-3 font-bold leading-snug">
+    <p className="mt-3 rounded-xl border-2 border-dashed border-edge bg-secondary px-4 py-3 font-bold leading-snug">
       {words} safe on this phone. {left.marks + left.undos === 1 ? "It's" : "They're"} sent as soon as you open the leaders&apos; pages with signal.
     </p>
   )
 }
 
 const row = "flex min-h-[72px] items-center gap-3 px-3 py-2.5 -outline-offset-4 hover:bg-secondary active:bg-secondary"
-const print = { width: 52, height: 52, tile: 12, className: "size-[52px] shrink-0 rounded-lg border-2 border-foreground" }
+const print = { width: 52, height: 52, tile: 12, className: "size-[52px] shrink-0 rounded-lg border-2 border-edge" }
 
 /** What works now, with nothing on it that wouldn't open. */
 function Opens({ here, plans }: { here: PagesHere; plans: PlanBrief[] }) {
@@ -225,7 +225,7 @@ function Opens({ here, plans }: { here: PagesHere; plans: PlanBrief[] }) {
           <ul className="flex flex-wrap gap-2">
             {chapters.map(({ href, name }) => (
               <li key={href}>
-                <Link href={href} prefetch={false} className="inline-flex min-h-11 items-center rounded-full border-2 border-foreground bg-card px-4 font-extrabold hover:bg-secondary active:bg-secondary">
+                <Link href={href} prefetch={false} className="inline-flex min-h-11 items-center rounded-full border-2 border-edge bg-card px-4 font-extrabold hover:bg-secondary active:bg-secondary">
                   {name}
                 </Link>
               </li>

@@ -54,7 +54,7 @@ export function WhoSheet({
             {discipler ? "Move" : "Choose"}
           </Button>
         </div>
-        <LastTimes person={person} data={data} me={me} className="rounded-xl border-2 border-foreground px-3.5 py-3" />
+        <LastTimes person={person} data={data} me={me} className="rounded-xl border-2 border-edge px-3.5 py-3" />
         {!isMe && (
           <TalkedWhen
             title="Did you talk with them?"

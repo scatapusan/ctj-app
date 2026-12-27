@@ -278,7 +278,7 @@ function Confirm({
   }
   return (
     <Step title="Is this you?">
-      <p className="break-words rounded-2xl border-2 border-dashed border-foreground bg-card px-4 py-6 text-[2.75rem] font-black leading-[0.95] tracking-[-0.03em]">
+      <p className="break-words rounded-2xl border-2 border-dashed border-edge bg-card px-4 py-6 text-[2.75rem] font-black leading-[0.95] tracking-[-0.03em]">
         {person.firstName} {person.lastInitial}
       </p>
       <div className="mt-5 grid gap-3">

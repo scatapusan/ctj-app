@@ -29,7 +29,7 @@ export function LessonLine({
 }) {
   return (
     <span className="flex min-w-0 items-center gap-3 text-left">
-      <span aria-hidden="true" className="size-12 shrink-0 self-start overflow-hidden rounded-lg border-2 border-foreground">
+      <span aria-hidden="true" className="size-12 shrink-0 self-start overflow-hidden rounded-lg border-2 border-edge">
         <EventPrint seed={study.slug} width={48} height={48} tile={12} pivot={0.62} className="h-full" />
       </span>
       <span className="min-w-0 flex-1">
@@ -101,7 +101,7 @@ export function PickLesson<T extends StudyBrief>({
 /** What was chosen, with a way to choose something else. */
 export function Chosen({ children, onChange, id }: { children: React.ReactNode; onChange: () => void; id?: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border-2 border-foreground bg-card p-2.5">
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border-2 border-edge bg-card p-2.5">
       <div className="min-w-0 flex-1 basis-[9rem]">{children}</div>
       <Button id={id} variant="outline" size="sm" className="shrink-0" onClick={onChange}>
         Change

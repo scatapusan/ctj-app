@@ -94,7 +94,7 @@ export function NamesPeopleWrote({
                 const theirs = walkingWith(data, discipler.memberId)
                 return (
                   <li key={discipler.memberId} className="panel overflow-hidden">
-                    <div className="border-b-2 border-foreground bg-secondary px-3.5 py-2.5">
+                    <div className="border-b-2 border-edge bg-secondary px-3.5 py-2.5">
                       <PersonLine person={discipler} detail={theirs.length > 0 ? `Disciples ${theNames(theirs)}` : "No disciples yet"} />
                     </div>
                     <NameRows names={names} data={data} links={links} />
@@ -117,7 +117,7 @@ export function NamesPeopleWrote({
           </section>
         )}
         {riddles.length > 0 && (
-          <Disclosure title="Names we couldn't tell" detail={unknown.length} defaultOpen={left === 0} className="border-t-2 border-foreground pt-2">
+          <Disclosure title="Names we couldn't tell" detail={unknown.length} defaultOpen={left === 0} className="border-t-2 border-edge pt-2">
             <p className="mb-3 text-[0.9375rem] text-muted-foreground">
               They may be from another church, or spelled another way. If you know who it is, open the page and choose there. Tap Nobody to take the name
               off their profile.
@@ -190,7 +190,7 @@ export function NamesAboutMe({ data, links, hoping = false }: { data: DisciplesR
   const where = byMe === names.length ? "You wrote these names on your profile." : byMe === 0 ? "They wrote your name on their profiles." : "From what you and they wrote on your profiles."
   return (
     <section aria-labelledby={hoping ? "i-hope" : "about-me"} className="panel overflow-hidden">
-      <div className="border-b-2 border-foreground bg-secondary px-4 py-3">
+      <div className="border-b-2 border-edge bg-secondary px-4 py-3">
         <h2 id={hoping ? "i-hope" : "about-me"} className="title-md">
           {hoping ? "You wrote these names" : "Do you disciple them?"}
         </h2>

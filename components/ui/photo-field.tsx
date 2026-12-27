@@ -69,7 +69,7 @@ export function PhotoField({
       <div
         className={cn(
           "flex items-center gap-4 rounded-xl border-2 p-3",
-          error ? "border-destructive" : shown ? "border-foreground bg-card" : "border-dashed border-border",
+          error ? "border-destructive" : shown ? "border-edge bg-card" : "border-dashed border-border",
         )}
       >
         {shown && (
@@ -77,7 +77,7 @@ export function PhotoField({
           <img
             src={shown}
             alt={file ? "The photo you picked" : "The photo on file"}
-            className={cn("size-20 shrink-0 border-2 border-foreground object-cover", shape === "circle" ? "rounded-full" : "rounded-lg")}
+            className={cn("size-20 shrink-0 border-2 border-edge object-cover", shape === "circle" ? "rounded-full" : "rounded-lg")}
           />
         )}
         <div className="min-w-0 flex-1">

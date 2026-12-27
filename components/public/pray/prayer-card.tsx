@@ -15,7 +15,7 @@ export function sizeOf({ length }: string): string {
 }
 
 export const AnsweredPlate = ({ className }: { className?: string }) => (
-  <span className={cn("rounded-lg border-2 border-foreground bg-background px-3 py-1.5 text-xl font-black leading-none tracking-[-0.01em] text-foreground", className)}>
+  <span className={cn("rounded-lg border-2 border-edge bg-background px-3 py-1.5 text-xl font-black leading-none tracking-[-0.01em] text-foreground", className)}>
     God answered
   </span>
 )
@@ -34,10 +34,10 @@ export function PrayerCard({ prayer, prayed, today }: { prayer: WallPrayer; pray
   const quiet = fromLeaders ? "text-on-ink" : "text-muted-foreground"
   return (
     <article
-      className={cn("break-inside-avoid overflow-hidden rounded-2xl border-2 border-foreground", colorsOf(prayer))}
+      className={cn("break-inside-avoid overflow-hidden rounded-2xl border-2 border-edge", colorsOf(prayer))}
     >
       {answered && (
-        <div className="relative border-b-2 border-foreground">
+        <div className="relative border-b-2 border-edge">
           <EventPrint seed={id} width={360} height={104} tile={26} pivotAt={[0.84, 0.2]} className="h-[5.75rem]" />
           <AnsweredPlate className="absolute bottom-3.5 left-3.5" />
         </div>
@@ -70,7 +70,7 @@ export function PrayerCard({ prayer, prayed, today }: { prayer: WallPrayer; pray
 
 function Update({ update: { words, answered, day }, today, dark }: { update: PrayerUpdate; today: string; dark: boolean }) {
   return (
-    <div className={answered ? "rounded-xl bg-primary px-3.5 pb-3.5 pt-2.5 text-foreground" : cn("border-l-4 pl-3.5", dark ? "border-ink-line" : "border-border")}>
+    <div className={answered ? "rounded-xl bg-primary px-3.5 pb-3.5 pt-2.5 text-primary-foreground" : cn("border-l-4 pl-3.5", dark ? "border-ink-line" : "border-border")}>
       <p className={cn("text-[0.9375rem] font-semibold", !answered && (dark ? "text-on-ink" : "text-muted-foreground"))}>
         {answered ? "" : "Update, "}
         {answered ? howFar(day, today) : howFar(day, today).toLowerCase()}

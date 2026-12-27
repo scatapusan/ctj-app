@@ -379,8 +379,8 @@ function BabyPhoto({ url, name }: { url: string | null; name: string }) {
             onError={() => setBroken(true)}
             className={
               large
-                ? "max-h-photo w-full rounded-xl border-2 border-foreground bg-muted object-contain"
-                : "size-28 rounded-xl border-2 border-foreground bg-muted object-cover"
+                ? "max-h-photo w-full rounded-xl border-2 border-edge bg-muted object-contain"
+                : "size-28 rounded-xl border-2 border-edge bg-muted object-cover"
             }
           />
           <span className="flex min-h-11 items-center text-[0.9375rem] font-bold underline underline-offset-4">

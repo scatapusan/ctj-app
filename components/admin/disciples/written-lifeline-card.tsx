@@ -44,7 +44,7 @@ export function WrittenLifelineCard({
   const members = people.map((person) => ({ memberId: person.memberId, role: "member" as const }))
 
   return (
-    <li className={cn("rounded-xl border-2 border-foreground bg-card p-3.5", open && "border-dashed")}>
+    <li className={cn("rounded-xl border-2 border-edge bg-card p-3.5", open && "border-dashed")}>
       {!isMe && (
         <div className="mb-2.5">
           <PersonLine person={leader} detail={leading.length > 0 ? `Leads ${andList(leading.map((one) => one.name))}` : "No Lifeline on file yet"} />

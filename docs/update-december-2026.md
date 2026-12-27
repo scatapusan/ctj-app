@@ -174,6 +174,7 @@ Two minutes, and free. For each page the app asks the database a few things. Unl
 - **Study and Bible are new, and open to everyone.** Nobody has to sign in to read, and no leader sees what anyone reads there.
 - **Pray is new, and open to everyone.** Prayers there have no name, and we can't find out who wrote one, not even for a parent who asks. They go away after 30 days.
 - **Their own page starts with their Lifeline and who disciples them**, once you've connected them. The box where they typed those names is gone by then.
+- **There are two looks, and a dark one of each.** Everyone starts with the look for the youth. At the bottom of the front page is **Pick your look**, with **Youth** and **Young adult**, and **Light**, **Dark** or **Like my phone**. It only changes on the phone where somebody picks it. Leaders have it under **More**. For the young adults' group chat, put `?look=young-adult` behind the address: whoever opens that link has their look from the start.
 - **It can be an app now.** Whoever comes back to the front page gets a small card that offers it, once. On an Android phone it takes one tap, and an iPhone gets pictures of where to tap. It opens beside their other apps, and what they've read opens again without signal.
 - **Totals go down a little.** People who signed up for the retreat and weren't marked used to be counted as having come. Now they aren't.
 

@@ -55,7 +55,7 @@ export default async function LessonPage({ params }: Props) {
           <LessonActions lesson={lesson} />
         </LessonHead>
         <LessonParts lesson={lesson} reading={reading} />
-        <Disclosure title="For whoever is leading" className="border-t-2 border-foreground pt-2 print:hidden">
+        <Disclosure title="For whoever is leading" className="border-t-2 border-edge pt-2 print:hidden">
           <div className="space-y-4 pb-2">
             {lesson.leaderNotes && <LeaderNotes notes={lesson.leaderNotes} />}
             <p>Lead it shows one thing at a time, big enough to read out, and keeps the screen on. These notes come along.</p>
@@ -65,7 +65,7 @@ export default async function LessonPage({ params }: Props) {
             <SomethingSerious />
           </div>
         </Disclosure>
-        <p className="hidden border-t-2 border-foreground pt-3 text-sm font-bold print:block">
+        <p className="hidden border-t-2 border-edge pt-3 text-sm font-bold print:block">
           This lesson on your phone: {origin}
           {lessonPath(lesson.slug)}
         </p>

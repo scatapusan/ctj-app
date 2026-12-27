@@ -45,7 +45,7 @@ export function BigScreen({
           onInteractOutside={(event) => onAMessage(event) && event.preventDefault()}
           className="fixed inset-0 z-50 flex flex-col bg-background outline-none"
         >
-          <div className="flex items-center justify-between gap-3 border-b-2 border-foreground py-2 pl-4 pr-2 lg:pl-8 lg:pr-6">
+          <div className="flex items-center justify-between gap-3 border-b-2 border-edge py-2 pl-4 pr-2 lg:pl-8 lg:pr-6">
             <Dialog.Title className="title-md min-w-0 truncate">{title}</Dialog.Title>
             <Dialog.Close className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 font-extrabold hover:bg-muted">
               Close
@@ -56,7 +56,7 @@ export function BigScreen({
           </div>
           <div className="relative min-h-0 flex-1 overflow-y-auto">{children}</div>
           {footer && (
-            <div className="border-t-2 border-foreground px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">{footer}</div>
+            <div className="border-t-2 border-edge px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">{footer}</div>
           )}
         </Dialog.Content>
       </Dialog.Portal>

@@ -15,7 +15,7 @@ const ACTIONS: { action: FollowUpAction; label: string; hint?: string }[] = [
   { action: "moved", label: "Moved away", hint: "Off the list until they come again" },
 ]
 
-const big = "flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border-2 border-foreground bg-secondary px-4 py-2.5 text-left text-lg font-extrabold hover:bg-primary"
+const big = "flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border-2 border-edge bg-secondary px-4 py-2.5 text-left text-lg font-extrabold hover:bg-primary hover:text-primary-foreground"
 const row = "flex min-h-14 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left font-extrabold hover:bg-muted"
 
 /** Everything else a leader might have to say about one person. All of it is a tap. */
@@ -92,7 +92,7 @@ export function MoreSheet({
             </button>
           </li>
         ))}
-        <li className="mt-1 border-t-2 border-foreground pt-1">
+        <li className="mt-1 border-t-2 border-edge pt-1">
           <Link href={personHref(person?.memberId ?? "", "follow-ups")} className={row}>
             Open their page
             <Chevron />

@@ -12,7 +12,7 @@ export function ThisWeek({ lesson: { slug, title, passage, bigIdea } }: { lesson
   return (
     <article className="panel overflow-hidden">
       <KeepForLater path={`/study/${slug}`} />
-      <div className="relative border-b-2 border-foreground">
+      <div className="relative border-b-2 border-edge">
         <EventPrint seed={slug} width={360} height={196} pivotAt={[0.84, 0.16]} className="h-[clamp(9rem,42vw,13rem)]" />
         <PassagePlate passage={passage} className="absolute bottom-4 left-4" />
       </div>

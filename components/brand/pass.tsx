@@ -36,7 +36,7 @@ function nameSize(name: string): string {
 /** Side by side for as long as their words fit. With big letters they go below each other, and nothing runs over the next one. */
 function Box({ label, value, detail, className }: { label: string; value: string; detail?: string; className: string }) {
   return (
-    <div className={cn("-ml-0.5 -mt-0.5 min-w-min border-l-2 border-t-2 border-foreground px-3 pb-3 pt-2.5", className)}>
+    <div className={cn("-ml-0.5 -mt-0.5 min-w-min border-l-2 border-t-2 border-edge px-3 pb-3 pt-2.5", className)}>
       <dt className="text-xs font-bold text-muted-foreground">{label}</dt>
       <dd>
         <span className="block text-xl font-black tabular-nums leading-tight tracking-[-0.02em]">{value}</span>
@@ -56,7 +56,7 @@ export function Pass({ eventId, eventName, day, firstName, lastName, state, time
     <article
       className={cn(
         "overflow-hidden rounded-2xl border-2 bg-card",
-        present ? "thud border-foreground shadow-pop-lg" : "border-dashed border-foreground",
+        present ? "thud border-edge shadow-pop-lg" : "border-dashed border-foreground",
       )}
     >
       <EventPrint
@@ -64,7 +64,7 @@ export function Pass({ eventId, eventName, day, firstName, lastName, state, time
         width={360}
         height={96}
         pivot={1.05}
-        className={cn("h-24 border-b-2 border-foreground", !present && "border-dashed")}
+        className={cn("h-24 border-b-2 border-edge", !present && "border-dashed")}
       />
       <div className="px-4 pb-4 pt-3.5">
         <p className="text-[0.9375rem] font-bold leading-snug text-muted-foreground">{eventName}</p>
@@ -75,7 +75,7 @@ export function Pass({ eventId, eventName, day, firstName, lastName, state, time
       </div>
       <dl
         className={cn(
-          "flex flex-wrap overflow-hidden border-t-2 border-foreground",
+          "flex flex-wrap overflow-hidden border-t-2 border-edge",
           !present && "border-dashed [&>div]:border-dashed",
         )}
       >
@@ -93,14 +93,14 @@ export function Pass({ eventId, eventName, day, firstName, lastName, state, time
           <Box label="Group" value={tag || "CTJ"} className="flex-[9_1_27%]" />
         )}
       </dl>
-      <div className="flex min-h-[6.5rem] flex-wrap items-center gap-3 border-t-2 border-dashed border-foreground bg-secondary px-4 py-4">
+      <div className="flex min-h-[6.5rem] flex-wrap items-center gap-3 border-t-2 border-dashed border-edge bg-secondary px-4 py-4">
         <div className="min-w-0 flex-[1_1_4.5rem] text-sm font-bold leading-snug">
           {note ?? (present ? "Show this to a leader if they ask." : "A leader will stamp this when you arrive.")}
         </div>
         {present && (
           <span
             role="img"
-            className="stamp-in -mr-1 ml-auto shrink-0 rotate-[-8deg] rounded-lg border-4 border-leaf-deep px-3 pb-2 pt-1.5 text-[min(1.75rem,11vw)] font-black leading-none tracking-[0.02em] text-leaf-deep"
+            className="stamp-in -mr-1 ml-auto shrink-0 rotate-[-8deg] rounded-lg border-4 border-leaf-deep px-3 pb-2 pt-1.5 text-[min(1.75rem,11vw)] font-black leading-none tracking-[0.02em] text-leaf-deep ya:mr-0 ya:rotate-0 ya:border-0 ya:bg-leaf ya:py-2.5 ya:text-[min(1.0625rem,7vw)] ya:tracking-[0.07em]"
             aria-label="Present"
           >
             PRESENT

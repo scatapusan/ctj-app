@@ -183,7 +183,7 @@ export function WhichOne({ name, open, data, links }: { name: WrittenName; open:
   const answer = pair ?? fits.find((one) => linkOf(data, one)) ?? fits[0]
   const now = asking ? null : asItIsNow(data, answer)
   return (
-    <li className={cn("rounded-xl border-2 border-foreground bg-card p-3.5", asking && "border-dashed")}>
+    <li className={cn("rounded-xl border-2 border-edge bg-card p-3.5", asking && "border-dashed")}>
       <p className="break-words text-[0.9375rem]">
         <strong className="font-extrabold">{callName(name.writer)}</strong> <Wrote name={name} />
       </p>

@@ -102,7 +102,7 @@ export function CircleFailed({ onRetry }: { onRetry: () => Promise<void> }) {
 /** For everyone who isn't connected yet, also those who've been in a Lifeline for years that nobody has added. */
 function NobodyYet() {
   return (
-    <section aria-labelledby="circle" className="rounded-2xl border-2 border-dashed border-foreground px-4 pb-4 pt-3.5">
+    <section aria-labelledby="circle" className="rounded-2xl border-2 border-dashed border-edge px-4 pb-4 pt-3.5">
       <h2 id="circle" className="title-md">
         Want to join a Lifeline?
       </h2>
@@ -119,7 +119,7 @@ function When({ lifeline, today }: { lifeline: MyLifeline; today: string }) {
   const time = timeShort(lifeline.startTime)
   if (lifeline.day === null && !time) return null
   return (
-    <p className="absolute bottom-3.5 left-4 rounded-lg border-2 border-foreground bg-background px-3 pb-2 pt-1.5 font-extrabold leading-none">
+    <p className="absolute bottom-3.5 left-4 rounded-lg border-2 border-edge bg-background px-3 pb-2 pt-1.5 font-extrabold leading-none">
       {lifeline.day !== null && (
         <span className="block text-[0.9375rem]">{meetsOn(lifeline, today) ? "Today" : `${WEEKDAYS[lifeline.day]}s`}</span>
       )}
@@ -155,7 +155,7 @@ function LifelineCard({
   return (
     <section aria-labelledby={`lifeline-${id}`} className="panel overflow-hidden">
       <div className="relative">
-        <EventPrint seed={id} width={360} height={116} pivotAt={[0.84, 0.16]} className="h-[7.25rem] border-b-2 border-foreground" />
+        <EventPrint seed={id} width={360} height={116} pivotAt={[0.84, 0.16]} className="h-[7.25rem] border-b-2 border-edge" />
         <When lifeline={lifeline} today={today} />
       </div>
       <div className="px-4 pb-4 pt-3.5">
@@ -168,9 +168,9 @@ function LifelineCard({
           <Link
             href={`/study/${study.slug}`}
             prefetch={false}
-            className="mt-3 flex items-center gap-3 rounded-xl border-2 border-foreground bg-card py-2.5 pl-2.5 pr-3 hover:bg-secondary active:bg-secondary"
+            className="mt-3 flex items-center gap-3 rounded-xl border-2 border-edge bg-card py-2.5 pl-2.5 pr-3 hover:bg-secondary active:bg-secondary"
           >
-            <span className="size-[52px] shrink-0 overflow-hidden rounded-lg border-2 border-foreground">
+            <span className="size-[52px] shrink-0 overflow-hidden rounded-lg border-2 border-edge">
               <EventPrint seed={study.slug} width={52} height={52} tile={12} className="h-full" />
             </span>
             <span className="min-w-0 flex-1">

@@ -12,13 +12,13 @@ const Checkbox = React.forwardRef<
   <CheckboxPrimitive.Root
     ref={ref}
     className={cn(
-      "peer grid size-6 shrink-0 place-content-center rounded-sm border-2 border-foreground bg-card data-[state=checked]:bg-foreground disabled:cursor-not-allowed disabled:border-dashed disabled:border-border disabled:bg-disabled",
+      "peer grid size-6 shrink-0 place-content-center rounded-sm border-2 border-input bg-card data-[state=checked]:bg-foreground disabled:cursor-not-allowed disabled:border-dashed disabled:border-border disabled:bg-disabled",
       className,
     )}
     {...props}
   >
     <CheckboxPrimitive.Indicator>
-      <svg viewBox="0 0 16 16" className="size-4 text-primary" aria-hidden="true">
+      <svg viewBox="0 0 16 16" className="size-4 text-tick" aria-hidden="true">
         <path d="M3 8.5l3.2 3.2L13 5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </CheckboxPrimitive.Indicator>

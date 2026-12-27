@@ -59,14 +59,14 @@ export function TurnoutStrip({ points, today, className }: { points: TurnoutPoin
                         {missing > 0 && (
                           <span
                             aria-hidden="true"
-                            className="w-full rounded-t-lg border-2 border-b-0 border-dashed border-foreground"
+                            className="w-full rounded-t-lg border-2 border-b-0 border-dashed border-edge"
                             style={{ height: height(event.headcount!) - height(event.attended) }}
                           />
                         )}
                         <span
                           aria-hidden="true"
                           className={cn(
-                            "relative block w-full overflow-hidden border-2 border-foreground group-hover:border-accent",
+                            "relative block w-full overflow-hidden border-2 border-edge group-hover:border-accent",
                             missing > 0 ? "rounded-b-lg" : "rounded-lg",
                           )}
                           style={{ height: height(event.attended) }}
@@ -131,7 +131,7 @@ export function WalkStrip({ points, today, className }: { points: WalkPoint[]; t
                 event.came === false ? (
                   <span key={event.eventId} aria-hidden="true" className="min-w-0 flex-1 rounded-lg border-2 border-dashed border-border" />
                 ) : (
-                  <span key={event.eventId} aria-hidden="true" className="min-w-0 flex-1 overflow-hidden rounded-lg border-2 border-foreground">
+                  <span key={event.eventId} aria-hidden="true" className="min-w-0 flex-1 overflow-hidden rounded-lg border-2 border-edge">
                     <EventPrint seed={event.eventId} width={76} height={56} tile={13} pivot={0.62} className="h-full" />
                   </span>
                 ),

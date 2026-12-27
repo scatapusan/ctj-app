@@ -114,7 +114,7 @@ function DoorPosterCard() {
       className="panel flex items-stretch overflow-hidden hover:bg-secondary lg:mt-10"
     >
       <PrintStrip seed="ctj-marikina">
-        <span className="block w-14 rounded-md border-2 border-foreground bg-background py-1.5 text-center text-[min(1.125rem,30px)] font-black leading-none">
+        <span className="block w-14 rounded-md border-2 border-edge bg-background py-1.5 text-center text-[min(1.125rem,30px)] font-black leading-none">
           QR
         </span>
       </PrintStrip>

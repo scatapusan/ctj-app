@@ -26,7 +26,7 @@ export default async function PlanPage({ params }: Props) {
   return (
     <PublicShell tab="study" wide back={<BackLink href="/study">Study</BackLink>} className="mx-auto w-full lg:max-w-2xl">
       <article className="panel mb-6 overflow-hidden">
-        <PlanPrint slug={plan.slug} width={360} height={140} className="h-32 border-b-2 border-foreground" />
+        <PlanPrint slug={plan.slug} width={360} height={140} className="h-32 border-b-2 border-edge" />
         <div className="px-4 pb-5 pt-4">
           <h1 className="title-xl">{plan.title}</h1>
           <p className="mt-2 text-[1.0625rem] font-semibold text-muted-foreground">{plan.about}</p>

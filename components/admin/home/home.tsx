@@ -128,7 +128,7 @@ export function Home({ origin }: { origin: string }) {
           <StaleNote message={error} onRetry={reload} />
         </div>
       )}
-      {security && <p className="mb-5 rounded-xl border-2 border-foreground bg-secondary px-4 py-3.5 font-bold">{security.text}</p>}
+      {security && <p className="mb-5 rounded-xl border-2 border-edge bg-secondary px-4 py-3.5 font-bold">{security.text}</p>}
       {/* In the order a phone shows them. On a desktop the people move to the right. */}
       <div className={cn(
           "grid items-start gap-5",

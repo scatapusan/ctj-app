@@ -135,7 +135,7 @@ function BigName({ seed, name }: { seed: string; name: string }) {
     <div aria-hidden="true" className="absolute inset-0 grid place-items-center p-5">
       <EventPrint seed={seed} width={360} height={560} className="absolute inset-0" />
       <p
-        className="pop-in relative max-w-full rounded-2xl border-2 border-foreground bg-background px-[5vw] py-[4vh] text-center font-black leading-[0.95] tracking-[-0.04em]"
+        className="pop-in relative max-w-full rounded-2xl border-2 border-edge bg-background px-[5vw] py-[4vh] text-center font-black leading-[0.95] tracking-[-0.04em]"
         style={{ fontSize: `min(${(130 / longest).toFixed(1)}vw, 26vh)` }}
       >
         {name}

@@ -17,11 +17,11 @@ export function EventReading({ study: { slug, passage, href }, when, className }
       prefetch={false}
       target="_blank"
       className={cn(
-        "flex items-stretch overflow-hidden rounded-xl border-2 border-foreground bg-card shadow-pop-sm hover:bg-secondary active:translate-x-0.5 active:translate-y-0.5 active:shadow-none",
+        "flex items-stretch overflow-hidden rounded-xl border-2 border-edge bg-card shadow-pop-sm hover:bg-secondary active:translate-x-0.5 active:translate-y-0.5 active:shadow-none",
         className,
       )}
     >
-      <EventPrint seed={slug ?? passage} width={52} height={60} tile={12} className="w-[52px] shrink-0 border-r-2 border-foreground" />
+      <EventPrint seed={slug ?? passage} width={52} height={60} tile={12} className="w-[52px] shrink-0 border-r-2 border-edge" />
       <span className="min-w-0 flex-1 self-center px-3 py-1.5">
         <span className="block text-sm font-bold leading-tight text-muted-foreground">{when}</span>
         <span className={cn("block font-black leading-tight tracking-[-0.02em]", passage.length > 22 ? "text-base" : "text-xl")}>

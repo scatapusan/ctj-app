@@ -17,7 +17,7 @@ export default async function GuidePage() {
       <OpenByLink />
       <OpenOnPaper />
       <Blocks blocks={intro} />
-      <div className="mt-6 divide-y-2 divide-foreground border-y-2 border-foreground">
+      <div className="mt-6 divide-y-2 divide-edge border-y-2 border-edge">
         {sections.map((section) => (
           <Disclosure key={section.id} id={section.id} title={section.title} className="py-2">
             <div className="pb-4">

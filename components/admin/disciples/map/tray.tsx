@@ -35,9 +35,9 @@ export function Tray({
   const choices = disciplers.filter(({ memberId }) => memberId !== now?.memberId && memberId !== person.memberId)
   const small = choices.length > FEW
   const target = "grid grid-cols-[minmax(0,1fr)] items-center justify-items-center rounded-xl border-2 border-dashed border-border py-1"
-  const landing = "border-solid border-foreground bg-primary"
+  const landing = "border-solid border-edge bg-primary text-primary-foreground"
   return (
-    <div className="sheet-in fixed inset-x-0 bottom-0 z-50 border-t-2 border-foreground bg-background px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-2.5">
+    <div className="sheet-in fixed inset-x-0 bottom-0 z-50 border-t-2 border-edge bg-background px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-2.5">
       {/* The names under the faces are short, and there may be two of the same. */}
       <p key={onto} className="mb-2 break-words text-center text-[15px] font-extrabold leading-tight">
         Drop {nameOf(person)} on {onto}
@@ -51,7 +51,7 @@ export function Tray({
         {now && (
           <li {...giveTo(NOBODY)} className={cn(target, over === NOBODY && landing)}>
             <span className="flex flex-col items-center">
-              <span className={cn("rounded-full border-2 border-dashed border-foreground", small ? "size-[44px]" : "size-[52px]")} />
+              <span className={cn("rounded-full border-2 border-dashed border-edge", small ? "size-[44px]" : "size-[52px]")} />
               <span className="mt-[4px] text-[14px] font-extrabold leading-tight">Nobody</span>
             </span>
           </li>
@@ -79,14 +79,14 @@ export const Held = forwardRef<HTMLDivElement, { dragged: Dragged; name: string;
       ref={at}
       aria-hidden="true"
       className={cn(
-        "pointer-events-none fixed left-0 top-0 z-[60] overflow-hidden rounded-2xl border-2 border-foreground bg-card pt-1.5 shadow-pop will-change-transform",
+        "pointer-events-none fixed left-0 top-0 z-[60] overflow-hidden rounded-2xl border-2 border-edge bg-card pt-1.5 shadow-pop will-change-transform",
         onto ? "w-[150px]" : "w-[84px] pb-1.5",
       )}
       style={{ transform: heldAt(dragged.from, dragged.touch) }}
     >
       <Face person={dragged.person} name={name} today={today} />
       {/* New words are a new element: on a page that Chrome translates, changing the old ones wouldn't show. */}
-      {onto && <p key={onto} className="mt-1.5 break-words border-t-2 border-foreground bg-primary px-2 py-1 text-center text-[14px] font-extrabold leading-tight">to {onto}</p>}
+      {onto && <p key={onto} className="mt-1.5 break-words border-t-2 border-edge bg-primary text-primary-foreground px-2 py-1 text-center text-[14px] font-extrabold leading-tight">to {onto}</p>}
     </div>
   )
 })

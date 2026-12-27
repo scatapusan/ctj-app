@@ -84,7 +84,7 @@ export function EventPage({ id, origin }: { id: string; origin: string }) {
               height={165}
               pivot={0.85}
               pivotAt={[0.84, 0.2]}
-              className="h-40 border-b-2 border-foreground"
+              className="h-40 border-b-2 border-edge"
             />
             <DatePlate day={event.day} className="absolute bottom-4 left-4" />
           </div>
@@ -232,7 +232,7 @@ function HowItWent({ event, today, canCount }: { event: ConsoleEvent; today: str
         How it went
       </h2>
       {registered > 0 && (
-        <div className="rounded-xl border-2 border-dashed border-foreground px-4 py-3.5">
+        <div className="rounded-xl border-2 border-dashed border-edge px-4 py-3.5">
           <p className="font-extrabold">
             {registered === 1 ? "1 person signed up and was never marked." : `${registered} people signed up and were never marked.`} Did
             they come?
@@ -306,7 +306,7 @@ function HiddenNotice({
       ref={box}
       tabIndex={-1}
       aria-labelledby="hidden"
-      className="scroll-mt-4 rounded-xl border-2 border-dashed border-foreground px-4 py-3.5 outline-none"
+      className="scroll-mt-4 rounded-xl border-2 border-dashed border-edge px-4 py-3.5 outline-none"
     >
       <h2 id="hidden" className="title-md">
         Only leaders can see this event
