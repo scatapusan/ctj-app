@@ -380,8 +380,9 @@ describe("for leaders", () => {
     const words = `Sinasaktan po ako ni papa. Please call me po 0917 555 0470. ${"Natatakot po ako. ".repeat(60)}`.trim()
     const to = (audience: string, said = words) => write(request("POST", { id: newId(), key: newId(), phone: newId(), kind: "ask", audience, words: said }))
     expect((await reply(await to("everyone"))).status).toBe(400)
-    // Only when it's serious. Otherwise a number is safer left out, also here.
-    expect((await reply(await to("leaders", "For my exam tomorrow. Text me po 0917 555 0470"))).status).toBe(400)
+    expect((await reply(await to("everyone", "For my exam tomorrow. Text me po 0917 555 0470"))).status).toBe(400)
+    // Whoever hints at something in a way we don't hear isn't told to take their number out, or to make it shorter.
+    expect((await reply(await to("leaders", `May gusto po akong sabihin sa inyo. Text me po 0917 555 0470. ${"Salamat po. ".repeat(60)}`))).status).toBe(200)
     const { id } = await writes(words, { audience: "leaders" })
     expect((await onTheWall()).some((one) => one.words.includes("0470"))).toBe(false)
     await asCore()

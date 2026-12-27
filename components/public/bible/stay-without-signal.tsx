@@ -57,7 +57,9 @@ export function StayWithoutSignal({ className, children }: { className?: string;
     }
     if (!noSignal()) return
     event.preventDefault()
-    if (ours && (await opensWithoutSignal(link.pathname + link.search))) window.location.assign(link.href)
+    // Whoever picks another Bible for this chapter doesn't want to land on this one again.
+    const exactly = link.hasAttribute("data-only-this")
+    if (ours && (await opensWithoutSignal(link.pathname + link.search, { exactly }))) window.location.assign(link.href)
     else {
       const looking = setTimeout(() => toast.info("Looking for signal"), HEARD_MS)
       const back = await isBack()

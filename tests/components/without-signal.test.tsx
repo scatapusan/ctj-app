@@ -40,7 +40,7 @@ beforeEach(() => {
   vi.stubGlobal("caches", caches)
   vi.stubGlobal("fetch", vi.fn(async () => { if (!online) throw new TypeError("Failed to fetch"); return new Response() }))
   vi.spyOn(navigator, "onLine", "get").mockImplementation(() => online)
-  const instead: Partial<Location> = { assign: (address) => void went.push(String(address)), reload: () => void went.push("again") }
+  const instead: Partial<Location> = { assign: (address) => void went.push(String(address)), replace: (address) => void went.push(String(address)), reload: () => void went.push("again") }
   const { location } = window
   vi.stubGlobal("location", new Proxy({}, { get: (_, name) => instead[name as "assign"] ?? Reflect.get(location, name) }))
   Element.prototype.scrollIntoView = () => {}
@@ -201,6 +201,9 @@ describe("searching the Bible without signal", () => {
   it("needs signal for a word, and says so", async () => {
     await look("love")
     expect(await screen.findByText("You can search when it's back.")).toBeInTheDocument()
+    // They may have typed what hurts. Calling needs no signal.
+    await userEvent.click(screen.getByRole("button", { name: /Is someone hurting you, or do you want to hurt yourself\?/ }))
+    expect(within(await screen.findByRole("dialog", { name: "Who you can call" })).getByRole("link", { name: "911" })).toHaveAttribute("href", "tel:911")
     expect(router.push).not.toHaveBeenCalled()
   })
 
@@ -268,6 +271,13 @@ describe("the page in place of one that isn't here", () => {
     expect(screen.queryByRole("link", { name: "John 3" })).toBeNull()
   })
 
+  it("says which Bible is whole here, also when it isn't the one they read in now", async () => {
+    for (const { slug } of BOOKS) await (await caches.open("ctj-bible")).put(`/bible/data/${FILES.kjv}/${slug}`, new Response("{}"))
+    await open("/me")
+    expect(await screen.findByRole("link", { name: /The whole KJV\s*Any book, any chapter/ })).toHaveAttribute("href", "/bible/matthew/1/kjv")
+    expect(screen.queryByText(/There's nothing to read/)).toBeNull()
+  })
+
   it("has the part of the Bible that has come so far", async () => {
     for (const { slug } of BOOKS.filter(({ part }) => part === "new")) await (await caches.open("ctj-bible")).put(`/bible/data/${FILES.bsb}/${slug}`, new Response("{}"))
     await open("/")
@@ -302,6 +312,9 @@ describe("the page in place of one that isn't here", () => {
     await open("/pray")
     await userEvent.click(screen.getByRole("button", { name: /Is someone hurting you, or do you want to hurt yourself\?/ }))
     expect(within(await screen.findByRole("dialog", { name: "Who you can call" })).getByRole("link", { name: "911" })).toHaveAttribute("href", "tel:911")
+    cleanup()
+    await open("/bible?q=i+want+to+die")
+    expect(screen.getByRole("button", { name: /Is someone hurting you/ })).toBeInTheDocument()
     cleanup()
     await open("/me")
     expect(screen.queryByRole("button", { name: /Is someone hurting you/ })).toBeNull()
@@ -363,6 +376,17 @@ describe("a chapter from the phone itself", () => {
     open("/bible/john/3/kjv")
     expect(await screen.findByText("The KJV isn't on this phone, so this is the BSB.")).toBeInTheDocument()
     expect(screen.getByRole("main")).toHaveTextContent("have eternal life")
+    // They still read in the KJV. The next chapter may come, and so may this one.
+    expect(screen.getByRole("link", { name: "Next: John 4" })).toHaveAttribute("href", "/bible/john/4/kjv")
+    await userEvent.click(screen.getByRole("button", { name: /^Bible: ?BSB/ }))
+    const kjv = within(await screen.findByRole("dialog", { name: "Which Bible?" })).getByRole("link", { name: /^KJV/ })
+    await userEvent.click(kjv)
+    expect(went).toEqual([])
+    online = true
+    await userEvent.click(kjv)
+    await waitFor(() => expect(went).toEqual(["again"]))
+    went = []
+    online = false
     cleanup()
     await keepBook("JHN", "kjv")
     open("/bible/john/3/kjv")
@@ -374,6 +398,20 @@ describe("a chapter from the phone itself", () => {
     // Theirs is never kept.
     open("/bible/john/3/niv")
     expect(await screen.findByText("The NIV needs signal, so this is the BSB.")).toBeInTheDocument()
+  })
+
+  it("goes to the page they've read in another Bible, when that's what is here", async () => {
+    await keep("/bible/john/4")
+    await keep("/bible/john/3/kjv")
+    open("/bible/john/3?v=16")
+    await waitFor(() => expect(went).toEqual(["/bible/john/3/kjv?v=16"]))
+    cleanup()
+    open("/bible/john/4/kjv")
+    await waitFor(() => expect(went.at(-1)).toBe("/bible/john/4"))
+    cleanup()
+    open("/bible/john/4/niv")
+    await waitFor(() => expect(went).toHaveLength(3))
+    expect(went.at(-1)).toBe("/bible/john/4")
   })
 
   it("says so for a book that hasn't come yet, and a chapter there isn't", async () => {

@@ -63,12 +63,13 @@ async function takeOver() {
 if (ON) {
   // Our own pages say which one was opened, and ask what would open.
   self.addEventListener("message", (event) => {
-    const { keep: opened, has: wanted } = event.data
+    const { keep: opened, has: wanted, exactly } = event.data
     // It may have come from this phone, and then it doesn't know that the network is quiet.
     if (opened && event.source) event.source.postMessage({ answered: !quiet })
     if (opened) event.waitUntil(keepOpened(new URL(opened, self.location.origin)).catch(nothing))
     // The page for no signal is always here. Whoever asks for that one wants to know whether this file is at work.
-    const looked = wanted && (wanted === NOT_HERE ? caches.match(NOT_HERE) : findAny(new URL(wanted, self.location.origin)))
+    const look = exactly ? find : findAny
+    const looked = wanted && (wanted === NOT_HERE ? caches.match(NOT_HERE) : look(new URL(wanted, self.location.origin)))
     if (wanted) event.waitUntil(looked.then((copy) => event.ports[0].postMessage(Boolean(copy))))
   })
 
@@ -104,11 +105,13 @@ async function file(event, name) {
 async function page(request, url) {
   const answer = ask(request)
   const copy = await find(url).catch(nothing)
+  // Better than nothing, but no reason to stop waiting for the one they asked for while that's only slow.
+  const other = copy ? undefined : await inAnother(url).catch(nothing)
   try {
-    const reply = await within(answer, copy)
-    return reply.status < 500 ? reply : copy || (await notWorking().catch(nothing)) || reply
+    const reply = await within(answer, copy ? 400 : quiet && other ? 1_500 : undefined)
+    return reply.status < 500 ? reply : copy || other || (await notWorking().catch(nothing)) || reply
   } catch {
-    return copy || caches.match(IN_ANY_BIBLE.test(url.pathname) ? READER : NOT_HERE)
+    return copy || other || caches.match(IN_ANY_BIBLE.test(url.pathname) ? READER : NOT_HERE)
   }
 }
 
@@ -122,7 +125,7 @@ async function part(request, url) {
   const answer = ask(request)
   if (!(await find(url).catch(nothing))) return answer
   // After an error Next asks for the whole page instead, and that's what we have.
-  return within(answer, true).catch(() => Response.error())
+  return within(answer, 400).catch(() => Response.error())
 }
 
 /** The Wi-Fi can be up with no internet behind it. Whoever reads on then shouldn't wait for every single page. */
@@ -149,19 +152,20 @@ function ask(request) {
 let slow = false
 
 /**
- * With a copy at hand the network gets four seconds, and hardly any when it has
- * just been quiet. Without one it gets a minute, but only if it's really just
+ * With a copy at hand the network gets four seconds, and only `afterSilence`
+ * when it has just been quiet: hardly any, or a little more when the copy is in
+ * another Bible. Without one it gets a minute, but only if it's really just
  * slow: after six seconds, something has to come back soon. That's something
  * tiny, or the page itself, when everything takes as long.
  */
-async function within(answer, copy) {
+async function within(answer, afterSilence) {
   const late = (ms) => new Promise((resolve) => setTimeout(resolve, ms, "late"))
-  const first = await Promise.race([answer, late(copy ? (quiet ? 400 : 4_000) : 6_000)])
+  const first = await Promise.race([answer, late(afterSilence ? (quiet ? afterSilence : 4_000) : 6_000)])
   if (first !== "late") {
     slow = false
     return first
   }
-  if (!copy && (slow || !quiet)) {
+  if (!afterSilence && (slow || !quiet)) {
     const tiny = () =>
       fetch("/icon-192.png", { method: "HEAD", cache: "no-store" }).then(
         () => "tiny",
@@ -176,6 +180,8 @@ async function within(answer, copy) {
   throw new Error("No answer")
 }
 
+const findAny = async (url) => (await find(url)) || inAnother(url)
+
 /** What this phone can show for an address. */
 async function find(url) {
   if (!mayKeep(url)) return
@@ -183,19 +189,25 @@ async function find(url) {
   return copy || ((await hasBook(url)) ? caches.match(READER) : undefined)
 }
 
-/** A publisher's page has nothing to fall back on while the network is only slow. Without any, the chapter in one of ours is better than nothing. */
-const findAny = async (url) => (await find(url)) || hasBook(url)
+/** The same chapter in another of our Bibles: from the whole of it, or because they've read it there. The reader finds it, and says which one it is. */
+async function inAnother(url) {
+  if (!IN_ANY_BIBLE.test(url.pathname)) return
+  const chapter = url.pathname.replace(/\/[a-z]+$/, "")
+  const pages = (await (await caches.open(PAGES)).keys()).map((page) => new URL(page.url).pathname)
+  const wasRead = pages.some((path) => path === chapter || path.startsWith(`${chapter}/`))
+  return wasRead || (await hasBook(url, "in any")) ? caches.match(READER) : undefined
+}
 
-/** In any of our Bibles, unless it has to be the one in the address. The reader says which one it shows. */
-async function hasBook({ pathname }, theSame = false) {
+/** In the Bible that the address is about, unless any will do. */
+async function hasBook({ pathname }, inAny) {
   const [, book, version = "bsb"] = IN_ANY_BIBLE.exec(pathname) || []
   if (!book || !(await caches.has(BIBLE))) return false
   const books = await (await caches.open(BIBLE)).keys()
-  return books.some(({ url }) => url.endsWith(`/${book}`) && (!theSame || url.includes(`/${version}-`)))
+  return books.some(({ url }) => url.endsWith(`/${book}`) && (inAny || url.includes(`/${version}-`)))
 }
 
 async function keepOpened(url) {
-  if (mayKeep(url) && !(await hasBook(url, true))) await keep(url.pathname, 10 * MINUTE)
+  if (mayKeep(url) && !(await hasBook(url))) await keep(url.pathname, 10 * MINUTE)
   await keep(NOT_HERE, 24 * 60 * MINUTE)
   await keep(READER, 24 * 60 * MINUTE)
 }

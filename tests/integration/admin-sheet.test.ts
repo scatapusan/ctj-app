@@ -115,6 +115,25 @@ describe("a tap that was taken back", () => {
       expect(google.see("Attendance")).toEqual(before)
     })
 
+    it("has one line for whoever is tapped in again before the first Undo is through, and none after a real Undo", async () => {
+      const bea = await id("bea.santiago@example.com")
+      const before = google.see("Attendance")
+      const first = await tapIn(bea)
+      await vi.waitFor(() => expect(google.see("Attendance")).toHaveLength(before.length + 1))
+      google.takesFor(() => 80)
+      await undo(first)
+      await new Promise((resolve) => setTimeout(resolve, 40))
+      const again = await tapIn(bea)
+      // The first line stayed, because she was back already, and hers came after it.
+      await vi.waitFor(() => expect(google.sent.filter(isAppend)).toHaveLength(2), 2000)
+      await vi.waitFor(() => expect(google.see("Attendance")).toHaveLength(before.length + 1), 2000)
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      expect(google.see("Attendance")).toHaveLength(before.length + 1)
+      google.takesFor(() => 0)
+      await undo(again)
+      await vi.waitFor(() => expect(google.see("Attendance")).toEqual(before))
+    })
+
     it("takes the right two out when two leaders undo at once", async () => {
       const before = google.see("Attendance")
       const tapped: string[] = []

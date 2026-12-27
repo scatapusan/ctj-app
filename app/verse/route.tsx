@@ -6,15 +6,15 @@ import { LINE, TRACK, measureWith } from "@/app/verse/set-type"
 import { asQuote, MOST_ON_A_PICTURE } from "@/lib/bible/quote"
 import { formatVerses } from "@/lib/bible/refs"
 import { readPassages } from "@/lib/bible/text"
-import { FIRST, isOurs } from "@/lib/bible/versions"
+import { FIRST, isOurs, versionById } from "@/lib/bible/versions"
 
 /**
  * A verse as a picture, for a story or a post:
  * /verse?ref=John+3:16&shape=story&look=2
  *
- * &in=kjv for another of our Bibles. Only their words can ever be on it. The address says which verse, and
- * nothing in it is drawn, or anyone could put their own words under the
- * church's name.
+ * &in=kjv is for another of our Bibles. Only their words can ever be on it. The
+ * address says which verse, and nothing in it is drawn, or anyone could put
+ * their own words under the church's name.
  */
 export const runtime = "nodejs"
 
@@ -24,14 +24,15 @@ export async function GET(request: Request) {
   const asked = new URL(request.url).searchParams
   const typed = asked.get("ref") ?? ""
   const version = asked.get("in") ?? FIRST
-  const read = typed.length <= 120 && isOurs(version) ? await readPassages(typed, version) : null
+  if (!isOurs(version)) return new Response("We only make pictures of Bibles that are free for everyone.", { status: 404 })
+  const read = typed.length <= 120 ? await readPassages(typed, version) : null
   if (!read) return new Response("That verse isn't in the Bible.", { status: 404 })
   const quote = asQuote(read.flatMap(({ parts }) => parts))
   if (quote.length > MOST_ON_A_PICTURE) return new Response("That's too long for a picture. Choose fewer verses.", { status: 400 })
 
   const [black, bold] = await Promise.all([font("Gabarito-Black.ttf"), font("Gabarito-Bold.ttf")])
   const measure = measureWith(black)
-  const reference = formatVerses(read.map(({ ref }) => ref))
+  const reference = `${formatVerses(read.map(({ ref }) => ref))}${version === FIRST ? "" : ` ${versionById(version).short}`}`
   const story = asked.get("shape") !== "square"
   const height = story ? 1920 : 1080
   const look = LOOKS[Number(asked.get("look"))] ?? LOOKS[0]

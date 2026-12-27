@@ -426,7 +426,6 @@ describe("we met", () => {
     expect(await screen.findByText(/We locked your page/)).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(/Kyla|Psalm/)
     await typePin()
-    vi.useRealTimers()
 
     const after = within(await screen.findByRole("dialog", { name: "We met" }))
     expect(after.getByLabelText("Kyla E.")).toBeChecked()
@@ -435,6 +434,8 @@ describe("we met", () => {
     await save(after)
     await sheetGone()
     expect(sent("POST")[0]).toMatchObject({ people: [HANNAH, KYLA], passage: "Psalm 23" })
+    // Not before: a clock that's put back locks the page as well.
+    vi.useRealTimers()
   })
 
   it("asks for the PIN again when it was changed elsewhere, and then saves", async () => {
@@ -556,6 +557,8 @@ describe("we talked", () => {
     expect(takenBack[1].id).toBe(today[1].id)
     expect(screen.queryByText(/wasn't saved/)).toBeNull()
     expect(screen.getByText("Talked yesterday")).toBeInTheDocument()
+    // The first answer has come by now. It isn't about anything that's on file.
+    expect(screen.queryByText(/You talked with .* today/)).toBeNull()
   })
 
   it("is on file when it's tapped again while the Undo is still on its way", async () => {

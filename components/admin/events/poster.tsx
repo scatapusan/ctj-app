@@ -15,8 +15,8 @@ const INK = "#1F2B4D"
 const LINE = 1.6
 const CORNER = 7
 
-/** The app's font, by the name the browser knows it as. */
-const fontFamily = () => getComputedStyle(document.body).fontFamily
+/** The letters of the youth look, whoever prints it, by the name the browser knows them as. A poster is the church's, and not one leader's. */
+const fontFamily = () => getComputedStyle(document.body).getPropertyValue("--font-youth").trim() || "sans-serif"
 
 async function makeLayout(content: PosterContent): Promise<PosterLayout> {
   const family = fontFamily()
@@ -95,6 +95,7 @@ function Page({ layout, title }: { layout: PosterLayout; title: string }) {
       viewBox={`0 0 ${PAGE.width} ${PAGE.height}`}
       role="img"
       aria-label={`Poster: ${title}`}
+      style={{ fontFamily: "var(--font-youth)" }}
       className="block h-auto w-full bg-white [-webkit-print-color-adjust:exact] [print-color-adjust:exact] print:max-h-screen"
     >
       {/* Built by treadSvg from the event's id: numbers and fixed colors, no typed text. */}

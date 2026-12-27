@@ -45,8 +45,6 @@ function Sample({ look }: { look: Look }) {
   )
 }
 
-const chip = "has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring"
-
 /** Two small pages to choose from, and whether it's dark. It changes at once, and only on this phone. */
 export function PickALook({ className }: { className?: string }) {
   const name = useId()
@@ -59,13 +57,13 @@ export function PickALook({ className }: { className?: string }) {
           {LOOKS.map(({ look, name: words }) => (
             <label
               key={look}
-              className={cn("flex cursor-pointer flex-col justify-between rounded-xl border-2 p-2.5", chip, look === now.look ? "border-foreground bg-secondary" : "border-border bg-card hover:border-foreground")}
+              className={cn("flex cursor-pointer flex-col justify-between rounded-xl border-2 p-2.5 has-[:focus-visible]:focused", look === now.look ? "border-foreground bg-secondary" : "border-border bg-card hover:border-foreground")}
             >
               <input type="radio" name={`${name}-look`} value={look} checked={look === now.look} onChange={() => choose({ look })} className="sr-only" />
               <Sample look={look} />
               <span className="mt-2 flex min-h-8 items-center gap-2 font-extrabold leading-tight">
                 <span className="grid size-5 shrink-0 place-items-center rounded-full border-2 border-input bg-card">
-                  {look === now.look && <span className="size-2.5 rounded-full bg-foreground" />}
+                  {look === now.look && <span className="chosen-dot" />}
                 </span>
                 {words}
               </span>
@@ -80,8 +78,7 @@ export function PickALook({ className }: { className?: string }) {
             <label
               key={mode}
               className={cn(
-                "inline-flex min-h-11 cursor-pointer items-center rounded-full border-2 px-4 text-[0.9375rem] font-extrabold",
-                chip,
+                "inline-flex min-h-11 cursor-pointer items-center rounded-full border-2 px-4 text-[0.9375rem] font-extrabold has-[:focus-visible]:focused",
                 mode === now.mode ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:border-foreground",
               )}
             >

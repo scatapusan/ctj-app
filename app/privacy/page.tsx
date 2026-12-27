@@ -259,9 +259,12 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
             when you send the form or close the tab.
           </li>
           <li>
-            <strong>When you read:</strong> the days you ticked in a reading plan, the last chapter you opened, how big you like the letters, and
-            copies of the pages you read, so that they open without signal. If you ask for it, the whole Bible too. They stay in this browser until
+            <strong>When you read:</strong> the days you ticked in a reading plan, the last chapter you opened, which Bible you read in, how big
+            you like the letters, and copies of the pages you read, so that they open without signal. If you ask for it, the whole Bible too. They stay in this browser until
             you clear its data, and nobody else sees them. Your own page and the leaders&apos; pages are never kept like that.
+          </li>
+          <li>
+            <strong>How it looks:</strong> if you picked a look, or light or dark, a cookie remembers that for a little over a year.
           </li>
           <li>
             <strong>The app:</strong> your phone remembers the first day you came here, so that we only offer the app to people who come back. If

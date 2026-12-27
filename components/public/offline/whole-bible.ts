@@ -187,3 +187,19 @@ export function useWholeBible(version: OurVersion = FIRST): WholeBible {
   }, [now, look])
   return now
 }
+
+const onAny = (listener: () => void) => {
+  const stops = OURS.map(({ id }) => keeperOf(id).subscribe(listener))
+  return () => stops.forEach((stop) => stop())
+}
+/** As one string, so that nothing is drawn again while it stays the same. */
+const booksOfEach = () => OURS.map(({ id }) => keeperOf(id).now().books ?? 0).join(" ")
+
+/** Which of our Bibles is here, and how many of its books: the one there's most of, or theirs when it's a draw. */
+export function useBibleHere(mine: OurVersion): { version: OurVersion; books: number } {
+  const each = useSyncExternalStore(onAny, booksOfEach, () => "").split(" ").map(Number)
+  useEffect(() => OURS.forEach(({ id }) => void keeperOf(id).look()), [])
+  const all = OURS.map(({ id }, i) => ({ version: id, books: each[i] ?? 0 }))
+  const own = all.find(({ version }) => version === mine)!
+  return all.reduce((most, one) => (one.books > most.books ? one : most), own)
+}

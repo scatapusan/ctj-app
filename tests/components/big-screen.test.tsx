@@ -209,6 +209,34 @@ describe("left alone since the morning", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Evening Worship")
     expect(await screen.findByRole("button", { name: "Morning Training is on right now. Show that one." })).toBeInTheDocument()
   })
+
+  it("goes by the door, and names the other one, when neither has a time", async () => {
+    const clock = (time: string) => new Date(`${manilaDay()}T${time}+08:00`)
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "performance"], now: clock("19:30:00") })
+    const youth = new FakeDoor(anEvent(NOVEMBER, "Youth Night", { startTime: null }), [aPerson("aly", "Alyssa", "Concepcion")])
+    youth.putIn("aly", clock("19:20:00").toISOString())
+    Object.assign(door.event, { name: "Young Adults Night", startTime: null })
+    for (const [atTheDoor, other] of [[youth, door], [door, youth]]) {
+      noteDoor(atTheDoor.event.id)
+      aServer(door, youth)
+      await show("/admin/live")
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(atTheDoor.event.name)
+      expect(await screen.findByRole("button", { name: `${other.event.name} is today. Show that one.` })).toBeInTheDocument()
+      cleanup()
+    }
+  })
+
+  it("is set up for the evening's event in the morning, when that one's door was opened here", async () => {
+    const clock = (time: string) => new Date(`${manilaDay()}T${time}+08:00`)
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "performance"], now: clock("09:00:00") })
+    const evening = new FakeDoor(anEvent(NOVEMBER, "Evening Worship", { startTime: "18:00:00" }), [aPerson("aly", "Alyssa", "Concepcion")])
+    evening.putIn("aly", clock("08:59:00").toISOString())
+    Object.assign(door.event, { name: "Afternoon Games", startTime: "14:00:00" })
+    noteDoor(NOVEMBER)
+    aServer(door, evening)
+    await show("/admin/live")
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Evening Worship")
+  })
 })
 
 describe("before it opens", () => {

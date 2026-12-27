@@ -31,7 +31,7 @@ export default async function LeadPage({ params }: Props) {
       verse={reading.memoryVerse}
       scripture={<LessonPassage reading={reading} />}
       scriptureBig={<LessonPassage reading={reading} textClass="text-[1.375rem] leading-[1.6] lg:text-[1.75rem]" />}
-      elsewhere={<Elsewhere refs={reading.passages.map(({ ref }) => ref)} lent={lentHere()} />}
+      elsewhere={<Elsewhere refs={reading.passages.map(({ ref }) => ref)} lent={await lentHere()} />}
       notes={lesson.leaderNotes && <LeaderNotes notes={lesson.leaderNotes} />}
     />
   )

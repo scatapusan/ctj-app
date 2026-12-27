@@ -180,7 +180,7 @@ function RememberMe({ memberIds }: { memberIds: string[] }) {
         <>
           <p className="text-[0.9375rem] font-bold leading-snug">Should this phone remember you? Next time it&apos;s just one tap.</p>
           <div className="mt-2 flex gap-2.5">
-            <Button size="sm" variant="ink" className="flex-1 border-edge bg-foreground" busy={busy} onClick={remember}>
+            <Button size="sm" variant="ink" className="flex-1 border-edge bg-foreground hover:bg-foreground/85" busy={busy} onClick={remember}>
               Yes
             </Button>
             <Button size="sm" variant="outline" className="flex-1" disabled={busy} onClick={() => setAnswer("no")}>

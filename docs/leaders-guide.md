@@ -135,8 +135,8 @@ Someone who was at a Lifeline lately isn't on the list of people you haven't see
 - **Ready-made lessons** were drafted with AI, so nobody sees one until a leader has read it. Read it to the end. Then tap **Add to our library**, or **Change it first**. If you aren't sure about something it says, ask the pastor.
 - **Write a lesson** starts an empty one. Only the title and the passage are needed. To change the words of any lesson later, open it and tap **Edit the lesson**. Everyone sees that right away.
 - **Lessons go by the Berean Bible (BSB)**, in the English of today. Under the passage are the same verses in the King James, the NIV, the NLT, the ESV and Tagalog.
-- **Rather read another Bible?** Open any chapter under **Bible** and tap **BSB** at the top. The King James is in the app too, and your phone remembers which one you chose. The ones with an arrow open on YouVersion, because they belong to their publishers.
-- **Looking for a verse?** Type what you remember in **Bible**, also the way the King James has it, "thy word is a lamp unto my feet", or in Tagalog for the best-known ones, "ako ang daan". For some sixty things people ask about, like love, worry, exam or Christmas, a few verses come first.
+- **Rather read another Bible?** Tap **BSB** at the top of **Bible**, or of any chapter. The King James is in the app too, and your phone remembers which one you chose. The ones with an arrow open on YouVersion, because they belong to their publishers.
+- **Looking for a verse?** Type what you remember in **Bible**, also the way the King James has it, "thy word is a lamp unto my feet", or in Tagalog for the best-known ones, "ako ang daan". For some 150 things people ask about, like love, worry, exam or Christmas, a few verses come first. Behind it you can write in which Bible you want it: "John 3:16 KJV".
 - **No signal where you meet?** Open the lesson once while you have signal. After that it opens without, and so does **Lead it**. For every chapter, open **Bible** and tap **Keep it**. That's 1.3 MB, once.
 
 What people read by themselves, and the days they tick in a reading plan, stay on their own phone. You can't see it, and that's on purpose.
@@ -147,7 +147,7 @@ Anyone can open **Pray** and write something to pray for, or to thank God for. T
 
 - **One of us reads each prayer first.** When some are waiting, it says so on **Home**, and beside **Prayers**, under **More**. Most take one tap: **Put it on the wall**. Try to look every day.
 - **It names someone?** Tap **Take out a name**, write "a friend" instead, and change nothing else. If all of it is about one person, keep it with the leaders.
-- **Some are only for the leaders**, because whoever wrote them chose that, or because it sounded serious. They're under **With leaders**. Pray for them, and don't pass them on.
+- **Some are only for the leaders**, because whoever wrote them chose that, or because it sounded serious. They're under **With leaders**. Pray for them, and don't pass them on. Is there a phone number in one? Then they hope that one of you gets in touch, also when nothing in it sounds serious. Step 3 below says how.
 - **Someone sent forty as a joke?** Tap **Delete several at once**.
 - **For the surgery, the retreat or the exams**, open **On the wall** and tap **Write one from the leaders**. Everyone sees it at once, and it stays on top for a week.
 - **When you're together**, open **Pray** and tap **Pray through them**. It shows one at a time in big letters, on a phone or on the TV.

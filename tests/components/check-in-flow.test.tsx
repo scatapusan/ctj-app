@@ -193,6 +193,9 @@ describe("someone this phone remembers", () => {
     call.mockResolvedValueOnce({ passes: [passFor(bea)] })
     await userEvent.click(button("Yes, I'm here"))
     expect(await screen.findByLabelText("Present")).toBeInTheDocument()
+    // The first one may have got through. Then the mark is theirs, and they can still take it back.
+    expect(bodyOf("/api/attend/check-in", 0)).not.toHaveProperty("firstTriedMs")
+    expect(bodyOf("/api/attend/check-in", 1)).toHaveProperty("firstTriedMs", expect.any(Number))
   })
 
   it("offers today's event when this page was left open since another day", async () => {

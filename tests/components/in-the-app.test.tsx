@@ -39,6 +39,21 @@ describe("opening the app while it's open", () => {
     expect(went).toEqual([])
   })
 
+  it("puts on the look that a link asks for, and stays on the page", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }))
+    vi.stubGlobal("fetch", vi.fn(async () => new Response()))
+    render(<InTheApp />)
+    vi.advanceTimersByTime(60_000)
+    launch({ targetURL: "https://ctj.example/?look=young-adult" })
+    expect(document.documentElement.dataset.look).toBe("young-adult")
+    expect(document.cookie).toContain("ctj_look=young-adult.light")
+    launch({ targetURL: "https://ctj.example/?look=sparkly" })
+    expect(document.documentElement.dataset.look).toBe("young-adult")
+    expect(went).toEqual([])
+    delete document.documentElement.dataset.look
+    document.cookie = "ctj_look=;max-age=0;path=/"
+  })
+
   it("doesn't load a page twice when that's what started it", () => {
     render(<InTheApp />)
     launch({ targetURL: "https://ctj.example/admin/checkin" })

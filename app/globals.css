@@ -42,6 +42,17 @@
     scroll-padding-bottom: 5.5rem;
   }
 
+  /*
+   * A verse that somebody goes to stops short of the bar over the chapter, which
+   * says how high it is (components/public/bible/chapter.tsx). It isn't padding
+   * on the page: with that, the page moves whenever a button in the bar itself
+   * gets focus.
+   */
+  [data-verse],
+  [data-verse] button {
+    scroll-margin-top: calc(var(--top-bar, 0px) + 2.5rem);
+  }
+
   body {
     --font-sans: var(--font-youth);
     @apply bg-background font-medium text-foreground antialiased;
@@ -69,6 +80,14 @@
     outline-color: hsl(var(--primary));
   }
 
+  /* Windows can put its own few colors over every page, and then no background says anymore what's chosen. */
+  @media (forced-colors: active) {
+    :is([aria-current]:not([aria-current="false"]), [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], label:has(:checked)):not(:focus-visible) {
+      outline: 3px solid Highlight;
+      outline-offset: -3px;
+    }
+  }
+
   h1,
   h2,
   h3 {
@@ -77,6 +96,16 @@
 }
 
 @layer components {
+  /* In the round box beside what's chosen. */
+  .chosen-dot {
+    @apply size-2.5 rounded-full bg-foreground;
+  }
+  @media (forced-colors: active) {
+    .chosen-dot {
+      forced-color-adjust: none;
+      background: Highlight;
+    }
+  }
   /* A flat panel. Only things you can press get a shadow. */
   .panel {
     @apply rounded-2xl border-2 border-edge bg-card;
@@ -101,10 +130,13 @@
 @layer components {
   [data-look="young-adult"] .title-xl {
     letter-spacing: -0.034em;
+    /* This font has narrow spaces, and the letters are closer already. */
+    word-spacing: 0.07em;
     line-height: 1.06;
   }
   [data-look="young-adult"] .title-lg {
     letter-spacing: -0.02em;
+    word-spacing: 0.06em;
   }
   [data-look="young-adult"] .title-md {
     letter-spacing: -0.012em;

@@ -49,8 +49,8 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 }
 
+/** The color of the browser's own bar goes with the look, so putOnTheLook has that. */
 export const viewport: Viewport = {
-  themeColor: "#FFFDF6",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

@@ -5,11 +5,13 @@ import { renderToString } from "react-dom/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { CarryOn } from "@/components/public/bible/carry-on"
 import { Chapter } from "@/components/public/bible/chapter"
+import { ChapterPage } from "@/components/public/bible/chapter-page"
 import { Jump } from "@/components/public/bible/jump"
 import { StayWithoutSignal } from "@/components/public/bible/stay-without-signal"
 import { TextSize } from "@/components/public/bible/text-size"
 import { Toaster } from "@/components/ui/toaster"
 import { bookByCode } from "@/lib/bible/books"
+import { chapterOf } from "@/lib/bible/chapter"
 import { wholeChapter } from "@/lib/bible/refs"
 import { readChapter } from "@/lib/bible/text"
 import { planBriefs } from "@/lib/studies/plans"
@@ -77,6 +79,21 @@ describe("choosing verses", () => {
 
     await user.click(screen.getByRole("button", { name: "Clear" }))
     expect(bar()).toBeNull()
+  })
+
+  it("goes by both numbers where a Bible tells two verses as one", async () => {
+    const together = chapterOf({ chapters: [{ v: ["In the beginning.", "Two and three.", "", "The end."], w: { "2": 3 }, p: [1] }] }, 1)!
+    const user = userEvent.setup()
+    window.history.replaceState(null, "", "/bible/john/1/kjv?v=3")
+    render(<ChapterPage here={wholeChapter(bookByCode("JHN"), 1)} text={together} version="kjv" />)
+    expect(markedVerses()).toEqual([2])
+    expect(scrolledTo).toEqual(["2"])
+    expect(screen.queryByText(/There's no verse/)).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Verse 2-3" }))
+    expect(bar()).toHaveTextContent("John 1:2-3")
+    await user.click(verse(4))
+    await user.click(within(bar()!).getByRole("button", { name: "Copy" }))
+    expect(await navigator.clipboard.readText()).toBe('"Two and three. The end." John 1:2-4 (KJV)')
   })
 
   it("shares the words with a link that marks the same ones", async () => {

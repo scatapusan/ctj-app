@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { putOnTheLook } from "@/lib/look"
@@ -8,6 +9,7 @@ const forget = () => (document.cookie = "ctj_look=;path=/;max-age=0")
 /** As a page that begins to load does. */
 const open = (address = "/") => {
   window.history.replaceState(null, "", address)
+  document.head.innerHTML = ""
   delete page.dataset.look
   delete page.dataset.mode
   new Function(putOnTheLook)()
@@ -53,6 +55,48 @@ describe("before anything is drawn", () => {
     expect(open("/study?look=young-adult")).toEqual({ look: "young-adult", mode: "dark" })
     expect(open("/study")).toEqual({ look: "young-adult", mode: "dark" })
     expect(open("/study?look=something")).toEqual({ look: "young-adult", mode: "dark" })
+  })
+})
+
+/** What the browser is told for the bar above the page. */
+const bars = () => [...document.querySelectorAll<HTMLMetaElement>("meta[name=theme-color]")].map(({ content }) => content)
+
+describe("the bar above the page", () => {
+  it("has the page's own color from the start, and changes with it", async () => {
+    open()
+    expect(bars()).toEqual(["#FFFDF6"])
+    document.cookie = "ctj_look=young-adult.dark;path=/"
+    open()
+    expect(bars()).toEqual(["#10141E"])
+    const { choose } = await import("@/lib/look")
+    choose({ mode: "light" })
+    expect(bars()).toEqual(["#F8FAFC"])
+  })
+
+  it("isn't Next's to bring, because that would come again with every page", () => {
+    expect(readFileSync("app/layout.tsx", "utf8")).not.toContain("themeColor:")
+  })
+})
+
+describe("a page that was open already", () => {
+  it("has what was chosen in another tab, once somebody looks at it", async () => {
+    open()
+    const { currentChoice, keepLooking, onChoice } = await import("@/lib/look")
+    expect(currentChoice()).toEqual({ look: "youth", mode: "light" })
+    const told = vi.fn()
+    const [stop, stopTelling] = [keepLooking(), onChoice(told)]
+    document.cookie = "ctj_look=young-adult.dark;path=/"
+    window.dispatchEvent(new Event("pageshow"))
+    expect({ ...page.dataset }).toEqual({ look: "young-adult", mode: "dark" })
+    expect(currentChoice()).toEqual({ look: "young-adult", mode: "dark" })
+    window.dispatchEvent(new Event("focus"))
+    expect(told).toHaveBeenCalledOnce()
+    // Where nothing can be kept, what they've just chosen here stays.
+    forget()
+    window.dispatchEvent(new Event("focus"))
+    expect({ ...page.dataset }).toEqual({ look: "young-adult", mode: "dark" })
+    stop()
+    stopTelling()
   })
 })
 

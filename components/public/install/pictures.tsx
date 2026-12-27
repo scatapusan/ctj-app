@@ -41,9 +41,10 @@ const Pill = ({ x, y, width, height = 18 }: { x: number; y: number; width: numbe
   <rect x={x} y={y} width={width} height={height} rx={height / 2} fill={SOFT} />
 )
 
+/** In the one font they were measured in, whatever look the page has. Everybody has it: our icon is in it. */
 function Words({ x, y, quiet, children }: { x: number; y: number; quiet?: boolean; children: string }) {
   return (
-    <text x={x} y={y} fontSize={11.5} fontWeight={800} fill={quiet ? GRAY : INK}>
+    <text x={x} y={y} fontSize={11.5} fontWeight={800} fontFamily="var(--font-youth)" fill={quiet ? GRAY : INK}>
       {children}
     </text>
   )

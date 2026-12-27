@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
 }))
 
 import { startApp } from "./app"
-import AttendPage from "@/app/attend/page"
+import { Attend } from "@/app/attend/attend"
 import LeadPage from "@/app/study/[slug]/lead/page"
 import LessonNotFound from "@/app/study/[slug]/not-found"
 import LessonPage, { generateMetadata } from "@/app/study/[slug]/page"
@@ -114,7 +114,7 @@ describe("a lesson's page", () => {
 describe("the event at the door", () => {
   it("knows what we're reading without asking again, and still opens when the lessons don't", async () => {
     const [{ id }] = await app.sql<{ id: string }>("select id from events where event_date = (now() at time zone 'Asia/Manila')::date limit 1")
-    const attend = () => AttendPage({ searchParams: Promise.resolve({ event: id }) })
+    const attend = () => Attend({ params: { event: id } })
     lose(/\/studies/)
     render(await attend())
     expect(screen.getByText("Christmas Fellowship")).toBeInTheDocument()

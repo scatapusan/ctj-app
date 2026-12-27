@@ -18,11 +18,11 @@ export function PickEvent({
   /** They scanned the code at the door, so none of these has to ask if they're coming. */
   here: boolean
 }) {
-  const more = `${isNew ? "&new=1" : ""}${here ? "&here=1" : ""}`
+  const more = `${isNew ? "&new=1" : ""}${here ? "&here=1" : ""}&sure=1`
   return (
     <div>
       <h1 className="title-xl">Which one are you at?</h1>
-      <p className="mt-2 text-muted-foreground">There&apos;s more than one on. Tap yours.</p>
+      <p className="mt-2 text-muted-foreground">There&apos;s more than one. Tap yours.</p>
       <ul className="mt-5 space-y-5">
         {events.map((event) => (
           <li key={event.id}>

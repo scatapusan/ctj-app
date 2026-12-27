@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
-import { currentChoice, followThePhone, keep, wear } from "@/lib/look"
+import { currentChoice, keep, keepLooking, wear } from "@/lib/look"
 
 const KEPT = "ctj-look-kept"
 
@@ -24,7 +24,7 @@ export function KeepLook() {
     } catch {
       // A browser that keeps nothing. It has a week.
     }
-    return followThePhone()
+    return keepLooking()
   }, [])
   return null
 }

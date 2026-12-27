@@ -235,6 +235,6 @@ describe("the whole Bible on a phone", () => {
     }
     // Changed one of them? Give it another number in FILES in lib/bible/chapter.ts, and put both here.
     expect([FILES.bsb, words("bible")]).toEqual(["bsb-1", "a7a9dea05f778488"])
-    expect([FILES.kjv, words("bible-kjv")]).toEqual(["kjv-1", "0f12755de2367e82"])
+    expect([FILES.kjv, words("bible-kjv")]).toEqual(["kjv-2", "1aa882634554472f"])
   })
 })

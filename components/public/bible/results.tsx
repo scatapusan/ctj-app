@@ -104,17 +104,19 @@ function VerseList({ found, version }: { found: Found[]; version?: OurVersion })
   )
 }
 
+const MOST_IN_ANOTHER = 10
+
 /** Verses that have it word for word in another one of our Bibles. They open in that one. */
-export function InOtherWords({ version, found, total }: InOtherWordsFound) {
+export function InOtherWords({ version, verses }: InOtherWordsFound) {
   return (
     <section>
       <h2 className="title-lg">In the {versionById(version).name}</h2>
-      {total > found.length && (
+      {verses.length > MOST_IN_ANOTHER && (
         <p className="mt-1 text-[0.9375rem] text-muted-foreground">
-          Here are the first {found.length} of {number(total)}. Add a word to find fewer.
+          Here are the first {MOST_IN_ANOTHER} of {number(verses.length)}. Add a word to find fewer.
         </p>
       )}
-      <VerseList found={found} version={version} />
+      <VerseList found={verses.slice(0, MOST_IN_ANOTHER)} version={version} />
     </section>
   )
 }

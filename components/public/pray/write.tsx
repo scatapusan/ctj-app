@@ -109,6 +109,7 @@ export function Write({ kind, onClose, onPray }: { kind: PrayerKind; onClose: ()
             <SeriousChoices value={draft} onChange={change} wall={draft.audience === "everyone" ? "prayer" : null} />
           }
           seriousOnWall={draft.audience === "everyone" && draft.everyoneAnyway}
+          onlyLeaders={draft.audience === "leaders"}
         >
           <ChoiceGroup
             legend="Who can see it?"
@@ -152,8 +153,13 @@ function Sent({
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
+    const top = () => window.scrollTo({ top: 0 })
     heading.current?.focus({ preventScroll: true })
-    window.scrollTo({ top: 0 })
+    top()
+    // The step with the numbers is taken back after this (words-form.tsx), and then the browser goes to where the form was.
+    const again = () => requestAnimationFrame(() => requestAnimationFrame(top))
+    window.addEventListener("popstate", again, { once: true })
+    return () => window.removeEventListener("popstate", again)
   }, [])
   return (
     <div className="space-y-5">
@@ -163,7 +169,7 @@ function Sent({
         </h1>
         {!serious && (
           <p className="mt-2 text-[1.0625rem] leading-relaxed">
-            {audience === "leaders" ? "Our leaders will read it and pray. Nobody else will see it." : "A leader reads it first. Then it goes on the wall, where people can pray for it."}
+            {audience === "leaders" ? `Our leaders will read it and pray. Nobody else will see it.${saysHowToReachThem(words) ? " You left a way to reach you, so one of them can." : ""}` : "A leader reads it first. Then it goes on the wall, where people can pray for it."}
             {remembered && " Come back any time to see how it's going. It's under “Yours”."}
           </p>
         )}

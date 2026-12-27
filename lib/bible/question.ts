@@ -17,11 +17,15 @@ const FRONT = [
   `ano(?:ng)?\\s+(?:ang\\s+)?(?:sinasabi|sabi|turo)\\s+(?:ng|ni|sa)\\s+${BIBLE}\\s+${ABOUT}\\s+`,
   `(?:a\\s+)?${any("prayers?|dasal|panalangin")}\\s+${any("for|about|para sa|para kay|pag|kapag|when")}\\s+`,
   `sino\\s+si\\s+(?!jesus|hesus)`,
+  // 'What is propitiation'. With more behind it, it's rather a verse they half remember.
+  `what(?:['’]?s|\\s+is|\\s+are)\\s+(?:the\\s+)?(?:${any("meaning|definition")}\\s+of\\s+)?(?=[\\w-]+(?:\\s+[\\w-]+)?$)`,
   `${any("is it a sin to|is it wrong to|is it okay to|is it ok to|kasalanan ba ang|kasalanan ba")}\\s+`,
 ].map((front) => new RegExp(`^${front}`, "i"))
 
 /** 'Love bible verses', 'love in the Bible'. */
 const END = new RegExp(`\\s+(?:${VERSE}|${any("in the bible|according to the bible|sa bible|sa bibliya")})$`, "i")
+
+const WHAT_IT_MEANS = /^what\s+(?:does|do)\s+(?:the\s+word\s+)?(.+?)\s+means?(?=\s+in\s+the\s+bible$|$)/i
 
 /** Capitals and marks don't matter: 'Mother’s Day' is 'mothers day', and 'pag-ibig' is 'pag ibig'. */
 export const plain = (text: string) => text.toLowerCase().replace(/['’‘]/g, "").replace(/[^a-z0-9]+/g, " ").trim()
@@ -66,7 +70,7 @@ const FOR_THE_YEAR = new RegExp(`^(?:(?:${SOME}|our|my|theme|bible)\\s+)*(?:${VE
 export function whatAbout(typed: string): string {
   const asked = typed.trim().replace(/\?+$/, "").trim()
   if (FOR_THE_YEAR.test(asked)) return "new year"
-  const about = FRONT.reduce((left, front) => left.replace(front, ""), asked).replace(END, "")
+  const about = FRONT.reduce((left, front) => left.replace(front, ""), asked.replace(WHAT_IT_MEANS, "$1")).replace(END, "")
   if (about === asked) return asked
   if (itself(plain(about))[0] && !NOTHING_ELSE.test(about)) return about
   return /\bverses?\b/i.test(asked) ? "bible verse" : asked

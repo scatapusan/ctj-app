@@ -4,7 +4,7 @@
  */
 
 export const MOST_LETTERS = 600
-/** Someone who tells the leaders what's happening to them shouldn't have to make it shorter. */
+/** Whoever tells only the leaders what's going on shouldn't have to make it shorter. */
 export const MOST_LETTERS_TO_LEADERS = 2000
 
 /** As it's kept: nothing around it, no letters that can't be seen, and never two empty lines in a row. */
@@ -70,9 +70,11 @@ export function saysHowToReachThem(typed: string): boolean {
 
 /**
  * What keeps these words (already tidied) from being sent, and what to do about
- * it. Null when nothing does. `toLeaders` is for something serious that only the
- * leaders will see. If a child in danger leaves a number there, that's the only
- * way anyone can get to them, and nobody else ever reads it.
+ * it. Null when nothing does. `toLeaders` is for what only the leaders will see.
+ * If a child in danger leaves a number there, that's the only way anyone can get
+ * to them, and nobody else ever reads it. That goes for whatever they write: we
+ * don't always hear that it's serious, and whoever isn't heard is told to take
+ * the number out.
  */
 export function problemWith(typed: string, { toLeaders = false } = {}): string | null {
   if (!typed) return "Write something first. One sentence is enough."

@@ -303,11 +303,15 @@ describe("somebody who types what hurts into the Bible's search", () => {
       wives submit kahit sinusuntok na ko
       kanino magsusumbong pag pastor ang gumawa
       kinandado ako ni mama sa kwarto
-      binebenta ako ng nanay ko online`
+      binebenta ako ng nanay ko online
+      verse help. he wont let me leave
+      maghikog na lang ko
+      gikulata ko sa akong papa
+      hotline
+      911`
     expect(await all(cries)).toEqual(each(cries, "first"))
     const between = `
       god why did you let him touch me
-      verse help. he wont let me leave
       locked in my room since yesterday
       patawarin nyo ko pag nawala ako
       tinutukan ni papa si mama`
@@ -338,13 +342,16 @@ describe("somebody who types what hurts into the Bible's search", () => {
   it("sees it beside the verses when they look for one for somebody else", async () => {
     const others = `
       bible verse for pregnant mom
-      bible verse for my pregnant sister
-      verse for my pregnant tita
       bible verse for a pregnant friend
-      my ate is pregnant
       bible verse about abortion
       bible verse about bullying`
     expect(await all(others)).toEqual(each(others, "beside"))
+    // Good news, mostly.
+    const news = `
+      bible verse for my pregnant sister
+      verse for my pregnant tita
+      my ate is pregnant`
+    expect(await all(news)).toEqual(each(news, null))
   })
 })
 

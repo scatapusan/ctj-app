@@ -71,6 +71,9 @@ export function todaysEvent(events: ConsoleEvent[], now: Date = new Date()): Con
 /** Whether people are arriving at it, or in the middle of it. */
 export const isOnNow = (event: ConsoleEvent, now: Date = new Date()) => momentOf(timed(event), now) === "on"
 
+/** It's today and has no time, so people could be coming in right now. */
+const mayBeOn = (event: ConsoleEvent, now: Date) => event.phase === "today" && !event.startTime && !isOverNow(event, now)
+
 /** Whether nobody can be on their way to it anymore. */
 export const isOverNow = (event: ConsoleEvent, now: Date = new Date()) => !isToCome(timed(event), now)
 
@@ -80,11 +83,15 @@ export const isOverNow = (event: ConsoleEvent, now: Date = new Date()) => !isToC
  * the one that began later: people may be coming for that by now. The big screen
  * has no other way to change its event, and whoever scans it goes on that one's
  * list, so it wants to hear of `anyThatIsOn`: also this morning's, when it shows
- * this evening's.
+ * this evening's, and one of today that has no time.
  */
 export function anotherIsOn(event: ConsoleEvent, events: ConsoleEvent[], now: Date = new Date(), { anyThatIsOn = false } = {}): ConsoleEvent | null {
   const other = todaysEvent(events.filter((one) => one.id !== event.id), now)
-  if (!isOverNow(event, now)) return other && isOnNow(other, now) && (anyThatIsOn || (isOnNow(event, now) && byStart(event, other) < 0)) ? other : null
+  if (!isOverNow(event, now)) {
+    if (!other) return null
+    if (anyThatIsOn) return isOnNow(other, now) || mayBeOn(other, now) ? other : null
+    return isOnNow(other, now) && isOnNow(event, now) && byStart(event, other) < 0 ? other : null
+  }
   // From one that's over to another that's over is no help. By the day alone, when this laptop's clock is wrong.
   return other && (isToCome(timed(other), now) || (event.phase !== "today" && other.phase === "today" && !other.doorClosedAt)) ? other : null
 }

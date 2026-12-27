@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { VersePicture } from "@/components/public/study/verse-picture"
 import { Button } from "@/components/ui/button"
+import { numbersOf } from "@/lib/bible/chapter"
 import { asMessage, asQuote, MOST_ON_A_PICTURE } from "@/lib/bible/quote"
 import { formatVerses, refsHref, stretches, type Ref } from "@/lib/bible/refs"
 import type { ChapterText } from "@/lib/bible/text"
@@ -28,7 +29,7 @@ export function ChosenBar({
   chosen: number[]
   onClear: () => void
 }) {
-  const refs = stretches(here, chosen)
+  const refs = stretches(here, text.verses.filter(({ n }) => chosen.includes(n)).flatMap(numbersOf))
   const reference = formatVerses(refs)
   const parts = refs.map((ref) => ({ ...text, verses: text.verses.filter(({ n }) => n >= ref.verse! && n <= ref.toVerse!) }))
   const message = asMessage(parts, reference, versionById(version).short)

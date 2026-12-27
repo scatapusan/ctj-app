@@ -14,6 +14,16 @@ import { saysHowToReachThem } from "@/lib/prayer-words"
 import { soundsSerious } from "@/lib/sounds-serious"
 import { useDraft } from "@/lib/use-draft"
 
+/** It's the same sheet, still scrolled down to where they tapped Send. 911 is above that. */
+function FromTheTop() {
+  const mark = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const body = mark.current?.closest("[data-sheet-body]")
+    if (body) body.scrollTop = 0
+  }, [])
+  return <span ref={mark} />
+}
+
 /** What there is to say, so that whoever is shy only has to send it. */
 const THANK_YOU = "Thank you for praying!"
 
@@ -72,6 +82,7 @@ export function UpdateSheet({
   if (toldUs !== null) {
     return (
       <Sheet open onClose={() => onSent({ quietly: true })} title="Thank you for telling us">
+        <FromTheTop />
         <GetHelp words={toldUs.words}>
           <WhatLeadersCanDo reachable={!toldUs.wall && saysHowToReachThem(toldUs.words)} />
           <p>{toldUs.here ? "It's on this phone, under “Yours”. You can take it down there." : "It isn't kept on this phone."}</p>

@@ -1,5 +1,5 @@
 import { bookByCode, type Book } from "@/lib/bible/books"
-import { chapterOf, type BookFile, type ChapterText } from "@/lib/bible/chapter"
+import { chapterOf, numbersOf, type BookFile, type ChapterText } from "@/lib/bible/chapter"
 import { formatRefs, parseRefs, type Ref } from "@/lib/bible/refs"
 import { FIRST, type OurVersion } from "@/lib/bible/versions"
 
@@ -38,8 +38,8 @@ export async function readPassage(ref: Ref, version?: OurVersion): Promise<Chapt
     if (!chapter) return null
     const from = number === ref.chapter ? (ref.verse ?? 1) : 1
     const to = number === ref.toChapter ? (ref.toVerse ?? Infinity) : Infinity
-    const verses = chapter.verses.filter((verse) => verse.n >= from && verse.n <= to)
-    if (verses.length === 0 || (to !== Infinity && to > chapter.verses.at(-1)!.n)) return null
+    const verses = chapter.verses.filter((verse) => (verse.to ?? verse.n) >= from && verse.n <= to)
+    if (verses.length === 0 || (to !== Infinity && to > numbersOf(chapter.verses.at(-1)!).at(-1)!)) return null
     parts.push({ ...chapter, title: from === 1 ? chapter.title : null, verses })
   }
   return parts

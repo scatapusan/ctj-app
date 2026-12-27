@@ -47,31 +47,41 @@ export function Home({ origin }: { origin: string }) {
 
   /** A talk with one of their disciples shows at once. The row stays until the next time, so an Undo has its place. */
   const say = useSay()
+  /** What was there before this page heard of a talk with them, and those it has heard of since. Two can wait for their Undo at once. */
   const before = useRef(new Map<string, WaitingDisciple["talked"]>())
-  /** What this page heard of. */
-  const heard = useRef(new Set<string>())
-  /** Goes by the row as it is by then: "Not today" takes one talk away and notes another in the same moment. */
-  const put = ({ person }: Noted, next: (now: WaitingDisciple["talked"]) => WaitingDisciple["talked"]) =>
+  const heard = useRef(new Map<string, Noted[]>())
+  const showTalks = (memberId: string) =>
     setData(
       (old) =>
         old && {
           ...old,
-          disciples: { ...old.disciples, people: old.disciples.people.map((one) => (one.memberId === person.memberId ? { ...one, talked: next(one.talked) } : one)) },
+          disciples: {
+            ...old.disciples,
+            people: old.disciples.people.map((one) => {
+              if (one.memberId !== memberId) return one
+              if (!before.current.has(memberId)) before.current.set(memberId, one.talked)
+              // "Not today" can go further back than what was there.
+              const talked = (heard.current.get(memberId) ?? []).reduce<WaitingDisciple["talked"]>(
+                (last, { day, how }) => (day >= (last?.day ?? "") ? { day, how, by: "You" } : last),
+                before.current.get(memberId) ?? null,
+              )
+              return { ...one, talked }
+            }),
+          },
         },
     )
+  const others = ({ id, person }: Noted) => (heard.current.get(person.memberId) ?? []).filter((talk) => talk.id !== id)
   useHearTalks({
     noted: (talk) => {
-      heard.current.add(talk.id)
-      put(talk, (now) => {
-        if (!before.current.has(talk.id)) before.current.set(talk.id, now)
-        // "Not today" can go further back than what was there.
-        return talk.day >= (now?.day ?? "") ? { day: talk.day, how: talk.how, by: "You" } : now
-      })
+      heard.current.set(talk.person.memberId, [...others(talk), talk])
+      showTalks(talk.person.memberId)
     },
     gone: (talk) => {
-      if (heard.current.has(talk.id)) put(talk, (now) => (before.current.has(talk.id) ? before.current.get(talk.id)! : now))
+      const left = others(talk)
       // It was noted on another page, so what came before it only the server knows.
-      else void reload()
+      if (left.length === (heard.current.get(talk.person.memberId) ?? []).length) return void reload()
+      heard.current.set(talk.person.memberId, left)
+      showTalks(talk.person.memberId)
     },
   })
 

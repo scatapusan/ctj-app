@@ -2,7 +2,7 @@ import { PEOPLE, STORIES } from "@/lib/bible/people"
 import type { Results } from "@/lib/bible/search"
 import type { Phrases } from "@/lib/phrases"
 import { single } from "@/lib/plain-words"
-import { FAMILY } from "@/lib/serious-phrases"
+import { FAMILY, PLEASE_HELP } from "@/lib/serious-phrases"
 import { inPhrases, likeSerious, listenTo, readPhrases, whatIsSerious } from "@/lib/sounds-serious"
 
 /**
@@ -264,7 +264,11 @@ const GOD = new Set("god lord jesus christ christian diyos panginoon hesus crist
 const A_LITTLE = -0.5
 
 /** It's all they type. The rest of a sentence would say more. */
-const ONE_WORD: Record<string, Help> = { help: "beside", tulong: "beside", buntis: "first" }
+const ONE_WORD: Record<string, Help> = {
+  help: "beside", tulong: "beside", saklolo: "beside", buntis: "first", hikog: "first",
+  // They want a number, and there's nothing like it in the Bible.
+  hotline: "first", hotlines: "first", "suicide hotline": "first", "crisis hotline": "first", "911": "first", emergency: "first", ncmh: "first", sos: "first",
+}
 
 let lists: { me: Phrases; here: Phrases; bible: Phrases; lookedUp: Phrases; low: Phrases } | undefined
 
@@ -274,7 +278,7 @@ type Searched = Pick<Results, "asTyped" | "about" | "instead" | "nearly" | "topi
 export const helpFor = (typed: string, results: Searched): Help => helpWith(typed, results) ?? (results.instead ? helpWith(results.instead, results) : null)
 
 function helpWith(typed: string, { asTyped: verse, about = typed, nearly, topic, byHeart, total }: Searched): Help {
-  lists ??= { me: readPhrases(ABOUT_ME), here: readPhrases(ONLY_IN_A_SEARCH), bible: readPhrases(IN_THE_BIBLE_TOO), lookedUp: readPhrases(IN_THE_BIBLE_TOO + TO_READ_UP_ON), low: readPhrases([CRIES_FOR_HELP, A_LOW_DAY, AT_HOME_AND_WITH_GOD, ILLNESS_AND_HABITS, IN_TAGALOG].join("\n")) }
+  lists ??= { me: readPhrases(ABOUT_ME), here: readPhrases(ONLY_IN_A_SEARCH), bible: readPhrases(IN_THE_BIBLE_TOO + PLEASE_HELP), lookedUp: readPhrases(IN_THE_BIBLE_TOO + PLEASE_HELP + TO_READ_UP_ON), low: readPhrases([CRIES_FOR_HELP, A_LOW_DAY, AT_HOME_AND_WITH_GOD, ILLNESS_AND_HABITS, IN_TAGALOG].join("\n")) }
   const bare = typed.trim().replace(/\s*\?+$/, "")
   const alone = ONE_WORD[bare.toLowerCase()]
   if (alone) return alone

@@ -8,7 +8,7 @@ Each chapter holds its verses in order. A verse the oldest manuscripts don't hav
 
 They have the same form, each in a folder of its own.
 
-- **`content/bible-kjv`: the King James Version** in the spelling of 1769, which is in the public domain nearly everywhere. (In the United Kingdom, printing it is up to the Crown.) The words come from the npm package `es-kjv` 1.0.2. They were compared verse by verse with CrossWire's copy, and apart from the spelling of a few names, such as Judaea and Judea, all 31,102 verses are the same. The brackets around added words are gone, because the reader has no italics. The paragraphs are the edition's own.
+- **`content/bible-kjv`: the King James Version** in the spelling of 1769, which is in the public domain nearly everywhere. (In the United Kingdom, printing it is up to the Crown.) The words come from the npm package `es-kjv` 1.0.2. They were compared verse by verse with CrossWire's copy, and apart from the spelling of a few names, such as Judaea and Judea, all 31,102 verses are the same. The brackets around added words are gone, because the reader has no italics. The paragraphs are the Berean Bible's, because the marks for them in the edition of 1769 stop at Acts 20.
 
 To add one, make sure first that its license lets anyone copy it. Then:
 

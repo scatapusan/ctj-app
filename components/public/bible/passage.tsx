@@ -33,7 +33,7 @@ export function Passage({
 }: {
   parts: ChapterText[]
   /** The verses that a link was about. */
-  isMarked?: (verse: number) => boolean
+  isMarked?: (verse: Verse) => boolean
   choosing?: Choosing
   className?: string
 }) {
@@ -49,7 +49,7 @@ export function Passage({
                 <VerseWords
                   key={verse.n}
                   verse={verse}
-                  marked={isMarked?.(verse.n)}
+                  marked={isMarked?.(verse)}
                   chosen={choosing?.isChosen(chapter, verse.n)}
                   onTap={choosing && (() => choosing.onTap(chapter, verse.n))}
                 />
@@ -64,13 +64,14 @@ export function Passage({
 
 function VerseWords({ verse, marked, chosen, onTap }: { verse: Verse; marked?: boolean; chosen?: boolean; onTap?: () => void }) {
   const [first] = verse.text.split(" ", 1)
+  const number = verse.to ? `${verse.n}-${verse.to}` : verse.n
   return (
     <span
       data-verse={verse.n}
       // Holding the words to select them, the way it's done anywhere else, isn't a tap.
       onClick={onTap && (() => window.getSelection()?.type !== "Range" && onTap())}
       className={cn(
-        "scroll-mt-24 rounded-sm box-decoration-clone",
+        "rounded-sm box-decoration-clone",
         onTap && "cursor-pointer",
         marked && "bg-secondary",
         chosen && "underline decoration-2 underline-offset-[5px]",
@@ -81,11 +82,11 @@ function VerseWords({ verse, marked, chosen, onTap }: { verse: Verse; marked?: b
         <sup className="mr-1 select-none text-[0.68em] font-extrabold tabular-nums text-muted-foreground">
           {/* It's the real button. The words do the same, because that's where people tap. */}
           {onTap ? (
-            <button type="button" aria-pressed={chosen} aria-label={`Verse ${verse.n}`}>
-              {verse.n}
+            <button type="button" aria-pressed={chosen} aria-label={`Verse ${number}`}>
+              {number}
             </button>
           ) : (
-            verse.n
+            number
           )}
         </sup>
         {first}

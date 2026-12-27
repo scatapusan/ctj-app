@@ -38,7 +38,7 @@ export function ChoiceGroup<T extends string>({
             <label
               key={option.value}
               className={cn(
-                "flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 px-3.5 py-2.5 has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                "flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 px-3.5 py-2.5 has-[:focus-visible]:focused",
                 option.disabled
                   ? "cursor-not-allowed border-dashed border-border bg-disabled text-muted-foreground"
                   : chosen
@@ -62,7 +62,7 @@ export function ChoiceGroup<T extends string>({
                 // The card's own ring needs :has(), which Chrome 104 and older don't know.
                 className="grid size-[22px] shrink-0 place-items-center rounded-full border-2 border-input bg-card peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring supports-[selector(:has(a))]:peer-focus-visible:outline-none"
               >
-                {chosen && <span className="size-2.5 rounded-full bg-foreground" />}
+                {chosen && <span className="chosen-dot" />}
               </span>
               <span className="min-w-0">
                 <span className="block font-extrabold leading-tight">{option.label}</span>

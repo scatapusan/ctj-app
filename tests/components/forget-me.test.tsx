@@ -157,11 +157,15 @@ describe("before the day", () => {
   })
 
   it("gets a page that says so when it's over and this one hadn't noticed", async () => {
+    const loadAgain = vi.fn()
+    const { location } = window
+    vi.stubGlobal("location", new Proxy({}, { get: (_, name) => (name === "reload" ? loadAgain : Reflect.get(location, name)) }))
     call.mockRejectedValue(new ApiFailure("This event is over.", 409, "OVER"))
     show([known("Bea", { state: "registered" })])
     await userEvent.click(button("I can't make it after all"))
     expect(toast.error).toHaveBeenCalledWith("This event is over.")
-    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(loadAgain).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
   })
 
   it("or can have their pass, without signing up twice", async () => {

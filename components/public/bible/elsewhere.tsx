@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { OnTheWay } from "@/components/public/bible/on-the-way"
 import { formatRef, refHref, type Ref } from "@/lib/bible/refs"
 import { BEST_KNOWN, inVersion, isOurs, onYouVersion, versionById, type PublishedVersion } from "@/lib/bible/versions"
 
@@ -24,8 +25,9 @@ export function Elsewhere({ refs, lent = [] }: { refs: Ref[]; lent?: PublishedVe
               const { short, language } = versionById(id)
               const name = language === "Tagalog" ? "Tagalog" : short
               return isOurs(id) || lent.includes(id) ? (
-                <Link key={id} href={inVersion(refHref(ref), id)} prefetch={false} className={chip}>
-                  {name}
+                // A search engine that went on from here would read a publisher's whole Bible with the church's key.
+                <Link key={id} href={inVersion(refHref(ref), id)} prefetch={false} rel={isOurs(id) ? undefined : "nofollow"} className={`${chip} gap-2`}>
+                  <OnTheWay>{name}</OnTheWay>
                 </Link>
               ) : (
                 <a key={id} href={onYouVersion(ref, id)} target="_blank" rel="noopener noreferrer" className={chip}>

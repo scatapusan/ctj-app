@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react"
 import { whenOtherTabsSay } from "@/lib/other-tabs"
+import { timeSince } from "@/lib/time-since"
 
 const HIDDEN_MS = 5 * 60_000
 const IDLE_MS = 15 * 60_000
@@ -28,8 +29,7 @@ export function useAutoLock(active: boolean, onLock: () => void) {
     let hiddenAt: number | null = document.hidden ? touchedAt : null
 
     function check() {
-      const now = Date.now()
-      if (now - touchedAt > IDLE_MS || (hiddenAt !== null && now - hiddenAt > HIDDEN_MS)) lock.current()
+      if (timeSince(touchedAt) > IDLE_MS || (hiddenAt !== null && timeSince(hiddenAt) > HIDDEN_MS)) lock.current()
     }
     function touched() {
       check()

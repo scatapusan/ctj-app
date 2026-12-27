@@ -2,7 +2,7 @@ import { PublicShell } from "@/components/public/shell"
 import { Skeleton } from "@/components/ui/skeleton"
 
 /** Shows the moment someone taps "I'm here", so a slow signal doesn't look like a dead button. */
-export default function AttendLoading() {
+export function Looking() {
   return (
     <PublicShell action={null}>
       <div role="status" className="space-y-5">

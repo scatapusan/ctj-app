@@ -167,7 +167,7 @@ You don't have to. Without this, a tap on NIV opens the same chapter on YouVersi
 **The NIV, the NASB and the Amplified Bible**, from YouVersion:
 
 1. Sign in at [platform.youversion.com](https://platform.youversion.com) and make an app there, with the name and the address of ours.
-2. Look for the Bibles in it. Each publisher has a license of its own. Accept the ones you want: Biblica for the NIV, Lockman for the NASB and the Amplified Bible. Until you do, that one goes on opening on YouVersion.
+2. Look for the Bibles in it. Each publisher has a license of its own. Accept the ones you want: Biblica for the NIV, Lockman for the NASB and the Amplified Bible. One you haven't accepted goes on opening on YouVersion.
 3. Copy the **App Key**.
 
 **The ESV**, from Crossway:
@@ -175,7 +175,13 @@ You don't have to. Without this, a tap on NIV opens the same chapter on YouVersi
 1. Sign in at [api.esv.org](https://api.esv.org), and create an application.
 2. Copy its key.
 
-**Then, for either one:** in Vercel, open the project, then **Settings**, **Environment Variables**. Add `YOUVERSION_APP_KEY` or `ESV_API_KEY` with the key behind it, for **Production**, and save. Deploy again, the way step 5 above says. Open John 3 in the app, tap **BSB** at the top, and choose the NIV. It stays in the app now, and the publisher's own notice is at the end of the chapter.
+**Then, for either one:**
+
+1. In Vercel, open the project, then **Settings**, **Environment Variables**. Add `YOUVERSION_APP_KEY` or `ESV_API_KEY` with the key behind it, for **Production**, and save.
+2. Open **Deployments**, tap the three dots beside the newest one, and choose **Redeploy**.
+3. In the app, open John 3, tap **BSB** at the top, and choose the NIV. It stays in the app now, and the publisher's own notice is at the end of the chapter.
+
+**Still an arrow beside it in the menu?** Then it doesn't open with this key. Copy the key once more, all of it. Look again if that Bible's license is accepted. Then deploy again: the menu goes by what was true the last time you did.
 
 These chapters need signal. They're never kept on a phone, because the publishers don't allow that.
 

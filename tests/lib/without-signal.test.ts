@@ -276,6 +276,22 @@ describe("without signal", () => {
     expect(await words(await worker.open("/bible/john/3/kjv"))).toBe("/bible/john/3/kjv")
   })
 
+  it("has a chapter that was read in another Bible, and knows the difference", async () => {
+    const worker = await ready()
+    await worker.opened("/bible/john/3")
+    await worker.opened("/bible/mark/1/kjv")
+    worker.now(noSignal)
+    for (const address of ["/bible/john/3/kjv", "/bible/john/3/niv", "/bible/mark/1", "/bible/mark/1/niv"]) {
+      expect(await worker.has(address), address).toBe(true)
+      // Whoever picks another Bible for the chapter they're in would only get that one again.
+      expect(await worker.has(address, true), address).toBe(false)
+      expect(await words(await worker.open(address)), address).toBe("/bible/offline")
+    }
+    expect(await worker.has("/bible/john/3", true)).toBe(true)
+    // John 30 isn't John 3.
+    for (const address of ["/bible/john/30", "/bible/1-john/3/kjv", "/bible/mark/11/kjv"]) expect(await worker.has(address), address).toBe(false)
+  })
+
   it("doesn't put ours in place of a publisher's that's only slow", async () => {
     const worker = await ready()
     await (await worker.caches.open("ctj-bible")).put("/bible/data/bsb-1/john", new Response("{}"))
@@ -286,6 +302,11 @@ describe("without signal", () => {
     expect(shown).toBeUndefined()
     await vi.advanceTimersByTimeAsync(200)
     expect(shown).toBe("/bible/john/3/niv")
+    // The same for the other one of ours.
+    shown = undefined
+    void worker.open("/bible/john/4/kjv").then(async (response) => (shown = await words(response)))
+    await vi.advanceTimersByTimeAsync(9_100)
+    expect(shown).toBe("/bible/john/4/kjv")
   })
 
   it("doesn't keep chapters one by one on a phone that has them all, in that Bible", async () => {

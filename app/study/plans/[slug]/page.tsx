@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { BackLink } from "@/components/public/bible/back-link"
-import { GetHelp } from "@/components/public/pray/get-help"
+import { WhoHelps } from "@/components/public/pray/who-helps"
 import { PublicShell } from "@/components/public/shell"
 import { PlanDays } from "@/components/public/study/plan-days"
 import { PlanPrint } from "@/components/public/study/plan-print"
@@ -37,7 +37,7 @@ export default async function PlanPage({ params }: Props) {
       {plan.hard && (
         <section id="help" className="mt-12">
           <h2 className="title-lg mb-3">Is it more than a hard day?</h2>
-          <GetHelp />
+          <WhoHelps />
         </section>
       )}
     </PublicShell>

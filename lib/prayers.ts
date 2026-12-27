@@ -59,7 +59,7 @@ export const fingerprint = (key: string) => crypto.createHash("sha256").update(k
 /** What someone sent, the way it's kept, and what's wrong with it if anything is. `toLeaders`: nobody else will see it. */
 export function readWords(sent: unknown, { toLeaders = false } = {}): { words: string; problem: string | null } {
   const words = tidy(typeof sent === "string" ? sent : "")
-  return { words, problem: problemWith(words, { toLeaders: toLeaders && soundsSerious(words) }) }
+  return { words, problem: problemWith(words, { toLeaders }) }
 }
 
 /** Only the code: the database's own words can hold what someone wrote. */

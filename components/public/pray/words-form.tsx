@@ -29,6 +29,7 @@ export function WordsForm({
   onSend,
   beforeSerious,
   seriousOnWall = false,
+  onlyLeaders = false,
   children,
   after,
 }: {
@@ -44,6 +45,8 @@ export function WordsForm({
   beforeSerious?: React.ReactNode
   /** They chose the wall for it all the same. */
   seriousOnWall?: boolean
+  /** Nobody else will see it, so there's room for the whole story, and for a way to reach them. */
+  onlyLeaders?: boolean
   /** What else they choose. */
   children?: React.ReactNode
   /** Under the button. */
@@ -56,7 +59,7 @@ export function WordsForm({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // Only looked at when it matters: near the end.
-  const roomier = words.length > MOST_LETTERS - NEARLY_FULL && soundsSerious(words)
+  const roomier = onlyLeaders || (words.length > MOST_LETTERS - NEARLY_FULL && soundsSerious(words))
   const left = (roomier ? MOST_LETTERS_TO_LEADERS : MOST_LETTERS) - words.length
   /** What keeps something serious from going where they want it to go. */
   const stopped = helping ? problemWith(tidy(words), { toLeaders: !seriousOnWall }) : null
@@ -99,7 +102,7 @@ export function WordsForm({
     if (busy) return
     // Where to get help comes first, whatever else is in it.
     if (soundsSerious(words)) return help()
-    const wrong = problemWith(tidy(words))
+    const wrong = problemWith(tidy(words), { toLeaders: onlyLeaders })
     setProblem(wrong)
     if (wrong) document.getElementById(id)?.focus()
     else void send()

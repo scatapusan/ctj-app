@@ -34,9 +34,15 @@ const looks = plugin(({ addBase, addUtilities, addVariant }) => {
     },
     [`${YOUNG_ADULT} .on-ink, ${YOUNG_ADULT}${DARK} .on-ink`]: asVariables(YOUNG_ADULT_ON_INK),
   })
+  // The app's one focus rule (globals.css), for a card around a radio that nobody sees. In one class, because
+  // tailwind-merge takes 'outline outline-[3px]' for two widths, keeps the second, and then there's no line at all.
+  addUtilities({ ".focused": { outline: "3px solid hsl(var(--ring))", outlineOffset: "2px" } })
   // For the few things that no variable can say.
   addVariant("ya", `${YOUNG_ADULT} &`)
   addVariant("night", `@media screen { ${DARK} & }`)
+  // For the big screen, where everything goes by the screen. The other widths go by the letters, and nobody scrolls a TV down to the code.
+  addVariant("tv", "@media (min-width: 1024px)")
+  addVariant("max-tv", "@media not all and (min-width: 1024px)")
 })
 
 const token = (name: string) => `hsl(var(--${name}))`

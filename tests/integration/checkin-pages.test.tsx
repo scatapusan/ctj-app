@@ -7,9 +7,10 @@ vi.mock("next/headers", async () => {
   const { jar } = await import("./app")
   return { cookies: async () => jar }
 })
-const refresh = vi.hoisted(() => vi.fn())
+/** The browser loading the page again. */
+const loadAgain = vi.fn()
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh }),
+  useRouter: () => ({ refresh: vi.fn() }),
   redirect: (to: string) => {
     throw new Error(`redirected to ${to}`)
   },
@@ -22,7 +23,7 @@ import { DELETE as takeBack, POST as checkIn } from "@/app/api/attend/check-in/r
 import { POST as going } from "@/app/api/attend/going/route"
 import { POST as lookup } from "@/app/api/attend/lookup/route"
 import { POST as register } from "@/app/api/attend/register/route"
-import AttendPage from "@/app/attend/page"
+import { Attend } from "@/app/attend/attend"
 import Home from "@/app/page"
 
 /**
@@ -50,7 +51,7 @@ const hide = (id: string, hidden = true) => app.sql("update events set is_active
 const idOf = async (email: string) => (await app.sql<{ id: string }>("select id from members where email = $1", [email]))[0].id
 
 const openHome = async () => render(await Home())
-const openAttend = async (address: Record<string, string> = {}) => render(await AttendPage({ searchParams: Promise.resolve(address) }))
+const openAttend = async (address: Record<string, string> = {}) => render(await Attend({ params: address }))
 const heading = () => screen.getByRole("heading", { level: 1 }).textContent
 /** The names under one of the front page's list titles. */
 const under = (title: string) =>
@@ -88,7 +89,10 @@ function lose(path: RegExp) {
 beforeEach(() => {
   clearCookies()
   answerTheTime()
-  refresh.mockReset()
+  loadAgain.mockReset()
+  window.sessionStorage.clear()
+  const { location } = window
+  vi.stubGlobal("location", new Proxy({}, { get: (_, name) => (name === "reload" ? loadAgain : Reflect.get(location, name)) }))
   window.scrollTo = vi.fn()
   // Supabase takes the pretend browser for a real one with too many copies of itself.
   vi.spyOn(console, "warn").mockImplementation(() => {})
@@ -235,7 +239,7 @@ describe("more than one", () => {
     await openAttend({ pick: "1", here: "1" })
     expect(heading()).toBe("Which one are you at?")
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(
-      expect.arrayContaining([`/attend?event=${training}&here=1`, `/attend?event=${worship}&here=1`]),
+      expect.arrayContaining([`/attend?event=${training}&here=1&sure=1`, `/attend?event=${worship}&here=1&sure=1`]),
     )
   })
 
@@ -289,8 +293,12 @@ describe("more than one", () => {
     expect(heading()).toBe("Who's checking in?")
     expect(screen.getByText("Afternoon Fellowship")).toBeInTheDocument()
     cleanup()
-    // Whoever still needs it has its own link. And by itself it stays the one of that day.
+    // Whoever still needs it has its own link, and says that they mean it. And by itself it stays the one of that day.
     await openAttend({ event: training })
+    expect(heading()).toBe("Which one are you at?")
+    expect(screen.getByRole("link", { name: /Morning Training/ })).toHaveAttribute("href", `/attend?event=${training}&sure=1`)
+    cleanup()
+    await openAttend({ event: training, sure: "1" })
     expect(heading()).toBe("Who's checking in?")
     cleanup()
     await hide(fellowship)
@@ -326,10 +334,10 @@ describe("more than one", () => {
     await act(openHome)
     at("15:59")
     await comeBack()
-    expect(refresh).not.toHaveBeenCalled()
+    expect(loadAgain).not.toHaveBeenCalled()
     at("16:00")
     await comeBack()
-    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(loadAgain).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -409,6 +417,27 @@ describe("\"I'm here already\", tapped at home", () => {
 })
 
 describe("\"I'm not there yet\"", () => {
+  it("is there too for whoever had to tap twice because the first answer got lost", async () => {
+    await hide(app.todayEventId)
+    const id = await addEvent("Afternoon Fellowship", today, { starts: "15:00" })
+    const bea = await idOf("bea.santiago@example.com")
+    const own = (more = {}) => checkIn(request("POST", { eventId: id, memberIds: [bea], ...more }))
+    at("09:00")
+    await own()
+    clearCookies()
+    // Nine minutes later, and the page first tried then.
+    at("09:09")
+    expect((await reply(await own({ firstTriedMs: 9 * 60_000 }))).body.passes).toMatchObject([{ already: true, mine: true }])
+    clearCookies()
+    // Somebody else's mark, or one from before they first tried, stays what it is.
+    for (const firstTriedMs of [undefined, 0, -5, "600000", 60_000]) {
+      expect((await reply(await own({ firstTriedMs }))).body.passes, String(firstTriedMs)).toMatchObject([{ already: true, mine: false }])
+    }
+    // And nobody goes on trying for hours.
+    at("11:00")
+    expect((await reply(await own({ firstTriedMs: 3 * 60 * 60_000 }))).body.passes).toMatchObject([{ mine: false }])
+  })
+
   const asked = async (id: string, person: string) => reply(await takeBack(request("DELETE", { eventId: id, memberIds: [person] })))
   const here = (id: string) => app.sql<{ first_name: string }>("select first_name from attendance a join members m on m.id = a.member_id where a.event_id = $1 and a.status = 'attended' order by 1", [id])
 
@@ -552,10 +581,10 @@ describe("hours before it starts", () => {
     await openAttend({ event: id })
     at("13:59")
     await comeBack()
-    expect(refresh).not.toHaveBeenCalled()
+    expect(loadAgain).not.toHaveBeenCalled()
     at("14:00")
     await comeBack()
-    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(loadAgain).toHaveBeenCalledTimes(1)
     cleanup()
     await openAttend({ event: id })
     expect(heading()).toBe("Who's checking in?")
@@ -632,29 +661,50 @@ describe("a tab left open since last night", () => {
     for (const address of [{ event: soon }, { event: "00000000-0000-4000-8000-000000000000" }]) {
       await openAttend(address)
       await comeBack()
-      expect(refresh).not.toHaveBeenCalled()
+      expect(loadAgain).not.toHaveBeenCalled()
       await tomorrow()
-      expect(refresh).toHaveBeenCalledTimes(1)
+      expect(loadAgain).toHaveBeenCalledTimes(1)
       vi.useRealTimers()
       cleanup()
-      refresh.mockReset()
+      window.sessionStorage.clear()
+      loadAgain.mockReset()
     }
   })
 
-  it("waits while somebody is typing, and leaves the form of a link alone", async () => {
+  it("waits while somebody is typing", async () => {
     at("23:58")
     await openAttend()
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "bea@exam" } })
     await tomorrow("00:02")
-    expect(refresh).not.toHaveBeenCalled()
+    expect(loadAgain).not.toHaveBeenCalled()
     // The code on the wall leads to whatever is on. By now that's something else, and nobody has touched what's in the box.
     await tomorrow("00:10")
-    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(loadAgain).toHaveBeenCalledTimes(1)
+  })
+
+  it("asks which one they're at when it was a link to last night's, and the next one is on", async () => {
+    await hide(app.todayEventId)
+    const watchNight = await addEvent("Watch Night", today, { starts: "22:00" })
+    const newYear = await addEvent("New Year Service", addDays(today, 1), { starts: "09:00" })
+    at("21:30")
+    await openAttend({ event: watchNight, here: "1" })
+    expect(heading()).toBe("Who's checking in?")
+    await tomorrow("08:20")
+    expect(loadAgain).toHaveBeenCalledTimes(1)
     cleanup()
-    vi.useRealTimers()
-    refresh.mockReset()
-    await openAttend({ event: app.todayEventId })
-    await tomorrow()
-    expect(refresh).not.toHaveBeenCalled()
+    await openAttend({ event: watchNight, here: "1" })
+    expect(heading()).toBe("Which one are you at?")
+    const links = screen.getAllByRole("listitem").map((one) => within(one).getByRole("link"))
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([`/attend?event=${newYear}&here=1&sure=1`, `/attend?event=${watchNight}&here=1&sure=1`])
+    expect(links[1]).toHaveTextContent(/Watch Night.*Yesterday/)
+    cleanup()
+    // They forgot to check in last night.
+    await openAttend({ event: watchNight, here: "1", sure: "1" })
+    expect(heading()).toBe("Who's checking in?")
+    cleanup()
+    // At half past midnight that's still where everybody is.
+    at("00:30", addDays(today, 1))
+    await openAttend({ event: watchNight })
+    expect(heading()).toBe("Who's checking in?")
   })
 })

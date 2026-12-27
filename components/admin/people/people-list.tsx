@@ -65,8 +65,12 @@ function setFilter(name: string, value: string | null) {
 }
 
 const PILL = "h-11 rounded-full pl-4 pr-9"
-/** In px, and so is the most its headings grow: in rem, somebody with big letters on a laptop had no room left for the names. */
-const COLUMNS = "lg:grid lg:grid-cols-[minmax(0,1fr)_136px_120px_288px] lg:items-center lg:gap-x-4"
+/**
+ * In px, and so is the most its headings grow: in rem, somebody with big letters
+ * on a laptop had no room left for the names. From 1160 px on, because on a
+ * tablet the menu at the side is there too.
+ */
+const COLUMNS = "min-[72.5em]:grid min-[72.5em]:grid-cols-[minmax(0,1fr)_136px_120px_288px] min-[72.5em]:items-center min-[72.5em]:gap-x-4"
 
 export function PeopleList() {
   const { isAdmin, memberId: leaderId } = useConsole()
@@ -291,24 +295,24 @@ function PersonRow({ person, today, onOpen }: { person: ListPerson; today: strin
       // Eighty rows would each ask the server for a page nobody has opened.
       prefetch={false}
       onClick={onOpen}
-      className="flex min-h-[68px] items-center gap-3 px-3.5 py-2.5 -outline-offset-4 hover:bg-secondary lg:min-h-[60px] lg:px-4 lg:py-2"
+      className="flex min-h-[68px] items-center gap-3 px-3.5 py-2.5 -outline-offset-4 hover:bg-secondary lg:px-4 min-[72.5em]:min-h-[60px] min-[72.5em]:py-2"
     >
       <span className={cn("min-w-0 flex-1", COLUMNS)}>
         <span className="flex min-w-0 items-center gap-3">
           <PersonAvatar name={`${callName(person)} ${person.lastName}`} photoUrl={person.photoUrl} seed={memberId} />
           <span className="min-w-0 flex-1">
             <PersonName person={person} className="line-clamp-2 text-[1.0625rem]" />
-            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 lg:hidden">
+            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 min-[72.5em]:hidden">
               <Tags person={person} />
               <span className="text-sm text-muted-foreground">{lastHere(lastSeen, today)}</span>
             </span>
           </span>
         </span>
-        <span className="hidden flex-wrap gap-1 lg:flex">
+        <span className="hidden flex-wrap gap-1 min-[72.5em]:flex">
           <Tags person={person} />
         </span>
-        <span className="hidden text-[0.9375rem] lg:block">{lastSeen ? (lastSeen.day === today ? "Today" : shortDay(lastSeen.day, today)) : "Not yet"}</span>
-        <span className="hidden grid-cols-4 justify-items-center lg:grid">
+        <span className="hidden text-[0.9375rem] min-[72.5em]:block">{lastSeen ? (lastSeen.day === today ? "Today" : shortDay(lastSeen.day, today)) : "Not yet"}</span>
+        <span className="hidden grid-cols-4 justify-items-center min-[72.5em]:grid">
           <span className="sr-only">{recorded.length ? `Seminars recorded: ${recorded.join(", ")}` : "No seminars recorded yet"}</span>
           {SEMINARS.map(({ key }) => (
             <Eyelet key={key} done={milestones[key]} />

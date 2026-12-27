@@ -20,5 +20,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Page({ params }: Props) {
   const found = await openOurs(await params)
   if (!found) notFound()
-  return <ChapterPage {...found} lent={lentHere()} />
+  return <ChapterPage {...found} lent={await lentHere()} />
 }

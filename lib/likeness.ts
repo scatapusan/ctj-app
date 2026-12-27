@@ -1,6 +1,6 @@
 /**
  * How much a text is like prayers that sounded serious. It learned that from
- * made-up ones, by hundreds, in scripts/serious-prayers: which words, pairs of
+ * made-up ones, by thousands, in scripts/serious-prayers: which words, pairs of
  * words and pieces of words are more common in those than in ordinary prayers.
  * It hears hints that no list of phrases has, and it never leaves the phone.
  */

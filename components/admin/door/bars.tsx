@@ -99,7 +99,7 @@ export function Bars({ state, marked, waiting, typing, onRetry, onProblemRead, o
           onMouseDown={(event) => event.preventDefault()}
           // Always over the whole of what's under it: the count and its button, or all of the header.
           className={cn(
-            "absolute -inset-x-4 -bottom-3.5 flex flex-col bg-foreground px-2 lg:inset-x-0 lg:bottom-0 lg:rounded-2xl lg:py-2",
+            "on-ink absolute -inset-x-4 -bottom-3.5 flex flex-col bg-foreground px-2 lg:inset-x-0 lg:bottom-0 lg:rounded-2xl lg:py-2",
             long ? "-top-40 justify-end py-2 lg:top-0" : "top-0 justify-center lg:top-auto",
           )}
         >

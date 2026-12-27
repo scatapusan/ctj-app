@@ -55,7 +55,7 @@ export default async function LessonPage({ params }: Props) {
         <LessonHead slug={lesson.slug} lesson={lesson} above={(lesson.series || thisWeek) && <WhereItBelongs lesson={lesson} thisWeek={thisWeek} />}>
           <LessonActions lesson={lesson} />
         </LessonHead>
-        <LessonParts lesson={lesson} reading={reading} lent={lentHere()} />
+        <LessonParts lesson={lesson} reading={reading} lent={await lentHere()} />
         <Disclosure title="For whoever is leading" className="border-t-2 border-edge pt-2 print:hidden">
           <div className="space-y-4 pb-2">
             {lesson.leaderNotes && <LeaderNotes notes={lesson.leaderNotes} />}

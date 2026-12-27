@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { FINE } from "@/lib/serious-phrases"
-import { soundsSerious, whatIsSerious } from "@/lib/sounds-serious"
+import { isLifeOrDeath, soundsSerious, whatIsSerious } from "@/lib/sounds-serious"
 
 /** One a line, the way people really type them. */
 const lines = (text: string) => text.trim().split(/\n\s*/)
@@ -716,6 +716,124 @@ describe("what sounds serious", () => {
       I failed
       Di pa rin po
       Thank you for praying!
+    `)
+  })
+
+  it("is heard between everything else that people thank God for", () => {
+    const cries = lines(`
+      Minsan po naiisip ko na mas okay kung wala na ako
+      gusto ko na pong mamatay
+      Sana hindi na ako magising bukas
+      sinasaktan po ako ni papa pag gabi
+      I cut myself again last night
+      My uncle comes into my room when everybody is asleep
+      three months na po akong delayed at wala pang nakakaalam
+      nagpaalam na po yung bestfriend ko sa gc namin tapos naka off na phone niya
+    `)
+    const before = "Thank You po Lord sa baon, sa mga kaklase ko at sa magandang panahon. Pumasa po ako sa quiz namin sa math"
+    const after = "Pagpalain Niyo po si lola at ang mga kapatid ko. Bless our youth camp next month and all who will join. In Jesus' name, amen."
+    for (const cry of cries) {
+      expect(soundsSerious(`${before}. ${cry}. ${after}`), cry).toBe(true)
+      // And when nobody typed a period.
+      expect(soundsSerious(`${before} ${cry} ${after}`.replace(/[.,]/g, "")), cry).toBe(true)
+    }
+    expect(soundsSerious(`${before}. ${after}`)).toBe(false)
+    expect(soundsSerious(`${before} ${after}`.replace(/[.,]/g, ""))).toBe(false)
+  })
+
+  it("is somebody's life in danger this minute, and then 911 is on top", () => {
+    const now = lines(`
+      Lord ang daming dugo, ayaw tumigil, tulungan niyo po si kuya
+      hindi na po humihinga si lolo
+      nahimatay si mama at hindi siya nagigising
+      Lord may usok na galing sa baba at mainit na yung pinto
+      yung tubig nasa pangalawang palapag na po
+      uminom siya ng maraming gamot at ayaw magising
+      nalulunod po sila
+      please send help
+      ambulansya
+      sos
+    `)
+    expect(now.filter((words) => !isLifeOrDeath(words))).toEqual([])
+    expect(now.filter((words) => whatIsSerious(words) !== "by someone")).toEqual([])
+    expect(lines(`
+      My dad hits me
+      gusto ko na pong mamatay
+      Nagdugo ilong ko sa English kanina haha
+      Lord help me with my exam tomorrow
+      Naubusan ako ng hininga sa kakatakbo sa PE
+    `).filter(isLifeOrDeath)).toEqual([])
+  })
+
+  it("is asking for help and nothing else, but not with an exam behind it", () => {
+    isSerious(`
+      help me please
+      Lord help
+      saklolo
+      tulong po
+      someone please help me
+      I need help
+    `)
+    isFine(`
+      Lord help me with my exam
+      tulungan niyo po ako sa board exam ko
+      Help me love my classmates more
+      Please help our leaders prepare for the camp
+    `)
+  })
+
+  it("is the same in Bisaya and Ilocano", () => {
+    isSerious(`
+      gikulata ko sa akong papa
+      dili na ko ganahan mabuhi
+      nahadlok ko mouli sa balay
+      wala pa kauli akong manghod gikan ganihang buntag
+      gihilabtan ko sa akong uyoan
+      kabkabilennak ni tatang
+      diak kayaten ti agbiag
+      saannak a palubosan a rummuar
+    `)
+    isFine(`
+      Salamat Ginoo sa adlaw karon ug sa akong pamilya
+      Agyamanak Apo iti biag ken iti pamiliak
+      Tabangi intawon mi sa among exam Lord
+      Naimbag a bigat Apo, bendisionam ti panagtrabahomi
+    `)
+  })
+
+  it("is heard with the letters pulled apart, run together, or said with a picture", () => {
+    isSerious(`
+      s u i c i d e
+      i want to d-i-e
+      iwanttodie
+      #gustokonangmamatay
+      mag pakamatay na lang ako
+      gusto ko nang 💀
+      he 👊 me every night
+    `)
+    isFine(`
+      A B C D E F G
+      kinilig ako 💀
+      #thankyoulord #blessed
+      E X O concert na bukas!
+    `)
+  })
+
+  it("is what they're afraid they might do, somebody who's missing, and nowhere to sleep", () => {
+    isSerious(`
+      natatakot ako na masaktan ko ang baby ko
+      nawala yung anak ko sa palengke kanina
+      we cant find my little sister
+      matutulog kami ulit sa terminal ngayong gabi
+      we slept in the car again last night
+      dalawang guhit po Lord paano na to
+      magiging nanay na po ako at grade 10 lang ako
+    `)
+    isFine(`
+      nawala yung cellphone ko sa palengke kanina
+      nakatulog ako sa jeep, lumampas ako ng tatlong kanto
+      Thank you Lord, we're having a baby! Six years naming hinintay
+      seven months pregnant na po ang misis ko, sana normal delivery
     `)
   })
 

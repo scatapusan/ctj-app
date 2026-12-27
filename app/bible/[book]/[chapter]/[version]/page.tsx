@@ -24,5 +24,5 @@ export default async function Page({ params }: Props) {
   if (version === FIRST) permanentRedirect(`/bible/${address.book}/${address.chapter}`)
   const found = isOurs(version) ? await openOurs(address, version) : null
   if (!found || !isOurs(version)) notFound()
-  return <ChapterPage {...found} version={version} lent={lentHere()} />
+  return <ChapterPage {...found} version={version} lent={await lentHere()} />
 }

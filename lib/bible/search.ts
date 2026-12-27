@@ -89,11 +89,14 @@ const HARD: Record<string, (number | [chapter: number, from: number, to: number]
   EZK: [16, 23],
   HOS: [1, [2, 1, 13], 9, 13],
 }
-const gentleFirst = (lines: Line[]) => {
-  const isHard = ({ book, chapter, n }: Line) =>
-    HARD[book.code]?.some((one) => (typeof one === "number" ? one === chapter : one[0] === chapter && n >= one[1] && n <= one[2])) ?? false
-  return [...lines.filter((line) => !isHard(line)), ...lines.filter(isHard)]
+const isHard = (book: string, chapter: number, n: number) =>
+  HARD[book]?.some((one) => (typeof one === "number" ? one === chapter : one[0] === chapter && n >= one[1] && n <= one[2])) ?? false
+/** `at` says where each of them is: the book's code, the chapter and the verse. */
+export function hardOnesLast<T>(verses: T[], at: (verse: T) => [book: string, chapter: number, n: number]): T[] {
+  const hard = new Set(verses.filter((verse) => isHard(...at(verse))))
+  return [...verses.filter((verse) => !hard.has(verse)), ...hard]
 }
+const gentleFirst = (lines: Line[]) => hardOnesLast(lines, ({ book, chapter, n }) => [book.code, chapter, n])
 
 /** Many people know a verse the way the King James has it. */
 const TODAY: Record<string, string> = {

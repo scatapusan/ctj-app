@@ -1,7 +1,6 @@
 "use client"
 
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { Pass } from "@/components/brand/pass"
@@ -58,7 +57,6 @@ export function Going({
   /** They tapped "I'm coming" on the front page, so go straight to who they are. */
   ask?: boolean
 }) {
-  const router = useRouter()
   const [people, setPeople] = useState(remembered)
   /** Those of them this phone will know next time. */
   const [kept, setKept] = useState([...remembered.map((person) => person.id), ...passes.map((pass) => pass.memberId)])
@@ -83,8 +81,8 @@ export function Going({
       method: "POST",
       body: { eventId: event.id, memberIds: [person.id], going: yes, remember },
     }).catch((failure) => {
-      // It was open for days. Asked for again, the page says so too.
-      if (failure instanceof ApiFailure && failure.code === "OVER") router.refresh()
+      // It was open for days. Loaded again, the page says so too.
+      if (failure instanceof ApiFailure && failure.code === "OVER") window.location.reload()
       // Somebody has checked them in since. Then "Coming" isn't true anymore, wherever it stands on this page.
       if (failure instanceof ApiFailure && failure.code === "HERE") window.location.replace(eventPath(event))
       throw failure

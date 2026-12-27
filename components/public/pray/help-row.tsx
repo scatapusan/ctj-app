@@ -2,13 +2,13 @@
 
 import { useState } from "react"
 import { Chevron } from "@/components/public/check-in/event-row"
-import { GetHelp } from "@/components/public/pray/get-help"
+import { WhoHelps } from "@/components/public/pray/who-helps"
 import { Sheet } from "@/components/ui/sheet"
 
 /**
- * The way to the numbers, for everyone, whatever they write. The list of words in
- * lib/prayer-words.ts brings them up by itself, but a scared kid writes in hints,
- * and no list knows all of those.
+ * The way to the numbers, for everyone, whatever they write. The check in
+ * lib/sounds-serious.ts brings them up by itself, but a scared kid writes in hints,
+ * and it doesn't hear all of those.
  */
 export function HelpRow() {
   const [open, setOpen] = useState(false)
@@ -27,7 +27,7 @@ export function HelpRow() {
         <Chevron />
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Who you can call">
-        <GetHelp />
+        <WhoHelps />
       </Sheet>
     </>
   )

@@ -21,11 +21,24 @@ async function lessonIn(cache: Cache, path: string) {
   return { href: path, slug: path.split("/")[2], title: page.title.replace(/ · CTJCC Marikina$/, ""), passage: about.split(". ")[0] }
 }
 
-export async function pagesHere(): Promise<PagesHere> {
+/** The pages, and where they are. What was opened last comes first. */
+async function kept(): Promise<{ cache: Cache; paths: string[] } | null> {
   const name = (await caches.keys()).find((one) => one.startsWith("ctj-pages"))
-  if (!name) return { chapters: [], lessons: [], plans: [], books: false }
+  if (!name) return null
   const cache = await caches.open(name)
-  const paths = (await cache.keys()).map(({ url }) => new URL(url).pathname).reverse()
+  return { cache, paths: (await cache.keys()).map(({ url }) => new URL(url).pathname).reverse() }
+}
+
+/** A chapter that was read here in another Bible than the one in this address: /bible/john/3 for /bible/john/3/kjv. */
+export async function readInAnother(address: string): Promise<string | null> {
+  const chapter = address.replace(/\/[a-z]+$/, "")
+  return (await kept())?.paths.find((path) => path !== address && (path === chapter || path.startsWith(`${chapter}/`))) ?? null
+}
+
+export async function pagesHere(): Promise<PagesHere> {
+  const here = await kept()
+  if (!here) return { chapters: [], lessons: [], plans: [], books: false }
+  const { cache, paths } = here
   const chapters = paths.flatMap((href) => {
     const [, slug, number, version] = /^\/bible\/([a-z0-9-]+)\/(\d+)(?:\/([a-z]+))?$/.exec(href) ?? []
     const book = bookBySlug(slug)

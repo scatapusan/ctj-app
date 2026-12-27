@@ -1,6 +1,8 @@
 import type { Book } from "@/lib/bible/books"
 import { helpFor, type Help } from "@/lib/bible/hurts"
+import { formatRef } from "@/lib/bible/refs"
 import { searchBible, type Results } from "@/lib/bible/search"
+import { FIRST, type VersionId } from "@/lib/bible/versions"
 import { soundsOld, wordForWord, type InOtherWords } from "@/lib/bible/word-for-word"
 
 export interface FoundWords {
@@ -8,16 +10,39 @@ export interface FoundWords {
   results: Results
   /** Word for word in the others, when the first one has other words for it. */
   inOthers: InOtherWords[]
+  /** Those come before the first one's: they have it the way it was typed, or it's the Bible somebody reads in. */
+  othersFirst: boolean
   /** Whether it sounds like something that hurts, and where the help goes. */
   help: Help
 }
 
-/** What somebody's words find in our Bibles. For the name of a book, only the first one has to look. Server only: it reads all of them. */
-export async function findWords(q: string, part?: Book["part"], isABook = false): Promise<FoundWords> {
+/** 'Charity' is in the first one too, but once, and not where love is patient. */
+const HARDLY_ANY = 5
+
+interface Asked {
+  part?: Book["part"]
+  /** The name of a book. Then only the first one has to look. */
+  isABook?: boolean
+  readsIn?: VersionId
+}
+
+/** What somebody's words find in our Bibles. Server only: it reads all of them. */
+export async function findWords(q: string, { part, isABook = false, readsIn = FIRST }: Asked = {}): Promise<FoundWords> {
   const first = await searchBible(q, part)
-  if (isABook) return { results: first, inOthers: [], help: null }
-  const inOthers = part || first.topic || (first.asTyped && !soundsOld(q)) ? [] : await wordForWord(q)
-  if (inOthers.length === 0) return { results: first, inOthers, help: helpFor(q, first) }
+  if (isABook) return { results: first, inOthers: [], othersFirst: false, help: null }
+  // 'Charity suffereth long bible verse' is a question, and only half of it is in the Bible.
+  const words = first.about ?? q
+  const itsWay = first.asTyped && !soundsOld(words)
+  const few = first.total.old + first.total.new < HARDLY_ANY
+  const looks = !part && !first.topic && (!itsWay || few || readsIn !== FIRST)
+  const others = looks ? await wordForWord(words) : []
+  // Where the first one has it that way too, only the verses that it hasn't, unless it's in the Bible they read in.
+  const has = new Set(itsWay ? first.verses.map(({ ref }) => formatRef(ref)) : [])
+  const inOthers = others
+    .map((other) => (other.version === readsIn ? other : { ...other, verses: other.verses.filter(({ ref }) => !has.has(formatRef(ref))) }))
+    .filter(({ verses }) => verses.length > 0)
+  if (inOthers.length === 0) return { results: first, inOthers, othersFirst: false, help: helpFor(q, first) }
+  if (itsWay) return { results: first, inOthers, othersFirst: inOthers.some(({ version }) => version === readsIn), help: helpFor(q, first) }
 
   let help = helpFor(q, first)
   if (help) {
@@ -33,5 +58,5 @@ export async function findWords(q: string, part?: Book["part"], isABook = false)
     ...(!hasIt && { verses: [], total: { old: 0, new: 0 } }),
     ...(first.instead && { byHeart: [], instead: undefined }),
   }
-  return { results, inOthers, help }
+  return { results, inOthers, othersFirst: true, help }
 }

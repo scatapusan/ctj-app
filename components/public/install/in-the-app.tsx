@@ -2,6 +2,7 @@
 
 import { useEffect } from "react"
 import { isApple, isInstalled, whichPhone } from "@/components/public/install/this-phone"
+import { choose, LOOKS } from "@/lib/look"
 
 declare global {
   interface Window {
@@ -17,9 +18,12 @@ export function InTheApp() {
     window.launchQueue?.setConsumer(({ targetURL }) => {
       // The launch that opened this very page.
       if (!targetURL || performance.now() - started < 1000) return
-      const { pathname, search } = new URL(targetURL)
+      const { pathname, search, searchParams } = new URL(targetURL)
       // The icon brings back whatever they were doing. A shortcut, or a link from a chat, goes somewhere.
-      if (pathname !== "/") window.location.assign(pathname + search)
+      if (pathname !== "/") return window.location.assign(pathname + search)
+      // The link in the young adults' chat goes to the front page too, but it's only about how the app looks.
+      const asked = LOOKS.find(({ look }) => look === searchParams.get("look"))
+      if (asked) choose({ look: asked.look })
     })
   }, [])
 

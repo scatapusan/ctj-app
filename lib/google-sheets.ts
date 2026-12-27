@@ -168,10 +168,11 @@ let turn: Promise<unknown> = Promise.resolve()
 const A_TURN_MS = 10_000
 
 /**
- * Take one line out of the Attendance tab again. Last month's fellowship can
- * have the same name, so it goes by the time as well. `isBack` is asked at the
- * last moment: somebody who was tapped in again within the same minute has a
- * line that looks just like it, and keeps that one.
+ * Take a line out of the Attendance tab again. Last month's fellowship can have
+ * the same name, so it goes by the time as well. `isBack` is asked at the last
+ * moment: somebody who was tapped in again within the same minute has a line
+ * that looks just like it, and keeps one. When it's there twice, both go or the
+ * second one does.
  */
 export function removeAttendanceFromSheet(email: string, eventName: string, checkedInAt: string, isBack: () => Promise<boolean>): Promise<void> {
   const line = attendanceToRow("", email, eventName, checkedInAt)
@@ -180,9 +181,11 @@ export function removeAttendanceFromSheet(email: string, eventName: string, chec
     if (!tab) return
     const rows = await sheet().read("'Attendance'!B:D")
     const theirs = rows.flatMap(([who, event, when], row) => (row > 0 && tidy(who) === tidy(line[1]) && event === line[2] && when === line[3] ? row : []))
-    const at = theirs.at(-1)
-    if (at === undefined || theirs.length <= ((await isBack()) ? 1 : 0)) return
-    await sheet().change([{ deleteDimension: { range: { sheetId: tab.id, dimension: "ROWS", startIndex: at, endIndex: at + 1 } } }])
+    if (theirs.length === 0) return
+    const tooMany = theirs.slice((await isBack()) ? 1 : 0)
+    if (tooMany.length === 0) return
+    // From the bottom up, so that taking one out doesn't move the next.
+    await sheet().change(tooMany.reverse().map((at) => ({ deleteDimension: { range: { sheetId: tab.id, dimension: "ROWS", startIndex: at, endIndex: at + 1 } } })))
   })
   turn = Promise.race([mine.catch(() => {}), new Promise((resolve) => setTimeout(resolve, A_TURN_MS).unref?.())])
   return mine

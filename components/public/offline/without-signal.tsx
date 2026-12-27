@@ -4,10 +4,10 @@ import Link from "next/link"
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { useLeftOnPhone, waitingWords } from "@/components/admin/door/on-this-phone"
 import { EventPrint } from "@/components/brand/event-print"
+import { useMyBibleToKeep } from "@/components/public/bible/my-bible"
 import { Chevron } from "@/components/public/check-in/event-row"
 import { pagesHere, type PagesHere } from "@/components/public/offline/pages-here"
-import { useMyBibleToKeep } from "@/components/public/bible/my-bible"
-import { useWholeBible } from "@/components/public/offline/whole-bible"
+import { useBibleHere } from "@/components/public/offline/whole-bible"
 import { HelpRow } from "@/components/public/pray/help-row"
 import { PublicShell } from "@/components/public/shell"
 import { LessonRow } from "@/components/public/study/lesson-row"
@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button"
 import { BOOKS } from "@/lib/bible/books"
 import { useKept } from "@/lib/bible/on-this-phone"
 import { formatRef, parseRef, refHref } from "@/lib/bible/refs"
-import { FIRST, inVersion } from "@/lib/bible/versions"
+import { FIRST, inVersion, versionById } from "@/lib/bible/versions"
 import { heardBack, isBack, onAnswer } from "@/lib/signal"
 import type { PlanBrief } from "@/lib/studies/plans"
 
@@ -98,8 +98,8 @@ export function WithoutSignal({ plans }: { plans: PlanBrief[] }) {
       </p>
       <CheckInsHere />
       <TryAgain down={down} onBack={openIt} />
-      {/* Calling needs no data. */}
-      {address?.startsWith("/pray") && (
+      {/* Calling needs no data. In the Bible's search box, people type what hurts, too. */}
+      {/^\/(pray|bible\?)/.test(address ?? "") && (
         <div className="mt-2">
           <HelpRow />
         </div>
@@ -159,12 +159,8 @@ const print = { width: 52, height: 52, tile: 12, className: "size-[52px] shrink-
 
 /** What works now, with nothing on it that wouldn't open. */
 function Opens({ here, plans }: { here: PagesHere; plans: PlanBrief[] }) {
-  // The one they read in, unless there's more here of the first one.
-  const mine = useMyBibleToKeep()
-  const own = useWholeBible(mine).books ?? 0
-  const first = useWholeBible(FIRST).books ?? 0
-  const version = own >= first ? mine : FIRST
-  const books = Math.max(own, first)
+  const { version, books } = useBibleHere(useMyBibleToKeep())
+  const bible = version === FIRST ? "Bible" : versionById(version).short
   const whole = books === BOOKS.length
   const last = parseRef(useKept("ctj-bible") ?? "")
   const ticks = usePlanTicks()
@@ -198,7 +194,7 @@ function Opens({ here, plans }: { here: PagesHere; plans: PlanBrief[] }) {
               <EventPrint seed="the-word" {...print} />
               <span className="min-w-0 flex-1">
                 <span className="block text-[1.0625rem] font-extrabold leading-tight">
-                  {whole ? "The whole Bible" : `${books} ${books === 1 ? "book" : "books"} of the Bible`}
+                  {whole ? `The whole ${bible}` : `${books} ${books === 1 ? "book" : "books"} of the ${bible}`}
                 </span>
                 <span className="mt-1 block text-sm text-muted-foreground">
                   {!whole ? "The others come when there's signal" : last ? `You were at ${formatRef(last)}` : "Any book, any chapter"}

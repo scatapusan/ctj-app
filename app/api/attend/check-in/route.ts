@@ -19,6 +19,11 @@ interface MemberRow {
   birthdate: string | null
 }
 
+/** Nobody goes on trying for longer than this. */
+const MOST_TRYING_MS = 10 * 60_000
+/** And a request takes a moment itself. */
+const ON_ITS_WAY_MS = 5_000
+
 async function whoAndWhere(request: Request) {
   const refused = moreThanARoom(request, "check-in")
   if (refused) return refused
@@ -36,7 +41,11 @@ async function whoAndWhere(request: Request) {
  * Doing it twice is fine: the second time returns the same pass. Someone who
  * said beforehand that they're coming is marked as arrived.
  *
- * POST { eventId, memberIds, remember? } -> { event, passes }
+ * `firstTriedMs` is how long ago this page sent the same thing and got no answer.
+ * A mark that has been made since then is most likely its own, so it can take
+ * that back too.
+ *
+ * POST { eventId, memberIds, remember?, firstTriedMs? } -> { event, passes }
  */
 export async function POST(request: Request) {
   const asked = await whoAndWhere(request)
@@ -60,14 +69,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "We couldn't find you. Try your email or cellphone number." }, { status: 404 })
   }
 
+  const tried = typeof body.firstTriedMs === "number" && body.firstTriedMs > 0 ? Math.min(body.firstTriedMs, MOST_TRYING_MS) + ON_ITS_WAY_MS : 0
   const passes: PassInfo[] = []
   try {
     for (const member of ids.map((id) => members.find((m) => m.id === id)).filter((m) => m !== undefined)) {
       const { at, already } = await arrive(supabase, { eventId: event.id, memberId: member.id, at: new Date().toISOString() })
-      if (!already) {
-        if (event.doorsOpen) await noteOwnMarks(event.id, [{ memberId: member.id, at }])
-        afterResponse(() => pushAttendanceToSheets(supabase, member, event.id))
-      }
+      if (event.doorsOpen && (!already || Date.now() - Date.parse(at) < tried)) await noteOwnMarks(event.id, [{ memberId: member.id, at }])
+      if (!already) afterResponse(() => pushAttendanceToSheets(supabase, member, event.id))
       passes.push(await passFor(supabase, member, event, { at, already }))
     }
   } catch (error) {

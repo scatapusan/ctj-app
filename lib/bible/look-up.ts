@@ -14,12 +14,17 @@ export interface Place {
 
 async function placeOf(ref: Ref): Promise<Place> {
   const chapter = (await readChapter(bookByCode(ref.book), ref.chapter))!
+  const last = chapter.verses.at(-1)!.n
+  // Matthew 17:21 is there in the King James, and the reader says so.
+  if (ref.verse !== null && ref.verse === ref.toVerse && ref.verse < last && !chapter.verses.some(({ n }) => n === ref.verse)) {
+    return { ref, begins: "The oldest copies of the Bible don't have this verse.", last }
+  }
   const [first, second] = chapter.verses.filter(({ n }) => n >= (ref.verse ?? 1))
   const isMore = second && (ref.verse === null || ref.toChapter > ref.chapter || second.n <= ref.toVerse!)
   return {
     ref,
     begins: first ? asQuote([{ ...chapter, verses: isMore ? [first, second] : [first] }]) : null,
-    last: chapter.verses.at(-1)!.n,
+    last,
   }
 }
 

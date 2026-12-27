@@ -34,7 +34,7 @@ async function start(): Promise<ServiceWorkerRegistration | null> {
   if (active?.state === "activating") await new Promise((resolve) => active.addEventListener("statechange", resolve, { once: true }))
   // Switched off, it takes itself away again while it starts, or it's still there and doesn't answer.
   const registration = await navigator.serviceWorker.getRegistration()
-  return registration && (await opensWithoutSignal("/offline", SLOW_PHONE_MS)) ? registration : null
+  return registration && (await opensWithoutSignal("/offline", { waitMs: SLOW_PHONE_MS })) ? registration : null
 }
 
 export const worker = () => (started ??= start())
@@ -50,8 +50,8 @@ export async function keepOnPhone(path: string) {
   ;(await worker())?.active?.postMessage({ keep: path })
 }
 
-/** Whether a page opens now, from what's on this phone. */
-export async function opensWithoutSignal(address: string, waitMs = 1500): Promise<boolean> {
+/** Whether a page opens now, from what's on this phone. A chapter may open in another Bible, unless it has to be `exactly` that one. */
+export async function opensWithoutSignal(address: string, { waitMs = 1500, exactly = false } = {}): Promise<boolean> {
   const active = (await navigator.serviceWorker?.getRegistration())?.active
   if (!active) return false
   const { port1, port2 } = new MessageChannel()
@@ -59,6 +59,6 @@ export async function opensWithoutSignal(address: string, waitMs = 1500): Promis
     port1.onmessage = ({ data }) => resolve(data === true)
     setTimeout(() => resolve(false), waitMs)
   })
-  active.postMessage({ has: address }, [port2])
+  active.postMessage({ has: address, ...(exactly && { exactly }) }, [port2])
   return answer.finally(() => port1.close())
 }

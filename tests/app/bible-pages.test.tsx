@@ -50,7 +50,6 @@ describe("finding something in the Bible", () => {
       ["Psalm 139:1-6, 13-16", "/bible/psalms/139?v=1-6,13-16"],
       ["1 Cor 13", "/bible/1-corinthians/13?v=all"],
       ["Jude", "/bible/jude/1?v=all"],
-      ["john 3:16 NIV", "/bible/john/3?v=16"],
       ["John chapter 3 verse 16", "/bible/john/3?v=16"],
       ["john 3 vs 16 to 18", "/bible/john/3?v=16-18"],
       ["1 ch 3:4", "/bible/1-chronicles/3?v=4"],
@@ -283,19 +282,98 @@ describe("a chapter", () => {
   })
 
   it("opens on YouVersion when it's a publisher's and the church has no key, and never gets into a search engine", async () => {
-    const props = { params: Promise.resolve({ book: "john", chapter: "3" }) }
+    const props = { params: Promise.resolve({ book: "john", chapter: "3" }), searchParams: Promise.resolve({}) }
     render(await NivPage(props))
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("John 3 in the NIV")
     expect(screen.getByRole("link", { name: "Open the NIV" })).toHaveAttribute("href", "https://www.bible.com/bible/111/JHN.3.NIV")
-    expect(screen.getByRole("link", { name: "Read it here in the BSB" })).toHaveAttribute("href", "/bible/john/3")
-    expect(await nivMetadata(props)).toMatchObject({ robots: { index: false } })
-    await expect(NivPage({ params: Promise.resolve({ book: "john", chapter: "22" }) })).rejects.toThrow("not found")
+    expect(screen.getByRole("link", { name: "Read it here in the BSB" })).toHaveAttribute("href", "/bible/john/3?v=all")
+    expect(await nivMetadata(props)).toMatchObject({ robots: { index: false, follow: false } })
+    // They read on in that one. In the NIV, every next chapter would only be this page again.
+    window.localStorage.setItem("ctj-bible-in", "niv")
+    fireEvent.click(screen.getByRole("link", { name: "Read it here in the BSB" }))
+    expect(window.localStorage.getItem("ctj-bible-in")).toBe("bsb")
+    window.localStorage.clear()
+    await expect(NivPage({ ...props, params: Promise.resolve({ book: "john", chapter: "22" }) })).rejects.toThrow("not found")
+    cleanup()
+    render(await NivPage({ ...props, searchParams: Promise.resolve({ v: "16-18,36" }) }))
+    expect(screen.getByRole("link", { name: "Open the NIV" })).toHaveAttribute("href", "https://www.bible.com/bible/111/JHN.3.16-18.NIV")
+    expect(screen.getByRole("link", { name: "Read it here in the BSB" })).toHaveAttribute("href", "/bible/john/3?v=16-18")
+    for (const v of ["", "x", "99", "<b>"]) {
+      cleanup()
+      render(await NivPage({ ...props, searchParams: Promise.resolve({ v }) }))
+      expect(screen.getByRole("link", { name: "Read it here in the BSB" }).getAttribute("href"), v).toMatch(/^\/bible\/john\/3\?v=(all|99)$/)
+    }
   })
 
   it("is in the Bible somebody names, or the one they read in", async () => {
     await expect(search({ q: "John 3:16 KJV" })).rejects.toThrow("redirected to /bible/john/3/kjv?v=16")
     await expect(search({ q: "John 3:16", bible: "kjv" })).rejects.toThrow("redirected to /bible/john/3/kjv?v=16")
     await expect(search({ q: "John 3:16", bible: "something" })).rejects.toThrow("redirected to /bible/john/3?v=16")
+  })
+
+  it("says where it opens in a Bible that isn't here, and has it in ours as well", async () => {
+    for (const [q, name, href] of [
+      ["john 3:16 niv", "Open the NIV", "https://www.bible.com/bible/111/JHN.3.16.NIV"],
+      ["Juan 3:16 sa Tagalog", "Open the MBB", "https://www.bible.com/bible/144/JHN.3.16.MBB05"],
+    ]) {
+      await search({ q, bible: "kjv" })
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", href)
+      expect(screen.getByRole("link", { name: "Read it here in the KJV" })).toHaveAttribute("href", "/bible/john/3/kjv?v=16")
+      cleanup()
+    }
+  })
+
+  it("isn't told to check the spelling, whoever only types the name of a Bible", async () => {
+    window.localStorage.clear()
+    await search({ q: "niv" })
+    expect(screen.getByRole("heading", { name: "New International Version" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Open the NIV" })).toHaveAttribute("href", "https://www.bible.com/bible/111/JHN.1.NIV")
+    cleanup()
+    await search({ q: "king james version" })
+    fireEvent.click(screen.getByRole("link", { name: "Read the KJV" }))
+    expect(window.localStorage.getItem("ctj-bible-in")).toBe("kjv")
+    window.localStorage.clear()
+  })
+
+  it("is found in the King James when the Berean Bible has the word, too, but somewhere else", async () => {
+    await search({ q: "charity" })
+    const headings = () => screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)
+    expect(headings()).toEqual(["1 verse with “charity”", "In the King James Version"])
+    cleanup()
+    // Whoever reads in the King James wants to see that one first.
+    await search({ q: "charity", bible: "kjv" })
+    expect(headings()).toEqual(["In the King James Version", "1 verse with “charity”"])
+    cleanup()
+    await search({ q: "Zacchaeus" })
+    expect(headings().join()).not.toContain("King James")
+    cleanup()
+    await search({ q: "holy ghost kjv" })
+    expect(headings()).toEqual(["In the King James Version"])
+  })
+
+  it("has the menu with every Bible on its first page", async () => {
+    await search()
+    fireEvent.click(screen.getByRole("button", { name: /^Bible: ?BSB$/ }))
+    const sheet = within(await screen.findByRole("dialog", { name: "Which Bible?" }))
+    fireEvent.click(sheet.getByRole("button", { name: /^KJV King James Version/ }))
+    expect(screen.getByRole("button", { name: /^Bible: ?KJV$/ })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Matthew" })).toHaveAttribute("href", "/bible/matthew/1/kjv")
+    window.localStorage.clear()
+  })
+
+  it("says so at the top when a link is about a verse that this Bible doesn't have", async () => {
+    window.history.replaceState(null, "", "/bible/matthew/17?v=21")
+    await chapter("matthew", "17")
+    expect(screen.getByRole("status")).toHaveTextContent("There's no verse 21 in the BSB. The oldest copies of the Bible don't have it. Read it in the King James")
+    expect(screen.getByRole("link", { name: "Read it in the King James" })).toHaveAttribute("href", "/bible/matthew/17/kjv?v=21")
+    cleanup()
+    window.history.replaceState(null, "", "/bible/john/3?v=99")
+    await chapter("john", "3")
+    expect(screen.getByRole("status")).toHaveTextContent("John 3 ends at verse 36.")
+    window.history.replaceState(null, "", "/")
+    cleanup()
+    await search({ q: "Matthew 17:21; John 3:16" })
+    expect(screen.getByRole("link", { name: /^Matthew 17:21/ })).toHaveTextContent("The oldest copies of the Bible don't have this verse.")
   })
 
   it("is found by the King James's words, too", async () => {
@@ -310,15 +388,27 @@ describe("a chapter", () => {
     expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["In the King James Version"])
     expect(document.querySelector("main mark")).toHaveTextContent(/^Charity suffereth long$/)
     cleanup()
+    // Asked the way people ask Google.
+    for (const [asked, verse] of [["charity suffereth long bible verse", "1 Corinthians 13:4"], ["what is propitiation", "Romans 3:25"], ["bible verse about the holy ghost", "Matthew 1:18"]]) {
+      await search({ q: asked })
+      const found = within(screen.getByRole("heading", { name: "In the King James Version" }).closest("section")!)
+      expect(found.getAllByRole("link")[0], asked).toHaveTextContent(new RegExp(`^${verse}`))
+      cleanup()
+    }
+    // The laws about it come after Ruth and the others.
+    await search({ q: "thy mother" })
+    const mothers = within(screen.getByRole("heading", { name: "In the King James Version" }).closest("section")!).getAllByRole("link")
+    expect(mothers.map((link) => link.textContent).join()).not.toMatch(/Leviticus 18|Leviticus 20/)
+    cleanup()
     await search({ q: "verily" })
     expect(screen.getByText(/^Here are the first 10 of \d+\. Add a word to find fewer\.$/)).toBeInTheDocument()
   })
 
   it("shows a publisher's words here once the church has a key, says whose they are, and makes no pictures of them", async () => {
     vi.stubEnv("YOUVERSION_APP_KEY", "church-key")
-    const words = `<div class="p"><span class="yv-v" v="1"></span><span class="yv-vlbl">1</span>There was a Pharisee. <span class="yv-v" v="2"></span><span class="yv-vlbl">2</span>He came at night.</div>`
+    const words = `<div class="p">${Array.from({ length: 36 }, (_, i) => `<span class="yv-v" v="${i + 1}"></span><span class="yv-vlbl">${i + 1}</span>There was a Pharisee. `).join("")}</div>`
     vi.stubGlobal("fetch", async (url: string) => Response.json(url.includes("/passages/") ? { content: words } : { copyright: "Holy Bible, New International Version®, NIV® Copyright ©2011 by Biblica, Inc.®" }))
-    render(await NivPage({ params: Promise.resolve({ book: "john", chapter: "3" }) }))
+    render(await NivPage({ params: Promise.resolve({ book: "john", chapter: "3" }), searchParams: Promise.resolve({}) }))
     vi.unstubAllEnvs()
     expect(screen.getByRole("main")).toHaveTextContent("There was a Pharisee.")
     expect(screen.getByText(/Copyright ©2011 by Biblica/)).toBeInTheDocument()
@@ -327,6 +417,7 @@ describe("a chapter", () => {
     fireEvent.click(screen.getByRole("button", { name: "Verse 1" }))
     expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Picture" })).toBeNull()
+    expect(screen.getByText("Tap a verse to copy it or share it.")).toBeInTheDocument()
   })
 
   it("goes on into the next book, and ends where the Bible does", async () => {

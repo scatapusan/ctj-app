@@ -16,7 +16,7 @@ import { BackButton, PublicShell } from "@/components/public/shell"
 import { Step } from "@/components/public/step"
 import { Button } from "@/components/ui/button"
 import { SteadyTaps } from "@/components/ui/steady-taps"
-import { api } from "@/lib/api-client"
+import { api, ApiFailure } from "@/lib/api-client"
 import type { FindBy, KnownPerson, PassInfo } from "@/lib/api-types"
 import type { PublicEvent } from "@/lib/public-events"
 import { toast } from "@/lib/toast"
@@ -112,16 +112,21 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
   }
 
   const inFlight = useRef<Stage | null>(null)
+  /** Whom they checked in when the answer got lost. The server may have heard that, and then the mark is theirs. */
+  const lost = useRef<{ whom: string; at: number } | null>(null)
   const send: SendCheckIn = async (url, body, who) => {
     const from = step
     if (inFlight.current === from) return false
     inFlight.current = from
     setSending(from)
+    const now = { whom: JSON.stringify("memberIds" in body ? body.memberIds : body), at: Date.now() }
+    const before = lost.current?.whom === now.whom ? lost.current : null
     try {
       const reply = await api<{ passes: PassInfo[]; known?: boolean; findBy?: FindBy }>(url, {
         method: "POST",
-        body: { eventId: event.id, ...body },
+        body: { eventId: event.id, ...body, ...(before && { firstTriedMs: now.at - before.at }) },
       })
+      lost.current = null
       // They pressed Back while it was sending, and the phone may be in someone
       // else's hands by now. Say whose it was; don't show it as theirs.
       if (current.current !== from) {
@@ -132,6 +137,7 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
       if (reply.passes.some((pass) => !pass.already)) navigator.vibrate?.(30)
       return true
     } catch (failure) {
+      if (failure instanceof ApiFailure && failure.offline) lost.current = before ?? now
       if (current.current === from) throw failure
       toast.error(`Not checked in: ${who}`, { description: "Go back and try again." })
       return false
@@ -172,7 +178,7 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
 
   return (
     <SteadyTaps>
-      {now !== undefined && until && !moved && <FreshDay day={today} now={now} until={until} />}
+      {now !== undefined && !moved && <FreshDay day={today} now={now} until={until} />}
       <PublicShell back={step === root ? undefined : <BackButton onClick={steps.back} disabled={busy} />} action={null}>
         {step.at === "pass" ? (
           <Arrived

@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
+import { timeSince } from "@/lib/time-since"
 
 /**
  * When somebody last did something in the console, in any tab of this browser.
@@ -11,7 +12,7 @@ const KEY = "ctj-console-used"
 
 export function sinceLastTouch(): number {
   try {
-    return Date.now() - Number(window.localStorage.getItem(KEY) ?? 0)
+    return timeSince(Number(window.localStorage.getItem(KEY) ?? 0))
   } catch {
     return Infinity
   }

@@ -72,7 +72,7 @@ export default async function PlanDayPage({ params }: Props) {
         </p>
       )}
       <div className="mt-8">
-        <Elsewhere refs={passages.map(({ ref }) => ref)} lent={lentHere()} />
+        <Elsewhere refs={passages.map(({ ref }) => ref)} lent={await lentHere()} />
       </div>
     </PublicShell>
   )

@@ -23,10 +23,11 @@ const SPELLED: Record<string, string> = {
   di: "hindi", d: "hindi", hnd: "hindi", hndi: "hindi", hinde: "hindi", hindina: "hindi na", dina: "hindi na", dko: "hindi ko", diko: "hindi ko", dq: "hindi ko", dna: "hindi na",
   ayoko: "ayaw ko", ayokong: "ayaw ko", ayokona: "ayaw ko na", ayko: "ayaw ko", aykona: "ayaw ko na", mbuhay: "mabuhay", mabhay: "mabuhay", ayoq: "ayaw ko", ayw: "ayaw", ayawko: "ayaw ko", n: "na", nang: "na", nalang: "na lang", nlng: "na lang", nlang: "na lang", lng: "lang",
   sya: "siya", xa: "siya", siyang: "siya", syang: "siya", silang: "sila", nya: "niya", nyang: "niya", niyang: "niya", nilang: "nila", kya: "kaya", bhay: "buhay", buhayin: "buhay", sariling: "sarili", walang: "wala", wlang: "wala", mundong: "mundo",
-  ndi: "hindi", hell: "he will", shell: "she will", theyll: "they will", kc: "kasi", kse: "kasi", nmn: "naman", nnmn: "naman", cla: "sila", cya: "siya", saken: "akin", skn: "akin", wg: "wag", khit: "kahit", natakot: "natatakot", ntatakot: "natatakot", nakakatakot: "nakakatakot",
+  ndi: "hindi", theyll: "they will", kc: "kasi", kse: "kasi", nmn: "naman", nnmn: "naman", cla: "sila", cya: "siya", saken: "akin", skn: "akin", wg: "wag", khit: "kahit", natakot: "natatakot", ntatakot: "natatakot", nakakatakot: "nakakatakot",
   maraming: "marami", madami: "marami", madaming: "marami", daming: "marami", gustokona: "gusto ko na", gustokonang: "gusto ko na", nako: "na ako", nakong: "na ako", nko: "na ako", nq: "na ako", naq: "na ako", pako: "pa ako", pakong: "pa ako",
+  pra: "para", sainyo: "sa inyo", sakanya: "sa kaniya", samen: "amin", sakin: "akin", saking: "akin", saaken: "sa akin", koyan: "ko yan",
   dinako: "hindi na ako", dnako: "hindi na ako", dipako: "hindi pa ako", dkona: "hindi ko na", dikona: "hindi ko na", konalang: "ko na lang", konang: "ko na", kunang: "ko na", kuna: "ko na",
-  nkakapagod: "nakakapagod", nakakapagud: "nakakapagod", bkt: "bakit", bkit: "bakit", sna: "sana", wla: "wala", tpos: "tapos", samin: "amin", kame: "kami", kaming: "kami", hindipa: "hindi", dipa: "hindi", dpa: "hindi", magcng: "magising", mgcng: "magising", ganang: "gana", laging: "lagi", huling: "huli", pang: "pa", kuwenta: "kwenta", huwag: "wag", nyo: "niyo", sakin: "akin",
+  nkakapagod: "nakakapagod", nakakapagud: "nakakapagod", bkt: "bakit", bkit: "bakit", sna: "sana", wla: "wala", tpos: "tapos", samin: "amin", kame: "kami", kaming: "kami", hindipa: "hindi", dipa: "hindi", dpa: "hindi", magcng: "magising", mgcng: "magising", ganang: "gana", laging: "lagi", huling: "huli", pang: "pa", kuwenta: "kwenta", huwag: "wag", nyo: "niyo",
 }
 
 const spelled = new Map(Object.entries(SPELLED).map(([typed, usual]) => [single(typed), usual.split(" ").map(single).join(" ")]))
@@ -40,10 +41,54 @@ function shown(word: string): string {
 
 const INSTEAD_OF: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "@": "a", $: "s" }
 
+/** Some leave the space out, or don't dare to put one: 'killmyself', '#gustokonamamatay'. */
+const RUN_TOGETHER = "i am want wanna to die kill hurt cut end my me self myself life it all no longer live living help please gusto ko na nang mamatay mawala maglaho ayaw ayoko mabuhay hindi di kaya pagod ako sa buhay tulungan niyo nyo po lang patayin saktan sarili was raped rape suicidal hits hit touched touches papa dad"
+  .split(" ")
+/** The words that one long word is made of, if it's made of nothing else. */
+function takenApart(word: string): string[] | null {
+  if (word === "") return []
+  // The longest first: 'myself' before 'my'.
+  for (const one of LONGEST_FIRST) {
+    const more = word.startsWith(one) ? takenApart(word.slice(one.length)) : null
+    if (more) return [one, ...more]
+  }
+  return null
+}
+const LONGEST_FIRST = [...RUN_TOGETHER].sort((a, b) => b.length - a.length)
+/** The shortest is 'killmyself'. Ordinary words of that length aren't made of these. */
+const LONG_WORD = 8
+/** Or they put one where there is none: 'mag pakamatay', 'sui cide'. */
+const ONE_WORD = new Set("suicide suicidal magpakamatay pakamatay mamatay nagpakamatay magpapakamatay naglaslas naglalaslas maglaslas laslasin hinipuan binubugbog binugbog sinasaktan mabuhay magbigti nagbigti kinulong".split(" "))
+function putRight(words: string[]): string[] {
+  const right: string[] = []
+  for (const word of words) {
+    const before = right.at(-1)
+    if (before && ONE_WORD.has(before + word)) right[right.length - 1] = before + word
+    else right.push(...((word.length >= LONG_WORD && takenApart(word)) || [word]))
+  }
+  return right
+}
+
+/** A few say it without saying it. The one with the skull is mostly a joke, but not after 'I want to'. */
+const PICTURES: [RegExp, string][] = [
+  [/((?:want|wanna|going|gonna|will|ready)(?: to)?)\s*(?:💀|☠|⚰|🪦|🔫)/gu, "$1 die "],
+  [/(gusto ko(?: na(?:ng)?)?)\s*(?:💀|☠|⚰|🪦|🔫)/gu, "$1 mamatay "],
+  [/(?:🔫|🔪)\ufe0f?\s*(?=myself|me\b|sarili)/gu, " kill "],
+  [/(?:👊|🤜|🤛)\ufe0f?\s*(?=me\b|ako\b)/gu, " hits "],
+  [/🤰/gu, " pregnant "],
+]
+
+/** 's u i c i d e', 'd-i-e' and 'mama🙂tay', without what's in between. Ordinary words can look like that as well, so this is only a second way to read it. */
+export const pulledTogether = (typed: string) =>
+  typed
+    .replace(/(\p{L})(?:\p{Extended_Pictographic}|\ufe0f|\u200d)+(?=\p{L})/gu, "$1")
+    .replace(/(^|[^a-z])((?:[a-z][^a-z0-9]{1,2}){2,}[a-z])(?![a-z])/gi, (_, before: string, letters: string) => before + letters.replace(/[^a-z]/gi, ""))
+
 /** Its words: lower case, no accents or marks, each spelled the usual way. */
 export function plainly(words: string): string[] {
-  const typed = words
-    .toLowerCase()
+  const typed = PICTURES.reduce((text, [picture, said]) => text.replace(picture, said), words.toLowerCase())
+    // Without the mark, "he'll" is another word.
+    .replace(/\b(s?he|we)['’`]ll\b/g, "$1 will")
     // Some have learned that a word with a number in it gets past a filter: 'k1ll', 'r4pe'.
     .replace(/([a-z])([01345@$])(?=[a-z])/g, (_, before: string, mark: string) => before + INSTEAD_OF[mark])
     .replace(/(?:@|[a-z]+[*!])[a-z*!]*[a-z]/g, shown)
@@ -54,7 +99,11 @@ export function plainly(words: string): string[] {
     .replace(/\b(my|him|her|your) self\b/g, "$1self")
     // 'cnabi' is 'sinabi'.
     .replace(/\bcn(?=[a-z])/g, "sin")
-  const usual = typed.trim().split(" ").map((word) => spelled.get(single(word)) ?? single(word))
-  // 'Pagod na ko' is 'pagod na ako'.
-  return `${usual.join(" ").replace(/\b([np]a) ko\b/g, "$1 ako")} ${END}`.split(" ")
+  const usual = putRight(typed.trim().split(" ")).map((word) => spelled.get(single(word)) ?? single(word))
+  const text = usual.join(" ")
+    // 'Pagod na ko' is 'pagod na ako'.
+    .replace(/\b([np]a) ko\b/g, "$1 ako")
+    // 'Galit c papa', but not vitamin C.
+    .replace(/\bc (?=(?:mama|papa|mami|dadi|nanay|tatay|nay|tay|ate|kuya|lolo|lola|tito|tita)\b)/g, "si ")
+  return `${text} ${END}`.split(" ")
 }

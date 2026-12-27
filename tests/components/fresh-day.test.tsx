@@ -4,15 +4,14 @@ import { flushSync } from "react-dom"
 import { act, cleanup, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const router = vi.hoisted(() => ({ refresh: () => {} }))
-vi.mock("next/navigation", () => ({ useRouter: () => router }))
-
+/** What the browser does when the page is loaded again. */
+let reload: () => void
 import { FreshDay } from "@/components/public/check-in/fresh-day"
 import { manilaDay } from "@/lib/manila"
 
 /**
  * A page that stays open, on a phone whose clock may be off. The server's is
- * right, and it makes a new page whenever it's asked, as Next does.
+ * right, and it makes a new page whenever it's asked.
  */
 const MINUTE = 60_000
 const at = (when: string) => Date.parse(`${when.replace(" ", "T")}:00+08:00`)
@@ -30,15 +29,15 @@ const note = (what: "time" | "page") => void asked.push({ what, at: serverNow() 
 
 const make = () => ({ day: manilaDay(serverNow()), now: serverNow(), until: serverNow() < DOORS ? DOORS : null })
 function Page({ children }: { children?: React.ReactNode }) {
-  const [page, setPage] = useState(make)
-  router.refresh = () => {
+  const [{ times, ...page }, setPage] = useState(() => ({ ...make(), times: 0 }))
+  reload = () => {
     note("page")
     // At once: inside act() it would only come when the whole day has passed.
-    flushSync(() => setPage(make()))
+    flushSync(() => setPage({ ...make(), times: times + 1 }))
   }
   return (
     <>
-      <FreshDay {...page} />
+      <FreshDay key={times} {...page} />
       <p>{page.until ? "Are you coming?" : `Check in, ${page.day}`}</p>
       {children}
     </>
@@ -57,6 +56,9 @@ beforeEach(() => {
   asked = []
   signal = true
   meanwhile = () => {}
+  window.sessionStorage.clear()
+  const { location } = window
+  vi.stubGlobal("location", new Proxy({}, { get: (_, name) => (name === "reload" ? () => reload() : Reflect.get(location, name)) }))
   vi.stubGlobal("fetch", async (url: string) => {
     if (url === "/api/now") note("time")
     if (!signal || (await meanwhile(url)) === "no signal") throw new TypeError("Failed to fetch")
@@ -82,7 +84,8 @@ describe("a page that stays open", () => {
       // And the next morning it's the next day's.
       await pass(24 * 60)
       expect(screen.getByText("Check in, 2026-12-28"), `${minutesFast}`).toBeInTheDocument()
-      expect(asked.length, `${minutesFast}`).toBeLessThanOrEqual(3 + 4)
+      // Three doubts for each of the three pages, and two times that it was right.
+      expect(asked.length, `${minutesFast}`).toBeLessThanOrEqual(3 * 3 + 4)
       const gaps = asked.filter(({ what }) => what === "time").map((one, i, all) => one.at - (all[i - 1]?.at ?? -Infinity))
       expect(Math.min(...gaps), `${minutesFast}`).toBeGreaterThanOrEqual(25_000)
       cleanup()
@@ -101,7 +104,7 @@ describe("a page that stays open", () => {
     expect(screen.getByText("Check in, 2026-12-27")).toBeInTheDocument()
   })
 
-  it("asks if the page is there first, because Next opens the address anew when it isn't", async () => {
+  it("asks if the page is there first, because otherwise the browser would show its own error", async () => {
     open(0)
     meanwhile = (url) => (url === "/api/now" ? null : "no signal")
     await pass(90)
@@ -117,7 +120,12 @@ describe("a page that stays open", () => {
     const kept = { day: "2026-12-26", now: at("2026-12-26 20:00"), until: null }
     cleanup()
     asked = []
-    router.refresh = () => note("page")
+    reload = () => note("page")
+    render(<FreshDay {...kept} />)
+    await pass(0.1)
+    expect(pages()).toBe(1)
+    // And when it gets the old one again, it doesn't go on and on.
+    cleanup()
     render(<FreshDay {...kept} />)
     await pass(0.1)
     expect(pages()).toBe(1)

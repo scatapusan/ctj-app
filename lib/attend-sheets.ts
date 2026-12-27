@@ -55,15 +55,24 @@ async function addLine(supabase: SupabaseClient, member: Someone, eventId: strin
   const [name, at] = await Promise.all([eventName(supabase, eventId), cameAt(supabase, member.id, eventId)])
   if (!at) return
   await syncAttendanceToSheet(`${member.first_name} ${member.last_name}`, member.email, name, at)
-  // Google can take seconds. Whoever took it back in the meantime looked for this line before it was there.
-  if ((await cameAt(supabase, member.id, eventId)) !== at) await takeLineOut(supabase, member.id, eventId, { email: member.email, name, at })
+  // Google can take seconds. Whoever took it back in the meantime looked for this line before it was there. And whoever was
+  // tapped in again a moment after an Undo may have two of them now: the first one stayed, because they were back already.
+  const wasTakenOut = Date.now() - (takenOut.get(`${member.id} ${eventId}`) ?? 0) < A_MOMENT_MS
+  if (wasTakenOut || (await cameAt(supabase, member.id, eventId)) !== at) await takeLineOut(supabase, member.id, eventId, { email: member.email, name, at })
 }
 
-const takeLineOut = (supabase: SupabaseClient, memberId: string, eventId: string, { email, name, at }: { email: string; name: string; at: string }) =>
-  removeAttendanceFromSheet(email, name, at, async () => {
+/** When a line of theirs was last taken out here. Only for a moment: it's about somebody who's tapped in, out and in again. */
+const takenOut = new Map<string, number>()
+const A_MOMENT_MS = 2 * 60_000
+
+function takeLineOut(supabase: SupabaseClient, memberId: string, eventId: string, { email, name, at }: { email: string; name: string; at: string }) {
+  for (const [who, when] of takenOut) if (Date.now() - when > A_MOMENT_MS) takenOut.delete(who)
+  takenOut.set(`${memberId} ${eventId}`, Date.now())
+  return removeAttendanceFromSheet(email, name, at, async () => {
     const now = await cameAt(supabase, memberId, eventId)
     return now !== null && sameLine(now, at)
   })
+}
 
 /** A check-in that was taken back: the wrong person was tapped, or they weren't there yet. `at` is when it was made. */
 export const takeBackInSheets = (supabase: SupabaseClient, memberId: string, eventId: string, at: string) =>

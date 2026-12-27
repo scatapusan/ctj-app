@@ -38,10 +38,16 @@ export const LOOK_COOKIE = "ctj_look"
 export const inCookie = ({ look, mode }: Chosen) => `${look}.${mode}`
 const A_WEEK = 7 * 24 * 60 * 60
 
+/** What a browser puts above the page, by look and mode. The same as the page's own color. */
+const BARS = { "youth light": "#FFFDF6", "youth dark": "#111A2C", "young-adult light": "#F8FAFC", "young-adult dark": "#10141E" }
+
 /**
  * Runs before anything is drawn, or the page would turn from one into the other
  * in front of somebody's eyes. Most pages are made once for everybody, so the
  * server can't do it. `?look=young-adult` is for a link in the young adults' chat.
+ *
+ * The bar's color is put in from here, too. If Next did that, it would come
+ * again with every page somebody goes to, in the color for whoever hasn't chosen.
  */
 export const putOnTheLook = `(function(){try{
 var kept=/(?:^|; )${LOOK_COOKIE}=(youth|young-adult)\\.(light|dark|phone)(?=;|$)/.exec(document.cookie)||[0,"youth","light"],asked=/[?&]look=(youth|young-adult)(?=&|#|$)/.exec(location.search)
@@ -49,17 +55,18 @@ var look=asked?asked[1]:kept[1],mode=kept[2],page=document.documentElement.datas
 if(asked)document.cookie="${LOOK_COOKIE}="+look+"."+mode+";path=/;max-age=${A_WEEK};samesite=lax"
 if(look!=="youth")page.look=look
 if(mode==="dark"||mode==="phone"&&matchMedia("(prefers-color-scheme: dark)").matches)page.mode="dark"
+var bar=document.createElement("meta");bar.name="theme-color";bar.content=${JSON.stringify(BARS)}[look+" "+(page.mode||"light")];document.head.appendChild(bar)
 }catch(e){}})()`
 
-function chosen(): Chosen {
+function chosen(): Chosen | null {
   const [look, mode] = document.cookie.match(new RegExp(`(?:^|; )${LOOK_COOKIE}=([^;]*)`))?.[1].split(".") ?? []
   const kept = { look, mode }
-  return isChoice(kept) ? kept : UNLESS_CHOSEN
+  return isChoice(kept) ? kept : null
 }
 
 // The same object until something changes, for useSyncExternalStore.
 let now: Chosen | undefined
-export const currentChoice = (): Chosen => (now ??= chosen())
+export const currentChoice = (): Chosen => (now ??= chosen() ?? UNLESS_CHOSEN)
 export const choiceOnTheServer = (): Chosen => UNLESS_CHOSEN
 
 const heard = new Set<() => void>()
@@ -67,9 +74,6 @@ export function onChoice(tell: () => void): () => void {
   heard.add(tell)
   return () => void heard.delete(tell)
 }
-
-/** What a browser puts above the page, by look and mode. The same as the page's own color. */
-const BARS = { "youth light": "#FFFDF6", "youth dark": "#111A2C", "young-adult light": "#F8FAFC", "young-adult dark": "#10141E" }
 
 const phoneIsDark = () => window.matchMedia("(prefers-color-scheme: dark)").matches
 
@@ -99,10 +103,29 @@ export function choose(change: Partial<Chosen>): void {
 export const keep = (choice: Chosen) =>
   void fetch("/api/look", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(choice), keepalive: true }).catch(() => {})
 
-/** Whoever has it like their phone's sees it change when the phone does. */
-export function followThePhone(): () => void {
+/** A page that was open already, in another tab or in the browser's own memory, has what was chosen since then. Where cookies are blocked, it stays as it is. */
+function lookAgain() {
+  if (document.visibilityState === "hidden") return
+  const { look, mode } = currentChoice()
+  const kept = chosen()
+  if (kept && (kept.look !== look || kept.mode !== mode)) {
+    now = kept
+    heard.forEach((tell) => tell())
+  }
+  wear()
+}
+
+/** Whoever has it like their phone's sees it change when the phone does. And what they chose somewhere else, they see here as well. */
+export function keepLooking(): () => void {
   const phone = window.matchMedia("(prefers-color-scheme: dark)")
   const changed = () => currentChoice().mode === "phone" && wear()
   phone.addEventListener?.("change", changed)
-  return () => phone.removeEventListener?.("change", changed)
+  const again = ["pageshow", "focus"]
+  again.forEach((type) => window.addEventListener(type, lookAgain))
+  document.addEventListener("visibilitychange", lookAgain)
+  return () => {
+    phone.removeEventListener?.("change", changed)
+    again.forEach((type) => window.removeEventListener(type, lookAgain))
+    document.removeEventListener("visibilitychange", lookAgain)
+  }
 }

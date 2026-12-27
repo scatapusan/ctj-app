@@ -82,7 +82,7 @@ export function Spider({
     >
       <div className="relative mx-auto w-full max-w-[26rem]" style={{ height }}>
         <svg viewBox={`0 0 ${WIDTH} ${height}`} preserveAspectRatio="none" className="absolute inset-0 size-full" aria-hidden="true">
-          {faces.length > 2 && [0.56, 0.8].map((part) => <path key={part} d={thread(part)} fill="none" stroke="#E4DAC0" strokeWidth={2} vectorEffect="non-scaling-stroke" />)}
+          {faces.length > 2 && [0.56, 0.8].map((part) => <path key={part} d={thread(part)} fill="none" stroke="hsl(var(--muted-foreground) / 0.25)" strokeWidth={2} vectorEffect="non-scaling-stroke" />)}
           {around.map((person, i) => (
             <LaceLine key={person.memberId} d={`M${from.x} ${from.y}L${faces[i].x} ${faces[i].y}`} lace={laceOf(person.talked, today)} drawn={landed === person.memberId} />
           ))}

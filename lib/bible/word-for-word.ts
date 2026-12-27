@@ -1,18 +1,14 @@
 import { BOOKS } from "@/lib/bible/books"
 import type { Ref } from "@/lib/bible/refs"
-import type { Found } from "@/lib/bible/search"
+import { hardOnesLast, type Found } from "@/lib/bible/search"
 import { readChapter } from "@/lib/bible/text"
 import { FIRST, OURS, type OurVersion } from "@/lib/bible/versions"
 
 /** Verses that have somebody's words in another Bible than the first one. */
 export interface InOtherWords {
   version: OurVersion
-  found: Found[]
-  /** How many there are. `found` has the first ones. */
-  total: number
+  verses: Found[]
 }
-
-const MOST = 10
 
 interface Line {
   ref: Ref
@@ -33,8 +29,8 @@ async function linesOf(version: OurVersion): Promise<Line[]> {
   const lines: Line[] = []
   for (const book of BOOKS) {
     for (let chapter = 1; chapter <= book.chapters; chapter++) {
-      for (const { n, text } of (await readChapter(book, chapter, version))!.verses) {
-        lines.push({ ref: { book: book.code, chapter, verse: n, toChapter: chapter, toVerse: n }, text, words: plain(text) })
+      for (const { n, to, text } of (await readChapter(book, chapter, version))!.verses) {
+        lines.push({ ref: { book: book.code, chapter, verse: n, toChapter: chapter, toVerse: to ?? n }, text, words: plain(text) })
       }
     }
   }
@@ -72,8 +68,8 @@ export async function wordForWord(typed: string): Promise<InOtherWords[]> {
     others.map(async (version) => {
       if (!all.has(version)) all.set(version, linesOf(version))
       const lines = (await all.get(version)!).filter(({ words }) => words.includes(phrase))
-      return { version, found: lines.slice(0, MOST).map(({ ref, text }) => ({ ref, pieces: inPieces(text, phrase) })), total: lines.length }
+      return { version, verses: hardOnesLast(lines, ({ ref }) => [ref.book, ref.chapter, ref.verse!]).map(({ ref, text }) => ({ ref, pieces: inPieces(text, phrase) })) }
     }),
   )
-  return found.filter(({ total }) => total > 0)
+  return found.filter(({ verses }) => verses.length > 0)
 }

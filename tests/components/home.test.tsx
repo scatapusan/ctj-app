@@ -266,4 +266,28 @@ describe("this leader's own disciples", () => {
     await user.click(await screen.findByRole("button", { name: "Undo" }))
     await waitFor(() => expect(panel()!.textContent).toBe(before))
   })
+
+  it("keep the later of two talks when the earlier one is undone", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T04:00:00Z`) })
+    const grace = { ...angel, memberId: "grace", firstName: "Grace", nickname: "" }
+    Element.prototype.setPointerCapture = () => undefined
+    answer = homeWith({ disciples: { waiting: 1, people: [grace] } })
+    const user = userEvent.setup()
+    show(
+      <>
+        <TalkHost />
+        <Toaster />
+      </>,
+    )
+    await user.click(await screen.findByRole("button", { name: "We talked: Grace" }))
+    await user.click(await screen.findByRole("button", { name: "Not today" }))
+    await user.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Yesterday" }))
+    await waitFor(() => expect(panel()).toHaveTextContent(/Yesterday, with you/))
+    await user.click(screen.getByRole("button", { name: "We talked: Grace" }))
+    await waitFor(() => expect(panel()).toHaveTextContent(/Today, with you/))
+    const yesterday = screen.getAllByRole("button", { name: "Undo" }).find((button) => /yesterday/.test(button.closest("li")!.textContent!))!
+    await user.click(yesterday)
+    await waitFor(() => expect(yesterday).not.toBeInTheDocument())
+    expect(panel()).toHaveTextContent(/Today, with you/)
+  })
 })

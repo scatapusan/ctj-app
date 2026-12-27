@@ -26,10 +26,10 @@ import { cn } from "@/lib/utils"
 const REFRESH_MS = 6_000
 const BEFORE_THEM = 3
 
-/** The one whose door is open in this browser, when two are on at once. */
+/** The one whose door is open in this browser, when there are two today. It may have no time, or be set up hours early. */
 function likeTheDoor(events: ConsoleEvent[], now?: Date): ConsoleEvent | null {
   const atTheDoor = events.find((event) => event.id === lastDoor())
-  return atTheDoor && isOnNow(atTheDoor, now) ? atTheDoor : likelyEvent(events, now)
+  return atTheDoor && !isOverNow(atTheDoor, now) && (atTheDoor.phase === "today" || isOnNow(atTheDoor, now)) ? atTheDoor : likelyEvent(events, now)
 }
 
 export function BigScreen({ origin }: { /** Where the code on it leads. */ origin: string }) {
@@ -114,8 +114,8 @@ function Room({
 
   const empty = count === 0
   return (
-    <main className="flex min-h-dvh flex-col lg:h-dvh lg:flex-row lg:overflow-hidden">
-      <section className="flex min-w-0 flex-1 flex-col gap-6 px-5 pb-6 pt-6 lg:gap-[2.5vh] lg:px-[4vw] lg:pb-[3.5vh] lg:pt-[6vh]">
+    <main className="flex min-h-dvh flex-col tv:h-dvh tv:flex-row tv:overflow-hidden">
+      <section className="flex min-w-0 flex-1 flex-col gap-6 px-5 pb-6 pt-6 tv:gap-[2.5vh] tv:px-[4vw] tv:pb-[3.5vh] tv:pt-[6vh]">
         <h1 className="line-clamp-2 break-words text-[clamp(1.5rem,min(5.5vh,8vw),4rem)] font-extrabold leading-[1.1] tracking-[-0.02em]">
           {event.name}
         </h1>
@@ -138,14 +138,14 @@ function Room({
                 <span className="text-[clamp(1.75rem,min(7vh,9vw),5rem)] leading-none tracking-[-0.03em]">here</span>
               </p>
               {!namesHidden && latest && (
-                <div className="mt-[5.5vh] lg:min-h-[22vh]">
+                <div className="mt-[5.5vh] tv:min-h-[22vh]">
                   <p
                     key={latest.memberId}
                     className="pop-in origin-left break-words text-[clamp(2.25rem,min(9.5vh,11vw),6.5rem)] font-black leading-none tracking-[-0.03em]"
                   >
                     Welcome, <span className="inline-block">{latest.isNew ? "new friend" : callName(latest)}!</span>
                   </p>
-                  <p className="mt-[2.5vh] text-[clamp(1.25rem,min(4vh,5vw),2.75rem)] font-bold leading-snug text-muted-foreground lg:line-clamp-1">
+                  <p className="mt-[2.5vh] text-[clamp(1.25rem,min(4vh,5vw),2.75rem)] font-bold leading-snug text-muted-foreground tv:line-clamp-1">
                     {before.map(roomName).join(", ")}
                   </p>
                 </div>
@@ -177,8 +177,8 @@ function Room({
 
       <section
         className={cn(
-          "relative flex shrink-0 items-center justify-center border-edge p-6 max-lg:border-t-2 lg:border-l-4",
-          empty ? "lg:w-[52vw]" : "lg:w-[37vw]",
+          "relative flex shrink-0 items-center justify-center border-edge p-6 max-tv:border-t-2 tv:border-l-4",
+          empty ? "tv:w-[52vw]" : "tv:w-[37vw]",
         )}
       >
         <EventPrint seed={event.id} width={700} height={1080} tile={72} pivot={0.8} pivotAt={[0.86, 0.04]} className="absolute inset-0" />

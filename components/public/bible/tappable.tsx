@@ -5,8 +5,8 @@ import { ChosenBar } from "@/components/public/bible/chosen-bar"
 import { Passage } from "@/components/public/bible/passage"
 import { bookByCode } from "@/lib/bible/books"
 import { wholeChapter } from "@/lib/bible/refs"
-import type { ChapterText } from "@/lib/bible/text"
-import { FIRST, type VersionId } from "@/lib/bible/versions"
+import type { ChapterText, Verse } from "@/lib/bible/text"
+import { FIRST, isOurs, type VersionId } from "@/lib/bible/versions"
 
 /** Bible text whose verses can be tapped, to copy them, share them or make a picture. From one part at a time. */
 export function TappablePassage({
@@ -18,7 +18,7 @@ export function TappablePassage({
   book: string
   parts: ChapterText[]
   version?: VersionId
-  isMarked?: (verse: number) => boolean
+  isMarked?: (verse: Verse) => boolean
 }) {
   const [chosen, setChosen] = useState<{ part: ChapterText; verses: number[] } | null>(null)
   const clear = useCallback(() => setChosen(null), [])
@@ -31,7 +31,7 @@ export function TappablePassage({
 
   return (
     <>
-      <p className="mb-3 text-sm text-muted-foreground print:hidden">Tap a verse to copy it, share it, or make a picture.</p>
+      <p className="mb-3 text-sm text-muted-foreground print:hidden">{isOurs(version) ? "Tap a verse to copy it, share it, or make a picture." : "Tap a verse to copy it or share it."}</p>
       <Passage
         parts={parts}
         isMarked={isMarked}

@@ -74,10 +74,11 @@ export function WeTalked({
     onTheWay.tried.set(day, one)
     try {
       const talk = await sending
+      // They've said another day since, and that one is on file.
+      if (onTheWay.tried.get(day) !== one) return
       onTheWay.tried.delete(day)
       onSaved({ id: talk.id, when: now ? "today" : whenWas(talk.day, dayNow(today)), wasThere: talk.id !== id }, talk.circle)
     } catch (failure) {
-      // They've said another day since, and that one is on file.
       if (onTheWay.tried.get(day) !== one) return
       if (!here.current) toast.error(`Your talk with ${name} wasn't saved`, { description: messageOf(failure) })
       else if (wantsPin(failure)) setPinChanged({ day: chosen })

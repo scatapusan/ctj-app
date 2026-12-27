@@ -127,7 +127,7 @@ export function startWorker({ network, caches = new FakeCaches(), change = (code
     part: (address: string, headers = {}) => get(`${address}${address.includes("?") ? "&" : "?"}_rsc=1a2b3`, { headers: { RSC: "1", ...headers } }),
     /** What our own pages say once they're open. */
     opened: (address: string) => send("message", { data: { keep: address } }),
-    has: (address: string) =>
-      new Promise<boolean>((resolve) => void send("message", { data: { has: address }, ports: [{ postMessage: resolve }] })),
+    has: (address: string, exactly = false) =>
+      new Promise<boolean>((resolve) => void send("message", { data: { has: address, exactly }, ports: [{ postMessage: resolve }] })),
   }
 }

@@ -2,11 +2,11 @@
 
 import Link from "next/link"
 import { EventPrint } from "@/components/brand/event-print"
+import { useMyBible } from "@/components/public/bible/my-bible"
 import { Chevron } from "@/components/public/check-in/event-row"
 import { PlanPrint } from "@/components/public/study/plan-print"
 import { nextDay, usePlanTicks } from "@/components/public/study/plan-ticks"
 import { bookByCode } from "@/lib/bible/books"
-import { useMyBible } from "@/components/public/bible/my-bible"
 import { useKept } from "@/lib/bible/on-this-phone"
 import { formatRef, parseRef, refHref } from "@/lib/bible/refs"
 import { inVersion } from "@/lib/bible/versions"
@@ -47,13 +47,13 @@ export function CarryOn({ plans }: { plans: Pick<PlanBrief, "slug" | "title" | "
     <Link
       href={href}
       prefetch={false}
-      className="flex min-h-[76px] items-center gap-3 rounded-xl border-2 border-edge bg-secondary p-2 pr-3.5 hover:bg-primary hover:text-primary-foreground active:bg-primary"
+      className="group flex min-h-[76px] items-center gap-3 rounded-xl border-2 border-edge bg-secondary p-2 pr-3.5 hover:bg-primary hover:text-primary-foreground active:bg-primary active:text-primary-foreground"
     >
       <span className="size-14 shrink-0 overflow-hidden rounded-md border-2 border-edge">{print}</span>
       {/* About as long every time, so nothing below it moves once the phone has been asked. */}
       <span className="min-w-0 flex-1">
         <span className="title-md block leading-tight">{title}</span>
-        <span className="mt-0.5 block text-[0.9375rem] text-muted-foreground">{about}</span>
+        <span className="mt-0.5 block text-[0.9375rem] text-muted-foreground group-hover:text-primary-foreground group-active:text-primary-foreground">{about}</span>
       </span>
       <Chevron />
     </Link>
