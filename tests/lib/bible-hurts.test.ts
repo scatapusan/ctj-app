@@ -1,11 +1,11 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import { findWords } from "@/lib/bible/find-words"
 import { helpFor } from "@/lib/bible/hurts"
-import { searchBible } from "@/lib/bible/search"
 
 const lines = (text: string) => text.trim().split(/\n\s*/)
-const help = async (typed: string) => helpFor(typed, await searchBible(typed))
+const help = async (typed: string) => (await findWords(typed)).help
 const all = async (text: string) => Promise.all(lines(text).map(async (typed) => [typed, await help(typed)]))
 const each = (text: string, where: "first" | "beside" | null) => lines(text).map((typed) => [typed, where])
 
@@ -396,13 +396,33 @@ describe("somebody who looks for a verse", () => {
     expect(await all(verses)).toEqual(each(verses, null))
   })
 
-  it("isn't stopped by any verse there is, typed whole or by its first words", () => {
-    const folder = join(process.cwd(), "content/bible")
+  it("gets it in the King James's words too, and the help stands beside what the Bible itself cries out", async () => {
+    const verses = `
+      The LORD is my shepherd I shall not want
+      thou shalt not kill
+      yea though I walk through the valley of the shadow of death
+      it is not good that the man should be alone
+      my god my god why hast thou forsaken me
+      charity suffereth long`
+    expect(await all(verses)).toEqual(each(verses, null))
+    const cries = `
+      my soul is weary of my life
+      it is enough now o lord take away my life
+      cursed be the day wherein I was born
+      my soul chooseth strangling and death
+      kill me I pray thee out of hand
+      no man cared for my soul`
+    expect(await all(cries)).toEqual(each(cries, "beside"))
+    expect(await help("take away my life")).toBe("first")
+  })
+
+  it.each(["bible", "bible-kjv"])("isn't stopped by any verse there is in content/%s, typed whole or by its first words", (name) => {
+    const folder = join(process.cwd(), "content", name)
     const everyVerse = readdirSync(folder)
       .filter((file) => file.endsWith(".json"))
       .flatMap((file) => (JSON.parse(readFileSync(join(folder, file), "utf8")) as { chapters: { v: string[] }[] }).chapters.flatMap(({ v }) => v))
       .filter(Boolean)
-    // One in thirty is enough here. All 31,086 were tried when this was written: 54 of them have it beside, and none first.
+    // One in thirty is enough here. All 31,086 were tried when this was written, and as many of the King James: 54 and 57 of them have it beside, and none first.
     for (const verse of everyVerse.filter((_, i) => i % 30 === 7)) {
       const words = verse.split(/\s+/)
       for (const typed of new Set([words, words.slice(0, 6)])) {

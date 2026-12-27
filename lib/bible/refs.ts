@@ -167,12 +167,3 @@ export function isMarked(v: string, n: number): boolean {
     return n >= Number(from) && n <= (to === "end" ? Infinity : Number(to ?? from))
   })
 }
-
-/** Versions we may link to but not copy. The numbers are YouVersion's own. */
-const VERSIONS = { NIV: 111, MBB05: 144 } as const
-export type LinkedVersion = keyof typeof VERSIONS
-
-export function bibleAppHref({ book, chapter, verse, toChapter, toVerse }: Ref, version: LinkedVersion): string {
-  const verses = verse === null || toChapter > chapter ? "" : `.${verse}${toVerse !== verse ? `-${toVerse}` : ""}`
-  return `https://www.bible.com/bible/${VERSIONS[version]}/${book}.${chapter}${verses}.${version}`
-}

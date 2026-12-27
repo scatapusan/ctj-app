@@ -9,14 +9,16 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { bookBySlug } from "@/lib/bible/books"
 import type { ChapterText } from "@/lib/bible/chapter"
 import { formatRef, wholeChapter, type Ref } from "@/lib/bible/refs"
+import { FIRST, isOurs, versionById, VERSIONS, type OurVersion, type VersionId } from "@/lib/bible/versions"
 import { heardBack } from "@/lib/signal"
 
 /** The chapter that the address asks for, out of the whole Bible on this phone. */
-async function look(): Promise<{ here: Ref; text: ChapterText } | null> {
-  const [, slug, number] = /^\/bible\/([a-z0-9-]+)\/(\d+)$/.exec(window.location.pathname) ?? []
+async function look(): Promise<{ here: Ref; text: ChapterText; version: OurVersion; asked: VersionId } | null> {
+  const [, slug, number, name] = /^\/bible\/([a-z0-9-]+)\/(\d+)(?:\/([a-z]+))?$/.exec(window.location.pathname) ?? []
   const book = bookBySlug(slug)
-  const text = book && (await readKept(book, Number(number)))
-  return text ? { here: wholeChapter(book, text.number), text } : null
+  const asked = VERSIONS.find(({ id }) => id === name)?.id ?? FIRST
+  const found = book && (await readKept(book, Number(number), isOurs(asked) ? asked : FIRST))
+  return found ? { here: wholeChapter(book, found.text.number), ...found, asked } : null
 }
 
 /** What public/sw.js shows for a chapter when there's no signal. The address stays, and it looks the way it always does. */
@@ -31,7 +33,11 @@ export function Reader({ notHere }: { notHere: React.ReactNode }) {
   }, [found])
 
   if (found === null) return notHere
-  if (found) return <ChapterPage {...found} />
+  if (found) {
+    const { asked, version, ...chapter } = found
+    const note = asked !== version && `The ${versionById(asked).short} ${isOurs(asked) ? "isn't on this phone" : "needs signal"}, so this is the ${versionById(version).short}.`
+    return <ChapterPage {...chapter} version={version} note={note} />
+  }
   return (
     <PublicShell tab="bible" wide back={<BackLink href="/bible">Bible</BackLink>} action={null} className="mx-auto w-full lg:max-w-2xl">
       <div role="status" className="space-y-3 pt-3">

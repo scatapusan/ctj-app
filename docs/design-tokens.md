@@ -110,4 +110,4 @@ Everything is in plain English, short and warm, the way an ate or kuya would say
 
 Some words are the church's own, so spell them its way: a **discipler** and their **disciples**, a **Lifeline** with a capital L, **We met**. Someone "walks with" someone. People a leader is still praying about are "Hoping to disciple", and only leaders ever see that. A lesson's parts are always **Start, Read, Talk about it, Live it, Pray** and the **memory verse**, in that order.
 
-The Bible in the app is the Berean Bible (BSB), which is in the public domain. NIV and Tagalog belong to their publishers, so they're links to YouVersion and never copies. `content/bible/README.md` says more.
+The Bible that lessons go by is the Berean Bible (BSB). Beside it the reader has the King James. Both are free for everyone. The others, like the NIV, belong to their publishers, so they're links to YouVersion or come from the publisher each time, and never copies. In the menu, whatever opens here has a solid line around it, and whatever opens somewhere else a dashed one and an arrow. `content/bible/README.md` says more.

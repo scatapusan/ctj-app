@@ -4,6 +4,7 @@ import { Elsewhere } from "@/components/public/bible/elsewhere"
 import { LeadIt } from "@/components/public/study/lead-it"
 import { LeaderNotes, LessonPassage } from "@/components/public/study/lesson-parts"
 import { LessonNotLoaded } from "@/components/public/study/not-loaded"
+import { lentHere } from "@/lib/bible/publishers"
 import { findLesson } from "@/lib/studies/public"
 import { readLesson } from "@/lib/studies/reading"
 
@@ -30,7 +31,7 @@ export default async function LeadPage({ params }: Props) {
       verse={reading.memoryVerse}
       scripture={<LessonPassage reading={reading} />}
       scriptureBig={<LessonPassage reading={reading} textClass="text-[1.375rem] leading-[1.6] lg:text-[1.75rem]" />}
-      elsewhere={<Elsewhere refs={reading.passages.map(({ ref }) => ref)} />}
+      elsewhere={<Elsewhere refs={reading.passages.map(({ ref }) => ref)} lent={lentHere()} />}
       notes={lesson.leaderNotes && <LeaderNotes notes={lesson.leaderNotes} />}
     />
   )

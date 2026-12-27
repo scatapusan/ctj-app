@@ -1,10 +1,13 @@
 import Link from "next/link"
 import { ChapterNumbers } from "@/components/public/bible/books"
+import { ChapterLink } from "@/components/public/bible/my-bible"
 import { Button } from "@/components/ui/button"
 import { bookByCode, type Book } from "@/lib/bible/books"
 import type { Place } from "@/lib/bible/look-up"
 import { formatRef, lookUpHref, refHref, wholeChapter } from "@/lib/bible/refs"
 import type { Found, Results } from "@/lib/bible/search"
+import { inVersion, versionById, type OurVersion } from "@/lib/bible/versions"
+import type { InOtherWords as InOtherWordsFound } from "@/lib/bible/word-for-word"
 import { cn } from "@/lib/utils"
 
 const number = (n: number) => n.toLocaleString("en-PH")
@@ -74,12 +77,14 @@ export function SearchResults({ q: typed, part, results: { verses, total, byHear
   )
 }
 
-function VerseList({ found }: { found: Found[] }) {
+/** They open in the Bible they were found in, or else in the one this phone reads in. */
+function VerseList({ found, version }: { found: Found[]; version?: OurVersion }) {
+  const Open = version ? Link : ChapterLink
   return (
     <ul className="mt-2 divide-y-2 divide-dashed divide-border">
       {found.map(({ ref, pieces }) => (
         <li key={formatRef(ref)}>
-          <Link href={refHref(ref)} prefetch={false} className="block py-3.5 active:bg-secondary">
+          <Open href={version ? inVersion(refHref(ref), version) : refHref(ref)} prefetch={false} className="block py-3.5 active:bg-secondary">
             <span className="block font-extrabold text-accent">{formatRef(ref)}</span>
             <span className="mt-0.5 block text-[1.0625rem] leading-relaxed">
               {pieces.map(({ text, marked }, i) =>
@@ -92,10 +97,25 @@ function VerseList({ found }: { found: Found[] }) {
                 ),
               )}
             </span>
-          </Link>
+          </Open>
         </li>
       ))}
     </ul>
+  )
+}
+
+/** Verses that have it word for word in another one of our Bibles. They open in that one. */
+export function InOtherWords({ version, found, total }: InOtherWordsFound) {
+  return (
+    <section>
+      <h2 className="title-lg">In the {versionById(version).name}</h2>
+      {total > found.length && (
+        <p className="mt-1 text-[0.9375rem] text-muted-foreground">
+          Here are the first {found.length} of {number(total)}. Add a word to find fewer.
+        </p>
+      )}
+      <VerseList found={found} version={version} />
+    </section>
   )
 }
 
@@ -109,10 +129,10 @@ export function Places({ places }: { places: Place[] }) {
           const chapter = wholeChapter(bookByCode(ref.book), ref.chapter)
           return (
             <li key={formatRef(ref)}>
-              <Link href={lookUpHref([begins ? ref : chapter])} prefetch={false} className="block py-3.5 active:bg-secondary">
+              <ChapterLink href={lookUpHref([begins ? ref : chapter])} className="block py-3.5 active:bg-secondary">
                 <span className="block font-extrabold text-accent">{formatRef(begins ? ref : chapter)}</span>
                 <span className="mt-0.5 line-clamp-2 text-[1.0625rem] leading-relaxed">{begins ?? `It ends at verse ${last}. Open it here.`}</span>
-              </Link>
+              </ChapterLink>
             </li>
           )
         })}

@@ -2,21 +2,42 @@ import Link from "next/link"
 import { EventPrint } from "@/components/brand/event-print"
 import { BackLink } from "@/components/public/bible/back-link"
 import { Chapter } from "@/components/public/bible/chapter"
-import { Elsewhere } from "@/components/public/bible/elsewhere"
 import { Jump } from "@/components/public/bible/jump"
 import { OnTheWay } from "@/components/public/bible/on-the-way"
 import { TextSize } from "@/components/public/bible/text-size"
+import { WhichBible } from "@/components/public/bible/which-bible"
 import { PublicShell } from "@/components/public/shell"
 import { Button } from "@/components/ui/button"
 import { bookByCode } from "@/lib/bible/books"
 import type { ChapterText } from "@/lib/bible/chapter"
 import { chapterBeside, formatRef, refHref, type Ref } from "@/lib/bible/refs"
+import { FIRST, inVersion, isOurs, versionById, type PublishedVersion, type VersionId } from "@/lib/bible/versions"
 
 /** On paper there's only the chapter. */
 const ON_PAPER = "@media print{header{display:none!important}}"
 
-/** A chapter to read. The server makes it, or without signal the phone itself, from the whole Bible it keeps. */
-export function ChapterPage({ here, text }: { here: Ref; text: ChapterText }) {
+/**
+ * A chapter to read, in one of the Bibles. The server makes it, or without
+ * signal the phone itself, from the whole Bible it keeps. `rights` is what a
+ * publisher wants under its words, and `lent` are the publishers' that open here.
+ */
+export function ChapterPage({
+  here,
+  text,
+  version = FIRST,
+  lent = [],
+  rights,
+  note,
+}: {
+  here: Ref
+  text: ChapterText
+  version?: VersionId
+  lent?: PublishedVersion[]
+  rights?: React.ReactNode
+  /** Why it isn't the one they asked for. */
+  note?: string | false
+}) {
+  const bible = versionById(version)
   const before = chapterBeside(here, -1)
   const after = chapterBeside(here, 1)
   const numbers = text.verses.map((verse) => verse.n)
@@ -32,8 +53,12 @@ export function ChapterPage({ here, text }: { here: Ref; text: ChapterText }) {
     >
       <style dangerouslySetInnerHTML={{ __html: ON_PAPER }} />
       <div className="scrolls-when-short sticky top-0 z-20 -mx-4 mb-5 border-b-2 border-edge bg-background px-4 lg:mx-0 lg:px-0 print:static print:mx-0 print:px-0">
-        <Jump here={here} />
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <Jump here={here} version={version} />
+          <WhichBible here={here} version={version} lent={lent} className="mb-1.5 mt-1.5" />
+        </div>
       </div>
+      {note && <p className="mb-5 rounded-xl border-2 border-dashed border-edge bg-secondary px-4 py-3 font-bold leading-snug">{note}</p>}
       {/* Every verse is a button. In Psalm 119 that's a long way to the next chapter for whoever can't tap. */}
       <a
         href="#chapters"
@@ -41,7 +66,7 @@ export function ChapterPage({ here, text }: { here: Ref; text: ChapterText }) {
       >
         Skip the verses
       </a>
-      <Chapter here={here} text={text} />
+      <Chapter here={here} text={text} version={version} />
       {missing.length > 0 && (
         <p className="mt-6 text-sm text-muted-foreground">
           {missing.length === 1 ? `There's no verse ${missing[0]} here.` : `There are no verses ${missing.join(" and ")} here.`} The oldest copies of
@@ -60,21 +85,26 @@ export function ChapterPage({ here, text }: { here: Ref; text: ChapterText }) {
       <nav id="chapters" tabIndex={-1} aria-label="Chapters" className="mt-5 grid gap-3 outline-none print:hidden">
         {after && (
           <Button size="lg" asChild>
-            <Link href={refHref(after)} prefetch={false}>
+            <Link href={inVersion(refHref(after), version)} prefetch={false}>
               <OnTheWay>Next: {formatRef(after)}</OnTheWay>
             </Link>
           </Button>
         )}
         {before && (
           <Button size="lg" variant="outline" asChild>
-            <Link href={refHref(before)} prefetch={false}>
+            <Link href={inVersion(refHref(before), version)} prefetch={false}>
               <OnTheWay>Previous: {formatRef(before)}</OnTheWay>
             </Link>
           </Button>
         )}
       </nav>
-      <div className="mt-8">
-        <Elsewhere refs={[here]} />
+      <div className="mt-8 text-sm text-muted-foreground">
+        <p>
+          {bible.name} ({bible.short}). {rights ?? (isOurs(version) && "Free for everyone.")}
+        </p>
+        <WhichBible here={here} version={version} lent={lent} className="mt-3 text-foreground">
+          Read it in another Bible
+        </WhichBible>
       </div>
     </PublicShell>
   )

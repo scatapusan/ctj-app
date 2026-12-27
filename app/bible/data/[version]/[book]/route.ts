@@ -1,6 +1,7 @@
 import { BOOKS, bookBySlug } from "@/lib/bible/books"
-import { BIBLE_VERSION } from "@/lib/bible/chapter"
+import { FILES } from "@/lib/bible/chapter"
 import { openBook } from "@/lib/bible/text"
+import { OURS } from "@/lib/bible/versions"
 
 /**
  * One book of the Bible, for phones that keep the whole of it (see
@@ -8,8 +9,9 @@ import { openBook } from "@/lib/bible/text"
  */
 export const dynamic = "force-static"
 export const dynamicParams = false
-export const generateStaticParams = () => BOOKS.map(({ slug }) => ({ version: BIBLE_VERSION, book: slug }))
+export const generateStaticParams = () => OURS.flatMap(({ id }) => BOOKS.map(({ slug }) => ({ version: FILES[id], book: slug })))
 
 export async function GET(_request: Request, { params }: { params: Promise<{ version: string; book: string }> }) {
-  return Response.json(await openBook(bookBySlug((await params).book)!))
+  const { version, book } = await params
+  return Response.json(await openBook(bookBySlug(book)!, OURS.find(({ id }) => FILES[id] === version)!.id))
 }

@@ -5,6 +5,7 @@ import { isIPhoneApp } from "@/components/public/install/this-phone"
 import { Button } from "@/components/ui/button"
 import { FilterChips } from "@/components/ui/choice"
 import { Sheet } from "@/components/ui/sheet"
+import { FIRST, type OurVersion } from "@/lib/bible/versions"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 
@@ -25,7 +26,7 @@ async function fetchFile(address: string, verse: string): Promise<File> {
   return new File([await response.blob()], fileName(verse), { type: "image/png" })
 }
 
-export function PictureSheet({ verse, open, onClose }: { verse: string; open: boolean; onClose: () => void }) {
+export function PictureSheet({ verse, version = FIRST, open, onClose }: { verse: string; version?: OurVersion; open: boolean; onClose: () => void }) {
   const [shape, setShape] = useState<Shape>("story")
   // Each verse starts with its own color, and always the same one.
   const [look, setLook] = useState(() => [...verse].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % LOOKS)
@@ -33,7 +34,7 @@ export function PictureSheet({ verse, open, onClose }: { verse: string; open: bo
   const [answer, setAnswer] = useState<{ to: string; ok: boolean } | null>(null)
   const file = useRef<Promise<File> | null>(null)
 
-  const address = `/verse?${new URLSearchParams({ ref: verse, shape, look: String(look) })}`
+  const address = `/verse?${new URLSearchParams({ ref: verse, shape, look: String(look), ...(version !== FIRST && { in: version }) })}`
   const asked = `${address} ${tries}`
   const state = answer?.to !== asked ? "loading" : answer.ok ? "ready" : "failed"
   const [phone] = useState(() => ({

@@ -6,6 +6,7 @@ import { useReady } from "@/components/public/check-in/use-ready"
 import { keep, kept } from "@/lib/bible/on-this-phone"
 import { chapterBeside, formatRef, isMarked, type Ref } from "@/lib/bible/refs"
 import type { ChapterText } from "@/lib/bible/text"
+import type { VersionId } from "@/lib/bible/versions"
 
 /**
  * Runs as the page is read, so a link to verse 16 opens there without waiting
@@ -27,7 +28,7 @@ const straightAway = `(function () {
  * A whole chapter. What a link marks in it (?v=16-18) is only known here: the
  * page itself is the same for everybody, so that it can be made once and kept.
  */
-export function Chapter({ here, text }: { here: Ref; text: ChapterText }) {
+export function Chapter({ here, text, version }: { here: Ref; text: ChapterText; version?: VersionId }) {
   const [marked, setMarked] = useState("")
   const arrived = useReady()
   const end = useRef<HTMLDivElement>(null)
@@ -52,7 +53,7 @@ export function Chapter({ here, text }: { here: Ref; text: ChapterText }) {
 
   return (
     <>
-      <TappablePassage book={here.book} parts={[text]} isMarked={(verse) => isMarked(marked, verse)} />
+      <TappablePassage book={here.book} parts={[text]} version={version} isMarked={(verse) => isMarked(marked, verse)} />
       <div ref={end} />
       {!arrived && <script dangerouslySetInnerHTML={{ __html: straightAway }} />}
     </>

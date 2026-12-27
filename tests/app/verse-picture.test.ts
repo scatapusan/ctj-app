@@ -29,6 +29,13 @@ describe("a verse as a picture", () => {
     expect(new Set(posts.map((post) => post.bytes.toString("base64"))).size).toBe(5)
   })
 
+  it("is in the Bible they chose it in, if that one is free for everyone", async () => {
+    const [bsb, kjv] = await Promise.all([draw("ref=John+3:16&shape=square"), draw("ref=John+3:16&shape=square&in=kjv")])
+    expect(kjv.response.headers.get("content-type")).toBe("image/png")
+    expect(kjv.bytes.equals(bsb.bytes)).toBe(false)
+    for (const other of ["niv", "esv", "mbb", "nope"]) expect((await draw(`ref=John+3:16&in=${other}`)).response.status, other).toBe(404)
+  })
+
   it("only ever has our Bible's words on it, never anything from the address", async () => {
     const [clean, dressedUp] = await Promise.all([
       draw("ref=John+3:16&shape=square"),

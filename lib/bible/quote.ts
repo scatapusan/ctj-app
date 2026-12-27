@@ -37,8 +37,8 @@ export function asQuote(parts: ChapterText[]): string {
 }
 
 /** To paste in a chat: '"The LORD is my shepherd; I shall not want." Psalm 23:1 (BSB)'. */
-export function asMessage(parts: ChapterText[], reference: string): string {
+export function asMessage(parts: ChapterText[], reference: string, version = "BSB"): string {
   const quote = asQuote(parts)
   // Words that somebody says have quote marks of their own.
-  return `${/[“”]/.test(quote) ? quote : `"${quote}"`} ${reference} (BSB)`
+  return `${/[“”]/.test(quote) ? quote : `"${quote}"`} ${reference} (${version})`
 }

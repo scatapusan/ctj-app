@@ -29,8 +29,11 @@ const NEVER = [
   "/bible/offline/more",
   "/study/the-vine/edit",
   "/study/plans/mark/1/more",
+  // These belong to a publisher.
+  "/bible/john/3/niv",
+  "/bible/john/3/esv",
 ]
-const KEPT = ["/bible", "/study", "/install", "/bible/john/3", "/bible/1-corinthians/13", "/study/the-vine", "/study/the-vine/lead", "/study/plans/mark", "/study/plans/mark/16"]
+const KEPT = ["/bible", "/study", "/install", "/bible/john/3", "/bible/john/3/kjv", "/bible/1-corinthians/13", "/study/the-vine", "/study/the-vine/lead", "/study/plans/mark", "/study/plans/mark/16"]
 
 /** A page of ours: some words, a script of its own, and one that every page has. */
 const html = (path: string, words = path) =>
@@ -256,13 +259,44 @@ describe("without signal", () => {
     expect(await worker.has("/offline")).toBe(true)
   })
 
-  it("doesn't keep chapters one by one on a phone that has them all", async () => {
+  it("has the chapter in another Bible for whoever reads in a publisher's, whose words are never kept", async () => {
+    const worker = await ready()
+    await worker.opened("/bible/john/3/niv")
+    await worker.opened("/bible/john/3/kjv")
+    const paths = await worker.caches.paths()
+    expect(paths).toContain("/bible/john/3/kjv")
+    expect(paths.filter((path) => path.includes("niv"))).toEqual([])
+    worker.now(noSignal)
+    expect(await worker.has("/bible/john/4/niv")).toBe(false)
+    await (await worker.caches.open("ctj-bible")).put("/bible/data/bsb-1/john", new Response("{}"))
+    expect(await worker.has("/bible/john/4/niv")).toBe(true)
+    expect(await worker.has("/bible/john/4/kjv")).toBe(true)
+    expect(await words(await worker.open("/bible/john/4/niv"))).toBe("/bible/offline")
+    // The one they opened, and not the same chapter in another Bible.
+    expect(await words(await worker.open("/bible/john/3/kjv"))).toBe("/bible/john/3/kjv")
+  })
+
+  it("doesn't put ours in place of a publisher's that's only slow", async () => {
+    const worker = await ready()
+    await (await worker.caches.open("ctj-bible")).put("/bible/data/bsb-1/john", new Response("{}"))
+    worker.now((path) => (path === "/icon-192.png" ? new Response("") : new Promise((resolve) => setTimeout(() => resolve(page(path)), 9_000))))
+    let shown: string | undefined
+    void worker.open("/bible/john/3/niv").then(async (response) => (shown = await words(response)))
+    await vi.advanceTimersByTimeAsync(8_900)
+    expect(shown).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(shown).toBe("/bible/john/3/niv")
+  })
+
+  it("doesn't keep chapters one by one on a phone that has them all, in that Bible", async () => {
     const worker = await ready()
     await (await worker.caches.open("ctj-bible")).put("/bible/data/bsb-1/john", new Response("{}"))
     await worker.opened("/bible/john/3")
+    await worker.opened("/bible/john/3/kjv")
     await worker.opened("/bible/mark/3")
     const paths = await worker.caches.paths()
     expect(paths).toContain("/bible/mark/3")
+    expect(paths).toContain("/bible/john/3/kjv")
     expect(paths).not.toContain("/bible/john/3")
   })
 

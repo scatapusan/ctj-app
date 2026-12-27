@@ -2,8 +2,10 @@
 
 import Link, { useLinkStatus } from "next/link"
 import { useEffect, useRef } from "react"
+import { useMyBible } from "@/components/public/bible/my-bible"
 import { BOOKS, bookByCode, type Book } from "@/lib/bible/books"
 import { refHref, wholeChapter } from "@/lib/bible/refs"
+import { inVersion, type VersionId } from "@/lib/bible/versions"
 import { cn } from "@/lib/utils"
 
 /** In the Bible's own order, with a word about what kind of books they are for someone who has never opened one. */
@@ -28,7 +30,8 @@ const PARTS = [
 const booksFrom = (from: string, to: string) => BOOKS.slice(BOOKS.indexOf(bookByCode(from)), BOOKS.indexOf(bookByCode(to)) + 1)
 
 /** All 66. Each is a link to its first chapter, so it works before our code arrives; after that, tapping one shows its chapters. */
-export function BookList({ onPick }: { onPick: (book: Book) => void }) {
+export function BookList({ version, onPick }: { /** The one they're reading in. Without it, the one this phone reads in. */ version?: VersionId; onPick: (book: Book) => void }) {
+  const mine = useMyBible()
   return (
     <div className="space-y-9">
       {PARTS.map(({ title, shelves }) => (
@@ -41,7 +44,7 @@ export function BookList({ onPick }: { onPick: (book: Book) => void }) {
                 {booksFrom(from, to).map((book) => (
                   <li key={book.code}>
                     <Link
-                      href={refHref(wholeChapter(book, 1))}
+                      href={inVersion(refHref(wholeChapter(book, 1)), version ?? mine)}
                       prefetch={false}
                       aria-haspopup={book.chapters > 1 ? "dialog" : undefined}
                       onClick={(event) => {
@@ -66,7 +69,8 @@ export function BookList({ onPick }: { onPick: (book: Book) => void }) {
 }
 
 /** One book's chapters, big enough for a thumb. */
-export function ChapterNumbers({ book, here, onHere }: { book: Book; /** The one they're reading. */ here?: number; onHere?: () => void }) {
+export function ChapterNumbers({ book, here, version, onHere }: { book: Book; /** The one they're reading. */ here?: number; version?: VersionId; onHere?: () => void }) {
+  const mine = useMyBible()
   const current = useRef<HTMLLIElement>(null)
   useEffect(() => {
     // Psalm 119 is far down its list.
@@ -77,7 +81,7 @@ export function ChapterNumbers({ book, here, onHere }: { book: Book; /** The one
       {Array.from({ length: book.chapters }, (_, i) => i + 1).map((chapter) => (
         <li key={chapter} ref={chapter === here ? current : undefined}>
           <Link
-            href={refHref(wholeChapter(book, chapter))}
+            href={inVersion(refHref(wholeChapter(book, chapter)), version ?? mine)}
             prefetch={false}
             aria-current={chapter === here ? "page" : undefined}
             onClick={chapter === here ? onHere : undefined}

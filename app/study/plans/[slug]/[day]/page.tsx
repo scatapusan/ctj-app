@@ -7,6 +7,7 @@ import { TappablePassage } from "@/components/public/bible/tappable"
 import { TextSize } from "@/components/public/bible/text-size"
 import { PublicShell } from "@/components/public/shell"
 import { PlanDayRead } from "@/components/public/study/plan-day-read"
+import { lentHere } from "@/lib/bible/publishers"
 import { readPassages } from "@/lib/bible/text"
 import { linkPreview } from "@/lib/link-preview"
 import { briefly, planBySlug } from "@/lib/studies/plans"
@@ -71,7 +72,7 @@ export default async function PlanDayPage({ params }: Props) {
         </p>
       )}
       <div className="mt-8">
-        <Elsewhere refs={passages.map(({ ref }) => ref)} />
+        <Elsewhere refs={passages.map(({ ref }) => ref)} lent={lentHere()} />
       </div>
     </PublicShell>
   )

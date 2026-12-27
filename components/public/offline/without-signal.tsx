@@ -6,6 +6,7 @@ import { useLeftOnPhone, waitingWords } from "@/components/admin/door/on-this-ph
 import { EventPrint } from "@/components/brand/event-print"
 import { Chevron } from "@/components/public/check-in/event-row"
 import { pagesHere, type PagesHere } from "@/components/public/offline/pages-here"
+import { useMyBibleToKeep } from "@/components/public/bible/my-bible"
 import { useWholeBible } from "@/components/public/offline/whole-bible"
 import { HelpRow } from "@/components/public/pray/help-row"
 import { PublicShell } from "@/components/public/shell"
@@ -17,6 +18,7 @@ import { Button } from "@/components/ui/button"
 import { BOOKS } from "@/lib/bible/books"
 import { useKept } from "@/lib/bible/on-this-phone"
 import { formatRef, parseRef, refHref } from "@/lib/bible/refs"
+import { FIRST, inVersion } from "@/lib/bible/versions"
 import { heardBack, isBack, onAnswer } from "@/lib/signal"
 import type { PlanBrief } from "@/lib/studies/plans"
 
@@ -157,7 +159,12 @@ const print = { width: 52, height: 52, tile: 12, className: "size-[52px] shrink-
 
 /** What works now, with nothing on it that wouldn't open. */
 function Opens({ here, plans }: { here: PagesHere; plans: PlanBrief[] }) {
-  const books = useWholeBible().books ?? 0
+  // The one they read in, unless there's more here of the first one.
+  const mine = useMyBibleToKeep()
+  const own = useWholeBible(mine).books ?? 0
+  const first = useWholeBible(FIRST).books ?? 0
+  const version = own >= first ? mine : FIRST
+  const books = Math.max(own, first)
   const whole = books === BOOKS.length
   const last = parseRef(useKept("ctj-bible") ?? "")
   const ticks = usePlanTicks()
@@ -187,7 +194,7 @@ function Opens({ here, plans }: { here: PagesHere; plans: PlanBrief[] }) {
         {books > 0 && (
           <li>
             {/* Matthew is the first one that comes. */}
-            <Link href={here.books ? "/bible" : refHref((whole && last) || parseRef("Matthew 1")!)} prefetch={false} className={row}>
+            <Link href={here.books ? "/bible" : inVersion(refHref((whole && last) || parseRef("Matthew 1")!), version)} prefetch={false} className={row}>
               <EventPrint seed="the-word" {...print} />
               <span className="min-w-0 flex-1">
                 <span className="block text-[1.0625rem] font-extrabold leading-tight">

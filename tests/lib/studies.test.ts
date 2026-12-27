@@ -12,7 +12,7 @@ async function read(passage: string): Promise<ChapterText[]> {
   const refs = parseRefs(passage)
   expect(refs, passage).not.toBeNull()
   expect(formatRefs(refs!), passage).toBe(passage)
-  const parts = await Promise.all(refs!.map(readPassage))
+  const parts = await Promise.all(refs!.map((ref) => readPassage(ref)))
   expect(parts, passage).not.toContain(null)
   return parts.flat() as ChapterText[]
 }

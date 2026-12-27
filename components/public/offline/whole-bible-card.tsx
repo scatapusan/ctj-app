@@ -3,12 +3,14 @@
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { useConfirm } from "@/components/admin/confirm-dialog"
+import { useMyBibleToKeep } from "@/components/public/bible/my-bible"
 import { isApple, isInstalled, whichPhone } from "@/components/public/install/this-phone"
 import { keepWholeBible, removeWholeBible, useWholeBible, type WholeBible } from "@/components/public/offline/whole-bible"
 import { canKeep } from "@/components/public/offline/worker"
 import { Button } from "@/components/ui/button"
 import { SteadyTaps } from "@/components/ui/steady-taps"
 import { BOOKS } from "@/lib/bible/books"
+import { FIRST, versionById } from "@/lib/bible/versions"
 
 const ALL = BOOKS.length
 
@@ -22,7 +24,7 @@ function words({ books, coming, stopped }: WholeBible, inSafari: boolean): strin
   return inSafari ? "It opens without data. Safari forgets it after a week away." : "It opens without signal or data."
 }
 
-/** On the Bible's own page: every chapter, for the jeepney, the retreat house and the end of the month. The same height whatever it says. */
+/** On the Bible's own page, for the one this phone reads in, or the first one when that's a publisher's: every chapter, for the jeepney, the retreat house and the end of the month. The same height whatever it says. */
 export function WholeBibleCard() {
   const [can, setCan] = useState<Awaited<ReturnType<typeof canKeep>>>("yes")
   const [inSafari, setInSafari] = useState(false)
@@ -31,7 +33,10 @@ export function WholeBibleCard() {
     void canKeep().then(setCan)
   }, [])
   const [asked, setAsked] = useState(false)
-  const now = useWholeBible()
+  const version = useMyBibleToKeep()
+  /** "The whole Bible", or "the whole KJV" for whoever reads in another one. */
+  const it = version === FIRST ? "Bible" : versionById(version).short
+  const now = useWholeBible(version)
   const { confirm, confirmDialog } = useConfirm()
   const { books, coming, stopped } = now
   const whole = books === ALL && !coming
@@ -41,7 +46,7 @@ export function WholeBibleCard() {
     const yes = await confirm(
       whole
         ? {
-            title: "Remove the Bible from this phone?",
+            title: `Remove the ${it} from this phone?`,
             body: "You can still read it here when you have signal. To keep it again, your phone gets all of it again.",
             confirmLabel: "Remove it",
           }
@@ -52,11 +57,11 @@ export function WholeBibleCard() {
             cancelLabel: "Go on",
           },
     )
-    if (yes) await removeWholeBible()
+    if (yes) await removeWholeBible(version)
   }
   function start() {
     setAsked(true)
-    void keepWholeBible()
+    void keepWholeBible(version)
   }
 
   // In the app there's nothing to put on the phone first, so there's nothing to say.
@@ -66,7 +71,7 @@ export function WholeBibleCard() {
     <section aria-labelledby="whole-bible" className={`rounded-xl border-2 border-edge px-4 pb-3.5 pt-3 ${whole ? "bg-card" : "border-dashed"}`}>
       <SteadyTaps>
         <h2 id="whole-bible" className="title-md">
-          {whole ? "The whole Bible is on this phone" : "Keep the whole Bible on this phone"}
+          {whole ? `The whole ${it} is on this phone` : `Keep the whole ${it} on this phone`}
         </h2>
         <div className="mt-1 flex min-h-11 items-center justify-between gap-4">
           <div className="min-w-0 flex-1">
@@ -82,7 +87,7 @@ export function WholeBibleCard() {
               <Link href="/install">Show me</Link>
             </Button>
           ) : (whole || some || coming) && stopped !== "no room" ? (
-            <Button variant="outline" size="sm" onClick={books ? remove : removeWholeBible}>
+            <Button variant="outline" size="sm" onClick={books ? remove : () => removeWholeBible(version)}>
               {whole ? "Remove" : "Cancel"}
             </Button>
           ) : (

@@ -6,12 +6,13 @@ import { LINE, TRACK, measureWith } from "@/app/verse/set-type"
 import { asQuote, MOST_ON_A_PICTURE } from "@/lib/bible/quote"
 import { formatVerses } from "@/lib/bible/refs"
 import { readPassages } from "@/lib/bible/text"
+import { FIRST, isOurs } from "@/lib/bible/versions"
 
 /**
  * A verse as a picture, for a story or a post:
  * /verse?ref=John+3:16&shape=story&look=2
  *
- * Only our Bible's words can ever be on it. The address says which verse, and
+ * &in=kjv for another of our Bibles. Only their words can ever be on it. The address says which verse, and
  * nothing in it is drawn, or anyone could put their own words under the
  * church's name.
  */
@@ -22,7 +23,8 @@ const font = (file: string) => readFile(join(process.cwd(), "app", "fonts", file
 export async function GET(request: Request) {
   const asked = new URL(request.url).searchParams
   const typed = asked.get("ref") ?? ""
-  const read = typed.length <= 120 ? await readPassages(typed) : null
+  const version = asked.get("in") ?? FIRST
+  const read = typed.length <= 120 && isOurs(version) ? await readPassages(typed, version) : null
   if (!read) return new Response("That verse isn't in the Bible.", { status: 404 })
   const quote = asQuote(read.flatMap(({ parts }) => parts))
   if (quote.length > MOST_ON_A_PICTURE) return new Response("That's too long for a picture. Choose fewer verses.", { status: 400 })

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Disclosure } from "@/components/ui/disclosure"
 import { Tag } from "@/components/ui/tag"
 import type { Study } from "@/lib/api-types"
+import { lentHere } from "@/lib/bible/publishers"
 import { findLesson } from "@/lib/studies/public"
 import { readLesson } from "@/lib/studies/reading"
 import { placeInSeries } from "@/lib/studies/series"
@@ -54,7 +55,7 @@ export default async function LessonPage({ params }: Props) {
         <LessonHead slug={lesson.slug} lesson={lesson} above={(lesson.series || thisWeek) && <WhereItBelongs lesson={lesson} thisWeek={thisWeek} />}>
           <LessonActions lesson={lesson} />
         </LessonHead>
-        <LessonParts lesson={lesson} reading={reading} />
+        <LessonParts lesson={lesson} reading={reading} lent={lentHere()} />
         <Disclosure title="For whoever is leading" className="border-t-2 border-edge pt-2 print:hidden">
           <div className="space-y-4 pb-2">
             {lesson.leaderNotes && <LeaderNotes notes={lesson.leaderNotes} />}

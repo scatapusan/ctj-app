@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button"
 import { Sheet } from "@/components/ui/sheet"
 import { bookByCode, type Book } from "@/lib/bible/books"
 import { formatRef, type Ref } from "@/lib/bible/refs"
+import type { VersionId } from "@/lib/bible/versions"
 
 /** The chapter's name, which opens the way to any other. */
-export function Jump({ here }: { here: Ref }) {
+export function Jump({ here, version }: { here: Ref; version?: VersionId }) {
   const [open, setOpen] = useState(false)
   /** The book whose chapters are showing. Null for all the books. */
   const [book, setBook] = useState<Book | null>(null)
@@ -21,7 +22,7 @@ export function Jump({ here }: { here: Ref }) {
 
   return (
     <>
-      <h1>
+      <h1 className="min-w-0">
         <button
           type="button"
           aria-haspopup="dialog"
@@ -48,9 +49,9 @@ export function Jump({ here }: { here: Ref }) {
         }
       >
         {book ? (
-          <ChapterNumbers key={book.code} book={book} here={book.code === here.book ? here.chapter : undefined} onHere={() => setOpen(false)} />
+          <ChapterNumbers key={book.code} book={book} version={version} here={book.code === here.book ? here.chapter : undefined} onHere={() => setOpen(false)} />
         ) : (
-          <BookList onPick={setBook} />
+          <BookList version={version} onPick={setBook} />
         )}
       </Sheet>
     </>

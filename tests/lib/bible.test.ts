@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { BOOKS, bookByCode, findBook } from "@/lib/bible/books"
-import { bibleAppHref, formatRef, formatRefs, parseRef, parseRefs, refHref } from "@/lib/bible/refs"
+import { formatRef, formatRefs, parseRef, parseRefs, refHref } from "@/lib/bible/refs"
+import { onYouVersion } from "@/lib/bible/versions"
 import { readChapter, readPassage } from "@/lib/bible/text"
 
 describe("finding a passage", () => {
@@ -49,8 +50,8 @@ describe("finding a passage", () => {
     expect(refHref(parseRef("John 3:16")!)).toBe("/bible/john/3?v=16")
     expect(refHref(parseRef("Psalm 23")!)).toBe("/bible/psalms/23")
     expect(refHref(parseRef("Mark 5:21-6:6")!)).toBe("/bible/mark/5?v=21-end")
-    expect(bibleAppHref(parseRef("John 3:16-18")!, "NIV")).toBe("https://www.bible.com/bible/111/JHN.3.16-18.NIV")
-    expect(bibleAppHref(parseRef("John 3")!, "MBB05")).toBe("https://www.bible.com/bible/144/JHN.3.MBB05")
+    expect(onYouVersion(parseRef("John 3:16-18")!, "niv")).toBe("https://www.bible.com/bible/111/JHN.3.16-18.NIV")
+    expect(onYouVersion(parseRef("John 3")!, "mbb")).toBe("https://www.bible.com/bible/144/JHN.3.MBB05")
   })
 })
 

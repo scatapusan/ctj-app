@@ -1,10 +1,8 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
+import { chapterPreview, openOurs } from "@/app/bible/open-chapter"
 import { ChapterPage } from "@/components/public/bible/chapter-page"
-import { bookBySlug } from "@/lib/bible/books"
-import { formatRef, wholeChapter } from "@/lib/bible/refs"
-import { readChapter } from "@/lib/bible/text"
-import { linkPreview } from "@/lib/link-preview"
+import { lentHere } from "@/lib/bible/publishers"
 
 interface Props {
   params: Promise<{ book: string; chapter: string }>
@@ -14,23 +12,13 @@ interface Props {
 export const revalidate = false
 export const generateStaticParams = () => []
 
-async function find(params: Props["params"]) {
-  const { book: slug, chapter } = await params
-  const book = bookBySlug(slug)
-  if (!book || !/^[1-9]\d{0,2}$/.test(chapter)) return null
-  const text = await readChapter(book, Number(chapter))
-  return text && { here: wholeChapter(book, text.number), text }
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const found = await find(params)
-  if (!found) return {}
-  const words = found.text.verses.slice(0, 3).map((verse) => verse.text).join(" ")
-  return linkPreview(formatRef(found.here), words.length > 160 ? `${words.slice(0, words.lastIndexOf(" ", 160))}…` : words)
+  const found = await openOurs(await params)
+  return found ? chapterPreview(found) : {}
 }
 
 export default async function Page({ params }: Props) {
-  const found = await find(params)
+  const found = await openOurs(await params)
   if (!found) notFound()
-  return <ChapterPage {...found} />
+  return <ChapterPage {...found} lent={lentHere()} />
 }

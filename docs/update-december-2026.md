@@ -160,6 +160,25 @@ Those 16 letters are as good as a password. They belong in Vercel, and nowhere e
 
 **To stop using codes**, delete the two settings and deploy again. Leaders who never chose a PIN then need one from an admin.
 
+## Open the NIV and the ESV inside the app
+
+You don't have to. Without this, a tap on NIV opens the same chapter on YouVersion, and the Berean Bible and the King James are always in the app. The NIV, the NASB, the Amplified Bible and the ESV belong to their publishers, who lend them to apps that are free, once the church has asked. Both keys below cost nothing. Read what each one asks you to agree to, because it's the church that agrees.
+
+**The NIV, the NASB and the Amplified Bible**, from YouVersion:
+
+1. Sign in at [platform.youversion.com](https://platform.youversion.com) and make an app there, with the name and the address of ours.
+2. Look for the Bibles in it. Each publisher has a license of its own. Accept the ones you want: Biblica for the NIV, Lockman for the NASB and the Amplified Bible. Until you do, that one goes on opening on YouVersion.
+3. Copy the **App Key**.
+
+**The ESV**, from Crossway:
+
+1. Sign in at [api.esv.org](https://api.esv.org), and create an application.
+2. Copy its key.
+
+**Then, for either one:** in Vercel, open the project, then **Settings**, **Environment Variables**. Add `YOUVERSION_APP_KEY` or `ESV_API_KEY` with the key behind it, for **Production**, and save. Deploy again, the way step 5 above says. Open John 3 in the app, tap **BSB** at the top, and choose the NIV. It stays in the app now, and the publisher's own notice is at the end of the chapter.
+
+These chapters need signal. They're never kept on a phone, because the publishers don't allow that.
+
 ## Make every page faster
 
 Two minutes, and free. For each page the app asks the database a few things. Unless somebody has changed it, Vercel runs the app in Washington, D.C. If your database is in Singapore, each of those questions goes halfway around the world and back.
@@ -171,7 +190,7 @@ Two minutes, and free. For each page the app asks the database a few things. Unl
 ## What people will notice
 
 - **Members who never chose a PIN** (about 61 of 77) choose one the first time they open their own page. They confirm their birthday and the last four digits of the number we have. If we don't have both, an admin gives them their first PIN, from their page in **People**. Checking in never needs a PIN.
-- **Study and Bible are new, and open to everyone.** Nobody has to sign in to read, and no leader sees what anyone reads there.
+- **Study and Bible are new, and open to everyone.** Nobody has to sign in to read, and no leader sees what anyone reads there. The whole Bible is in the app in the Berean Bible and in the King James. Seven others are one tap away, the NIV, the NLT and the Magandang Balita among them.
 - **Pray is new, and open to everyone.** Prayers there have no name, and we can't find out who wrote one, not even for a parent who asks. They go away after 30 days.
 - **Their own page starts with their Lifeline and who disciples them**, once you've connected them. The box where they typed those names is gone by then.
 - **There are two looks, and a dark one of each.** Everyone starts with the look for the youth. At the bottom of the front page is **Pick your look**, with **Youth** and **Young adult**, and **Light**, **Dark** or **Like my phone**. It only changes on the phone where somebody picks it. Leaders have it under **More**. For the young adults' group chat, put `?look=young-adult` behind the address: whoever opens that link has their look from the start.

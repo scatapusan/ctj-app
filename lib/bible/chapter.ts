@@ -1,4 +1,5 @@
 import type { Book } from "@/lib/bible/books"
+import { FIRST, type OurVersion } from "@/lib/bible/versions"
 
 /**
  * How a book is written down in content/bible, and a chapter made from it. The
@@ -37,8 +38,8 @@ export function chapterOf(file: BookFile, number: number): ChapterText | null {
   }
 }
 
-/** Goes up whenever content/bible changes. Phones that keep the whole Bible then get it again. */
-export const BIBLE_VERSION = "bsb-1"
+/** A number goes up whenever that one's words change. Phones that keep the whole of it then get it again. public/sw.js knows them by what's before the dash. */
+export const FILES: Record<OurVersion, string> = { bsb: "bsb-1", kjv: "kjv-1" }
 
 /** Where a phone gets one book. */
-export const bookFile = ({ slug }: Book) => `/bible/data/${BIBLE_VERSION}/${slug}`
+export const bookFile = ({ slug }: Book, version: OurVersion = FIRST) => `/bible/data/${FILES[version]}/${slug}`

@@ -39,6 +39,8 @@ Copy `.env.example` to `.env.local` and fill it in. On Vercel, set the same name
 | `GOOGLE_SHEET_OWNER_EMAIL` | Optional. Who a sheet made by the app is shared with |
 | `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | Optional. The Gmail that leaders' sign-in codes come from, and an app password for it. The steps are in [`docs/update-december-2026.md`](docs/update-december-2026.md) |
 | `MAIL_URL`, `MAIL_FROM` | Optional. Any other mail server instead, like `smtps://user:password@host`, and the address it sends from |
+| `YOUVERSION_APP_KEY` | Optional. Opens the NIV, the NASB and the Amplified Bible inside the app instead of on YouVersion. The steps are in [`docs/update-december-2026.md`](docs/update-december-2026.md) |
+| `ESV_API_KEY` | Optional. The same for the ESV |
 | `NEXT_PUBLIC_SITE_URL` | Optional. The site's address, for link previews when it isn't hosted on Vercel |
 
 To start a new Google Sheet, set the service account's two settings, then sign in to the site as an admin and run `await (await fetch("/api/sheets/init", { method: "POST" })).json()` in the browser's console. It makes the sheet, shares it with `GOOGLE_SHEET_OWNER_EMAIL`, and answers with the id for `GOOGLE_SHEET_ID`. Once that is set, **Admin tools** can copy everything to it.
@@ -101,7 +103,7 @@ npx tsc --noEmit && npm run lint && npm run build
 
 **To switch it off for everyone**, change `const ON = true` to `false` at the top of `public/sw.js`, and put that live. Each phone deletes everything it kept and carries on as an ordinary website, the next time it opens any page. Don't delete the file instead: phones would go on with the one they have.
 
-If you change the words in `content/bible`, give `BIBLE_VERSION` in `lib/bible/chapter.ts` another name. Phones that keep the whole Bible then get it again.
+If you change the words of a Bible in `content`, give it another number in `FILES` in `lib/bible/chapter.ts`. Phones that keep the whole of it then get it again.
 
 ## Rules worth keeping
 
@@ -114,7 +116,7 @@ If you change the words in `content/bible`, give `BIBLE_VERSION` in `lib/bible/c
 - **Nobody can find out who wrote a prayer.** Not the leaders, and not us. Reading the wall and writing on it are one and the same request, to one route (`app/api/prayers`) that never looks at a cookie, and to one function in the database (`praying`). So neither our host's log nor Supabase's can tell who wrote and who only looked, and nothing is stored about who sent one, from where, or at what time. If a feature needs any of that, it doesn't get built.
 - **A leader reads every prayer first.** The page is open to the whole internet, and to children.
 - **Nothing drafted with AI is public until a leader adds it.** Ready-made lessons become lessons of the church only after somebody has read them.
-- **NIV and Tagalog are links.** The Berean Bible (BSB) is in the public domain, so the app holds its text. Those two belong to their publishers, so the app opens them on YouVersion and never keeps a copy.
+- **Only Bibles that are free for everyone are in the app.** That's the Berean Bible (BSB) and the King James. The NIV, the ESV and the others belong to their publishers. The app opens those on YouVersion, or shows them straight from the publisher once the church has a key, and never keeps a copy. `content/bible/README.md` says how to add another one.
 - **`1234` means "no PIN yet".** It opens nothing.
 - **Only an admin changes a leader's email.** Sign-in codes go there, so whoever sets it decides who can open everyone's details. `tests/integration/leader-emails.test.ts` goes through every place that can write one.
 

@@ -6,8 +6,10 @@ import { Chevron } from "@/components/public/check-in/event-row"
 import { PlanPrint } from "@/components/public/study/plan-print"
 import { nextDay, usePlanTicks } from "@/components/public/study/plan-ticks"
 import { bookByCode } from "@/lib/bible/books"
+import { useMyBible } from "@/components/public/bible/my-bible"
 import { useKept } from "@/lib/bible/on-this-phone"
 import { formatRef, parseRef, refHref } from "@/lib/bible/refs"
+import { inVersion } from "@/lib/bible/versions"
 import type { PlanBrief } from "@/lib/studies/plans"
 
 const PRINT = { width: 56, height: 56, tile: 13, className: "h-full" }
@@ -24,8 +26,9 @@ interface Way {
 /** Back to where this phone was reading: a chapter, or the next day of a plan. Until it has read anything, a good place to start. */
 function useWay(plans: Pick<PlanBrief, "slug" | "title" | "days">[]): Way {
   const last = parseRef(useKept("ctj-bible") ?? "")
+  const mine = useMyBible()
   const ticks = usePlanTicks()
-  if (last) return { href: refHref(last), print: <EventPrint seed={bookByCode(last.book).slug} {...PRINT} />, title: `Carry on with ${formatRef(last)}`, about: "Where you left off." }
+  if (last) return { href: inVersion(refHref(last), mine), print: <EventPrint seed={bookByCode(last.book).slug} {...PRINT} />, title: `Carry on with ${formatRef(last)}`, about: "Where you left off." }
 
   const print = (slug: string) => <PlanPrint slug={slug} {...PRINT} />
   for (const { slug, title, days } of plans) {

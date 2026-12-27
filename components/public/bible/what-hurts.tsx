@@ -1,9 +1,10 @@
 import Link from "next/link"
-import { SearchResults } from "@/components/public/bible/results"
+import { InOtherWords, SearchResults } from "@/components/public/bible/results"
 import { GetHelp } from "@/components/public/pray/get-help"
 import { Button } from "@/components/ui/button"
 import type { Book } from "@/lib/bible/books"
 import type { Results } from "@/lib/bible/search"
+import type { InOtherWords as InOtherWordsFound } from "@/lib/bible/word-for-word"
 
 /**
  * For somebody who types what hurts into the Bible's search box: "suicide",
@@ -11,7 +12,7 @@ import type { Results } from "@/lib/bible/search"
  * psalms to pray. Under them are a few verses to hold on to, when many look for
  * those. Or else whoever is only looking for the word finds it at the end.
  */
-export function WhatHurts({ q, part, results }: { q: string; part?: Book["part"]; results: Results }) {
+export function WhatHurts({ q, part, results, inOthers }: { q: string; part?: Book["part"]; results: Results; inOthers: InOtherWordsFound[] }) {
   const count = results.topic ? 0 : results.total.old + results.total.new
   return (
     <>
@@ -22,11 +23,14 @@ export function WhatHurts({ q, part, results }: { q: string; part?: Book["part"]
         <WhereToGo q={q} />
       </section>
       {results.topic && <SearchResults q={q} part={part} results={{ ...results, verses: [], total: { old: 0, new: 0 } }} />}
-      {count > 0 && (
+      {count + inOthers.length > 0 && (
         <details className="group rounded-2xl border-2 border-border px-4 py-1 [&_summary]:min-h-11">
           <summary className="flex cursor-pointer items-center font-extrabold">Verses with “{q}”</summary>
-          <div className="pb-3 pt-1">
-            <SearchResults q={q} part={part} results={{ ...results, byHeart: [], close: [] }} />
+          <div className="space-y-7 pb-3 pt-1">
+            {inOthers.map((other) => (
+              <InOtherWords key={other.version} {...other} />
+            ))}
+            {count > 0 && <SearchResults q={q} part={part} results={{ ...results, byHeart: [], close: [] }} />}
           </div>
         </details>
       )}

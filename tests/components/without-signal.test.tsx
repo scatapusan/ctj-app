@@ -20,7 +20,8 @@ import { PublicShell } from "@/components/public/shell"
 import { SomethingSerious } from "@/components/public/study/something-serious"
 import { Toaster } from "@/components/ui/toaster"
 import { BOOKS, bookByCode } from "@/lib/bible/books"
-import { BIBLE_VERSION } from "@/lib/bible/chapter"
+import { FILES } from "@/lib/bible/chapter"
+import type { OurVersion } from "@/lib/bible/versions"
 import { openBook } from "@/lib/bible/text"
 import { heardBack } from "@/lib/signal"
 import { planBriefs } from "@/lib/studies/plans"
@@ -60,9 +61,9 @@ afterEach(() => {
 /** A page kept on the phone, the way public/sw.js keeps it. */
 const keep = async (path: string, title = path, about = "") =>
   (await caches.open("ctj-pages-1")).put(path, new Response(`<html><head><title>${title} · CTJCC Marikina</title><meta name="description" content="${about}"></head></html>`))
-const keepBook = async (code: string) => {
+const keepBook = async (code: string, version: OurVersion = "bsb") => {
   const book = bookByCode(code)
-  await (await caches.open("ctj-bible")).put(`/bible/data/${BIBLE_VERSION}/${book.slug}`, Response.json(await openBook(book)))
+  await (await caches.open("ctj-bible")).put(`/bible/data/${FILES[version]}/${book.slug}`, Response.json(await openBook(book, version)))
 }
 const links = () => within(screen.getByRole("main")).queryAllByRole("link").map((link) => link.getAttribute("href"))
 
@@ -258,7 +259,7 @@ describe("the page in place of one that isn't here", () => {
   })
 
   it("offers the whole Bible once all of it is here, instead of a few chapters", async () => {
-    for (const { slug } of BOOKS) await (await caches.open("ctj-bible")).put(`/bible/data/${BIBLE_VERSION}/${slug}`, new Response("{}"))
+    for (const { slug } of BOOKS) await (await caches.open("ctj-bible")).put(`/bible/data/${FILES.bsb}/${slug}`, new Response("{}"))
     await keep("/bible/john/3", "John 3")
     window.localStorage.setItem("ctj-bible", "Mark 5")
     await open("/")
@@ -268,7 +269,7 @@ describe("the page in place of one that isn't here", () => {
   })
 
   it("has the part of the Bible that has come so far", async () => {
-    for (const { slug } of BOOKS.filter(({ part }) => part === "new")) await (await caches.open("ctj-bible")).put(`/bible/data/${BIBLE_VERSION}/${slug}`, new Response("{}"))
+    for (const { slug } of BOOKS.filter(({ part }) => part === "new")) await (await caches.open("ctj-bible")).put(`/bible/data/${FILES.bsb}/${slug}`, new Response("{}"))
     await open("/")
     expect(await screen.findByRole("link", { name: /27 books of the Bible\s*The others come when there's signal/ })).toHaveAttribute("href", "/bible/matthew/1")
     expect(screen.queryByText(/There's nothing to read/)).toBeNull()
@@ -355,6 +356,24 @@ describe("a chapter from the phone itself", () => {
     expect(document.title).toBe("John 3 · CTJCC Marikina")
     await userEvent.click(screen.getByRole("button", { name: "Verse 17" }))
     expect(screen.getByRole("region", { name: "John 3:17, chosen" })).toBeInTheDocument()
+  })
+
+  it("is in the Bible they read in, or in the one that's here, and then it says so", async () => {
+    await keepBook("JHN")
+    open("/bible/john/3/kjv")
+    expect(await screen.findByText("The KJV isn't on this phone, so this is the BSB.")).toBeInTheDocument()
+    expect(screen.getByRole("main")).toHaveTextContent("have eternal life")
+    cleanup()
+    await keepBook("JHN", "kjv")
+    open("/bible/john/3/kjv")
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/^John 3/)
+    expect(screen.getByRole("main")).toHaveTextContent("whosoever believeth")
+    expect(screen.queryByText(/isn't on this phone/)).toBeNull()
+    expect(screen.getByRole("link", { name: "Next: John 4" })).toHaveAttribute("href", "/bible/john/4/kjv")
+    cleanup()
+    // Theirs is never kept.
+    open("/bible/john/3/niv")
+    expect(await screen.findByText("The NIV needs signal, so this is the BSB.")).toBeInTheDocument()
   })
 
   it("says so for a book that hasn't come yet, and a chapter there isn't", async () => {

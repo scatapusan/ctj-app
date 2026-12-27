@@ -61,6 +61,13 @@ const ONLY_IN_A_SEARCH = `
   hindi siya? humihinga
   hindi siya? gumigising
   not waking/wake up $
+  weary of my life
+  take away my life
+  would not live
+  cursed/perish .. i was born
+  soul .. strangling
+  cared for my soul
+  died i not
 `
 
 /** In a prayer these say a lot. Here they're John 8:12, Matthew 24:36 and Isaiah 42:3, or a verse for somebody's mother. */

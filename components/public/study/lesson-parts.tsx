@@ -7,6 +7,7 @@ import { PassageName } from "@/components/public/study/passage-name"
 import { PassagePlate } from "@/components/public/study/passage-plate"
 import type { StudyText } from "@/lib/api-types"
 import { formatRef } from "@/lib/bible/refs"
+import type { PublishedVersion } from "@/lib/bible/versions"
 import type { Reading } from "@/lib/studies/reading"
 
 /*
@@ -66,7 +67,7 @@ export function LessonHead({
  * Start, Read, Talk about it, Live it, Pray, and the verse to learn. Whatever is
  * empty is left out. On a laptop the passage stays beside the questions.
  */
-export function LessonParts({ lesson, reading }: { lesson: StudyText; reading: Reading }) {
+export function LessonParts({ lesson, reading, lent }: { lesson: StudyText; reading: Reading; /** The publishers' Bibles that open here. */ lent?: PublishedVersion[] }) {
   const { opener, questions, liveIt, prayer } = lesson
   return (
     <div className="space-y-9 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-12 lg:gap-y-9 lg:space-y-0 print:space-y-5">
@@ -94,7 +95,7 @@ export function LessonParts({ lesson, reading }: { lesson: StudyText; reading: R
             textClass="print:text-[10.5pt] print:leading-normal"
           />
           <div className="mt-5 border-t-2 border-muted pt-3 print:hidden">
-            <Elsewhere refs={reading.passages.map(({ ref }) => ref)} />
+            <Elsewhere refs={reading.passages.map(({ ref }) => ref)} lent={lent} />
           </div>
           <p className="mt-2 hidden text-xs text-muted-foreground print:block">Berean Bible (BSB)</p>
         </section>

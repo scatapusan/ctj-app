@@ -16,8 +16,10 @@
  */
 const ON = true
 
-/** Pages to read, the same for everybody. An address is on this list, or it's never kept. */
-const CHAPTER = /^\/bible\/([a-z0-9-]+)\/\d+$/
+/** Pages to read, the same for everybody. An address is on this list, or it's never kept. Of the Bibles, only those that are free for everyone. */
+const CHAPTER = /^\/bible\/([a-z0-9-]+)\/\d+(?:\/(kjv))?$/
+/** Also in a publisher's Bible. That's never kept, but the same chapter may be here in one of ours. */
+const IN_ANY_BIBLE = /^\/bible\/([a-z0-9-]+)\/\d+(?:\/([a-z]+))?$/
 const KEPT = [
   CHAPTER,
   /^\/(bible|study|guide|install)$/,
@@ -66,7 +68,7 @@ if (ON) {
     if (opened && event.source) event.source.postMessage({ answered: !quiet })
     if (opened) event.waitUntil(keepOpened(new URL(opened, self.location.origin)).catch(nothing))
     // The page for no signal is always here. Whoever asks for that one wants to know whether this file is at work.
-    const looked = wanted && (wanted === NOT_HERE ? caches.match(NOT_HERE) : find(new URL(wanted, self.location.origin)))
+    const looked = wanted && (wanted === NOT_HERE ? caches.match(NOT_HERE) : findAny(new URL(wanted, self.location.origin)))
     if (wanted) event.waitUntil(looked.then((copy) => event.ports[0].postMessage(Boolean(copy))))
   })
 
@@ -106,7 +108,7 @@ async function page(request, url) {
     const reply = await within(answer, copy)
     return reply.status < 500 ? reply : copy || (await notWorking().catch(nothing)) || reply
   } catch {
-    return copy || caches.match(CHAPTER.test(url.pathname) ? READER : NOT_HERE)
+    return copy || caches.match(IN_ANY_BIBLE.test(url.pathname) ? READER : NOT_HERE)
   }
 }
 
@@ -181,15 +183,19 @@ async function find(url) {
   return copy || ((await hasBook(url)) ? caches.match(READER) : undefined)
 }
 
-async function hasBook({ pathname }) {
-  const [, book] = CHAPTER.exec(pathname) || []
+/** A publisher's page has nothing to fall back on while the network is only slow. Without any, the chapter in one of ours is better than nothing. */
+const findAny = async (url) => (await find(url)) || hasBook(url)
+
+/** In any of our Bibles, unless it has to be the one in the address. The reader says which one it shows. */
+async function hasBook({ pathname }, theSame = false) {
+  const [, book, version = "bsb"] = IN_ANY_BIBLE.exec(pathname) || []
   if (!book || !(await caches.has(BIBLE))) return false
   const books = await (await caches.open(BIBLE)).keys()
-  return books.some(({ url }) => url.endsWith(`/${book}`))
+  return books.some(({ url }) => url.endsWith(`/${book}`) && (!theSame || url.includes(`/${version}-`)))
 }
 
 async function keepOpened(url) {
-  if (mayKeep(url) && !(await hasBook(url))) await keep(url.pathname, 10 * MINUTE)
+  if (mayKeep(url) && !(await hasBook(url, true))) await keep(url.pathname, 10 * MINUTE)
   await keep(NOT_HERE, 24 * 60 * MINUTE)
   await keep(READER, 24 * 60 * MINUTE)
 }

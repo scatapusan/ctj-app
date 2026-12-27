@@ -204,8 +204,9 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
           </li>
         </ul>
         <p>
-          These companies have their own privacy policies. So does <strong>YouVersion</strong>: tap NIV or Tagalog beside a Bible passage, and
-          it opens on their website.
+          These companies have their own privacy policies. So does <strong>YouVersion</strong>: tap a Bible with an arrow, like the NIV or a
+          Tagalog one, and it opens on their website. When one of those opens inside the app, it&apos;s our server that asks its publisher for the
+          chapter. They see which chapter, and not who&apos;s reading it.
         </p>
         <p>
           Leaders can also download an event&apos;s list, and a retreat&apos;s childhood photos, to prepare for it, and one person&apos;s record, for

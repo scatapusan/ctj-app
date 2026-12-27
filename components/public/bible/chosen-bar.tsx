@@ -6,18 +6,32 @@ import { Button } from "@/components/ui/button"
 import { asMessage, asQuote, MOST_ON_A_PICTURE } from "@/lib/bible/quote"
 import { formatVerses, refsHref, stretches, type Ref } from "@/lib/bible/refs"
 import type { ChapterText } from "@/lib/bible/text"
+import { inVersion, isOurs, versionById, type VersionId } from "@/lib/bible/versions"
 import { useCoversThePage } from "@/lib/open-sheets"
 import { ourAddress } from "@/lib/our-address"
 import { copyText, shareText } from "@/lib/share"
 import { toast } from "@/lib/toast"
 import { useBackToClose } from "@/lib/use-back-to-close"
+import { cn } from "@/lib/utils"
 
 /** What can be done with the verses someone tapped. Lies over the tab bar while it's there. */
-export function ChosenBar({ here, text, chosen, onClear }: { here: Ref; text: ChapterText; chosen: number[]; onClear: () => void }) {
+export function ChosenBar({
+  here,
+  text,
+  version,
+  chosen,
+  onClear,
+}: {
+  here: Ref
+  text: ChapterText
+  version: VersionId
+  chosen: number[]
+  onClear: () => void
+}) {
   const refs = stretches(here, chosen)
   const reference = formatVerses(refs)
   const parts = refs.map((ref) => ({ ...text, verses: text.verses.filter(({ n }) => n >= ref.verse! && n <= ref.toVerse!) }))
-  const message = asMessage(parts, reference)
+  const message = asMessage(parts, reference, versionById(version).short)
   /** What was copied last. Another verse chosen after that isn't part of it. */
   const [copied, setCopied] = useState("")
 
@@ -38,7 +52,7 @@ export function ChosenBar({ here, text, chosen, onClear }: { here: Ref; text: Ch
   }
 
   async function share() {
-    const result = await shareText(`${message}\n${ourAddress()}${refsHref(refs)}`)
+    const result = await shareText(`${message}\n${ourAddress()}${inVersion(refsHref(refs), version)}`)
     if (result === "copied") toast.success("Copied", { description: "Paste it in a message." })
     if (result === "failed") toast.error("Couldn't share it here", { description: "Copy it instead." })
   }
@@ -57,22 +71,24 @@ export function ChosenBar({ here, text, chosen, onClear }: { here: Ref; text: Ch
             Clear
           </Button>
         </div>
-        <div className="mt-1 grid grid-cols-3 gap-2">
+        <div className={cn("mt-1 grid gap-2", isOurs(version) ? "grid-cols-3" : "grid-cols-2")}>
           <Button variant="outline" onClick={copy}>
             <span aria-live="polite">{copied === message ? "Copied" : "Copy"}</span>
           </Button>
           <Button variant="outline" onClick={share}>
             Share
           </Button>
-          {asQuote(parts).length <= MOST_ON_A_PICTURE ? (
-            <VersePicture key={reference} verse={reference}>
-              Picture
-            </VersePicture>
-          ) : (
-            <Button variant="outline" onClick={() => toast.info("That's too long for a picture", { description: "Choose fewer verses." })}>
-              Picture
-            </Button>
-          )}
+          {/* We only make pictures of words that are free for everyone. */}
+          {isOurs(version) &&
+            (asQuote(parts).length <= MOST_ON_A_PICTURE ? (
+              <VersePicture key={reference} verse={reference} version={version}>
+                Picture
+              </VersePicture>
+            ) : (
+              <Button variant="outline" onClick={() => toast.info("That's too long for a picture", { description: "Choose fewer verses." })}>
+                Picture
+              </Button>
+            ))}
         </div>
       </div>
     </section>

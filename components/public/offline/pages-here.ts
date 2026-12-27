@@ -27,9 +27,9 @@ export async function pagesHere(): Promise<PagesHere> {
   const cache = await caches.open(name)
   const paths = (await cache.keys()).map(({ url }) => new URL(url).pathname).reverse()
   const chapters = paths.flatMap((href) => {
-    const [, slug, number] = /^\/bible\/([a-z0-9-]+)\/(\d+)$/.exec(href) ?? []
+    const [, slug, number, version] = /^\/bible\/([a-z0-9-]+)\/(\d+)(?:\/([a-z]+))?$/.exec(href) ?? []
     const book = bookBySlug(slug)
-    return book ? [{ href, name: formatRef(wholeChapter(book, Number(number))) }] : []
+    return book ? [{ href, name: `${formatRef(wholeChapter(book, Number(number)))}${version ? ` ${version.toUpperCase()}` : ""}` }] : []
   })
   // The others are a tap away, on the Study page.
   const isHere = (path: string) => /^\/study\/[a-z0-9-]+$/.test(path) || (/^\/study\/[a-z0-9-]+\/lead$/.test(path) && !paths.includes(path.slice(0, -"/lead".length)))
