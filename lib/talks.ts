@@ -72,8 +72,8 @@ export async function saveTalk(
 }
 
 const HOW: HowTalked[] = ["talked", "called", "messaged"]
-/** People note it down later that week, not a year after. */
-const DAYS_BACK = 60
+/** The form goes back two months. But the last one can be older, and whoever removes it and taps Undo puts it back. */
+const DAYS_BACK = 400
 
 /**
  * { id, personId, day, how } from a phone. Null when it makes no sense. With

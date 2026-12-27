@@ -106,8 +106,9 @@ describe("the last times", () => {
 
 describe("a talk from a phone", () => {
   const sent = { id: ID, personId: OTHER, day: TODAY, how: "talked" }
-  it("is taken when it was today or in the last two months", () => {
+  it("is taken when it was today or this past year, because an old one can be removed and put back", () => {
     expect(readTalk(sent, TODAY)).toEqual(sent)
+    expect(readTalk({ ...sent, day: "2025-12-26" }, TODAY)).toMatchObject({ day: "2025-12-26" })
     expect(readTalk({ ...sent, day: "2026-10-27", how: "messaged" }, TODAY)).toMatchObject({ day: "2026-10-27" })
   })
   it("is today's when they say it was now, whatever their phone thinks", () => {
@@ -115,7 +116,7 @@ describe("a talk from a phone", () => {
     expect(readTalk({ ...sent, day: "2026-12-27" }, TODAY)).toBeNull()
   })
   it("isn't when it can't be right, and nothing they typed along comes with it", () => {
-    for (const wrong of [{ day: "2026-12-27" }, { day: "2026-10-26" }, { day: "soon" }, { how: "prayed" }, { personId: "kyla" }, { id: undefined }]) {
+    for (const wrong of [{ day: "2026-12-27" }, { day: "2025-10-26" }, { day: "soon" }, { how: "prayed" }, { personId: "kyla" }, { id: undefined }]) {
       expect(readTalk({ ...sent, ...wrong }, TODAY), JSON.stringify(wrong)).toBeNull()
     }
     expect(readTalk({ ...sent, notes: "told me about home" }, TODAY)).toEqual(sent)

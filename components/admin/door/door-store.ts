@@ -66,6 +66,9 @@ const NOTHING: DoorState = {
   noSignal: false,
 }
 
+/** The big screen gets a list of its own, with no more in it than it shows. */
+const forTheScreen = () => (typeof window !== "undefined" && window.location.pathname === "/admin/live" ? "&screen=1" : "")
+
 const NOT_HERE: Mark = { state: "none", attendanceId: null, attendedAt: null }
 const RETRY_MS = 5_000
 
@@ -343,7 +346,7 @@ function createDoor(eventId: string, call: Call) {
 
   async function loadList() {
     const asked = ++clock
-    const reply = await call<DoorResponse>(`/api/admin/checkin?eventId=${eventId}`)
+    const reply = await call<DoorResponse>(`/api/admin/checkin?eventId=${eventId}${forTheScreen()}`)
     // Closed while this was on its way.
     if (listeners.size === 0) return
     loadedOn = manilaDay(reply.now)

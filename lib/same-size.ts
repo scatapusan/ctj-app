@@ -24,6 +24,6 @@ export function filledUpAtRandom<T extends object>(body: T): T & { pad: string }
 
 function randomLetters(count: number): string {
   let letters = ""
-  while (letters.length < count) letters += crypto.randomUUID().replace(/-/g, "")
+  while (letters.length < count) letters += Math.random().toString(36).slice(2)
   return letters.slice(0, count)
 }

@@ -18,6 +18,7 @@ import { isUuid } from "@/lib/validate"
  * The door.
  *
  * GET    ?eventId=                     everyone a leader might need to tap in
+ *        ?eventId=&screen=1            for the big screen: who is here, by first name and initial
  *        ?eventId=&light=1             only who is in and whether the door is
  *                                      closed, for refreshing. No names and no
  *                                      photo links: new links would make every
@@ -41,10 +42,12 @@ import { isUuid } from "@/lib/validate"
  */
 
 export async function GET(request: Request) {
-  const guard = await requireRoleOrScreen()
+  const params = new URL(request.url).searchParams
+  // The big screen is told only what it shows, so it needs no PIN. In the browser it's on, the door does.
+  const onScreen = params.get("screen") === "1"
+  const guard = onScreen || params.get("light") === "1" ? await requireRoleOrScreen() : await requireRole("admin", "core")
   if (!guard.ok) return guard.response
 
-  const params = new URL(request.url).searchParams
   const eventId = params.get("eventId") ?? ""
   if (!isUuid(eventId)) return NextResponse.json({ error: "Which event?" }, { status: 400 })
 
@@ -93,8 +96,7 @@ export async function GET(request: Request) {
     const retreat = event.registration_mode === "retreat"
     // A retreat needs answers (guardian, category) that only its form collects,
     // so its door list is the sign-up list. Everyone else is a walk-in.
-    // And the big screen is told only what it shows: who is here, by first name and initial.
-    const onScreen = guard.session.screen === true
+    // And the big screen shows who is here, by first name and initial.
     const isHere = (person: PersonRow) => came((rowOf.get(person.id) ?? { status: "none" }) as { status?: string | null })
     const people = onScreen ? roster.people.filter(isHere) : retreat ? roster.people.filter((person) => rowOf.has(person.id)) : roster.people
 
@@ -210,7 +212,7 @@ function notSaved(error: unknown): NextResponse {
 }
 
 export async function DELETE(request: Request) {
-  const guard = await requireRole("admin", "core")
+  const guard = await requireRoleOrScreen()
   if (!guard.ok) return guard.response
 
   const params = new URL(request.url).searchParams

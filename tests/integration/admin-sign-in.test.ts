@@ -71,7 +71,7 @@ describe("a leader's cookie", () => {
 })
 
 describe("the laptop with the big screen, in front of everybody", () => {
-  const doorOf = async () => (await reply(await door(request("GET", undefined, { url: `/?eventId=${app.todayEventId}` })))) as { status: number; body: DoorResponse }
+  const doorOf = async (more = "") => (await reply(await door(request("GET", undefined, { url: `/?eventId=${app.todayEventId}${more}` })))) as { status: number; body: DoorResponse }
 
   it("opens nothing else until somebody types a PIN", async () => {
     await signIn()
@@ -95,7 +95,10 @@ describe("the laptop with the big screen, in front of everybody", () => {
     const all = (await doorOf()).body.people
     await screenOpens()
     expect((await events()).status).toBe(200)
-    const { status, body } = await doorOf()
+    // Not the door, with everybody's names on it.
+    expect(await doorOf()).toMatchObject({ status: 401, body: { code: "PIN_NEEDED" } })
+    expect((await doorOf("&light=1")).status).toBe(200)
+    const { status, body } = await doorOf("&screen=1")
     expect(status).toBe(200)
     expect(body.people.length).toBeGreaterThan(0)
     expect(body.people.length).toBeLessThan(all.length)

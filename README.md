@@ -72,6 +72,7 @@ npx tsc --noEmit && npm run lint && npm run build
 | `app/page.tsx`, `app/attend`, `app/retreat`, `app/me` | What young people see |
 | `app/study`, `app/bible`, `app/verse` | Lessons and reading plans, the Bible, and the pictures of a verse |
 | `app/pray` | Prayers without names |
+| `app/guide` | The parts of the leaders' guide for whoever disciples someone or leads a Lifeline, without signing in |
 | `app/admin` | The leader console |
 | `app/api` | The server routes. Each file starts with what it does and who may call it |
 | `app/install`, `components/public/install` | How to put the app on a phone, for each phone and browser |

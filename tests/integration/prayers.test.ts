@@ -42,7 +42,7 @@ const asAdmin = () => login(request("POST", { email: "admin@example.com", pin: "
 async function whatItSays(answer: Response) {
   const { status, body } = await reply(answer)
   const { pad, ...said } = body
-  expect(pad).toMatch(/^[0-9a-f]+$/)
+  expect(pad).toMatch(/^[0-9a-z]+$/)
   return { status, body: said }
 }
 

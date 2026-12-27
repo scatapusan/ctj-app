@@ -97,8 +97,9 @@ const NAMES_ONLY = new Set([
 /** All that's left in a browser that shows the big screen, in front of everybody: what's on it, and a way to give a PIN. */
 const ON_THE_SCREEN = new Set([
   "GET admin/events/route.ts",
-  "GET admin/checkin/route.ts",
+  // Taps that waited for signal on that laptop. For the door's own list it wants the PIN (admin-sign-in.test.ts).
   "POST admin/checkin/route.ts",
+  "DELETE admin/checkin/route.ts",
   "POST admin/screen/route.ts",
   "POST admin/confirm-pin/route.ts",
   "POST admin/confirm-pin/code/route.ts",
