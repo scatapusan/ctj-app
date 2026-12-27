@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { LaceProgress } from "@/components/brand/lace"
 import { Arrived } from "@/components/public/check-in/arrived"
+import { CantMakeIt } from "@/components/public/check-in/cant-make-it"
 import { FreshDay } from "@/components/public/check-in/fresh-day"
 import { FirstTimer, dropDraft, keepDraftOnlyFor } from "@/components/public/check-in/first-timer"
 import { Remembered } from "@/components/public/check-in/remembered"
@@ -208,6 +209,7 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
 
             {step.at === "remembered" && (
               <Remembered
+                eventId={event.id}
                 people={remembered}
                 announce={moved}
                 busy={busy}
@@ -230,7 +232,7 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
               </Step>
             )}
 
-            {step.at === "confirm" && <Confirm person={step.person} busy={busy} onSend={send} onNotMe={steps.back} />}
+            {step.at === "confirm" && <Confirm eventId={event.id} person={step.person} busy={busy} onSend={send} onNotMe={steps.back} />}
 
             {step.at === "new" && (
               <FirstTimer
@@ -253,11 +255,13 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
 }
 
 function Confirm({
+  eventId,
   person,
   busy,
   onSend,
   onNotMe,
 }: {
+  eventId: string
   person: KnownPerson
   busy: boolean
   onSend: SendCheckIn
@@ -286,6 +290,7 @@ function Confirm({
           <Button size="lg" variant="outline" disabled={busy} onClick={onNotMe}>
             That&apos;s not me
           </Button>
+          <CantMakeIt eventId={eventId} person={person} />
         </TimeToRead>
       </div>
     </Step>

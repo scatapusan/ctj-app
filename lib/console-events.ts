@@ -77,12 +77,14 @@ export const isOverNow = (event: ConsoleEvent, now: Date = new Date()) => !isToC
 /**
  * For a page that was left open at an event that's over, or is about another
  * day: the one people are at now, or later today. When two are on at once, it's
- * the one that began later: people may be coming for that by now. A page that
- * has no other way to change its event wants to hear of the earlier one, too.
+ * the one that began later: people may be coming for that by now. The big screen
+ * has no other way to change its event, and whoever scans it goes on that one's
+ * list, so it wants to hear of `anyThatIsOn`: also this morning's, when it shows
+ * this evening's.
  */
-export function anotherIsOn(event: ConsoleEvent, events: ConsoleEvent[], now: Date = new Date(), { earlierToo = false } = {}): ConsoleEvent | null {
+export function anotherIsOn(event: ConsoleEvent, events: ConsoleEvent[], now: Date = new Date(), { anyThatIsOn = false } = {}): ConsoleEvent | null {
   const other = todaysEvent(events.filter((one) => one.id !== event.id), now)
-  if (!isOverNow(event, now)) return other && isOnNow(event, now) && isOnNow(other, now) && (earlierToo || byStart(event, other) < 0) ? other : null
+  if (!isOverNow(event, now)) return other && isOnNow(other, now) && (anyThatIsOn || (isOnNow(event, now) && byStart(event, other) < 0)) ? other : null
   // From one that's over to another that's over is no help. By the day alone, when this laptop's clock is wrong.
   return other && (isToCome(timed(other), now) || (event.phase !== "today" && other.phase === "today" && !other.doorClosedAt)) ? other : null
 }

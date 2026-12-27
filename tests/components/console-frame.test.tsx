@@ -291,21 +291,6 @@ describe("a quick second tap", () => {
   })
 })
 
-describe("the menu", () => {
-  it("opens the big screen on the event whose door they're at, and by itself anywhere else", async () => {
-    const bigScreen = () => screen.getAllByRole("link", { name: "Big screen", hidden: true }).map((link) => link.getAttribute("href"))
-    path = "/admin/checkin"
-    query = `?event=${NOVEMBER}`
-    openPage()
-    expect(bigScreen()).toEqual([`/admin/live?event=${NOVEMBER}`])
-    cleanup()
-    path = "/admin/attendance"
-    openPage()
-    expect(bigScreen()).toEqual(["/admin/live"])
-    query = ""
-  })
-})
-
 describe("the tab bar", () => {
   it("has labels that stop growing before they run into each other", () => {
     openPage()

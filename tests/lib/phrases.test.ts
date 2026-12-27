@@ -39,11 +39,25 @@ describe("a list of phrases", () => {
     expect(has("a .. b c", "a b x b c")).toBe(true)
   })
 
-  it("can be taken out of a text, the first line that fits first, as far as it goes", () => {
-    const left = (list: string, text: string) => new Phrases(list, small).takenOutOf(text.split(" ")).join(" ")
-    expect(left("die of/from laughing", "i will die of laughing today")).toBe("i will today")
-    expect(left("a b?\na b c", "a b c")).toBe("c")
-    expect(left("x", "nothing here")).toBe("nothing here")
+  it("knows which words it names, and not the ones it skips", () => {
+    const named = (list: string, text: string) => new Phrases(list, small).allIn(text.split(" ")).map((one) => [...one].map((at) => text.split(" ")[at]).join(" "))
+    expect(named("die of/from laughing", "i will die of laughing today")).toEqual(["die of laughing"])
+    expect(named("lord .. touched me", "lord my uncle touched me")).toEqual(["lord touched me"])
+    expect(new Set(named("a b?\na b c", "a b c"))).toEqual(new Set(["a b", "a", "a b c"]))
+    expect(named("x", "nothing here")).toEqual([])
+  })
+
+  it("can do without one that's nothing, and still find the other", () => {
+    const words = "my uncle touched me".split(" ")
+    const phrases = new Phrases("uncle .. touched me\ntouched me", small)
+    expect(phrases.isIn(words, (named) => named.includes(1))).toBe(true)
+    expect(phrases.isIn(words, (named) => named.includes(2))).toBe(false)
+  })
+
+  it("stops where a sentence does, if it's told where that is", () => {
+    const text = "touched by dad . message me".split(" ")
+    expect(new Phrases("dad .. me", new Set()).isIn(text)).toBe(true)
+    expect(new Phrases("dad .. me", new Set(), ".").isIn(text)).toBe(false)
   })
 })
 

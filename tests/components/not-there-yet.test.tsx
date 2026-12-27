@@ -49,6 +49,16 @@ describe("a check-in that's taken back", () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
+  it("is heard of on a phone whose clock was put right in between", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-06-01T09:00:00+08:00") })
+    render(<NotThereYet event={EVENT} memberId="kyla" />)
+    vi.setSystemTime(new Date("2026-12-27T09:00:00+08:00"))
+    window.localStorage.setItem("ctj-taken-back", String(Date.now()))
+    act(() => void document.dispatchEvent(new Event("visibilitychange")))
+    expect(reload).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+  })
+
   it("is nothing to a pass that was made after it", () => {
     window.localStorage.setItem("ctj-taken-back", String(Date.now() - 1000))
     render(<NotThereYet event={EVENT} memberId="kyla" />)

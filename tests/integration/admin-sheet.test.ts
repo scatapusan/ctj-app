@@ -92,6 +92,29 @@ describe("a tap that was taken back", () => {
       expect(google.see("Attendance")).toEqual(before)
     })
 
+    it("leaves them on it when they were tapped in again within the same minute, while the first Undo was on its way", async () => {
+      const bea = await id("bea.santiago@example.com")
+      const before = google.see("Attendance")
+      const first = await tapIn(bea)
+      await vi.waitFor(() => expect(google.see("Attendance")).toHaveLength(before.length + 1))
+      // An older turn is still in the way.
+      const marco = await tapIn(await id("marco.salonga@example.com"))
+      await vi.waitFor(() => expect(google.see("Attendance")).toHaveLength(before.length + 2))
+      google.takesFor(() => 60)
+      await undo(marco)
+      await undo(first)
+      const again = await tapIn(bea)
+      await new Promise((resolve) => setTimeout(resolve, 900))
+      const theirs = () => google.see("Attendance").filter((row) => row.startsWith("Bea Santiago|") && !before.includes(row))
+      expect(theirs().length).toBeGreaterThan(0)
+      google.takesFor(() => 0)
+      await copyEverything()
+      expect(theirs()).toHaveLength(1)
+      await undo(again)
+      await copyEverything()
+      expect(google.see("Attendance")).toEqual(before)
+    })
+
     it("takes the right two out when two leaders undo at once", async () => {
       const before = google.see("Attendance")
       const tapped: string[] = []

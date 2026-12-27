@@ -148,9 +148,9 @@ export function MyWalk({
     return those
   }
   /** One after another, so that the last reply is how things are. "We talked", tapped again in the meantime, waits for it. */
-  function takeAway(memberId: string, personId: string, id: string, done: () => void, failed: string) {
+  function takeAway(memberId: string, personId: string, id: string, done: () => void, failed: string, after?: Promise<unknown>) {
     const those = talksWith(memberId, personId)
-    const work = Promise.resolve(those.leaving)
+    const work = Promise.all([those.leaving, after])
       .then(() => change(memberId, { path: "talked", method: "DELETE", body: { id }, done, failed }))
       .finally(() => {
         if (those.leaving === work) those.leaving = undefined
@@ -166,10 +166,10 @@ export function MyWalk({
   /** "Not saved. No signal." may have been saved after all, and by now they've said that it was another day. */
   function dropTheOthers(memberId: string, personId: string, today: string) {
     const { tried } = talksWith(memberId, personId)
-    for (const [day, { id, at }] of tried) {
+    for (const [day, { id, at, onItsWay }] of tried) {
       tried.delete(day)
       const when = whenWas(day, dayNow(today))
-      if (Date.now() - at < SAME_GO_MS) takeAway(memberId, personId, id, () => {}, `It may say ${when} as well`)
+      if (Date.now() - at < SAME_GO_MS) takeAway(memberId, personId, id, () => {}, `It may say ${when} as well`, onItsWay)
     }
   }
 

@@ -47,7 +47,7 @@ export function Details({
             aria-labelledby={`topic-${topic.key}`}
             className={cn("rounded-2xl border-2 border-foreground px-4 pb-4 pt-3", filled.length > 0 ? "bg-card" : "border-dashed", ask && "bg-secondary")}
           >
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <h3 id={`topic-${topic.key}`} className="title-md">
                 {topic.title}
               </h3>

@@ -12,7 +12,7 @@ import { nextForTwo, whatTheyRead } from "@/lib/discipling-rules"
 import { SEMINARS } from "@/lib/insights"
 
 /** Three beside each other, also on the smallest phone. */
-const small = "px-1 text-[0.875rem] min-[360px]:px-2 min-[400px]:text-[0.9375rem]"
+const small = "px-1 text-[0.875rem] min-[22.5em]:px-2 min-[25em]:text-[0.9375rem]"
 
 /** One disciple: when you last talked, met and read, and what's next. The top of the card opens their page. */
 export function DiscipleCard({
@@ -73,7 +73,7 @@ export function DiscipleCard({
             <LessonLine study={next} label={lastOneOnOne ? "Next for you two" : "To begin with"} end={<Chevron />} />
           </Link>
         )}
-        <div className="flex flex-wrap gap-1.5 min-[360px]:gap-2 [&>*]:flex-1">
+        <div className="flex flex-wrap gap-1.5 min-[22.5em]:gap-2 [&>*]:flex-1">
           <Button size="sm" variant="outline" className={small} onClick={onTalked} aria-label={`We talked: ${name}`}>
             We talked
           </Button>

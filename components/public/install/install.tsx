@@ -102,7 +102,7 @@ export function InstallPage({ link, guess }: { link: string; guess: Phone }) {
           <div>
             <Title>Put CTJ on your phone</Title>
             <p className="mt-3 text-xl">Point your phone&apos;s camera at this code. It opens there, and shows you how.</p>
-            <p className="mt-3 text-[1.0625rem] text-muted-foreground">Or go to {link.replace(/^https?:\/\//, "")} on your phone.</p>
+            <p className="mt-3 text-[1.0625rem] text-muted-foreground [overflow-wrap:anywhere]">Or go to {link.replace(/^https?:\/\//, "")} on your phone.</p>
             {ask && (
               <Button variant="outline" className="mt-6" onClick={() => void ask()}>
                 Put it on this computer too

@@ -17,6 +17,9 @@ const spacing = Object.fromEntries(
 const config: Config = {
   content: ["./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}"],
   theme: {
+    // Where there's room for a second column. The usual widths, by the size of the letters: whoever has theirs twice as
+    // big in the browser's settings gets the page of a narrower screen, and not two columns with half a word in each.
+    screens: { sm: "40em", md: "48em", lg: "64em", xl: "80em", "2xl": "96em" },
     spacing,
     // The whole radius scale, smallest to largest. It used to run backwards
     // (lg was rounder than xl), so boxes inside a card were rounder than the

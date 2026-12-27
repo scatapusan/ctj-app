@@ -32,7 +32,7 @@ const useWaiting = () =>
 export function WaitingCount({ inSidebar = false }: { inSidebar?: boolean }) {
   const { waiting } = useWaiting()
   useEffect(() => {
-    if (inSidebar && !window.matchMedia?.("(min-width: 1024px)").matches) return
+    if (inSidebar && !window.matchMedia?.("(min-width: 64em)").matches) return
     // Without a number, the menu is the menu.
     api<PrayersWaiting>("/api/admin/prayers/waiting").then(setWaiting, () => {})
   }, [inSidebar])

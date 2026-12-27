@@ -38,11 +38,11 @@ export function FreshDay({ day, now, until }: { day: string; now: number; until?
     let here = true
     let touched = Date.now()
     const touch = () => void (touched = Date.now())
+    const isBusy = () => isInTheMiddle() && Date.now() - touched < LEFT_MS
     const isOld = (at: number) => manilaDay(at) !== day || Boolean(until && at >= until)
     async function look() {
       const it = clock.current
-      if (document.visibilityState !== "visible" || performance.now() - it.asked < PAUSE_MS) return
-      if (isInTheMiddle() && Date.now() - touched < LEFT_MS) return
+      if (document.visibilityState !== "visible" || performance.now() - it.asked < PAUSE_MS || isBusy()) return
       // The browser may have kept the page from yesterday, and `now` with it. The phone's own clock knows, if it isn't the one that's wrong.
       const doubt = !isOld(Date.now() + it.behind)
       if (doubt && (it.doubts >= 3 || !isOld(Date.now()))) return
@@ -54,7 +54,14 @@ export function FreshDay({ day, now, until }: { day: string; now: number; until?
       )
       if (at === null || !here) return
       it.behind = at - Date.now()
-      if (isOld(at)) router.refresh()
+      if (!isOld(at)) return
+      // When its own request fails, Next opens the address anew, and without signal that's the browser's error page.
+      const isThere = await fetch(window.location.href, { method: "HEAD", cache: "no-store" }).then(
+        ({ ok }) => ok,
+        () => false,
+      )
+      // On slow signal all of this takes seconds, and they may have begun to type.
+      if (isThere && here && !isBusy()) router.refresh()
     }
     void look()
     const inView = () => void look()

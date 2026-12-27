@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
+import { noteDoor } from "@/components/admin/door/last-door"
 import { Bars, type JustMarked } from "@/components/admin/door/bars"
 import { ClosingSheet, type ClosingView } from "@/components/admin/door/closing-sheet"
 import { DoorRow, DoorRowsLoading } from "@/components/admin/door/door-row"
@@ -134,6 +135,7 @@ function EventDoor({
   onChoose: (id: string) => void
 }) {
   const { door, state } = useDoor(eventId, { refreshMs: REFRESH_MS, marking: true })
+  useEffect(() => noteDoor(eventId), [eventId])
   const { people, marks, waiting } = state
   const event = state.event ?? chosen
   const retreat = event?.mode === "retreat"

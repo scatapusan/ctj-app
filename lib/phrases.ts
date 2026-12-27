@@ -40,13 +40,16 @@ function readPart(text: string): Part {
 
 export class Phrases {
   private small: Set<string>
+  /** Where a sentence ends, if a phrase must not go on after that. */
+  private stopAt: string | undefined
   private phrases: Part[][]
   /** The phrases that can begin with a word, and those that can begin with anything. */
   private beginWith = new Map<string, number[]>()
   private anywhere: number[] = []
 
-  constructor(list: string, small: Set<string>) {
+  constructor(list: string, small: Set<string>, stopAt?: string) {
     this.small = small
+    this.stopAt = stopAt
     const parts = new Map<string, Part>()
     const part = (text: string) => {
       if (!parts.has(text)) parts.set(text, readPart(text))
@@ -60,55 +63,42 @@ export class Phrases {
     })
   }
 
-  /** Where the first one is that begins here ends. Null when none does. */
-  private endOf(words: string[], at: number): number | null {
+  /** Every way that one of them fits here, until `willDo` says that this one will: the places of the words that it names, not of the ones it skips. */
+  private fitsAt(words: string[], at: number, willDo: (named: number[]) => boolean): boolean {
     const here = [...(this.beginWith.get(words[at]) ?? []), ...this.anywhere].sort((a, b) => a - b)
-    for (const i of here) {
-      const end = this.follow(this.phrases[i], 0, words, at)
-      if (end !== null) return end
-    }
-    return null
+    return here.some((i) => this.follow(this.phrases[i], 0, words, at, [], willDo))
   }
 
   /** As much as it can take, like a regular expression. */
-  private follow(phrase: Part[], n: number, words: string[], at: number): number | null {
+  private follow(phrase: Part[], n: number, words: string[], at: number, named: number[], willDo: (named: number[]) => boolean): boolean {
     const { skip, optional, words: these, like } = phrase[n]
     if (skip) {
-      for (let to = Math.min(at + MOST_SKIPPED, words.length); to >= at; to--) {
-        const end = this.next(phrase, n + 1, words, to)
-        if (end !== null) return end
-      }
-      return null
+      let most = at
+      while (most < at + MOST_SKIPPED && most < words.length && words[most] !== this.stopAt) most++
+      for (let to = most; to >= at; to--) if (this.next(phrase, n + 1, words, to, named, willDo)) return true
+      return false
     }
     const word = words[at]
-    if (word !== undefined && (these.has(word) || like.some((fits) => fits(word)))) {
-      const end = this.next(phrase, n + 1, words, at + 1)
-      if (end !== null) return end
-    }
-    return optional ? this.next(phrase, n + 1, words, at) : null
+    if (word !== undefined && (these.has(word) || like.some((fits) => fits(word))) && this.next(phrase, n + 1, words, at + 1, [...named, at], willDo)) return true
+    return optional && this.next(phrase, n + 1, words, at, named, willDo)
   }
 
-  private next(phrase: Part[], n: number, words: string[], at: number): number | null {
-    if (n === phrase.length) return at
+  private next(phrase: Part[], n: number, words: string[], at: number, named: number[], willDo: (named: number[]) => boolean): boolean {
+    if (n === phrase.length) return willDo(named)
     let from = at
     while (this.small.has(words[from])) from++
-    for (; from >= at; from--) {
-      const end = this.follow(phrase, n, words, from)
-      if (end !== null) return end
-    }
-    return null
+    for (; from >= at; from--) if (this.follow(phrase, n, words, from, named, willDo)) return true
+    return false
   }
 
-  isIn = (words: string[]) => words.some((_, at) => this.endOf(words, at) !== null)
+  /** Whether one of them is there. One that `isNothing` doesn't count. */
+  isIn = (words: string[], isNothing: (named: number[]) => boolean = () => false): boolean =>
+    words.some((_, at) => this.fitsAt(words, at, (named) => !isNothing(named)))
 
-  /** The words that are left when each of them is taken out. */
-  takenOutOf(words: string[]): string[] {
-    const left: string[] = []
-    for (let at = 0; at < words.length; ) {
-      const end = this.endOf(words, at)
-      if (end !== null && end > at) at = end
-      else left.push(words[at++])
-    }
-    return left
+  /** The words that each of them names, wherever they are. */
+  allIn(words: string[]): Set<number>[] {
+    const all: Set<number>[] = []
+    words.forEach((_, at) => this.fitsAt(words, at, (named) => all.push(new Set(named)) < 0))
+    return all
   }
 }

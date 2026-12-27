@@ -72,7 +72,7 @@ export function MyPage({
             My details
           </h2>
           <Details member={member} circle={circle} today={today} onEdit={onEdit} />
-          <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border-2 border-foreground bg-card py-3 pl-4 pr-4">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border-2 border-foreground bg-card py-3 pl-4 pr-4">
             <h3 className="title-md">PIN</h3>
             <Button id="open-change-pin" variant="outline" size="sm" onClick={onChangePin}>
               Change PIN

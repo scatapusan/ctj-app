@@ -45,6 +45,7 @@ export function aServer(...doors: FakeDoor[]) {
 
 function usual({ method, url, body }: Sent): Answer {
   if (url.startsWith("/api/admin/me")) return { status: 200, json: { authenticated: true } }
+  if (url === "/api/now") return { status: 200, json: { now: Date.now() } }
   if (url === "/api/admin/events") return { status: 200, json: { today, now: Date.now(), events: [...page.doors.values()].map(({ event }) => event), hasDetails: true } }
   const about = url.match(/^\/api\/admin\/events\/([^/]+)\/(door|recap)$/)
   if (about) return closing(page.doors.get(about[1])!, about[2], body)

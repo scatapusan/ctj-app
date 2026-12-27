@@ -5,7 +5,8 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useDoor } from "@/components/admin/door/use-door"
 import { useSendLeftovers } from "@/components/admin/door/waiting-line"
-import { useChosenEvent, useServerMinutes } from "@/components/admin/event-switcher"
+import { lastDoor } from "@/components/admin/door/last-door"
+import { likelyEvent, useChosenEvent, useServerMinutes } from "@/components/admin/event-switcher"
 import { roomName } from "@/components/admin/games/room"
 import { closeTheRest, useKeepsTheRestClosed } from "@/components/admin/live/beside-the-screen"
 import { ScanToCheckIn } from "@/components/admin/live/scan-to-check-in"
@@ -18,17 +19,23 @@ import { ApiFailure } from "@/lib/api-client"
 import { isOver } from "@/lib/check-in-window"
 import type { ConsoleEvent } from "@/lib/api-types"
 import { anotherIsOn, isOnNow, isOverNow, whenIsIt } from "@/lib/console-events"
-import { clockTime } from "@/lib/manila"
+import { clockTime, manilaDay } from "@/lib/manila"
 import { useWakeLock } from "@/lib/use-wake-lock"
 import { cn } from "@/lib/utils"
 
 const REFRESH_MS = 6_000
 const BEFORE_THEM = 3
 
+/** The one whose door is open in this browser, when two are on at once. */
+function likeTheDoor(events: ConsoleEvent[], now?: Date): ConsoleEvent | null {
+  const atTheDoor = events.find((event) => event.id === lastDoor())
+  return atTheDoor && isOnNow(atTheDoor, now) ? atTheDoor : likelyEvent(events, now)
+}
+
 export function BigScreen({ origin }: { /** Where the code on it leads. */ origin: string }) {
-  const { data, events, event, choose, error, loading, reload } = useChosenEvent()
+  const { data, events, event, choose, error, loading, reload } = useChosenEvent({ guess: likeTheDoor })
   const now = useServerMinutes(data?.now)
-  const another = event && now && anotherIsOn(event, events, now, { earlierToo: true })
+  const another = event && now && anotherIsOn(event, events, now, { anyThatIsOn: true })
   // Nobody stands beside it, and people scan what's on it. In the evening that mustn't be the morning's event anymore.
   const goTo = another && isOnNow(another, now) && isOverNow(event, now) ? another.id : null
   useEffect(() => {
@@ -38,7 +45,7 @@ export function BigScreen({ origin }: { /** Where the code on it leads. */ origi
   useSendLeftovers()
   useKeepsTheRestClosed()
 
-  if (event) return <Room key={event.id} chosen={event} another={another && { id: another.id, says: `${another.name} is ${whenIsIt(another, now)}.` }} onChoose={choose} origin={origin} />
+  if (event) return <Room key={event.id} chosen={event} today={now ? manilaDay(now) : undefined} another={another && { id: another.id, says: `${another.name} is ${whenIsIt(another, now)}.` }} onChoose={choose} origin={origin} />
   return (
     <main className="mx-auto max-w-lg px-4 py-12">
       <h1 className="title-xl mb-5">Big screen</h1>
@@ -71,11 +78,14 @@ export function BigScreen({ origin }: { /** Where the code on it leads. */ origi
  */
 function Room({
   chosen,
+  today,
   another,
   onChoose,
   origin,
 }: {
   chosen: ConsoleEvent
+  /** By the server's clock, once it has said so. */
+  today: string | undefined
   another: { id: string; says: string } | null
   onChoose: (id: string) => void
   origin: string
@@ -172,7 +182,7 @@ function Room({
         )}
       >
         <EventPrint seed={event.id} width={700} height={1080} tile={72} pivot={0.8} pivotAt={[0.86, 0.04]} className="absolute inset-0" />
-        <ScanToCheckIn event={event} open={event.mode === "checkin" && !isOver(event.day)} large={empty} origin={origin} />
+        <ScanToCheckIn event={event} open={event.mode === "checkin" && !isOver(event.day, today)} large={empty} origin={origin} />
       </section>
     </main>
   )

@@ -90,7 +90,7 @@ export function BirthdayField({ label = "Birthday", optional, hint, error, value
         {optional && <span className="font-semibold text-muted-foreground"> (optional)</span>}
       </legend>
       {/* On one line, except for whoever has very big letters. */}
-      <div className="flex flex-wrap gap-1.5 min-[360px]:gap-2">
+      <div className="flex flex-wrap gap-1.5 min-[22.5em]:gap-2">
         <input
           aria-label="Day"
           placeholder="Day"
@@ -98,7 +98,7 @@ export function BirthdayField({ label = "Birthday", optional, hint, error, value
           autoComplete="bday-day"
           value={parts.day}
           onChange={(event) => change({ day: digits(event.target.value, 2) })}
-          className={cn(fieldClass, "h-[52px] w-[3.5rem] px-2 text-center tabular-nums min-[360px]:w-[4.25rem]")}
+          className={cn(fieldClass, "h-[52px] w-[3.5rem] px-2 text-center tabular-nums min-[22.5em]:w-[4.25rem]")}
           {...common}
         />
         <div className="min-w-0 flex-1 basis-[7rem]">
@@ -125,7 +125,7 @@ export function BirthdayField({ label = "Birthday", optional, hint, error, value
           autoComplete="bday-year"
           value={parts.year}
           onChange={(event) => change({ year: digits(event.target.value, 4) })}
-          className={cn(fieldClass, "h-[52px] w-[4.5rem] px-2 text-center tabular-nums min-[360px]:w-[5.5rem]")}
+          className={cn(fieldClass, "h-[52px] w-[4.5rem] px-2 text-center tabular-nums min-[22.5em]:w-[5.5rem]")}
           {...common}
         />
       </div>

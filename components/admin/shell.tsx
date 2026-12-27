@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import {
   BookOpenText,
   CalendarDays,
@@ -55,7 +55,6 @@ const MAIN: Destination[] = [
   { href: "/admin/disciples", label: "Disciples", icon: HeartHandshake },
 ]
 const PRAYERS = "/admin/prayers"
-const BIG_SCREEN = "/admin/live"
 const MORE: Destination[] = [
   { href: "/admin/events", label: "Events", icon: CalendarDays },
   { href: "/admin/studies", label: "Lessons", icon: BookOpenText },
@@ -63,7 +62,7 @@ const MORE: Destination[] = [
   { href: PRAYERS, label: "Prayers", icon: PrayingHands },
   { href: "/admin/attendance", label: "Records", icon: ClipboardList },
   { href: "/admin/games", label: "Groups and draws", icon: Dices },
-  { href: BIG_SCREEN, label: "Big screen", icon: MonitorPlay },
+  { href: "/admin/live", label: "Big screen", icon: MonitorPlay },
   { href: "/admin/guide", label: "Leaders' guide", icon: CircleHelp },
 ]
 const ADMIN_ONLY: Destination = { href: "/admin/tools", label: "Admin tools", icon: Wrench }
@@ -87,14 +86,10 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
   const [changingPin, setChangingPin] = useState(false)
   const [leaving, setLeaving] = useState(false)
 
-  const chosen = useSearchParams().get("event")
+  const more = isAdmin ? [...MORE, ADMIN_ONLY] : MORE
   const isHere = ({ href }: Destination) => (href === "/admin" ? pathname === href : pathname.startsWith(href))
   // Door mode is a full screen of its own on a phone: every pixel is a name.
   const atTheDoor = pathname.startsWith("/admin/checkin")
-  // With two on at once, the big screen would open on the other one.
-  const more = (isAdmin ? [...MORE, ADMIN_ONLY] : MORE).map((one) =>
-    one.href === BIG_SCREEN && atTheDoor && chosen ? { ...one, href: `${BIG_SCREEN}?event=${chosen}` } : one,
-  )
   // Where the keyboard squeezes the page, the tab bar would sit on top of it, over the first search result.
   const typing = useKeyboardUp()
   const { onClickCapture } = useSteadyTaps()

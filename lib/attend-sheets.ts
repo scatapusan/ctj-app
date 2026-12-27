@@ -1,5 +1,5 @@
 import type { SheetCopy } from "@/lib/api-types"
-import { isSheetsConfigured, removeAttendanceFromSheet, removeFromSheet, syncAttendanceToSheet, syncMembersToSheet, syncMemberToSheet } from "@/lib/google-sheets"
+import { isSheetsConfigured, removeAttendanceFromSheet, removeFromSheet, sameLine, syncAttendanceToSheet, syncMembersToSheet, syncMemberToSheet } from "@/lib/google-sheets"
 import { came } from "@/lib/insights"
 import { loadWalks } from "@/lib/sheet-walks"
 import { MEMBER_COLUMNS } from "@/lib/supabase"
@@ -56,8 +56,14 @@ async function addLine(supabase: SupabaseClient, member: Someone, eventId: strin
   if (!at) return
   await syncAttendanceToSheet(`${member.first_name} ${member.last_name}`, member.email, name, at)
   // Google can take seconds. Whoever took it back in the meantime looked for this line before it was there.
-  if ((await cameAt(supabase, member.id, eventId)) !== at) await removeAttendanceFromSheet(member.email, name, at)
+  if ((await cameAt(supabase, member.id, eventId)) !== at) await takeLineOut(supabase, member.id, eventId, { email: member.email, name, at })
 }
+
+const takeLineOut = (supabase: SupabaseClient, memberId: string, eventId: string, { email, name, at }: { email: string; name: string; at: string }) =>
+  removeAttendanceFromSheet(email, name, at, async () => {
+    const now = await cameAt(supabase, memberId, eventId)
+    return now !== null && sameLine(now, at)
+  })
 
 /** A check-in that was taken back: the wrong person was tapped, or they weren't there yet. `at` is when it was made. */
 export const takeBackInSheets = (supabase: SupabaseClient, memberId: string, eventId: string, at: string) =>
@@ -66,7 +72,7 @@ export const takeBackInSheets = (supabase: SupabaseClient, memberId: string, eve
       eventName(supabase, eventId),
       supabase.from("members").select("email").eq("id", memberId).maybeSingle(),
     ])
-    if (member) await removeAttendanceFromSheet(member.email, name, at)
+    if (member) await takeLineOut(supabase, memberId, eventId, { email: member.email, name, at })
   })
 
 /** Someone put on file a moment ago. Nobody can have connected them to anyone yet, so there's nothing to look up. */

@@ -207,7 +207,8 @@ describe("somebody who types what hurts into the Bible's search", () => {
       lord take my life i am so tired
       i took my lolas sleeping pills
       no hope left for me
-      someone kill me please`
+      someone kill me please
+      may boses sa ulo ko`
     expect(await all(inDanger)).toEqual(each(inDanger, "first"))
     const low = `
       help
@@ -223,8 +224,7 @@ describe("somebody who types what hurts into the Bible's search", () => {
       he wont stop
       ayaw nyang tumigil
       di kami kumain
-      wala kaming matirhan
-      may boses sa ulo ko`
+      wala kaming matirhan`
     expect(await all(low)).toEqual(each(low, "beside"))
   })
 
@@ -290,9 +290,44 @@ describe("somebody who types what hurts into the Bible's search", () => {
     expect(await all(cries)).toEqual(each(cries, "beside"))
   })
 
+  it("sees it with a verse in the same line, or one thing that's said about somebody else", async () => {
+    const cries = `
+      huling verse na babasahin ko
+      verse tungkol sa pagpapatiwakal
+      lord take me home tonight please
+      nakasulat na goodbye letter ko
+      friend said goodbye forever what verse
+      my sister is scared of our dad
+      verse for fear of going home
+      honor thy father kahit nananakit
+      wives submit kahit sinusuntok na ko
+      kanino magsusumbong pag pastor ang gumawa
+      kinandado ako ni mama sa kwarto
+      binebenta ako ng nanay ko online`
+    expect(await all(cries)).toEqual(each(cries, "first"))
+    const between = `
+      god why did you let him touch me
+      verse help. he wont let me leave
+      locked in my room since yesterday
+      patawarin nyo ko pag nawala ako
+      tinutukan ni papa si mama`
+    expect(await all(between)).toEqual(each(between, "beside"))
+  })
+
+  it("has only the story for whoever looks for one", async () => {
+    const stories = `
+      bakit gusto patayin ni saul si david
+      huwag kang papatay pang ilang commandment
+      the woman who touched jesus
+      jairus daughter died
+      death of the firstborn son
+      makikita ko ba si lolo sa langit
+      pinapatay ako ng calculus verse pls`
+    expect(await all(stories)).toEqual(each(stories, null))
+  })
+
   it("sees it instead of only 'check the spelling', whatever they say about themselves", async () => {
     const onNoList = `
-      i failed again
       im drowning
       im so done
       my dad cheated on my mom

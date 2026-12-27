@@ -100,7 +100,7 @@ export function Pass({ eventId, eventName, day, firstName, lastName, state, time
         {present && (
           <span
             role="img"
-            className="stamp-in -mr-1 ml-auto shrink-0 rotate-[-8deg] rounded-lg border-4 border-leaf-deep px-3 pb-2 pt-1.5 text-[1.75rem] font-black leading-none tracking-[0.02em] text-leaf-deep"
+            className="stamp-in -mr-1 ml-auto shrink-0 rotate-[-8deg] rounded-lg border-4 border-leaf-deep px-3 pb-2 pt-1.5 text-[min(1.75rem,11vw)] font-black leading-none tracking-[0.02em] text-leaf-deep"
             aria-label="Present"
           >
             PRESENT

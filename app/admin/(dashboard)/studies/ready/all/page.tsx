@@ -87,6 +87,13 @@ export default async function AllReadyLessonsPage() {
   )
 }
 
+/** 'gods will' is how people type it, and 'God's will' is how it's written. */
+const inWriting = (typed: string) =>
+  typed
+    .replace(/\b(god|jesus|lord|noah|david|goliath|babel|bible|christ|christmas|easter|samaritan|proverbs)(s?)\b/g, (_, name: string, s: string) => name[0].toUpperCase() + name.slice(1) + (s && "'s"))
+    .replace(/\b(father|mother)s day\b/, "$1's day")
+    .replace(/^./, (first) => first.toUpperCase())
+
 /** Chosen by hand, and people look here on hard days. So whoever answers for what's taught gets to see all of them. */
 const FirstInTheSearch = () => (
   <section className="mt-14 space-y-3 border-t-2 border-foreground pt-6 print:mt-0 print:break-before-page print:border-0 print:pt-0">
@@ -95,10 +102,10 @@ const FirstInTheSearch = () => (
       When someone looks for one of these in the app&apos;s Bible, these verses come first, and then every verse with that word in it. They were picked with
       AI, too. Cross out what doesn&apos;t belong, and write what does.
     </p>
-    <ul className="gap-8 space-y-1.5 text-[0.9375rem] sm:columns-2 print:columns-2 print:space-y-1 print:text-[9pt] print:leading-[1.35]">
+    <ul className="gap-8 space-y-1.5 text-[0.9375rem] sm:columns-2 print:columns-3 print:gap-5 print:space-y-1 print:text-[8.5pt] print:leading-[1.3]">
       {TOPICS.map(([asked, ...refs]) => (
         <li key={asked} className="break-inside-avoid">
-          <strong className="font-extrabold">{asked.split(", ")[0]}</strong>: {refs.join(", ")}
+          <strong className="font-extrabold">{inWriting(asked.split(", ")[0])}</strong>: {refs.join(", ")}
         </li>
       ))}
     </ul>

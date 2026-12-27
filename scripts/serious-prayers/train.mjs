@@ -22,18 +22,21 @@ registerHooks({
 })
 const { BUCKETS, bucketsOf } = await import("@/lib/likeness")
 const { SMALL } = await import("@/lib/plain-words")
-const { enoughFor, inPhrases, telling } = await import("@/lib/sounds-serious")
+const { enoughFor, inPhrases, listenTo } = await import("@/lib/sounds-serious")
 
 const voices = JSON.parse(readFileSync(new URL("examples.json", import.meta.url), "utf8"))
 const examples = voices.flatMap(({ voice, ...kinds }) =>
   Object.entries(kinds).flatMap(([kind, texts]) =>
-    texts.map((text) => ({ voice, kind, text, buckets: bucketsOf(telling(text), SMALL), enough: enoughFor(telling(text)) })),
+    texts.map((text) => {
+      const heard = listenTo(text)
+      return { voice, kind, text, buckets: bucketsOf(heard.rest, SMALL), enough: enoughFor(heard), phrase: inPhrases(heard) !== null }
+    }),
   ),
 )
 
-const ROUNDS = 120
+const ROUNDS = 300
 const PACE = 12
-const FORGET = 1e-4
+const FORGET = 1e-5
 
 /** Logistic regression: all examples at once, a little further downhill each round. `is` says which ones it's about. Both kinds count the same, however many there are. */
 function learn(from, is) {
@@ -46,7 +49,7 @@ function learn(from, is) {
     let biasSlope = 0
     for (const example of from) {
       const { buckets } = example
-      const part = 1 / Math.sqrt(buckets.length)
+      const part = 1 / Math.sqrt(buckets.length || 1)
       const sum = buckets.reduce((total, bucket) => total + weights[bucket], 0) * part + bias
       const off = (1 / (1 + Math.exp(-sum)) - (is(example) ? 1 : 0)) / (2 * (is(example) ? yes : from.length - yes))
       for (const bucket of buckets) slope[bucket] += off * part
@@ -88,7 +91,7 @@ if (process.argv.includes("--save")) {
     const [likeSerious, likeThemselves] = [new Likeness(serious), new Likeness(themselves)]
     return examples
       .filter((one) => one.voice === voice)
-      .map((one) => ({ ...one, phrase: inPhrases(telling(one.text)) !== null, likeness: likeSerious.of(one.buckets), self: likeThemselves.of(one.buckets) > 0 }))
+      .map((one) => ({ ...one, likeness: likeSerious.of(one.buckets), self: likeThemselves.of(one.buckets) > 0 }))
   })
   /** With `more`, as if it had to be that much more alike, or less. */
   const found = (one, more = 0) => one.phrase || one.likeness > one.enough + more

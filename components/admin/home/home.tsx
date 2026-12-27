@@ -48,24 +48,28 @@ export function Home({ origin }: { origin: string }) {
   /** A talk with one of their disciples shows at once. The row stays until the next time, so an Undo has its place. */
   const say = useSay()
   const before = useRef(new Map<string, WaitingDisciple["talked"]>())
-  const put = ({ person }: Noted, talked: WaitingDisciple["talked"]) =>
+  /** What this page heard of. */
+  const heard = useRef(new Set<string>())
+  /** Goes by the row as it is by then: "Not today" takes one talk away and notes another in the same moment. */
+  const put = ({ person }: Noted, next: (now: WaitingDisciple["talked"]) => WaitingDisciple["talked"]) =>
     setData(
       (old) =>
         old && {
           ...old,
-          disciples: { ...old.disciples, people: old.disciples.people.map((one) => (one.memberId === person.memberId ? { ...one, talked } : one)) },
+          disciples: { ...old.disciples, people: old.disciples.people.map((one) => (one.memberId === person.memberId ? { ...one, talked: next(one.talked) } : one)) },
         },
     )
   useHearTalks({
     noted: (talk) => {
-      const now = data?.disciples.people.find((one) => one.memberId === talk.person.memberId)
-      if (!now) return
-      if (!before.current.has(talk.id)) before.current.set(talk.id, now.talked)
-      // "Not today" can go further back than what was there.
-      if (talk.day >= (now.talked?.day ?? "")) put(talk, { day: talk.day, how: talk.how, by: "You" })
+      heard.current.add(talk.id)
+      put(talk, (now) => {
+        if (!before.current.has(talk.id)) before.current.set(talk.id, now)
+        // "Not today" can go further back than what was there.
+        return talk.day >= (now?.day ?? "") ? { day: talk.day, how: talk.how, by: "You" } : now
+      })
     },
     gone: (talk) => {
-      if (before.current.has(talk.id)) put(talk, before.current.get(talk.id)!)
+      if (heard.current.has(talk.id)) put(talk, (now) => (before.current.has(talk.id) ? before.current.get(talk.id)! : now))
       // It was noted on another page, so what came before it only the server knows.
       else void reload()
     },

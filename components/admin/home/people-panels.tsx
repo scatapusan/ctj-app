@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Tag } from "@/components/ui/tag"
 import type { BirthdayItem, CarePerson, HomeResponse, PersonBrief, WaitingDisciple } from "@/lib/api-types"
 import { relativeDay, shortDay } from "@/lib/manila"
+import { cn } from "@/lib/utils"
 
 function PersonButton({
   person,
@@ -31,12 +32,13 @@ function PersonButton({
   onClick: () => void
 }) {
   return (
-    <li className={beside ? "flex items-center pr-4" : undefined}>
+    <li className={beside ? "flex flex-wrap items-center justify-end pr-4 max-[30em]:[&>button:last-child]:mb-3" : undefined}>
       <button
         type="button"
         onClick={onClick}
         aria-haspopup="dialog"
-        className="block w-full min-w-0 px-4 py-3 hover:bg-secondary"
+        // With big letters whatever is beside it goes below, and the name keeps its room.
+        className={cn("block min-w-0 px-4 py-3 hover:bg-secondary", beside ? "flex-[1_1_13rem]" : "w-full")}
       >
         <span className="sr-only">{label} </span>
         <PersonLine person={person} detail={detail} tags={tags} end={!beside && <Chevron />} />

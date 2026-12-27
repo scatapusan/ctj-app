@@ -8,6 +8,8 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/admin", useRouter: () =
 
 import { ConsoleProvider } from "@/components/admin/console"
 import { Home } from "@/components/admin/home/home"
+import { TalkHost } from "@/components/admin/talking"
+import { Toaster } from "@/components/ui/toaster"
 
 const TODAY = "2026-12-25"
 
@@ -104,10 +106,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const show = () =>
+const show = (more?: React.ReactNode) =>
   render(
     <ConsoleProvider leader={{ memberId: "me", email: "core@example.com", role: "core" }}>
       <Home origin="https://ctj.example" />
+      {more}
     </ConsoleProvider>,
   )
 /** They were in Messages, and come back to the app. */
@@ -238,5 +241,29 @@ describe("this leader's own disciples", () => {
     await waitFor(() => expect(talks[1]).toMatchObject({ personId: "eli", how: "messaged" }))
     await user.keyboard("{Escape}")
     expect(panel()).toHaveTextContent(/Elijah Santos.*Today, you messaged/)
+  })
+
+  it("say again what was there before, when a talk that got another day is undone", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T04:00:00Z`) })
+    const faith = { ...angel, memberId: "faith", firstName: "Faith", nickname: "" }
+    // jsdom has none, and a message can be swiped away.
+    Element.prototype.setPointerCapture = () => undefined
+    answer = homeWith({ disciples: { waiting: 1, people: [faith] } })
+    const user = userEvent.setup()
+    show(
+      <>
+        <TalkHost />
+        <Toaster />
+      </>,
+    )
+    await screen.findByRole("button", { name: "We talked: Faith" })
+    const before = panel()!.textContent
+    await user.click(screen.getByRole("button", { name: "We talked: Faith" }))
+    expect(panel()).toHaveTextContent(/Today, with you/)
+    await user.click(await screen.findByRole("button", { name: "Not today" }))
+    await user.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Yesterday" }))
+    await waitFor(() => expect(panel()).toHaveTextContent(/Yesterday, with you/))
+    await user.click(await screen.findByRole("button", { name: "Undo" }))
+    await waitFor(() => expect(panel()!.textContent).toBe(before))
   })
 })

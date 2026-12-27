@@ -238,7 +238,7 @@ export function Discipleship({
 function Part({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="mt-3.5 border-t-2 border-muted pt-3 first-of-type:border-t-0 first-of-type:pt-0">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
         <h3 className="text-[0.9375rem] font-bold text-muted-foreground">{title}</h3>
         {action}
       </div>

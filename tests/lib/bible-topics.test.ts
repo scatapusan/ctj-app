@@ -27,6 +27,10 @@ describe("what many look for", () => {
     for (const [typed, topic] of [["i feel so alone", "lonely"], ["im tired", "tired"], ["sobrang pagod na ako", "tired"], ["natatakot ako", "fear"], ["ang lungkot ko", "sad"], ["I'm worried", "worry"], ["please heal me lord", "healing"]]) {
       expect(await about(typed), typed).toEqual(await about(topic))
     }
+    // And only the word that says it is marked in them, if it's there.
+    const marked = async (typed: string) => (await searchBible(typed)).byHeart.flatMap(({ pieces }) => pieces.filter((piece) => piece.marked).map(({ text }) => text.toLowerCase()))
+    expect(await marked("i feel so alone")).toEqual([])
+    expect(new Set(await marked("i am so weary"))).toEqual(new Set(["weary"]))
     // That one is a verse, and it comes first.
     expect((await searchBible("when i am afraid")).topic).toBeUndefined()
     for (const typed of ["my god", "i am", "lord", "help me love my wifi"]) expect(await about(typed), typed).toBeNull()
@@ -98,6 +102,41 @@ describe("what people here look for on a hard day, and on a good one", () => {
     for (const typed of ["son died", "father died", "my wife died", "my daughter is dead"]) expect(await about(typed), typed).toEqual(grief)
     // Neither is about somebody of theirs.
     for (const typed of ["lazarus died", "namatay siya para sa atin", "the lost coin"]) expect(await about(typed), typed).toBeNull()
+  })
+})
+
+describe("a loss, and what only sounds like one", () => {
+  const same = async (typed: string[], topic: string) => {
+    for (const one of typed) expect(await about(one), one).toEqual(await about(topic))
+  }
+  it("comforts whoever has lost somebody, however they say it", async () => {
+    await same(["my mom passed away", "my dad is gone", "wala na si papa", "wala na akong tatay", "loss of my father", "i lost my best friend", "namatay po ang lola ko", "patay na aso ko", "Jesus, my mom died"], "grief")
+  })
+
+  it("is glad with whoever passed, and has something for whoever didn't", async () => {
+    await same(["my brother passed the board exam", "my kuya passed the entrance exam in up", "nakapasa ako sa exam", "i found a job"], "thankful")
+    await same(["i failed my exam", "i failed again", "bumagsak ako"], "failure")
+    await same(["losing my temper with my mom"], "anger")
+    await same(["i lost my job"], "provision")
+  })
+
+  it("knows that missing somebody isn't grief, above all when they work abroad", async () => {
+    await same(["miss ko na si lola", "i miss my mom"], "i miss you")
+    await same(["i miss my mom she is in dubai", "miss ko na si mama nasa hong kong sya", "my dad is gone to saudi"], "ofw")
+  })
+
+  it("prays with whoever is sick, or has somebody in the hospital", async () => {
+    await same(["i am sick", "nasa ospital si papa", "sana gumaling si papa", "chemo", "stroke", "recovery"], "healing")
+  })
+
+  it("is about nobody of theirs when it's a story from the Bible", async () => {
+    expect(await about("jairus daughter died")).toBeNull()
+    expect(await about("death of the firstborn son")).toBeNull()
+  })
+
+  it("isn't somebody they've lost when they have nobody", async () => {
+    await same(["walang kaibigan", "no friends"], "lonely")
+    await same(["walang asawa"], "single")
   })
 })
 

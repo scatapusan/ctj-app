@@ -51,7 +51,8 @@ describe("on paper", () => {
     // And what comes first in the Bible search, all of it.
     const search = screen.getByRole("heading", { name: "What comes first in the Bible search" }).parentElement!
     expect(within(search).getAllByRole("listitem")).toHaveLength(TOPICS.length)
-    expect(search).toHaveTextContent(/love: 1 Corinthians 13:4, John 3:16/)
+    expect(search).toHaveTextContent(/Love: 1 Corinthians 13:4, John 3:16/)
+    expect(search).toHaveTextContent(/God's will: Romans 12:2/)
   })
 
   it("the guide is all there, and folded again afterwards", () => {

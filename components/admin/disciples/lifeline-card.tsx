@@ -63,7 +63,7 @@ export function LifelineCard({
             {lifeline.name}
           </Link>
         </h3>
-        {lifeline.place && <p className="truncate text-[0.9375rem] text-muted-foreground">{lifeline.place}</p>}
+        {lifeline.place && <p className="line-clamp-2 break-words text-[0.9375rem] text-muted-foreground">{lifeline.place}</p>}
         <p className="mt-0.5 line-clamp-2 text-[0.9375rem] font-bold">{whoLeads(lifeline, data)}</p>
         <p className="text-[0.9375rem] tabular-nums text-muted-foreground">
           {count === 1 ? "1 person" : `${count} people`}

@@ -8,6 +8,7 @@ import { DatePlate } from "@/components/brand/date-plate"
 import { Disclosure } from "@/components/ui/disclosure"
 import { Sheet } from "@/components/ui/sheet"
 import { Tag } from "@/components/ui/tag"
+import { api } from "@/lib/api-client"
 import type { ConsoleEvent } from "@/lib/api-types"
 import { todaysEvent } from "@/lib/console-events"
 import { relativeDay } from "@/lib/manila"
@@ -39,16 +40,30 @@ export function likelyEvent(events: ConsoleEvent[], now?: Date): ConsoleEvent | 
 /** Often enough to notice that a new day has begun, or that somebody has just added today's event. */
 const REFRESH_MS = 5 * 60_000
 
+const MAY_DIFFER_MS = 60_000
+
 /** What time it is by the server's clock, looked at again every half a minute. Null until it has said so: nothing goes by this laptop's. */
 export function useServerMinutes(atServer: number | undefined): Date | null {
   const [now, setNow] = useState<Date | null>(null)
   useEffect(() => {
     if (atServer === undefined) return
-    const behind = atServer - Date.now()
-    const look = () => setNow(new Date(Date.now() + behind))
-    look()
-    const timer = setInterval(look, 30_000)
-    return () => clearInterval(timer)
+    let here = true
+    let known = { server: atServer, steady: performance.now(), clock: Date.now() }
+    async function look() {
+      const since = performance.now() - known.steady
+      if (Math.abs(Date.now() - known.clock - since) < MAY_DIFFER_MS) return setNow(new Date(known.server + since))
+      // Somebody put the clock right in the meantime, or the laptop slept and the other one stood still. Only the server knows.
+      const answer = await api<{ now: number }>("/api/now").catch(() => null)
+      if (!answer || !here) return
+      known = { server: answer.now, steady: performance.now(), clock: Date.now() }
+      setNow(new Date(answer.now))
+    }
+    void look()
+    const timer = setInterval(() => void look(), 30_000)
+    return () => {
+      here = false
+      clearInterval(timer)
+    }
   }, [atServer])
   return now
 }

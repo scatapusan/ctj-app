@@ -289,7 +289,7 @@ describe("weak signal", () => {
     await waitFor(() => expect(row(/Migz/)).toHaveTextContent("Not sent yet"))
     expect(screen.getByText("No signal. 1 check-in is waiting on this phone.")).toBeInTheDocument()
     // Ids and times only: names of children don't stay behind on a leader's phone.
-    const [kept] = Object.values({ ...window.localStorage })
+    const kept = window.localStorage.getItem(`ctj-door-${CHRISTMAS}`)!
     expect(JSON.parse(kept)).toEqual({ migz: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/) })
     const tappedAt = JSON.parse(kept).migz
 
@@ -301,7 +301,7 @@ describe("weak signal", () => {
     expect(marksSent()).toHaveLength(1)
     // Saved under when they arrived, not when the signal came back.
     expect(marksSent()[0].body).toMatchObject({ memberId: "migz", tappedAt })
-    expect(window.localStorage).toHaveLength(0)
+    expect(window.localStorage.getItem(`ctj-door-${CHRISTMAS}`)).toBeNull()
     expect(screen.queryByText(/waiting on this phone/)).toBeNull()
   })
 
@@ -311,7 +311,7 @@ describe("weak signal", () => {
     await openDoor()
     await waitFor(() => expect(marksSent()).toHaveLength(1))
     expect(marksSent()[0].body).toEqual({ eventId: CHRISTMAS, memberId: "migz", tappedAt })
-    await waitFor(() => expect(window.localStorage).toHaveLength(0))
+    await waitFor(() => expect(window.localStorage.getItem(`ctj-door-${CHRISTMAS}`)).toBeNull())
   })
 
   it("drops a mark that was never sent when it is undone", async () => {

@@ -91,6 +91,9 @@ function memberToRow(m: Member, walk?: Walk): string[] {
   ]
 }
 
+/** To the minute, as it's in the sheet. */
+export const sameLine = (one: string, other: string) => attendanceToRow("", "", "", one)[3] === attendanceToRow("", "", "", other)[3]
+
 export function attendanceToRow(
   memberName: string,
   email: string,
@@ -160,21 +163,28 @@ export async function syncAttendanceToSheet(memberName: string, email: string, e
   await sheet().append("'Attendance'!A:D", [attendanceToRow(memberName, email, eventName, checkedInAt)])
 }
 
-/** Taking a line out moves the ones below it up. So the next one is only looked for once this one has gone. */
+/** Taking a line out moves the ones below it up. So the next one is only looked for once this one has gone, or Google hasn't answered for this long. */
 let turn: Promise<unknown> = Promise.resolve()
+const A_TURN_MS = 10_000
 
-/** Take one line out of the Attendance tab again. Last month's fellowship can have the same name, so it goes by the time as well. */
-export function removeAttendanceFromSheet(email: string, eventName: string, checkedInAt: string): Promise<void> {
+/**
+ * Take one line out of the Attendance tab again. Last month's fellowship can
+ * have the same name, so it goes by the time as well. `isBack` is asked at the
+ * last moment: somebody who was tapped in again within the same minute has a
+ * line that looks just like it, and keeps that one.
+ */
+export function removeAttendanceFromSheet(email: string, eventName: string, checkedInAt: string, isBack: () => Promise<boolean>): Promise<void> {
   const line = attendanceToRow("", email, eventName, checkedInAt)
   const mine = turn.then(async () => {
     const tab = (await appTabs()).find(({ title }) => title === "Attendance")
     if (!tab) return
     const rows = await sheet().read("'Attendance'!B:D")
-    const at = rows.findLastIndex(([who, event, when], row) => row > 0 && tidy(who) === tidy(line[1]) && event === line[2] && when === line[3])
-    if (at < 0) return
+    const theirs = rows.flatMap(([who, event, when], row) => (row > 0 && tidy(who) === tidy(line[1]) && event === line[2] && when === line[3] ? row : []))
+    const at = theirs.at(-1)
+    if (at === undefined || theirs.length <= ((await isBack()) ? 1 : 0)) return
     await sheet().change([{ deleteDimension: { range: { sheetId: tab.id, dimension: "ROWS", startIndex: at, endIndex: at + 1 } } }])
   })
-  turn = mine.catch(() => {})
+  turn = Promise.race([mine.catch(() => {}), new Promise((resolve) => setTimeout(resolve, A_TURN_MS).unref?.())])
   return mine
 }
 

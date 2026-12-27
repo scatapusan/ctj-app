@@ -14,10 +14,11 @@ vi.mock("next/navigation", async () => {
   }
 })
 
+import { noteDoor } from "@/components/admin/door/last-door"
 import { BigScreen } from "@/components/admin/live/big-screen"
 import { CloseTheRest } from "@/components/admin/live/close-the-rest"
 import { asLeader, aServer, tap, trackAddress } from "../helpers/console-page"
-import { manilaDay } from "@/lib/manila"
+import { addDays, manilaDay } from "@/lib/manila"
 import { anEvent, aPerson, FakeDoor } from "../helpers/fake-door"
 
 /** What the whole room sees, parents and pastor included. */
@@ -120,7 +121,7 @@ describe("the big screen", () => {
 describe("left alone since the morning", () => {
   it("goes on to the evening's event once its doors are open, because people scan what's on it", async () => {
     const clock = (time: string) => new Date(`${manilaDay()}T${time}+08:00`)
-    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"], now: clock("16:30:00") })
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "performance"], now: clock("16:30:00") })
     const training = new FakeDoor(anEvent(NOVEMBER, "Morning Training", { startTime: "10:00:00" }), [aPerson("aly", "Alyssa", "Concepcion")])
     training.putIn("aly", clock("10:05:00").toISOString())
     Object.assign(door.event, { name: "Evening Worship", startTime: "18:00:00" })
@@ -129,6 +130,7 @@ describe("left alone since the morning", () => {
     const heading = () => screen.getByRole("heading", { level: 1 }).textContent
     expect(heading()).toBe("Morning Training")
     expect(screen.getByRole("button", { name: "Evening Worship is today. Show that one." })).toBeInTheDocument()
+    // It slept in between, and the clock that counts how long it's been stood still.
     vi.setSystemTime(clock("16:59:00"))
     await act(() => vi.advanceTimersByTimeAsync(31_000))
     expect(heading()).toBe("Morning Training")
@@ -139,20 +141,26 @@ describe("left alone since the morning", () => {
 
   it("goes by the server's clock, on a laptop that's eight hours ahead", async () => {
     const clock = (time: string) => new Date(`${manilaDay()}T${time}+08:00`)
-    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"], now: clock("17:10:00") })
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "performance"], now: clock("17:10:00") })
     const training = new FakeDoor(anEvent(NOVEMBER, "Morning Training", { startTime: "09:00:00" }), [aPerson("aly", "Alyssa", "Concepcion")])
     training.putIn("aly", clock("09:05:00").toISOString())
     Object.assign(door.event, { name: "Evening Worship", startTime: "18:00:00" })
     aServer(door, training)
     const answers = globalThis.fetch
+    const began = performance.now()
+    // It's ten past nine in the morning.
+    const really = () => clock("09:10:00").getTime() + performance.now() - began
     vi.stubGlobal("fetch", async (url: string, options?: RequestInit) => {
       const reply = await answers(url, options)
-      // Really it's ten past nine in the morning.
-      return url === "/api/admin/events" ? Response.json({ ...(await reply.json()), now: Date.now() - 8 * 60 * 60_000 }) : reply
+      return url === "/api/admin/events" ? Response.json({ ...(await reply.json()), now: really() }) : url === "/api/now" ? Response.json({ now: really() }) : reply
     })
     await show("/admin/live")
     const heading = () => screen.getByRole("heading", { level: 1 }).textContent
     expect(heading()).toBe("Morning Training")
+    await act(() => vi.advanceTimersByTimeAsync(61_000))
+    expect(heading()).toBe("Morning Training")
+    // And when somebody puts it right, no time has passed.
+    vi.setSystemTime(clock("09:12:00"))
     await act(() => vi.advanceTimersByTimeAsync(61_000))
     expect(heading()).toBe("Morning Training")
     expect(screen.queryByRole("button", { name: /Show that one/ })).toBeNull()
@@ -160,7 +168,7 @@ describe("left alone since the morning", () => {
 
   it("can be put on either of two that are on at once, because it has no other way to choose", async () => {
     const clock = (time: string) => new Date(`${manilaDay()}T${time}+08:00`)
-    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"], now: clock("15:30:00") })
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "performance"], now: clock("15:30:00") })
     const youth = new FakeDoor(anEvent(NOVEMBER, "Youth Fellowship", { startTime: "15:00:00" }), [aPerson("aly", "Alyssa", "Concepcion")])
     youth.putIn("aly", clock("15:05:00").toISOString())
     Object.assign(door.event, { name: "YA Fellowship", startTime: "16:00:00" })
@@ -171,6 +179,35 @@ describe("left alone since the morning", () => {
     tap(await screen.findByRole("button", { name: "Youth Fellowship is on right now. Show that one." }))
     await waitFor(() => expect(heading()).toBe("Youth Fellowship"))
     expect(await screen.findByRole("button", { name: "YA Fellowship is on right now. Show that one." })).toBeInTheDocument()
+  })
+
+  it("opens on the one whose door is open in this browser, but not on last week's", async () => {
+    const clock = (time: string) => new Date(`${manilaDay()}T${time}+08:00`)
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "performance"], now: clock("15:30:00") })
+    const youth = new FakeDoor(anEvent(NOVEMBER, "Youth Fellowship", { startTime: "15:00:00" }), [aPerson("aly", "Alyssa", "Concepcion")])
+    youth.putIn("aly", clock("15:05:00").toISOString())
+    Object.assign(door.event, { name: "YA Fellowship", startTime: "16:00:00" })
+    const heading = () => screen.getByRole("heading", { level: 1 }).textContent
+    noteDoor(NOVEMBER)
+    aServer(door, youth)
+    await show("/admin/live")
+    expect(heading()).toBe("Youth Fellowship")
+    cleanup()
+    Object.assign(youth.event, { day: addDays(manilaDay(), -7) })
+    aServer(door, youth)
+    await show("/admin/live")
+    expect(heading()).toBe("YA Fellowship")
+  })
+
+  it("names another one that's on, also when it shows one that hasn't begun", async () => {
+    const clock = (time: string) => new Date(`${manilaDay()}T${time}+08:00`)
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "performance"], now: clock("10:30:00") })
+    const training = new FakeDoor(anEvent(NOVEMBER, "Morning Training", { startTime: "10:00:00" }), [aPerson("aly", "Alyssa", "Concepcion")])
+    Object.assign(door.event, { name: "Evening Worship", startTime: "18:00:00" })
+    aServer(door, training)
+    await show(`/admin/live?event=${CHRISTMAS}`)
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Evening Worship")
+    expect(await screen.findByRole("button", { name: "Morning Training is on right now. Show that one." })).toBeInTheDocument()
   })
 })
 

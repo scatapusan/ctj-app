@@ -59,11 +59,20 @@ const under = (title: string) =>
     .map((item) => item.textContent)
 
 /** Somebody comes back to the page. It asks the server for the time first. */
-const comeBack = () => act(async () => void fireEvent(document, new Event("visibilitychange")))
+/** It asks what time it is, and then if the page is there, before it loads one. */
+const comeBack = () =>
+  act(async () => {
+    fireEvent(document, new Event("visibilitychange"))
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  })
 function answerTheTime() {
   const real = globalThis.fetch
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
-    String(input) === "/api/now" ? Promise.resolve(Response.json({ now: Date.now() })) : real(input, init),
+    String(input) === "/api/now"
+      ? Promise.resolve(Response.json({ now: Date.now() }))
+      : init?.method === "HEAD" && String(input) === window.location.href
+        ? Promise.resolve(new Response(null))
+        : real(input, init),
   )
 }
 

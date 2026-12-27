@@ -1,7 +1,8 @@
 import { itself, plain } from "@/lib/bible/question"
 import { parseRef, type Ref } from "@/lib/bible/refs"
 import type { Phrases } from "@/lib/phrases"
-import { plainly } from "@/lib/plain-words"
+import { PEOPLE } from "@/lib/bible/people"
+import { plainly, single } from "@/lib/plain-words"
 import { FAMILY } from "@/lib/serious-phrases"
 import { readPhrases } from "@/lib/sounds-serious"
 
@@ -16,7 +17,7 @@ import { readPhrases } from "@/lib/sounds-serious"
  */
 export const TOPICS: [asked: string, ...refs: string[]][] = [
   // God, and what we believe
-  ["love, mahal, pag ibig, pagibig, pagmamahal, valentine, valentines, valentines day", "1 Corinthians 13:4", "John 3:16", "1 John 4:19", "John 13:34"],
+  ["love, mahal, pag ibig, pagibig, pagmamahal, valentine, valentines, valentines day, araw ng mga puso", "1 Corinthians 13:4", "John 3:16", "1 John 4:19", "John 13:34"],
   ["god loves me, does god love me, gods love, love of god, jesus loves me, mahal ako ng diyos, mahal ako ni lord, mahal ako ni jesus, pag ibig ng diyos, pagmamahal ng diyos, does god care, does god care about me", "John 3:16", "Romans 5:8", "Romans 8:39", "Zephaniah 3:17"],
   ["god is with me, jesus is with me, kasama ko ang diyos, kasama ko si lord, i am not alone, hindi ako nag iisa, where is god, nasaan ang diyos", "Isaiah 41:10", "Matthew 28:20", "Joshua 1:9", "Psalm 23:4"],
   ["who is jesus, sino si jesus", "John 14:6", "Matthew 16:16", "Colossians 1:15", "John 1:14"],
@@ -49,13 +50,13 @@ export const TOPICS: [asked: string, ...refs: string[]][] = [
   ["fear, afraid, scared, takot, natatakot, faith over fear", "Isaiah 41:10", "Psalm 56:3", "2 Timothy 1:7", "Joshua 1:9"],
   ["worry, worries, worried, worrying, anxiety, anxious, stress, stressed, nervous, overthinking, pag aalala, nag aalala, kaba, kinakabahan", "Philippians 4:6", "1 Peter 5:7", "Matthew 6:34", "Matthew 11:28"],
   ["sad, sadness, crying, broken, broken heart, hurting, hurt, malungkot, nalulungkot, lungkot, kalungkutan, umiiyak, nasasaktan, sakit ng puso", "Psalm 34:18", "Matthew 5:4", "John 16:33", "Revelation 21:4"],
-  ["depression, depressed, hopeless, nadedepress, suicide, suicidal, self harm", "Psalm 34:18", "Psalm 42:11", "Matthew 11:28", "Isaiah 41:10"],
+  ["depression, depressed, hopeless, nadedepress, suicide, suicidal, pagpapatiwakal, self harm", "Psalm 34:18", "Psalm 42:11", "Matthew 11:28", "Isaiah 41:10"],
   ["mental health, mental breakdown, breakdown, panic attack, panic attacks, burnout, trauma, ptsd, bipolar", "Philippians 4:7", "1 Peter 5:7", "Psalm 94:19", "Matthew 11:28"],
   ["grief, grieving, mourning, died, death, namatay, namatayan, condolence, condolences, funeral, lamay, burol, libing, rip, undas, miscarriage, nakunan", "Psalm 34:18", "John 11:25", "Revelation 21:4", "1 Thessalonians 4:14"],
   ["rejection, rejected, unloved, unwanted, abandoned, iniwan, betrayed, betrayal", "Psalm 27:10", "Isaiah 49:15", "John 6:37", "Deuteronomy 31:8"],
   ["insecurity, insecure, self esteem, selfesteem, self worth, ugly, pangit, dirty, worthless, enough, good enough", "Psalm 139:14", "1 Samuel 16:7", "Matthew 10:31", "Ephesians 2:10"],
   ["identity, identity in christ, child of god, anak ng diyos, who am i, who am i in christ, what does god say about me, what does the bible say about me", "1 Peter 2:9", "John 1:12", "2 Corinthians 5:17", "Ephesians 2:10"],
-  ["lonely, alone, loneliness, mag isa", "Psalm 25:16", "Isaiah 41:10", "Hebrews 13:5"],
+  ["lonely, alone, loneliness, mag isa, no friends, walang kaibigan, walang friends", "Psalm 25:16", "Isaiah 41:10", "Hebrews 13:5"],
   ["tired, weary, rest, pagod, pahinga", "Matthew 11:28", "Isaiah 40:31", "Galatians 6:9"],
   ["never give up, dont give up, do not give up, giving up, wag sumuko, huwag sumuko", "Galatians 6:9", "2 Corinthians 4:16", "Isaiah 40:31"],
   ["hard times, trials, trial, problem, problems, problema, pagsubok, pagtitiis, suffering, struggle, struggles, struggling, why do bad things happen", "John 16:33", "Romans 8:28", "James 1:2", "2 Corinthians 4:17"],
@@ -65,7 +66,9 @@ export const TOPICS: [asked: string, ...refs: string[]][] = [
   ["courage, brave, confidence, lakas ng loob, katapangan, matapang", "Joshua 1:9", "Deuteronomy 31:6", "2 Timothy 1:7"],
   ["peace, kapayapaan", "John 14:27", "Philippians 4:7", "Isaiah 26:3"],
   ["joy, happy, happiness, kagalakan, masaya, saya", "Nehemiah 8:10", "Psalm 16:11", "Romans 15:13", "1 Thessalonians 5:16"],
-  ["thankful, thanksgiving, gratitude, grateful, thank you, thank you lord, pasasalamat, salamat, our food, meals, panalangin bago kumain", "1 Thessalonians 5:18", "Psalm 107:1", "Colossians 3:17"],
+  ["thankful, thanksgiving, gratitude, grateful, thank you, thank you lord, pasasalamat, salamat, nakapasa ako, our food, meals, panalangin bago kumain", "1 Thessalonians 5:18", "Psalm 107:1", "Colossians 3:17"],
+  ["failure, failed, i failed, i failed again, nabigo, bumagsak, bumagsak ako, bagsak sa exam", "Psalm 37:24", "Proverbs 24:16", "2 Corinthians 12:9", "Psalm 73:26"],
+  ["missing somebody, i miss you, miss na kita, miss ko na siya", "Psalm 34:18", "Philippians 1:3", "Genesis 31:49"],
   ["anger, angry, galit", "James 1:19", "Ephesians 4:26", "Proverbs 15:1"],
   ["jealousy, jealous, envy, inggit, selos", "1 Corinthians 13:4", "Proverbs 14:30", "James 3:16"],
   ["sleep, cant sleep, cannot sleep, insomnia, good night, gabi, magandang gabi, night prayer, evening prayer, bago matulog, panalangin bago matulog", "Psalm 4:8", "Proverbs 3:24", "Psalm 3:5"],
@@ -93,14 +96,14 @@ export const TOPICS: [asked: string, ...refs: string[]][] = [
   ["victory, more than conquerors, more than a conqueror", "Romans 8:37", "1 Corinthians 15:57", "1 John 5:4"],
   ["blessing, blessings, blessed, pagpapala", "Numbers 6:24", "Ephesians 1:3", "James 1:17"],
   ["protection, safety, safe travel, safe travels, bagyo, typhoon, baha, lindol", "Psalm 46:1", "Psalm 121:7", "Isaiah 43:2"],
-  ["healing, heal, heal me, sick, sickness, sakit, may sakit, kagalingan, pagpapagaling, cancer, surgery, operation, operasyon", "Jeremiah 17:14", "Psalm 41:3", "James 5:14", "Isaiah 41:10"],
+  ["healing, heal, heal me, sick, sickness, sakit, may sakit, kagalingan, pagpapagaling, gumaling, cancer, chemo, dialysis, stroke, dengue, covid, recovery, lagnat, hospital, ospital, surgery, operation, operasyon", "Jeremiah 17:14", "Psalm 41:3", "James 5:14", "Isaiah 41:10"],
 
   // Family, friends and somebody special
-  ["fathers day, father, dad, daddy, papa, tatay", "Psalm 103:13", "Exodus 20:12", "Proverbs 23:24"],
-  ["mothers day, mother, mom, mommy, mama, nanay", "Proverbs 31:28", "Exodus 20:12", "Isaiah 66:13"],
+  ["fathers day, araw ng mga ama, araw ng mga tatay, father, dad, daddy, papa, tatay", "Psalm 103:13", "Exodus 20:12", "Proverbs 23:24"],
+  ["mothers day, araw ng mga ina, araw ng mga nanay, mother, mom, mommy, mama, nanay", "Proverbs 31:28", "Exodus 20:12", "Isaiah 66:13"],
   ["family, parents, pamilya, magulang, honor your parents, obey your parents", "Ephesians 6:1", "Exodus 20:12", "Joshua 24:15", "Proverbs 1:8"],
   ["siblings, kapatid, mga kapatid, sister, brother, unity, pagkakaisa", "Psalm 133:1", "Proverbs 17:17", "1 John 4:7"],
-  ["pregnant, pregnancy, teen pregnancy, teenage pregnancy, unplanned pregnancy, buntis, baby", "Psalm 139:13", "Psalm 127:3", "Jeremiah 1:5", "Isaiah 41:10"],
+  ["pregnant, pregnancy, teen pregnancy, teenage pregnancy, unplanned pregnancy, buntis, baby, new baby, newborn, newborn baby, baby boy, baby girl", "Psalm 139:13", "Psalm 127:3", "Jeremiah 1:5", "Isaiah 41:10"],
   ["children, child, kids, son, sons, daughter, daughters, baby dedication, bata, mga bata, anak", "Matthew 19:14", "Psalm 127:3", "Proverbs 22:6"],
   ["friend, friends, friendship, best friend, best friends, bestfriend, kaibigan, pagkakaibigan", "Proverbs 17:17", "Proverbs 27:17", "John 15:13", "Ecclesiastes 4:9"],
   ["barkada, bad influence, bad friends, peer pressure", "Proverbs 13:20", "1 Corinthians 15:33", "Romans 12:2", "Proverbs 27:17"],
@@ -109,8 +112,8 @@ export const TOPICS: [asked: string, ...refs: string[]][] = [
   ["beauty, beautiful, maganda", "1 Samuel 16:7", "Proverbs 31:30", "1 Peter 3:4", "Psalm 139:14"],
   ["widow, widows, orphan, orphans, ulila", "Psalm 68:5", "Psalm 146:9", "James 1:27"],
   ["ofw, abroad, overseas, seaman, seafarer, far from home, homesick, long distance relationship, ldr", "Psalm 139:9", "Psalm 139:10", "Genesis 31:49", "Psalm 121:8"],
-  ["single, singleness, single and waiting", "Psalm 84:11", "Psalm 37:4", "Philippians 4:11"],
-  ["dating, true love waits, courtship, relationship, relationships, boyfriend, girlfriend, jowa, magjowa, pagjojowa, crush, ligaw, love life", "1 Corinthians 13:4", "Proverbs 4:23", "2 Corinthians 6:14", "1 Timothy 5:2"],
+  ["single, singleness, single and waiting, walang asawa, walang jowa", "Psalm 84:11", "Psalm 37:4", "Philippians 4:11"],
+  ["dating, in love, inlove, is he the one, is she the one, true love waits, courtship, relationship, relationships, boyfriend, girlfriend, jowa, magjowa, pagjojowa, crush, ligaw, love life", "1 Corinthians 13:4", "Proverbs 4:23", "2 Corinthians 6:14", "1 Timothy 5:2"],
   ["break up, breakup, nag break, moving on, move on, mag move on, heartbreak, heartbroken, broken hearted", "Psalm 34:18", "Psalm 147:3", "Isaiah 43:19"],
   ["marriage, wedding, kasal, husband, wife, asawa, anniversary", "Genesis 2:24", "Ephesians 5:25", "1 Corinthians 13:4"],
   ["house blessing, new house, bagong bahay", "Joshua 24:15", "Psalm 127:1", "Numbers 6:24"],
@@ -118,13 +121,13 @@ export const TOPICS: [asked: string, ...refs: string[]][] = [
   ["youth, young people, kabataan", "1 Timothy 4:12", "Ecclesiastes 12:1", "Psalm 119:9"],
 
   // School, work and money
-  ["exam, exams, school, student, students, estudyante, board exam, thesis, studies, studying, pag aaral, bagsak sa exam", "James 1:5", "Philippians 4:6", "Colossians 3:23", "Joshua 1:9"],
+  ["exam, exams, entrance exam, finals, midterms, interview, school, student, students, estudyante, board exam, thesis, studies, studying, pag aaral, bagong school", "James 1:5", "Philippians 4:6", "Colossians 3:23", "Joshua 1:9"],
   ["work, job, new job, trabaho, career", "Colossians 3:23", "Proverbs 16:3", "1 Corinthians 15:58"],
   ["success, tagumpay", "Joshua 1:8", "Proverbs 16:3", "Psalm 1:3"],
   ["lazy, laziness, tamad, katamaran, procrastination", "Colossians 3:23", "Proverbs 13:4", "Ephesians 5:16"],
   ["sports, basketball, volleyball", "1 Corinthians 9:24", "1 Timothy 4:8", "Philippians 4:13"],
   ["money, pera, gambling, sugal", "Matthew 6:24", "1 Timothy 6:10", "Hebrews 13:5"],
-  ["provision, god will provide, jireh, financial problem, financial problems, walang pera, walang trabaho, utang, debt", "Philippians 4:19", "Matthew 6:33", "Matthew 6:26"],
+  ["provision, god will provide, jireh, financial problem, financial problems, walang pera, walang trabaho, no job, no money, jobless, utang, debt", "Philippians 4:19", "Matthew 6:33", "Matthew 6:26"],
 
   ["teacher, teachers, teachers day, guro", "Daniel 12:3", "Galatians 6:9", "Proverbs 9:9", "Colossians 3:23"],
   ["election, elections, politics, government, president, our country, philippines, pilipinas", "1 Timothy 2:1", "1 Timothy 2:2", "2 Chronicles 7:14", "Micah 6:8"],
@@ -147,7 +150,7 @@ export const TOPICS: [asked: string, ...refs: string[]][] = [
   // Through the year
   ["bible verse, bible verses", "John 3:16", "Psalm 23:1", "Jeremiah 29:11", "Philippians 4:13"],
   ["new year, new years, new years eve, media noche, bagong taon, new beginning, new beginnings, second chance, second chances", "Isaiah 43:19", "Lamentations 3:23", "2 Corinthians 5:17", "Philippians 3:13"],
-  ["holy week, good friday, mahal na araw, biyernes santo, jesus died for me, namatay si jesus, bakit namatay si jesus, why did jesus die", "Romans 5:8", "Isaiah 53:5", "Galatians 2:20", "John 19:30"],
+  ["holy week, semana santa, good friday, mahal na araw, biyernes santo, jesus died for me, namatay si jesus, bakit namatay si jesus, why did jesus die", "Romans 5:8", "Isaiah 53:5", "Galatians 2:20", "John 19:30"],
   ["cross, the cross, krus", "1 Corinthians 1:18", "Galatians 6:14", "1 Peter 2:24", "Luke 9:23"],
   ["easter, easter sunday, resurrection, resurrection sunday, muling pagkabuhay, pasko ng pagkabuhay, linggo ng pagkabuhay", "Luke 24:6", "1 Corinthians 15:20", "John 11:25"],
   ["christmas, christmas eve, noche buena, misa de gallo, pasko, araw ng pasko, simbang gabi, birth of jesus, where was jesus born, kapanganakan ni jesus, ipinanganak si jesus", "Luke 2:11", "Isaiah 9:6", "Matthew 1:23", "John 1:14"],
@@ -188,23 +191,32 @@ export const TOPICS: [asked: string, ...refs: string[]][] = [
   ["wise men, three wise men, tatlong hari", "Matthew 2:1", "Matthew 2:2", "Matthew 2:11"],
 ]
 
+const TESTS = "exam/exams/test/quiz/board/boards/bar/upcat/nmat/interview/subject/subjects/driving/audition"
+
 /** Some things are told in a sentence: 'my mom died', 'wala na si papa', 'iniwan kami ni daddy'. In the language of lib/phrases.ts. */
 const SOMEBODY = `${FAMILY}/grandmother/grandma/grandfather/grandpa/husband/wife/asawa/friend/bestfriend/classmate/kaibigan/baby/child/son/daughter/anak/dog/aso/cat/pusa`
 const TOLD: [topic: string, phrases: string][] = [
+  ["thankful", `passed/aced/nakapasa/pumasa .. ${TESTS}\nfound/got a? new? job/work\nnatanggap ako`],
+  ["failure", `failed/failing/flunked/bumagsak/bagsak .. ${TESTS}\nbumagsak ako`],
+  ["anger", "lost/losing/lose my? temper/patience/cool"],
+  ["provision", "lost/losing my? job/work\nnawalan .. trabaho"],
+  ["healing", "i am sick/ill $\nmay sakit ako/si\nnasa ospital/hospital\nin the? hospital/icu\nsana gumaling"],
+  ["ofw", `${SOMEBODY} .. abroad/overseas/dubai/saudi/qatar/kuwait/hongkong/hong/taiwan/singapore/japan/korea/canada/italy/barko\n${SOMEBODY} .. ibang bansa\nabroad/dubai/saudi/hongkong/japan/canada .. si ${SOMEBODY}`],
   [
     "grief",
     `
       ${SOMEBODY} just/who/has/is/was/recently? died/dead/dying
-      my/our/his/her/their .. ${SOMEBODY} just/who/has/is/recently? passed/gone
+      my/our/his/her/their .. ${SOMEBODY} just/who/has/is/recently? passed/gone away/on/$
       let my/our .. die
-      lost/losing/loss my/our/his/her/their/a/of/someone .. ${SOMEBODY}/loved
-      death of .. ${SOMEBODY}/loved
+      lost/losing/loss of? my/our/his/her/their/a/someone? best/only/dear/beloved/loved? ${SOMEBODY}/one/ones
+      death of my/our/a/the? best/only/dear/beloved/loved? ${SOMEBODY}/one
       namatay/pumanaw/namatayan .. si/ang/yung/ng .. ${SOMEBODY}
-      wala/patay/yumao/namatay/pumanaw si/ang/yung? ${SOMEBODY}
-      miss ko .. si ${SOMEBODY}
-      miss my ${SOMEBODY}
+      patay/yumao/namatay/pumanaw si/ang/yung? ${SOMEBODY}
+      wala na si/ang/yung ${SOMEBODY}
+      wala na ako ${SOMEBODY}
     `,
   ],
+  ["missing somebody", `miss ko .. si/ang/yung .. ${SOMEBODY}\nmiss my/our .. ${SOMEBODY}`],
   ["abortion", "abortion/abort/nagpalaglag/magpalaglag/pampalaglag/cytotec"],
   [
     "break up",
@@ -241,6 +253,10 @@ for (const [words, refs] of [...byWords]) {
 }
 let told: { refs: string[]; phrases: Phrases }[] | undefined
 
+const IN_THE_BIBLE = new Set([...PEOPLE, "firstborn", "king"])
+// Whoever says "Jesus, my mom died" means their own. And a job is mostly work.
+for (const name of ["jesus", "christ", "hesus", "job"].map(single)) IN_THE_BIBLE.delete(name)
+
 /** This many words of a verse aren't there by chance. */
 const A_VERSE = 4
 
@@ -248,7 +264,9 @@ const A_VERSE = 4
 export function aboutTopic(typed: string, isVerse = false): Ref[] {
   const words = plain(typed)
   // 'Son died' stands in 1 Kings 3, and nobody who types it looks for that.
-  const isTold = () => (isVerse && words.split(" ").length >= A_VERSE ? undefined : inASentence(typed))
+  // Nor is it about somebody of theirs when it has a name from the Bible in it: 'jairus daughter died'.
+  const inIt = (names: Set<string>) => plainly(typed).some((word) => names.has(word))
+  const isTold = () => ((isVerse && words.split(" ").length >= A_VERSE) || inIt(IN_THE_BIBLE) ? undefined : inASentence(typed))
   const found = byWords.get(words) ?? isTold() ?? (isVerse ? undefined : (itself(words).map((only) => byWords.get(only)).find(Boolean) ?? eachOf(words)))
   return (found ?? []).map((ref) => parseRef(ref)!)
 }

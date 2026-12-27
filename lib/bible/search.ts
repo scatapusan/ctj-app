@@ -288,7 +288,9 @@ export async function searchBible(asked: string, part?: Book["part"]): Promise<R
   const phrase = needle(plain(query))
   const wordForWord = wanted.filter((line) => line.words.includes(phrase))
   const rest = wanted.filter((line) => !line.words.includes(phrase))
-  const isTyped = (word: string) => words.some((one) => ` ${word} `.startsWith(needle(one)))
+  // In the verses about "I feel alone", nobody needs to see every "I".
+  const telling = topic.length > 0 ? words.filter((word) => !saysNothing(word)) : words
+  const isTyped = (word: string) => telling.some((one) => ` ${word} `.startsWith(needle(one)))
   const atTheTop = lines.filter((line) => topic.some((ref) => isAt(line, ref)))
   const verses = [...gentleFirst(wordForWord), ...gentleFirst(rest)]
     .filter((line) => !atTheTop.includes(line))

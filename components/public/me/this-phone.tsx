@@ -37,7 +37,7 @@ export function ThisPhone({
 
   return (
     <section aria-labelledby="this-phone" className="mt-3 rounded-2xl border-2 border-foreground bg-card px-4 py-3">
-      <div className="flex min-h-11 items-center justify-between gap-3">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h3 id="this-phone" className="title-md">
           This phone
         </h3>

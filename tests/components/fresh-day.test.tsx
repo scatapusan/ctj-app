@@ -21,6 +21,8 @@ const DOORS = at("2026-12-27 09:00")
 /** Minutes that this phone is fast. */
 let off: number
 let signal: boolean
+/** Something that happens between a request and its answer. */
+let meanwhile: (url: string) => unknown
 /** Whatever went to the server, and when: 'time' or 'page'. */
 let asked: { what: "time" | "page"; at: number }[]
 const serverNow = () => Date.now() - off * MINUTE
@@ -54,9 +56,10 @@ beforeEach(() => {
   vi.useFakeTimers()
   asked = []
   signal = true
-  vi.stubGlobal("fetch", async () => {
-    note("time")
-    if (!signal) throw new TypeError("Failed to fetch")
+  meanwhile = () => {}
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url === "/api/now") note("time")
+    if (!signal || (await meanwhile(url)) === "no signal") throw new TypeError("Failed to fetch")
     return new Response(JSON.stringify({ now: serverNow() }))
   })
 })
@@ -98,6 +101,17 @@ describe("a page that stays open", () => {
     expect(screen.getByText("Check in, 2026-12-27")).toBeInTheDocument()
   })
 
+  it("asks if the page is there first, because Next opens the address anew when it isn't", async () => {
+    open(0)
+    meanwhile = (url) => (url === "/api/now" ? null : "no signal")
+    await pass(90)
+    expect(screen.getByText("Are you coming?")).toBeInTheDocument()
+    expect(pages()).toBe(0)
+    meanwhile = () => {}
+    await pass(1)
+    expect(screen.getByText("Check in, 2026-12-27")).toBeInTheDocument()
+  })
+
   it("notices when the browser had kept it since yesterday", async () => {
     open(0)
     const kept = { day: "2026-12-26", now: at("2026-12-26 20:00"), until: null }
@@ -129,6 +143,14 @@ describe("somebody who is in the middle of something", () => {
     act(() => void window.dispatchEvent(new Event("pointerdown")))
     await pass(8)
     expect(pages()).toBe(0)
+  })
+
+  it("isn't disturbed either when they began while the answer was on its way", async () => {
+    open(0, <input />)
+    meanwhile = (url) => url !== "/api/now" && (document.querySelector("input")!.value = "eli") && window.dispatchEvent(new Event("input"))
+    await pass(61)
+    expect(pages()).toBe(0)
+    expect(screen.getByText("Are you coming?")).toBeInTheDocument()
   })
 
   it("isn't waited for all day, or what they typed in the morning goes on the morning's list in the evening", async () => {

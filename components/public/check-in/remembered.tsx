@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import type { SendCheckIn } from "@/components/public/check-in/check-in"
+import { CantMakeIt } from "@/components/public/check-in/cant-make-it"
 import { Forget } from "@/components/public/check-in/forget"
 import { SendError } from "@/components/public/check-in/send-error"
 import { TimeToRead } from "@/components/public/check-in/time-to-read"
@@ -22,6 +23,7 @@ function whoIsHere(names: string[], alone: boolean): string {
 
 /** The people this phone knows. Asks; never checks anyone in by itself. */
 export function Remembered({
+  eventId,
   people,
   announce,
   busy,
@@ -30,6 +32,7 @@ export function Remembered({
   onSomeoneElse,
   onForgotten,
 }: {
+  eventId: string
   people: KnownPerson[]
   announce: boolean
   busy: boolean
@@ -106,6 +109,9 @@ export function Remembered({
           <Button size="lg" variant="outline" className="whitespace-normal [overflow-wrap:anywhere]" disabled={busy || !ready} onClick={onSomeoneElse}>
             {alone ? `I'm not ${alone.firstName}` : "I'm someone else"}
           </Button>
+          {people.map((person) => (
+            <CantMakeIt key={person.id} eventId={eventId} person={person} named={!alone} />
+          ))}
           <Forget ids={people.map((person) => person.id)} disabled={busy || !ready} onForgotten={onForgotten} />
         </div>
       </TimeToRead>

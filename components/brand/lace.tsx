@@ -89,7 +89,8 @@ export function Lace({ steps, className, animate }: LaceProps) {
           ),
         )}
       </svg>
-      <ul className="grid text-center text-[0.8125rem] font-bold leading-tight" style={{ gridTemplateColumns: `repeat(${steps.length}, 1fr)` }}>
+      {/* Each under its own eyelet, so these letters stop where the next one begins. */}
+      <ul className="grid text-center text-[min(0.8125rem,4vw,18px)] font-bold leading-tight" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
         {steps.map((step) => (
           <li key={step.label} className={cn("px-0.5", !step.done && "text-muted-foreground")}>
             {step.label}

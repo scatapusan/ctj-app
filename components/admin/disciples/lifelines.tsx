@@ -32,7 +32,7 @@ export function Lifelines({ data, change }: { data: DisciplesResponse; change: (
     <div className="space-y-6">
       {open.length > 0 ? (
         <section aria-labelledby="lifelines">
-          <div className="mb-3 flex items-center justify-between gap-3">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <h2 id="lifelines" className="title-lg">
               {open.length === 1 ? "1 Lifeline" : `${open.length} Lifelines`}
             </h2>

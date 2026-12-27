@@ -13,9 +13,10 @@ export function NotThereYet({ event, memberId, name }: { event: Pick<PublicEvent
   const [busy, setBusy] = useState(false)
   // The same pass can be open in another tab, or one Back away, and would go on saying PRESENT, at the door as well.
   useEffect(() => {
-    const opened = Date.now()
+    // Not by the clock: a phone's can be put right in between.
+    const known = lastSaid("takenBack")
     const look = () => {
-      if (document.visibilityState === "visible" && lastSaid("takenBack") > opened) window.location.reload()
+      if (document.visibilityState === "visible" && lastSaid("takenBack") !== known) window.location.reload()
     }
     const stop = whenOtherTabsSay("takenBack", look)
     document.addEventListener("visibilitychange", look)

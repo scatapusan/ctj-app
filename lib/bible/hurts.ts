@@ -1,8 +1,9 @@
+import { PEOPLE, STORIES } from "@/lib/bible/people"
 import type { Results } from "@/lib/bible/search"
 import type { Phrases } from "@/lib/phrases"
 import { single } from "@/lib/plain-words"
 import { FAMILY } from "@/lib/serious-phrases"
-import { inPhrases, likeSerious, readPhrases, telling, whatIsSerious } from "@/lib/sounds-serious"
+import { inPhrases, likeSerious, listenTo, readPhrases, whatIsSerious } from "@/lib/sounds-serious"
 
 /**
  * Somebody types what hurts into the first box they see, and that may be the
@@ -48,7 +49,7 @@ const ONLY_IN_A_SEARCH = `
   last/final night of my life
   is my last night
   last night ko
-  huling gabi ko
+  huli gabi ko
   wala ako dahilan/rason $
   tapusin ko lahat $
   tao/lalaki sa labas .. bahay/bintana/gate
@@ -247,12 +248,6 @@ const IN_TAGALOG = `
   galit .. akin .. diyos/lord/god/panginoon
 `
 
-/** What happened to them can be looked up. */
-const PEOPLE = new Set(
-  "adam eve cain abel noah abraham abram sarah sarai hagar isaac jacob esau rachel leah dinah joseph tamar moses pharaoh rahab jephthah samson delilah ruth hannah samuel eli saul david goliath jonathan bathsheba uriah amnon absalom solomon elijah elisha baal jezebel ahab job jeremiah daniel jonah mary elizabeth herod john judas peter paul stephen jailer legion christ jesus israel hudas maria pedro pablo hesus"
-    .split(" ")
-    .map(single),
-)
 const ABOUT_THEMSELVES = new Set("i me my myself ako ko akin kami amin us we our".split(" ").map(single))
 /** 'How do I grow in my faith', or whoever names Him: they look for something. */
 const ASKS = new Set("how what who where when which can is are does paano pano ano sino saan kailan".split(" ").map(single))
@@ -264,7 +259,7 @@ const A_LITTLE = -0.5
 /** It's all they type. The rest of a sentence would say more. */
 const ONE_WORD: Record<string, Help> = { help: "beside", tulong: "beside", buntis: "first" }
 
-let lists: { me: Phrases; here: Phrases; bible: Phrases; readUpOn: Phrases; low: Phrases } | undefined
+let lists: { me: Phrases; here: Phrases; bible: Phrases; lookedUp: Phrases; low: Phrases } | undefined
 
 type Searched = Pick<Results, "asTyped" | "about" | "instead" | "nearly" | "topic" | "byHeart" | "total">
 
@@ -272,28 +267,31 @@ type Searched = Pick<Results, "asTyped" | "about" | "instead" | "nearly" | "topi
 export const helpFor = (typed: string, results: Searched): Help => helpWith(typed, results) ?? (results.instead ? helpWith(results.instead, results) : null)
 
 function helpWith(typed: string, { asTyped: verse, about = typed, nearly, topic, byHeart, total }: Searched): Help {
-  lists ??= { me: readPhrases(ABOUT_ME), here: readPhrases(ONLY_IN_A_SEARCH), bible: readPhrases(IN_THE_BIBLE_TOO), readUpOn: readPhrases(TO_READ_UP_ON), low: readPhrases([CRIES_FOR_HELP, A_LOW_DAY, AT_HOME_AND_WITH_GOD, ILLNESS_AND_HABITS, IN_TAGALOG].join("\n")) }
+  lists ??= { me: readPhrases(ABOUT_ME), here: readPhrases(ONLY_IN_A_SEARCH), bible: readPhrases(IN_THE_BIBLE_TOO), lookedUp: readPhrases(IN_THE_BIBLE_TOO + TO_READ_UP_ON), low: readPhrases([CRIES_FOR_HELP, A_LOW_DAY, AT_HOME_AND_WITH_GOD, ILLNESS_AND_HABITS, IN_TAGALOG].join("\n")) }
   const bare = typed.trim().replace(/\s*\?+$/, "")
   const alone = ONE_WORD[bare.toLowerCase()]
   if (alone) return alone
-  const words = telling(typed)
+  const heard = listenTo(typed)
+  const { words } = heard
   // Of a question, only what it's about can be a verse.
   const length = about.split(/\s+/).length
   const own = words.some((word) => ABOUT_THEMSELVES.has(word))
-  const looksUp = about !== bare && !own
-  const said = lists.bible.takenOutOf(looksUp ? lists.readUpOn.takenOutOf(words) : words)
-  const serious = inPhrases(said) ?? (lists.here.isIn(words) ? "themselves" : null)
+  const inTheBible = !own && words.some((word) => PEOPLE.has(word) || STORIES.has(word))
+  const looksUp = !own && (about !== bare || inTheBible)
+  const serious = inPhrases(listenTo(typed, looksUp ? lists.lookedUp : lists.bible)) ?? (lists.here.isIn(words, heard.isNothing) ? "themselves" : null)
   // Nobody types this much of a verse by chance. But Jonah wanted to die, too.
   if (verse && length >= 5) return serious === "themselves" ? "beside" : null
   // 'Do not harm yourself' is what Paul said to the jailer.
   if (serious && verse && length === 4 && !own) return "beside"
-  if (serious || lists.me.isIn(words)) return !own && words.some((word) => PEOPLE.has(word)) ? "beside" : "first"
-  if (inPhrases(words) || lists.low.isIn(words)) return "beside"
+  if (serious || lists.me.isIn(words)) return inTheBible ? "beside" : "first"
+  // 'The woman who touched Jesus' looks for one.
+  if (inTheBible) return null
+  if (inPhrases(heard) || lists.low.isIn(words, heard.isNothing)) return "beside"
   // What it's only like is a guess, and a verse or a topic is a better one: 'I want to follow Jesus'.
   const nothing = total.old + total.new === 0
   if (verse || nearly || topic || byHeart.length > 0 || !(own || nothing)) return null
   if (whatIsSerious(typed)) return "beside"
   // 'I failed again' is on no list. But "check the spelling" is no answer to that, so here less is enough.
   const asks = about !== bare || ASKS.has(words[0]) || words.some((word) => GOD.has(word))
-  return own && nothing && !asks && likeSerious(words) > A_LITTLE ? "beside" : null
+  return own && nothing && !asks && likeSerious(heard.rest) > A_LITTLE ? "beside" : null
 }

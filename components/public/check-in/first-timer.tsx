@@ -235,7 +235,7 @@ export function FirstTimer({
       )}
       <form ref={form} onSubmit={submit} noValidate>
         <fieldset disabled={!ready} className="min-w-0 space-y-5">
-          <div className="grid gap-5 min-[400px]:grid-cols-2 min-[400px]:gap-3">
+          <div className="grid gap-5 min-[25em]:grid-cols-2 min-[25em]:gap-3">
             <Field label="First name" error={problems.firstName}>
               <Input {...text("firstName")} autoComplete="given-name" autoCapitalize="words" maxLength={80} />
             </Field>

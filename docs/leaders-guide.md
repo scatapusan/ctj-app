@@ -21,11 +21,11 @@ You stay signed in for 100 days. When you open someone's personal details it ask
 
 Open the event in **Events**. Under **Tell people** are the link, a picture, and messages ready to paste: one for the group chat, one for parents, and a short one for a story. **Share it** sends the group chat one straight from your phone.
 
-People can tap **I'm coming** on the event's page. You'll see how many did, so you know how much food to get, and on the day they're at the top of the door list. It only means that they plan to come. They still get tapped in at the door, and if they don't make it, nobody sees it afterwards and there's nothing to ask them.
+People can tap **I'm coming** on the event's page. You'll see how many did, so you know how much food to get, and on the day they're at the top of the door list. It only means that they plan to come. They still get tapped in at the door, and if they don't make it, nobody sees it afterwards and there's nothing to ask them. They can also say so themselves, until the event is over: **I can't make it after all**.
 
 **Give the event a start time.** Until an hour before it, its link asks who's coming. From then on it checks people in. Without a time it does that from midnight on, also for someone who taps it at home. Here early, to set up the chairs? Tap **I'm here already**. Is a sister on the same phone coming later? Tap **Someone else is coming later**. Did you tap that at home? **I'm not there yet** takes it back on that same phone, until the doors open.
 
-**Two events on one day, or one that runs past midnight?** The front page, the poster and the door go by the start times. An event is on from an hour before it starts until six hours after, or until you close its door. When two are on at once, people are asked which one they're at. A big screen that's still on the first one goes on to the next by itself, once the first is over.
+**Two events on one day, or one that runs past midnight?** The front page, the poster and the door go by the start times. An event is on from an hour before it starts until six hours after, or until you close its door. When two are on at once, people are asked which one they're at. **Big screen** opens on the one whose door was open last on that laptop, and names the other one: tap that to show it instead. When it's still on the first one after that's over, it goes on to the next by itself.
 
 Know what you'll be reading? Say so in the event's form. Whoever checks in can then open the lesson or the passage with one tap, also someone who has never owned a Bible.
 

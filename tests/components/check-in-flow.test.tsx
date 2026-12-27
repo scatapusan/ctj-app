@@ -157,6 +157,21 @@ describe("someone this phone remembers", () => {
     expect(bodyOf("/api/attend/check-in")).toEqual({ eventId: event.id, memberIds: ["bea"] })
   })
 
+  it("can also say that they can't make it after all, when they had said they're coming", async () => {
+    const comes: KnownPerson = { ...bea, state: "registered" }
+    open({ remembered: [comes] })
+    call.mockResolvedValue({ ok: true })
+    await userEvent.click(button("I can't make it after all"))
+    expect(bodyOf("/api/attend/going")).toEqual({ eventId: event.id, memberIds: ["bea"], going: false })
+    expect(screen.queryByRole("button", { name: /can't make it/ })).toBeNull()
+    // If plans change again, they can still walk in.
+    expect(button("Yes, I'm here")).toBeInTheDocument()
+    cleanup()
+    open({ remembered: [comes, { ...bea, id: "kyla", firstName: "Kyla" }] })
+    expect(button("Bea can't make it after all")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Kyla can't/ })).toBeNull()
+  })
+
   it("sends one request for a double tap", async () => {
     let reply: (value: unknown) => void = () => {}
     call.mockReturnValueOnce(new Promise((resolve) => (reply = resolve)))

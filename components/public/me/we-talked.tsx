@@ -16,7 +16,7 @@ import { toast } from "@/lib/toast"
 /** What goes on with somebody's talks. It's kept while the page is open: they can close the sheet and come back to it. */
 export interface TalksOnTheWay {
   /** What was sent for each day and got no answer. A second try for that day is the same talk. */
-  tried: Map<string, { id: string; at: number }>
+  tried: Map<string, { id: string; at: number; /** Until it's through, or known not to be. */ onItsWay?: Promise<unknown> }>
   /** One is being taken back. Whatever is saved before that is through would go with it. */
   leaving?: Promise<void>
 }
@@ -66,15 +66,19 @@ export function WeTalked({
     setError(null)
     await onTheWay.leaving
     const id = onTheWay.tried.get(day)?.id ?? newId()
-    onTheWay.tried.set(day, { id, at: Date.now() })
+    const sending = api<{ id: string; day: string; circle: MyCircle }>("/api/attend/talked", {
+      method: "POST",
+      body: { memberId, pin: withPin, id, personId: disciple.memberId, day: chosen, now },
+    })
+    const one = { id, at: Date.now(), onItsWay: sending.catch(() => {}) }
+    onTheWay.tried.set(day, one)
     try {
-      const talk = await api<{ id: string; day: string; circle: MyCircle }>("/api/attend/talked", {
-        method: "POST",
-        body: { memberId, pin: withPin, id, personId: disciple.memberId, day: chosen, now },
-      })
+      const talk = await sending
       onTheWay.tried.delete(day)
       onSaved({ id: talk.id, when: now ? "today" : whenWas(talk.day, dayNow(today)), wasThere: talk.id !== id }, talk.circle)
     } catch (failure) {
+      // They've said another day since, and that one is on file.
+      if (onTheWay.tried.get(day) !== one) return
       if (!here.current) toast.error(`Your talk with ${name} wasn't saved`, { description: messageOf(failure) })
       else if (wantsPin(failure)) setPinChanged({ day: chosen })
       else setError(`Not saved. ${messageOf(failure)}`)

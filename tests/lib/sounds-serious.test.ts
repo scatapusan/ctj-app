@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { FINE } from "@/lib/serious-phrases"
 import { soundsSerious, whatIsSerious } from "@/lib/sounds-serious"
 
 /** One a line, the way people really type them. */
@@ -581,6 +582,73 @@ describe("what sounds serious", () => {
       Suko na ako sa Inyo Lord, ayoko na mabuhay
       Sumusuko na ako sa Diyos
       I give up on life Lord
+    `)
+  })
+
+  it("hears what stands beside something harmless, because that only excuses the words it's made of", () => {
+    isSerious(`
+      Lord my uncle touched me
+      Jesus my stepdad touched me last night
+      Lord he was touching me the whole night
+      i cut myself while listening to worship
+      i cut myself during class
+      my friend cut herself at school
+      tomorrow is my last day on earth
+      sunday is my last day with you guys
+      papa beats me in front of everyone
+      he beats me at home
+      my kuya beats me in our house
+      Lord protect me from my uncle and his evil
+      protect us from tatay who does evil to us
+      pinilit nya ako nung nag aral kami sa bahay nya
+      a man keeps following me sa school
+      he always follows me on the street at night
+      I was touched by my dad. Message me
+      I passed my exam but my kuya still hits me
+      The song touched me. My tito also touched me
+      Lord take away my life
+      patay na ang wifi at gusto ko na rin mamatay
+      Thank you Lord for the camp, the speaker kissed me
+    `)
+  })
+
+  it("hears it beside every one of the harmless ones, before or after, and in one breath", () => {
+    // Each of them in its shortest words: "god/lord .. touched me/us $" is "god touched me."
+    const shortest = lines(FINE).map((line) =>
+      line
+        .split(" ")
+        .filter((part) => part !== ".." && !part.endsWith("?"))
+        .map((part) => (part === "$" ? "." : part.split("/")[0].replace(/^~/, "").replace(/\*/g, "")))
+        .join(" "),
+    )
+    expect(shortest.length).toBeGreaterThan(100)
+    for (const said of ["my uncle touched me", "gusto ko na mamatay", "papa hits me"]) {
+      expect(shortest.filter((fine) => !soundsSerious(`${fine} ${said}`)), said).toEqual([])
+      expect(shortest.filter((fine) => !soundsSerious(`${fine}. ${said}`)), said).toEqual([])
+      expect(shortest.filter((fine) => !soundsSerious(`${said} ${fine}`)), said).toEqual([])
+    }
+  })
+
+  it("is somebody who isn't breathing or doesn't wake up, a goodbye, and somebody who may not leave", () => {
+    isSerious(`
+      HELP si lola hindi na humihinga
+      nahimatay kptid ko 10mins na dpa rin ngigising
+      TULONG PO nalunod kasama namin sa ilog
+      si ate nagkulong sa cr d na sumasagot
+      my brother took dads gun from the cabinet and left
+      I finished writing my letters. One for mama, one for papa
+      Lord tapos na yung letter ko kina mama
+      hello Lord last prayer ko na po to, thank you sa lahat
+      took smth to make it stop & my heart is beating so fast
+      uminom ako ng sobrang daming gamot kanina, nahihilo na ko
+      dying feels easier than telling my parents
+      sana maaksidente nlng ako on the way to school
+      they tie my little brother to a chair so he wont move around
+      si bunso itinali ni papa sa labas kasi nakabasag ng baso
+      hawak na niya ID ko at bawal na daw umatras
+      My aunt is selling my pictures online
+      verse tungkol sa pagpapatiwakal
+      gustokona mamtay
     `)
   })
 

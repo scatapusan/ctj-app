@@ -59,8 +59,8 @@ let found: { id: string; firstName: string }
 let realPin: string
 /** What the next save runs into, if anything. */
 let trouble: (() => Promise<void> | void) | null
-/** Hannah's last talk with Kyla, as the server has it. */
-let lastTalk: { id: string; day: string } | null
+/** Hannah's talks with Kyla, as the server has them. */
+let onFile: { id: string; day: string }[]
 
 type Call = [string, { method: string; body: Record<string, unknown> }]
 const sent = (method: string) =>
@@ -83,9 +83,9 @@ async function server(...[url, { method, body }]: Call) {
     await trouble?.()
     const day = body.now ? TODAY : (body.day as string)
     // Taking one back leaves the others.
-    if (method === "POST") lastTalk = { id: body.id as string, day }
-    else if (lastTalk?.id === body.id || !lastTalk) lastTalk = null
-    const talked = lastTalk
+    onFile = onFile.filter(({ id }) => id !== body.id)
+    if (method === "POST") onFile.push({ id: body.id as string, day })
+    const talked = onFile.sort((a, b) => a.day.localeCompare(b.day)).at(-1) ?? null
     return { ok: true, id: body.id, day, circle: hannahs({ disciples: hannahs().disciples.map((one) => (one.memberId === KYLA ? { ...one, talked } : one)) }) }
   }
   if (url !== "/api/attend/met") throw new Error(`unexpected ${url}`)
@@ -130,7 +130,7 @@ const sheetGone = () => waitFor(() => expect(screen.queryByRole("dialog")).not.t
 
 beforeEach(() => {
   circle = hannahs()
-  lastTalk = null
+  onFile = []
   circleFailed = undefined
   openedOn = undefined
   found = { id: HANNAH, firstName: "Hannah" }
@@ -531,6 +531,30 @@ describe("we talked", () => {
     await waitFor(() => expect(talks()).toHaveLength(4))
     const [today, , first, second] = talks() as [string, Record<string, unknown>][]
     expect([first, second].map(([method, { id }]) => [method, id])).toEqual(Array(2).fill(["DELETE", today[1].id]))
+    expect(screen.getByText("Talked yesterday")).toBeInTheDocument()
+  })
+
+  it("is taken back only once it has arrived, when they say another day while it's on its way", async () => {
+    await openMyPage()
+    let through = () => {}
+    trouble = () => {
+      trouble = null
+      return new Promise<void>((resolve) => (through = resolve))
+    }
+    let sheet = await weTalked()
+    await userEvent.click(sheet.getByRole("button", { name: "Today" }))
+    await userEvent.click(sheet.getByRole("button", { name: "Close" }))
+    await sheetGone()
+    sheet = await weTalked()
+    await userEvent.click(sheet.getByRole("button", { name: "Yesterday" }))
+    await sheetGone()
+    // The server would say there's nothing to take back, and then put it on file.
+    expect(talks().map(([method]) => method)).toEqual(["POST", "POST"])
+    await act(async () => through())
+    await waitFor(() => expect(talks().map(([method]) => method)).toEqual(["POST", "POST", "DELETE"]))
+    const [today, , takenBack] = talks() as [string, Record<string, unknown>][]
+    expect(takenBack[1].id).toBe(today[1].id)
+    expect(screen.queryByText(/wasn't saved/)).toBeNull()
     expect(screen.getByText("Talked yesterday")).toBeInTheDocument()
   })
 
