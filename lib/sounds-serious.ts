@@ -2,7 +2,7 @@ import { LEARNED } from "@/lib/learned-likeness"
 import { bucketsOf, Likeness } from "@/lib/likeness"
 import { Phrases } from "@/lib/phrases"
 import { END, plainly, pulledTogether, single, SMALL } from "@/lib/plain-words"
-import { ELSEWHERE, FINE, HURT_BY_SOMEONE, HURTING_THEMSELVES, IN_GOOD_HANDS, RIGHT_NOW } from "@/lib/serious-phrases"
+import { AND_THEN, BACK_THEN, CLOSE, FAR_AWAY, FINE, HURT_BY_SOMEONE, HURTING_THEMSELVES, IN_A_HOSPITAL, IN_DANGER, NOT_YET, SAFE_NOW, SICK_OR_HURT } from "@/lib/serious-phrases"
 
 /**
  * Whether a prayer sounds as if someone needs help today. They see where to get
@@ -13,7 +13,7 @@ import { ELSEWHERE, FINE, HURT_BY_SOMEONE, HURTING_THEMSELVES, IN_GOOD_HANDS, RI
  * and the way to the numbers is on the page whatever this says.
  */
 
-let lists: { rightNow: Phrases; inGoodHands: Phrases; elsewhere: Phrases; themselves: Phrases; bySomeone: Phrases; fine: Phrases } | undefined
+let lists: ReturnType<typeof readLists> | undefined
 
 /** A list of phrases, spelled the way the text is by then, with an ending for each '$'. */
 export const readPhrases = (list: string) => new Phrases(asHeard(list), SMALL)
@@ -22,9 +22,11 @@ const asHeard = (list: string) => single(list).replace(/\$/g, END)
 /** People type a period anywhere, so a serious phrase goes on after one. A harmless one doesn't: "I was touched by my dad. Message me." */
 const WITHIN_A_SENTENCE = new Set([...SMALL].filter((word) => word !== END))
 const readLists = () => ({
-  rightNow: readPhrases(RIGHT_NOW),
-  inGoodHands: readPhrases(IN_GOOD_HANDS),
-  elsewhere: readPhrases(ELSEWHERE),
+  sickOrHurt: readPhrases(SICK_OR_HURT),
+  inDanger: readPhrases(IN_DANGER),
+  inAHospital: readPhrases(IN_A_HOSPITAL),
+  safeNow: readPhrases(SAFE_NOW),
+  farAway: readPhrases(FAR_AWAY),
   themselves: readPhrases(HURTING_THEMSELVES),
   bySomeone: readPhrases(HURT_BY_SOMEONE),
   fine: new Phrases(asHeard(FINE), WITHIN_A_SENTENCE, END),
@@ -60,18 +62,37 @@ export function listenTo(text: string, alsoFine?: Phrases): Heard {
   }
 }
 
-/** Somebody's life is in danger this minute, whoever did it. */
-function isRightNow({ words, isNothing }: Heard): boolean {
-  lists ??= readLists()
-  const isHere = words.some((word) => HERE_AND_NOW.has(word))
-  const over = [...lists.inGoodHands.allIn(words), ...(isHere ? [] : lists.elsewhere.allIn(words))].map((one) => [...one])
-  // "Magaling na si Lola" at the other end of the prayer is about something else.
-  const isOver = (named: number[]) => over.some((one) => one.some((at) => named.some((there) => Math.abs(at - there) <= CLOSE_BY)))
-  return lists.rightNow.isIn(words, (named) => isNothing(named) || isOver(named))
-}
+const [close, notYet, backThen, andThen] = [CLOSE, NOT_YET, BACK_THEN, AND_THEN].map((words) => new Set(words.split(" ").map(single)))
 /** So many words apart, two things are still about the same person. */
 const CLOSE_BY = 8
-const HERE_AND_NOW = new Set("dito amin namin kami natin here us our ngayon ngayong now".split(" ").map(single))
+
+/**
+ * Somebody's life is in danger this minute, whoever did it. What's said last is
+ * how it is: "hindi makahinga si Lolo kagabi, okay na siya ngayon" is over, and
+ * "nakauwi na siya, pero di na makahinga" isn't.
+ */
+function isRightNow({ words, isNothing }: Heard): boolean {
+  lists ??= readLists()
+  const places = (list: Phrases) => list.allIn(words).map((one) => ({ from: Math.min(...one), to: Math.max(...one) }))
+  const has = (these: Set<string>, from: number, to: number) => words.slice(Math.max(from, 0), Math.max(to, 0)).some((word) => these.has(word))
+  const safe = places(lists.safeNow)
+  const inAHospital = places(lists.inAHospital).filter(({ to }) => !has(backThen, to + 1, to + 3))
+  const far = has(close, 0, words.length) ? [] : places(lists.farAway)
+  /** What the danger names, and what makes it all right. */
+  const isOver = (named: number[], { hospital }: { hospital: boolean }) => {
+    const [first, last] = [Math.min(...named), Math.max(...named)]
+    const isNear = ({ from, to }: { from: number; to: number }) => from - last <= CLOSE_BY && first - to <= CLOSE_BY
+    return (
+      safe.some((one) => isNear(one) && one.from > last && !has(notYet, Math.max(one.from - 3, last + 1), one.from)) ||
+      (hospital && inAHospital.some((one) => isNear(one) && !has(andThen, one.to + 1, first))) ||
+      far.some(isNear)
+    )
+  }
+  return (
+    lists.inDanger.isIn(words, (named) => isNothing(named) || isOver(named, { hospital: false })) ||
+    lists.sickOrHurt.isIn(words, (named) => isNothing(named) || isOver(named, { hospital: true }))
+  )
+}
 export function isLifeOrDeath(text: string): boolean {
   const heard = listenTo(text)
   return isRightNow(heard) || (onlyAsksForHelp(heard) && heard.words.some((word) => RIGHT_AWAY.has(word)))

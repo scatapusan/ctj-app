@@ -2,7 +2,8 @@
 
 import { useState } from "react"
 import { useMyBible } from "@/components/public/bible/my-bible"
-import { loadPhrases, useSearch } from "@/components/public/bible/search-for"
+import { loadPhrases } from "@/components/public/bible/load-phrases"
+import { useSearch } from "@/components/public/bible/search-for"
 import { opensWithoutSignal } from "@/components/public/offline/worker"
 import { HelpRow } from "@/components/public/pray/help-row"
 import { fieldClass } from "@/components/ui/input"

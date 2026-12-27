@@ -19,6 +19,18 @@ export function noteSaid(page: string | undefined, value: unknown): void {
   else said.set(page, value)
 }
 
+/** The server has sent the page anew under it, so it has another name from now on, and Next keeps that one for Back. */
+export function useCarriesOn(...pages: (string | undefined)[]) {
+  const before = useRef(pages)
+  useEffect(() => {
+    pages.forEach((page, i) => {
+      const had = saidOn(before.current[i])
+      if (page !== before.current[i] && had !== undefined && saidOn(page) === undefined) noteSaid(page, had)
+    })
+    before.current = pages
+  })
+}
+
 /** Like useState, and it's still that way when they come Back, or when the server has sent this page anew under it. */
 export function useSaid<T>(page: string | undefined, fromTheServer: T) {
   const state = useState<T>(() => saidOn<T>(page) ?? fromTheServer)

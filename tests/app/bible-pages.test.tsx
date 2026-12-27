@@ -43,7 +43,11 @@ beforeAll(() => {
     disconnect() {}
   })
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  // Somebody's own words go out of the address, and then it's another one.
+  window.history.replaceState(null, "", "/")
+})
 
 describe("finding something in the Bible", () => {
   it("goes straight to a passage, however it's typed", async () => {

@@ -190,6 +190,19 @@ describe("somebody who is in the middle of something", () => {
     goOn()
   })
 
+  it("looks for signal right before it goes, and not when it began to wait for a quiet moment", async () => {
+    open(0, <button type="button">Never mind</button>)
+    await pass(59.9)
+    act(() => void screen.getByRole("button").dispatchEvent(new Event("pointerdown", { bubbles: true })))
+    await pass(0.2)
+    signal = false
+    await pass(5)
+    expect(pages()).toBe(0)
+    signal = true
+    await pass(1)
+    goOn()
+  })
+
   it("lets a tap go first even when the new page is already on its way", async () => {
     const stop = vi.spyOn(window, "stop").mockImplementation(() => {})
     open(0, <button type="button">I&apos;m here already</button>)
@@ -214,6 +227,12 @@ describe("somebody who is in the middle of something", () => {
     await pass(0.1)
     expect(pages()).toBe(0)
     expect(router.refresh).toHaveBeenCalledTimes(1)
+    cleanup()
+    // Without signal Next would load all of the page, and there'd be an error in place of their pass.
+    render(<FreshDay day="2026-12-26" now={at("2026-12-26 20:00")} page={page} />)
+    meanwhile = (url) => (url === "/api/now" ? undefined : "no signal")
+    await pass(5)
+    expect(router.refresh).toHaveBeenCalledTimes(1)
     noteSaid(page, undefined)
   })
 
@@ -233,24 +252,35 @@ describe("somebody who is in the middle of something", () => {
   it("isn't disturbed while they tick who of the family is here", async () => {
     const family = (
       <>
-        <button type="button" role="checkbox" aria-checked="true">Bea S.</button>
+        <label>
+          <button type="button" role="checkbox" aria-checked="true" />
+          <span>Bea S.</span>
+        </label>
+        <label>
+          <span>Email or cellphone number</span>
+          <input />
+        </label>
         <p>Some words</p>
       </>
     )
     const tap = (on: Element) => act(() => void on.dispatchEvent(new Event("pointerdown", { bubbles: true })))
     open(0, family)
     await pass(55)
-    tap(screen.getByRole("checkbox"))
+    // The words beside a box tick it, too.
+    tap(screen.getByText("Bea S."))
     await pass(8)
     expect(pages()).toBe(0)
     cleanup()
-    // It was ticked from the start, and they only scrolled.
-    window.sessionStorage.clear()
-    asked = []
-    open(0, family)
-    await pass(55)
-    tap(screen.getByText("Some words"))
-    await pass(6)
-    goOn()
+    // It was ticked from the start, and they only scrolled. The words above an empty field tick nothing.
+    for (const words of ["Some words", "Email or cellphone number"]) {
+      window.sessionStorage.clear()
+      asked = []
+      open(0, family)
+      await pass(55)
+      tap(screen.getByText(words))
+      await pass(6)
+      goOn()
+      cleanup()
+    }
   })
 })

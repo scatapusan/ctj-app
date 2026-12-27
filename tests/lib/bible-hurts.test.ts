@@ -471,7 +471,9 @@ describe("whether it's about whoever types it, by the words alone", () => {
       tulong po
       crisis line
       1383
-      i am a failure`
+      i am a failure
+      pagod na ako niv
+      gusto ko na mamatay kjv`
     expect(lines(own).filter((typed) => !isPersonal(typed))).toEqual([])
   })
 

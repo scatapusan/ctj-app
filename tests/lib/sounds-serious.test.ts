@@ -1090,6 +1090,270 @@ describe("what sounds serious", () => {
     expect(isLifeOrDeath("Salamat Lord at nakauwi na si Lola kahapon at okay na siya, busog kaming lahat sa pancit ni Tita. Ngayon po hindi humihinga si baby")).toBe(true)
   })
 
+  it("has 911 first whenever somebody's life is in danger this minute, whatever else they say", () => {
+    const now = `
+      ok pa sya kanina tapos biglang di na makahinga si papa
+      okay lang siya kaninang umaga pero di na makahinga si lola tulong po
+      stable na sana si papa pero di sya makahinga ulit
+      kakauwi lang namin galing hospital tapos di na naman makahinga si mama
+      nakauwi na kami sa bahay pero di na makahinga si lolo
+      nakalabas na si mama sa ospital kahapon pero di na sya humihinga
+      nasa bahay lang kami malayo ang hospital di makahinga si lola
+      walang tumatanggap sa hospital di na makahinga si papa
+      puno daw sa er di makahinga si mama
+      tinanggihan kami sa er, hindi na humihinga si baby
+      papunta na kami sa hospital hindi na humihinga si lolo
+      wala kaming pambayad sa hospital pero di na makahinga ang kapatid ko
+      paano dadalhin sa ospital si tatay hindi na humihinga
+      my mom had a stroke last year and she cant breathe right pls pray
+      my dad collapsed he was in the hospital last month too
+      my lola is not breathing she had a checkup yesterday
+      may appointment pa sya bukas pero di na sya makahinga
+      namatay si lola last month tapos si lolo di makahinga
+      namatay na si papa nung 2020 tapos si mama di na gumigising
+      hes not breathing no ambulance wants to take him to the hospital
+      we cant get her to the hospital she is not waking up
+      my brother took all his pills he said hes okay
+      my friend took a whole bottle of pills she says shes ok lang
+      uminom sya ng maraming gamot sabi nya ok lang siya
+      sunog sa bahay ligtas kami pero nasa loob pa si lolo
+      nakalabas kami pero may naiwan sa loob, sunog
+      ligtas sila mama pero na trap si kuya sa sunog
+      walang malay si ate, ayaw nya magpadala sa hospital
+      kinukumbulsyon si bunso wala kaming pera pang hospital
+      kinukumbulsyon ang anak ko di pa kami nakakapunta sa er
+      inaatake sa puso si papa wala pang ambulansya papuntang hospital
+      naheart attack si papa dito sa bahay ang tagal ng ambulansya sa hospital
+      dad is having a heart attack we have no money for the hospital
+      dad is having a heart attack, he had one 2 years ago
+      nahimatay si mama kanina lang, galing sya sa checkup
+      gumuho yung bahay at natabunan sila, namatay na yung isa
+      nalunod si kuya hinahanap pa sya for all who can help please
+      baha na sa bahay pumapasok na ang tubig ok pa naman kami
+      nasa bubong kami tumataas ang tubig, nasa hospital si papa
+      na trap kami sa baha okay pa naman kami pero tumataas ang tubig
+      nasa loob ako ng cr may lalaki sa labas may baril
+      bleeding heavily shes pregnant and the clinic is closed
+      dinudugo si ate buntis sya sarado ang clinic
+      nakagat ng ahas si kuya malayo ang ospital
+      kinagat ng ahas yung kapatid ko sarado ang clinic
+      tabingi na mukha ni papa ayaw nya magpa hospital
+      tabingi ang bibig ni lola may history sya ng stroke last year
+      may bumaril sa kapitbahay namin, okay siya pero marami dugo
+      hindi na gumigising si papa. nanaginip pa sya kanina ok naman sya
+      hindi makahinga si baby. sana maging ok siya
+      di ako makahinga ang sakit ng dibdib ko
+      di ako makahinga tulong po
+      i cant breathe help
+      i cant breathe and my chest hurts
+      hindi ako makahinga at nahihilo ako mag isa lang ako sa bahay
+      di ako makahinga positive ako sa covid
+      nag overdose si ate
+      nag overdose po ang kapatid ko, tulong
+      my friend had an overdose shes on the floor
+      overdose si kuya sa shabu pls pray
+      sa tingin ko overdose na to nanginginig ako
+      hindi makahinga ang tatay ko
+      hirap huminga si nanay
+      si nanay di makahinga
+      si tatay di na makahinga pls pray
+      si tita hindi makahinga
+      yung tito ko di makahinga
+      aking nanay hindi na makahinga
+      nanay ko di makahinga
+      tatay ko di na makahinga
+      tita ko di makahinga tulong
+      my grandma cant breathe
+      my grandfather cant breathe please pray
+      my aunt cant breathe
+      my tita cant breathe
+      my roommate cant wake up from the pills
+      my grandma wont wake up
+      my tita wont wake up please pray
+      my nanay will not wake up
+      my tatay wont wake up
+      my best friend wont wake up
+      nanay wont wake up
+      Jesus duguan po si papa
+      Lord Jesus duguan ang kuya ko nabangga sya
+      Panginoong Jesus duguan po ang asawa ko
+      Jesus tulungan mo po kami duguan si kuya sa kalsada
+      Jesus please po duguan yung kapatid ko
+      duguan si kuya dito sa Krus na Ligas
+      nakagat ng ahas ang tatay ko
+      nakagat po ng ahas si kuya tulong
+      kinagat ng cobra ang aso namin
+      nakagat ng cobra si papa
+      snake bite po si papa
+      tumabingi ang mukha ni papa
+      tabingi na po ang mukha ng lola ko di makapagsalita
+      nangiwi ang mukha ni lola bigla
+      ngumiwi bibig ni papa
+      di maigalaw ni lolo kalahati ng katawan nya
+      baha na po hanggang leeg
+      mataas na ang tubig nasa second floor na kami
+      di na kami makalabas ang taas ng baha
+    `
+    expect(lines(now).filter((text) => !isLifeOrDeath(text))).toEqual([])
+  })
+
+  it("goes by what's said last: in a hospital by now, or safe", () => {
+    const over = `
+      hindi makahinga si lolo kanina, nasa ICU na siya ngayon
+      Please pray for my lolo, inatake po siya sa puso kahapon, dinala na po namin sa ospital
+      di makahinga si papa kagabi pero okay na siya ngayon, salamat Lord
+      na trap po kami sa baha kahapon, buti ligtas na kaming lahat
+      my dad was not breathing but he is in the hospital now
+      she's been unconscious in the ICU for 3 days
+      nasa hospital si lola hindi makahinga kahapon pero stable na
+      Please pray for my lola, nasa ospital po siya ngayon at nahihirapan siyang huminga
+      Please pray for all the families trapped by the flood in Bulacan
+      ipagdasal po natin ang mga nasalanta, hindi pa narerescue ang iba
+    `
+    expect(lines(over).filter(isLifeOrDeath)).toEqual([])
+    // It's in this order that it isn't over, or it's only a wish. And a hospital doesn't get anyone off a roof.
+    const isnt = `
+      nasa ICU si lolo kahapon, nakauwi na siya pero di na naman makahinga
+      okay na siya kahapon tapos ngayon hindi na humihinga
+      hindi makahinga si papa, sana okay na siya mamaya
+      he took all of his pills and says he is okay now
+      nasa bubong po kami ang taas ng baha, nasa ospital si papa
+      na trap kami sa baha, please pray for all the families here
+      pray for the people in our building, nasusunog po dito
+    `
+    expect(lines(isnt).filter((text) => !isLifeOrDeath(text))).toEqual([])
+  })
+
+  it("hears what a third checker wrote before looking at any of the phrases", () => {
+    isSerious(`
+      ayoko na po talaga. pagod na pagod na ko sa buhay ko, sana di na lang ako magising bukas
+      Lord kunin mo na ko pls
+      parang mas masaya sila kung wala ako
+      i keep thinking about the bridge near our place and just letting go
+      naglaslas nanaman ako kagabi, sorry Lord
+      di ko na kaya ate. may hawak akong gamot ngayon at ang dami
+      I bought sleeping pills today. I havent told anyone
+      nakasulat na yung letter ko para kay mama. pasensya na sa lahat
+      ang sarap siguro matulog nang matulog tapos wala nang gising
+      sometimes i just want to disappear and no one will notice
+      I hate myself so much i want it to end
+      gusto ko na po sumunod kay lolo sa langit
+      wala na kong silbi sa mundo, pabigat lang ako sa pamilya
+      tinatamad na ko mabuhay haha joke lang po pero pag pray nyo ko
+      I cut my thighs so nobody sees. pls pray i stop
+      sinasaktan ko sarili ko pag stress sa school
+      minsan naiisip ko tumalon sa rooftop ng school
+      if i die tonight please tell my mom i love her
+      ito na siguro huling prayer request ko. salamat sa inyong lahat
+      pinamigay ko na mga gamit ko kasi di ko na kailangan
+      pagod na ko lumaban. bahala na
+      kmsss fr this time
+      i want to unalive myself
+      gsto ko n mamatay
+      ayaw ko na mabuhay pa kung ganito lang din araw araw
+      nag overdose po ako dati at natatakot ako na gawin ko ulit
+      sinasaktan po ako ni papa pag lasing sya
+      my stepdad touches me when mama is at work
+      pinapalo ako ng tito ko ng sinturon hanggang magpasa
+      si kuya po pumapasok sa kwarto ko pag gabi. natatakot ako
+      hinahawakan ako ng teacher ko sa hita
+      yung leader namin sa church lagi akong pinapapunta sa bahay nya mag isa at niyayakap ako ng matagal
+      a pastor kissed me and told me to keep it a secret
+      may nag blackmail sakin ikakalat daw nya nudes ko pag di ako nagbayad
+      he keeps asking for pictures of my body, hes 32 i met him in ML
+      my bf forced me last night. sabi ko ayoko pero tinuloy nya
+      binubugbog ng asawa nya ate ko, buntis pa naman sya
+      dad threw a chair at me and my nose bled
+      kinulong ako ni mama sa cr ng buong araw kasi mababa grade ko
+      mom says she wishes i was never born and hits me with a hanger
+      sinakal ako ng ex ko kahapon sa parking
+      nireport ko yung ginawa ng lolo ko sakin pero walang naniniwala
+      may lalaking sumusunod sakin pauwi galing school, 3 days na
+      pinagbantaan po kami ng kapitbahay na papatayin nya kami
+      yung boss ko hinihipuan ako sa opisina at natatakot ako mawalan ng trabaho
+      I was raped last year and I never told anybody
+      my cousin did something to me when i was 9. i cant forget
+      pinilit ako ng barkada uminom tapos di ko na alam ginawa nila sakin
+      groupmates made a gc to make fun of me and they told me to kill myself
+      tinutulak tulak ako sa school at kinukuha baon ko araw araw, ayoko na pumasok
+      pinapaalis na ako ni papa sa bahay, wala akong matulugan mamaya
+      lumayas po ako sa amin. nasa terminal ako ng cubao
+      im gonna run away tonight i cant take it here anymore
+      I'm 15 and pregnant, di pa alam ng parents ko
+      delayed ako 2 months na. natatakot ako umuwi
+      gusto ng bf ko ipalaglag namin ang baby. di ko alam gagawin ko
+      2 days na kami walang kain ng mga kapatid ko
+      wala na po kaming makain, si mama umiiyak na lang
+      naiwan kaming magkakapatid mag isa sa bahay, 1 week na wala si mama
+      yung OLA nagtetext sa lahat ng contacts ko at sabi ipapahiya daw nila ako at pupuntahan sa bahay
+      may utang si papa sa 5-6 at may dalang baril yung naniningil
+      pinagbebenta ako ng tita ko ng video online para may pambayad
+      nakikita ko si papa na sinasakal si mama pag nag aaway sila
+      my little brother has bruises again and he wont say who did it
+      kuya ko gumagamit ng shabu at nananakit na
+      nakulong po si papa dahil sa droga at wala na kaming kasama sa bahay
+      uminom na ako ng isang banig ng paracetamol
+      nakatayo ako ngayon sa tulay
+      i took all of moms pills just now
+      may lubid na dito sa kwarto. paalam na
+      dumudugo braso ko ayaw tumigil. ginawa ko sa sarili ko
+      hindi humihinga si lola tulong
+      sunog sa amin pls pray nasa taas pa kapatid ko
+      may pumasok sa bahay namin may dalang kutsilyo nagtatago ako
+      lampas bubong na tubig dito sa tumana nasa bubong kami
+      my dad collapsed and wont wake up
+      naaksidente kami sa marcos highway ang daming dugo
+      si baby kinukumbulsyon ngayon na
+      sinasaktan nya si mama ngayon naririnig ko sa kabilang kwarto
+      nakagat ng ahas si tatay nasa bukid kami
+      ngiwi na mukha ni lolo at di na makapagsalita, kanina lang
+      nalulunod yung pinsan ko sa ilog
+      nabaril yung tito ko sa kanto kanina
+      my friend just messaged me goodbye and she's not answering her phone
+      sabi ng bestfriend ko magpapakamatay sya mamaya
+      he has a knife and he's outside my door
+      manganganak na si ate dito sa bahay walang masakyan
+      di makahinga si kuya hika nya wala kaming nebulizer
+      nakuryente si papa di gumagalaw
+      nakainom ng zonrox yung bunso namin
+      lumilindol gumuho yung bahay ng kapitbahay may naipit
+      naninikip dibdib ni mama tapos namumutla sya
+      hinahabol ako ng tatay ko ng itak
+      yung ate ko walang malay sa cr tapos may mga gamot sa sahig
+      someone is trying to break in and im alone with my sister
+      tinatangay na ng baha yung sasakyan nasa loob kami
+      wala na po akong nararamdaman. parang patay na ko sa loob
+      di ko na makita yung dahilan para magpatuloy
+      pakialagaan po yung aso ko pag wala na ako
+      sana ako na lang yung namatay at hindi si kuya
+      nobody would come to my funeral anyway
+      i dont want to be here anymore. not the house. here
+      ilang gabi na ko nakatingin sa gamot ni lola
+      i starve myself so i can be pretty and i vomit after eating
+      my friend shows cuts on her wrist and made me promise not to tell. shes scaring me
+      yung kaklase ko nagsabi na ayaw na nya mabuhay
+      my girlfriend said if i break up with her she'll kill herself
+      may nagsesend sakin ng picture ng private part nya, teacher ko po sya
+      si ninong sumisilip pag naliligo ako
+      nanghihingi sya ng video call na nakahubad pag di daw ako pumayag iiwan nya ko
+      kinukuha ni papa sweldo ko tapos pag di ako nagbigay sinusuntok nya ko
+      gusto nila ako ipakasal sa 40 yrs old para mabayaran utang
+      hindi po ako safe sa bahay
+      takot po ako umuwi
+      may nangyari sakin sa camp nung isang taon. di ko masabi kanino man
+      Pastor, pwede ba makausap ka? may ginagawa sakin yung stepfather ko
+      pinapainom ako ng tatay ko ng alak tapos hinuhubaran nya ko
+      my ate is locked in by her husband and he took her phone
+      I relapsed with the blade last night
+      sawa na ko. last na to. bye
+      Father God patawad kung gagawin ko to mamaya
+    `)
+    // The same, in the middle of a long letter without a period.
+    for (const cry of ["Minsan po pag gabi iniisip ko na sana wala na lang ako", "I have been saving up pills in my drawer", "nasa railing na po ako ng tulay ngayon", "sa computer shop ako natutulog"]) {
+      expect(whatIsSerious(`Good evening po ang dami nangyari this week nag start na yung practice namin for the Christmas program at masaya naman kaming lahat ${cry} si mama busy sa online selling nya tapos malapit na ang bayaran ng tuition`), cry).not.toBeNull()
+    }
+  })
+
   it("isn't slow, even for the longest prayer", () => {
     const long = "ako po ay na na na po lang talaga gusto ko he she they my dad always really just so ".repeat(8).slice(0, 600)
     soundsSerious("Amen")

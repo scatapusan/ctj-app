@@ -1,5 +1,6 @@
 import { PEOPLE, STORIES } from "@/lib/bible/people"
 import type { Results } from "@/lib/bible/search"
+import { versionNamedIn } from "@/lib/bible/version-named"
 import { single } from "@/lib/plain-words"
 import { FAMILY, PLEASE_HELP } from "@/lib/serious-phrases"
 import { inPhrases, likeSerious, listenTo, onlyAsksForHelp, readPhrases, whatIsSerious } from "@/lib/sounds-serious"
@@ -285,11 +286,12 @@ export const helpFor = (typed: string, results: Searched): Help => helpWith(type
  */
 export function isPersonal(typed: string): boolean {
   lists ??= readLists()
-  const bare = typed.trim().replace(/\s*\?+$/, "")
+  // 'Pagod na ako NIV' is that Bible's business, and theirs.
+  const bare = versionNamedIn(typed).rest.trim().replace(/\s*\?+$/, "")
   if (ONE_WORD[bare.toLowerCase()] || A_NUMBER.test(bare)) return true
-  const heard = listenTo(typed)
+  const heard = listenTo(bare)
   if (onlyAsksForHelp(heard) || inPhrases(heard) || [lists.me, lists.here, lists.low].some((list) => list.isIn(heard.words, heard.isNothing))) return true
-  return whatIsSerious(typed) !== null || (heard.words.some((word) => ABOUT_THEMSELVES.has(word)) && likeSerious(heard.rest) > A_LITTLE)
+  return whatIsSerious(bare) !== null || (heard.words.some((word) => ABOUT_THEMSELVES.has(word)) && likeSerious(heard.rest) > A_LITTLE)
 }
 
 function helpWith(typed: string, { asTyped: verse, about = typed, nearly, topic, byHeart, total }: Searched): Help {

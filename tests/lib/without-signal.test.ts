@@ -246,6 +246,15 @@ describe("without signal", () => {
     expect(await words(await worker.open("/bible/john/3"))).toBe("/bible/offline")
   })
 
+  it("goes to the books when the search box was sent before the page was awake, and not to the browser's own error page", async () => {
+    const worker = await ready()
+    const search = () => worker.get("/bible/find", { method: "POST", mode: "navigate" })
+    expect(await words(await search())).toBe("/bible/find")
+    worker.now(noSignal)
+    const answer = (await search())!
+    expect([answer.status, new URL(answer.headers.get("Location")!).pathname]).toEqual([303, "/bible"])
+  })
+
   it("opens a chapter from the whole Bible, for the books that have come so far", async () => {
     const worker = await ready()
     await (await worker.caches.open("ctj-bible")).put("/bible/data/bsb-1/john", new Response("{}"))

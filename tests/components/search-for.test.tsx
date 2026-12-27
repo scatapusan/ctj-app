@@ -7,6 +7,7 @@ vi.mock("next/navigation", async () => (await import("../helpers/navigation")).n
 vi.mock("@/components/public/offline/worker", () => ({ opensWithoutSignal: async () => false }))
 
 import { Find } from "@/components/public/bible/find"
+import { InTheNamedOne } from "@/components/public/bible/my-bible"
 import { OutOfTheAddress, SearchLink } from "@/components/public/bible/search-for"
 import { TYPED_COOKIE, wordsFor } from "@/lib/bible/typed"
 import { router } from "../helpers/navigation"
@@ -55,8 +56,13 @@ describe("what somebody looks for in the Bible", () => {
     expect(wordsAt(address)).toBe(words)
   })
 
-  it("is in the address after all in a browser that keeps no cookies, because the number to call is worth more", async () => {
+  it("never is for somebody who came from the front page either, where the browser doesn't show a cookie for /bible", async () => {
     vi.spyOn(Document.prototype, "cookie", "get").mockReturnValue("")
+    expect(await type("gusto ko na mamatay")).toMatch(WITHOUT_WORDS)
+  })
+
+  it("is in the address after all in a browser that keeps no cookies, because the number to call is worth more", async () => {
+    vi.spyOn(navigator, "cookieEnabled", "get").mockReturnValue(false)
     expect(await type("gusto ko na mamatay")).toBe("/bible?q=gusto+ko+na+mamatay")
   })
 
@@ -77,9 +83,21 @@ describe("what somebody looks for in the Bible", () => {
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/bible?q=love&in=old"))
   })
 
+  it("keeps the Bible that they named, in half of it too", async () => {
+    render(
+      <InTheNamedOne id="kjv">
+        <SearchLink q="lord" part="old">Old Testament</SearchLink>
+      </InTheNamedOne>,
+    )
+    fireEvent.click(screen.getByRole("link", { name: "Old Testament" }))
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/bible?q=lord+KJV&in=old&bible=kjv"))
+  })
+
   it("goes out of an address that has it already", () => {
     window.history.replaceState(null, "", "/bible?q=gusto+ko+na+mamatay")
+    document.title = "“gusto ko na mamatay” in the Bible · CTJCC Marikina"
     render(<OutOfTheAddress q="gusto ko na mamatay" />)
+    expect(document.title).toBe("Bible · CTJCC Marikina")
     const address = window.location.pathname + window.location.search
     expect(address).toMatch(WITHOUT_WORDS)
     expect(wordsAt(address)).toBe("gusto ko na mamatay")

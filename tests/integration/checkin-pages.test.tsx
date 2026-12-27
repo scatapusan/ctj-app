@@ -430,13 +430,15 @@ describe("\"I'm not there yet\"", () => {
     at("09:00")
     await own()
     clearCookies()
-    // Nine minutes later, and the page first tried then.
+    // Nine minutes later. One of the page's tries was then, and it doesn't know which one got there.
     at("09:09")
-    expect((await reply(await own({ firstTriedMs: 9 * 60_000 }))).body.passes).toMatchObject([{ already: true, mine: true }])
-    clearCookies()
+    for (const triedMs of [[9 * 60_000], [10 * 60_000, 9 * 60_000, 60_000]]) {
+      expect((await reply(await own({ triedMs }))).body.passes, String(triedMs)).toMatchObject([{ already: true, mine: true }])
+      clearCookies()
+    }
     // From before they first tried, or minutes after: somebody at home typed her email without signal, and then she really came.
-    for (const firstTriedMs of [undefined, 0, -5, "540000", 60_000, 12 * 60_000]) {
-      expect((await reply(await own({ firstTriedMs }))).body.passes, String(firstTriedMs)).toMatchObject([{ already: true, mine: false }])
+    for (const triedMs of [undefined, 540_000, "540000", [], [0, -5, "540000", null], [60_000], [12 * 60_000], [1, 2, 3, 9 * 60_000]]) {
+      expect((await reply(await own({ triedMs }))).body.passes, JSON.stringify(triedMs)).toMatchObject([{ already: true, mine: false }])
     }
   })
 

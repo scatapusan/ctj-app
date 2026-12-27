@@ -38,6 +38,9 @@ const QUIET_MS = 4_000
 /** What they tapped may have a page on its way, and on weak signal that takes a while. */
 const GOING_SOMEWHERE_MS = 20_000
 
+/** A box to tick, or the words beside it. */
+const isABox = (tapped: Element) => (tapped.closest("label")?.control ?? tapped.closest('[role="checkbox"]'))?.getAttribute("role") === "checkbox"
+
 /** They have something half typed, or a question open. */
 const isInTheMiddle = () =>
   document.querySelector('[role="dialog"]') !== null ||
@@ -79,17 +82,25 @@ export function FreshDay({ day, now, until, page, hold = false }: { day: string;
     let hasTicked = false
     const touch = ({ target }: Event) => {
       touched = Date.now()
-      hasTicked ||= target instanceof Element && target.closest('[role="checkbox"], label') !== null
+      hasTicked ||= target instanceof Element && isABox(target)
       waitFor = target instanceof Element && target.closest("a, button") ? GOING_SOMEWHERE_MS : QUIET_MS
       // Its new page isn't there yet, and theirs comes first.
       if (isLoading) window.stop()
       isLoading = false
     }
     const isBusy = () => holds.current || ((hasTicked || isInTheMiddle()) && Date.now() - touched < LEFT_MS)
-    function getTheNewOne() {
+    async function getTheNewOne() {
       if (!here || isBusy()) return
       const more = waitFor - (Date.now() - touched)
       if (more > 0) return void setTimeout(getTheNewOne, more)
+      // Without signal the browser would only have its own error page, also for router.refresh(): Next loads all of the page when that fails.
+      const isThere = await fetch(window.location.href, { method: "HEAD", cache: "no-store" }).then(
+        ({ ok }) => ok,
+        () => false,
+      )
+      if (!isThere || !here) return
+      // On slow signal that takes seconds, and they may have begun to type.
+      if (isBusy() || Date.now() - touched < waitFor) return getTheNewOne()
       if (saidOn(page) !== undefined) return router.refresh()
       isLoading = true
       // Not router.refresh(), if it can be helped: now and then React doesn't draw what that brings (app/attend/page.tsx).
@@ -110,14 +121,7 @@ export function FreshDay({ day, now, until, page, hold = false }: { day: string;
       )
       if (at === null || !here) return
       it.behind = at - Date.now()
-      if (!isOld(at)) return
-      // Without signal the browser would only have its own error page.
-      const isThere = await fetch(window.location.href, { method: "HEAD", cache: "no-store" }).then(
-        ({ ok }) => ok,
-        () => false,
-      )
-      // On slow signal all of this takes seconds, and they may have begun to type.
-      if (isThere) getTheNewOne()
+      if (isOld(at)) await getTheNewOne()
     }
     void look()
     const inView = () => void look()

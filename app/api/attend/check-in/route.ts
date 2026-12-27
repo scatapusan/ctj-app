@@ -39,11 +39,11 @@ async function whoAndWhere(request: Request) {
  * Doing it twice is fine: the second time returns the same pass. Someone who
  * said beforehand that they're coming is marked as arrived.
  *
- * `firstTriedMs` is how long ago this page sent the same thing and got no answer.
+ * `triedMs` says how long ago this page sent the same thing and got no answer.
  * A mark from that very moment is its own, so it can take that back too. One from
  * later isn't: it's somebody's who really came.
  *
- * POST { eventId, memberIds, remember?, firstTriedMs? } -> { event, passes }
+ * POST { eventId, memberIds, remember?, triedMs? } -> { event, passes }
  */
 export async function POST(request: Request) {
   const asked = await whoAndWhere(request)
@@ -67,8 +67,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "We couldn't find you. Try your email or cellphone number." }, { status: 404 })
   }
 
-  const tried = typeof body.firstTriedMs === "number" && body.firstTriedMs > 0 ? Date.now() - body.firstTriedMs : null
-  const isFromThen = (at: string) => tried !== null && Math.abs(Date.parse(at) - tried) < ON_ITS_WAY_MS
+  const tried = (Array.isArray(body.triedMs) ? body.triedMs.slice(0, 3) : []).flatMap((ago) => (typeof ago === "number" && ago > 0 ? Date.now() - ago : []))
+  const isFromThen = (at: string) => tried.some((then) => Math.abs(Date.parse(at) - then) < ON_ITS_WAY_MS)
   const passes: PassInfo[] = []
   try {
     for (const member of ids.map((id) => members.find((m) => m.id === id)).filter((m) => m !== undefined)) {

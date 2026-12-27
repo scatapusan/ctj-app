@@ -18,7 +18,8 @@ vi.mock("@/lib/api-client", async (original) => ({
   ...(await original<typeof import("@/lib/api-client")>()),
   api: vi.fn(),
 }))
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+const router = vi.hoisted(() => ({ refresh: vi.fn() }))
+vi.mock("next/navigation", () => ({ useRouter: () => router }))
 // The taps here come faster than any thumb, all in one place. What stops those has its own tests: double-taps.test.tsx.
 vi.mock("@/components/ui/steady-taps", () => ({ SteadyTaps: ({ children }: { children: React.ReactNode }) => children }))
 vi.mock("@/components/public/check-in/time-to-read", () => ({ TimeToRead: ({ children }: { children: React.ReactNode }) => children }))
@@ -181,8 +182,8 @@ describe("someone this phone remembers", () => {
     await userEvent.click(button("Yes, I'm here"))
     expect(await screen.findByLabelText("Present")).toBeInTheDocument()
     // The first one may have got through. Then the mark is theirs, and they can still take it back.
-    expect(bodyOf("/api/attend/check-in", 0)).not.toHaveProperty("firstTriedMs")
-    expect(bodyOf("/api/attend/check-in", 1)).toHaveProperty("firstTriedMs", expect.any(Number))
+    expect(bodyOf("/api/attend/check-in", 0)).not.toHaveProperty("triedMs")
+    expect(bodyOf("/api/attend/check-in", 1)).toHaveProperty("triedMs", [expect.any(Number)])
   })
 
   it("still has the pass when they come Back to the page, on a phone that doesn't know them", async () => {
@@ -240,6 +241,7 @@ describe("someone this phone remembers", () => {
   it("goes to what's on now for the next person, when the last one's pass was on this phone since the event before", async () => {
     const goTo = vi.fn()
     vi.stubGlobal("location", { ...window.location, assign: goTo })
+    vi.stubGlobal("fetch", vi.fn(async () => new Response()))
     const now = Date.now()
     open({ leaderPhone: true, now, until: now + 6 * 60 * 60_000 })
     await findAndCheckIn(bea, "bea@example.com")
@@ -248,9 +250,58 @@ describe("someone this phone remembers", () => {
     await findAndCheckIn({ ...bea, id: "hannah", firstName: "Hannah" }, "hannah@example.com")
     vi.spyOn(Date, "now").mockReturnValue(now + 7 * 60 * 60_000)
     await userEvent.click(button("Check in someone else"))
-    expect(goTo).toHaveBeenCalledWith("/attend?here=1")
+    await waitFor(() => expect(goTo).toHaveBeenCalledWith("/attend?here=1"))
     expect(screen.queryByRole("heading", { name: "Who's with you?" })).toBeNull()
     vi.mocked(Date.now).mockRestore()
+    vi.unstubAllGlobals()
+  })
+
+  it("stays here for the next person when there's no signal, because the browser would only have its own error page", async () => {
+    const goTo = vi.fn()
+    vi.stubGlobal("location", { ...window.location, assign: goTo })
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))))
+    const now = Date.now()
+    open({ leaderPhone: true, now, until: now + 60_000 })
+    await findAndCheckIn(bea, "bea@example.com")
+    vi.spyOn(Date, "now").mockReturnValue(now + 2 * 60_000)
+    await userEvent.click(button("Check in someone else"))
+    expect(await screen.findByRole("heading", { level: 1, name: "Who's with you?" })).toBeInTheDocument()
+    expect(goTo).not.toHaveBeenCalled()
+    vi.mocked(Date.now).mockRestore()
+    vi.unstubAllGlobals()
+  })
+
+  it("has the pass as often as they come Back, also once the server has sent the page anew", async () => {
+    vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} })
+    const now = Date.now() + 13_000
+    open({ now })
+    await findAndCheckIn(bea, "bea@example.com")
+    cleanup()
+    const { rerender } = open({ now })
+    expect(screen.getByRole("heading", { level: 1, name: "You're in, Bea!" })).toBeInTheDocument()
+    // It asked for a new one, to see if that's still true. That's the one that Next has from then on.
+    rerender(<CheckIn {...asOpened({ now: now + 500 })} />)
+    cleanup()
+    open({ now: now + 500 })
+    expect(screen.getByRole("heading", { level: 1, name: "You're in, Bea!" })).toBeInTheDocument()
+  })
+
+  it("only asks if a pass is still true when there's signal: without it Next would load all of the page, and the pass would be gone", async () => {
+    vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} })
+    const now = Date.now() + 17_000
+    open({ now })
+    await findAndCheckIn(bea, "bea@example.com")
+    router.refresh.mockClear()
+    for (const signal of [false, true]) {
+      cleanup()
+      const asked = vi.fn(async () => (signal ? new Response() : Promise.reject(new TypeError("Failed to fetch"))))
+      vi.stubGlobal("fetch", asked)
+      open({ now })
+      await waitFor(() => expect(asked).toHaveBeenCalled())
+      if (signal) await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1))
+      else expect(router.refresh).not.toHaveBeenCalled()
+      expect(screen.getByRole("heading", { level: 1, name: "You're in, Bea!" })).toBeInTheDocument()
+    }
     vi.unstubAllGlobals()
   })
 

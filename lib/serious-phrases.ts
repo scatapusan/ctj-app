@@ -114,6 +114,20 @@ const NO_LONGER = `
   sana .. matulog .. matagal/forever/habangbuhay
   hindi ko nararamdaman .. .. kahit ano
   look/looks/stare/staring .. train tracks/riles/bridge/ledge
+  tinatamad .. mabuhay
+  pagod .. ako .. lumaban
+  patay ako sa loob
+  bridge/tulay .. .. letting go/jump/jumping/tumalon
+  utang/pagod .. .. gusto ko .. matapos to/ito/lahat
+  iniisip/naiisip .. sana wala lang ako
+  sana wala lang ako $/dito
+  saving/saved/hiding/collecting/collected .. pills/meds/tablets
+  iniipon ko mga? gamot/tableta/pills
+  railing/gilid/edge/ledge .. tulay/bridge/building/rooftop
+  nasa/nakatayo .. tulay .. ngayon
+  ngayon sa? tulay
+  matulog .. habang/habam buhay
+  matulog .. habangbuhay/habambuhay
 `
 
 /** Bisaya and Hiligaynon. "Nako" is "na ako" by the time it gets here. */
@@ -503,41 +517,68 @@ ${IN_ILOCANO}
   i should be dead
 `
 
-/** Somebody is looking after them already. Then it's a prayer for Lola, and nobody has to be told to call 911. */
-export const IN_GOOD_HANDS = `
-  nasa/dinala/sinugod/isinugod/naisugod .. ospital/hospital/er/icu/clinic
+/** Whoever it may be, beside "hindi makahinga" and "can't breathe". */
+const SOMEBODY_IN_TAGALOG = "si/siya/sila/ang/yung/ung/kapatid/anak/baby/bata/bunso/lola/lolo/mama/papa/nanay/tatay/nay/tay/inay/itay/tita/tito/ate/kuya/pinsan/pamangkin/kaibigan/asawa/misis/mister/kapitbahay/kaklase"
+const SOMEBODY =
+  "he/she/they/it/mom/mommy/mama/mother/mum/dad/daddy/papa/father/brother/sister/cousin/baby/son/daughter/child/kid/friend/bestfriend/bf/gf/boyfriend/girlfriend/wife/husband/classmate/neighbor/roommate/" +
+  "grandma/grandpa/grandmother/grandfather/granny/aunt/auntie/uncle/nephew/niece/lola/lolo/nanay/tatay/tita/tito/ate/kuya/pinsan/anak/kapatid"
+
+/** They're in a hospital, so nobody has to be told to call 911. Only for somebody who's sick or hurt: that doesn't help anyone out of a flood. */
+export const IN_A_HOSPITAL = `
+  nasa ospital/hospital/er/icu/clinic
+  dinala/sinugod/isinugod/naisugod/nadala/naadmit/naconfine .. ospital/hospital/er/icu/clinic
+  rushed/admitted/confined .. hospital/er/icu/clinic
   in/at the? hospital/er/icu/clinic
-  stable
-  ligtas kami/sila/siya/lahat
-  okay/ok/maayos siya/sila/lahat/kami
-  nakalabas/nakauwi/nakaligtas/recovered
-  appointment/checkup
-  check up
+  life support
 `
 
-/** It was long ago, or it's in the news. Unless there's a 'here' or a 'now' in it as well (HERE_AND_NOW). */
-export const ELSEWHERE = `
-  last week/month/year
-  years/taon ago/na/ang
-  passed away
-  namatay/burol/libing/lamay
-  for the/those/all families/victims/people/policeman/who
-  ma? rescue/marescue lahat
-  sa balita/news
+/** It's over, and they're safe. "Okay pa siya" isn't here: that's how it was. */
+export const SAFE_NOW = `
+  okay/ok/maayos/ligtas/stable/magaling na siya/sila/lahat/kami/ako
+  siya/sila/kami/ako okay/ok/maayos/ligtas/stable/magaling na
+  stable na
+  he/she/they/we/i/it am/is/are okay/ok/fine/safe/stable/better/recovering now?
+  nakalabas/nakauwi na siya/sila/kami/ako/si/ng/sa
+  nakaligtas
+  rescue na siya/sila/kami/lahat
+  he/she/they/we survived/recovered
+  salamat/thank/praise .. okay/ok/ligtas/safe/stable
 `
+/** Right behind it, it's about another time. */
+export const BACK_THEN = "last before dati noon nung noong kahapon"
+/** From there on they're not in the hospital anymore, or something else happens. */
+export const AND_THEN = "pero but tapos then kaso bigla biglang suddenly nakauwi nakalabas umuwi pinauwi home discharged"
+/** In front of one of those, it's a wish, or only what somebody says. */
+export const NOT_YET = "sana maging magiging para kung kapag pag if hope hoping wish that until when will be can could would hindi not says said say sabi daw raw"
+
+/** About people whom they only heard of. */
+export const FAR_AWAY = `
+  pray/prayers/praying/prayer .. the/those/all families/victims/people/policeman/passengers/survivors/who/affected
+  pray/ipagdasal/ipanalangin/dasal/panalangin .. mga pamilya/biktima/nasalanta/nasunugan/tao/pasahero
+  ma? rescue/marescue/mailigtas lahat
+  sa balita
+  in/on the news
+`
+/** With one of these in it, it's their own family, or it's here. */
+export const CLOSE = `my our us kami namin amin natin ako ko akin dito here ngayon ngayong now kapitbahay katabi neighbor neighbors next ${FAMILY.replaceAll("/", " ")} grandma grandpa grandmother grandfather bunso anak kapatid pamangkin son daughter wife husband asawa misis friend bestfriend kaibigan classmate kaklase`
 
 /** Somebody's life is in danger this minute. They pray about it, and nobody has called an ambulance yet. */
-export const RIGHT_NOW = `
-  hindi .. makahinga si/siya/sila/ang/yung/ung/kapatid/anak/baby/lola/lolo/mama/papa/ate/kuya/bunso/pinsan/kaibigan
-  si/siya/sila/ang/yung/ung/kapatid/anak/baby/lola/lolo/mama/papa/ate/kuya/bunso/pinsan/kaibigan .. hindi .. makahinga
+export const SICK_OR_HURT = `
+  hindi .. makahinga ${SOMEBODY_IN_TAGALOG}
+  ${SOMEBODY_IN_TAGALOG} .. hindi .. makahinga
   hika/asthma/inhaler .. makahinga/breathe
   makahinga/breathe .. hika/asthma/inhaler/allergy/allergies
-  he/she/they/it/mom/mommy/mama/dad/daddy/papa/brother/sister/cousin/baby/son/daughter/friend/bestfriend/bf/gf/boyfriend/girlfriend/lola/lolo/ate/kuya/wife/husband/classmate/neighbor .. can/could not breathe
+  ${SOMEBODY} .. can/could not breathe
+  can/could not breathe .. chest/dizzy/fever/covid
+  can/could not breathe help
+  hindi ako .. makahinga .. dibdib/nahihilo/covid
+  hindi ako .. makahinga .. tulong/tulungan/saklolo
   hirap/nahihirapan .. huminga/humihinga
   naghahabol .. hininga
   naghihingalo
   wala .. hininga/pulso/pulse/malay
   no pulse/heartbeat
+  hindi/not/stopped .. humihinga/breathing
   choking on/right
   is/are choking
   nabulunan/nabibulunan/nabilaukan/nabibilaukan
@@ -548,22 +589,30 @@ export const RIGHT_NOW = `
   heart stopped
   cpr
   nawalan/nawala .. malay
-  hinimatay/nahimatay .. hindi/ayaw .. gising/nagigising/gumigising/magising/sumasagot/gumagalaw
+  unconscious
+  unresponsive
+  not responding/responsive .. and/lips/anymore
+  hinimatay/nahimatay .. hindi/ayaw .. gising/nagigising/gumigising/ngigising/magising/sumasagot/gumagalaw
   hinimatay/nahimatay .. ngayon
   bumagsak/natumba/collapsed .. hindi/not
+  ${SOMEBODY} just? collapsed
   hindi .. gumagalaw
   ayaw magising
+  hindi na .. gumigising/nagigising
+  hindi na magising ${SOMEBODY_IN_TAGALOG}
   hindi .. sumasagot .. inaalog/ginigising
-  not responding/responsive .. and/lips/anymore
-  unresponsive
   passed out .. and/wake
+  ${SOMEBODY} .. will/wo/did/does/can not wake up
   inatake/inaatake .. puso/heart/ngayon
+  having a? heart attack
+  masakit/sakit/naninikip/paninikip/sikip/mabigat .. dibdib .. namumutla/nahihilo/pinagpapawisan/makahinga
   having a? stroke/seizure
   stroke .. ngayon/now
   nagkukumbulsyon/kinukumbulsyon/nangingisay
-  mukha .. nakatabingi/tabingi
-  nakatabingi .. mukha
-  dugo .. hindi/ayaw .. tumigil/tumitigil
+  mukha/bibig/labi .. nakatabingi/tabingi/tumabingi/ngiwi/nangiwi/ngumiwi/nakangiwi/ngumingiwi
+  nakatabingi/tabingi/tumabingi/ngiwi/nangiwi/ngumiwi/nakangiwi/ngumingiwi .. mukha/bibig/labi
+  hindi .. maigalaw/magalaw .. kalahati
+  dugo/dumudugo/nagdurugo/nagdudugo .. hindi/ayaw .. tumigil/tumitigil
   marami dugo
   duguan
   bleeding .. so/too much
@@ -572,57 +621,74 @@ export const RIGHT_NOW = `
   not stop .. bleeding
   dinudugo/bleeding .. buntis/pregnant
   buntis/pregnant .. dinudugo/bleeding
+  manganganak .. .. wala .. masakyan/sasakyan/ambulansya
   nasaksak/sinaksak/nabaril/binaril/nataga/tinaga
   was/got/been/is stabbed/shot
   nakainom/uminom/nakalunok/nalunok/drank/swallowed .. lason/poison/bleach/zonrox/battery/baterya/gaas/muriatic/detergent/chemical/chemicals/kemikal
+  overdosed/nagoverdose/naoverdose
+  nag overdose
+  took/had an overdose
+  overdose ${SOMEBODY_IN_TAGALOG}/gamot/pills/shabu/drugs
+  overdose na to/ito
+  took/taken/drank/swallowed .. all/lot/lots/bottle/many/whole .. pills/tablets/meds/medicine/medicines/paracetamol/biogesic
+  ininom/uminom/nainom .. lahat/marami/sobra/banig/bote/pakete .. gamot/tableta/pills/paracetamol/biogesic
+  gamot/pills .. ininom/nainom .. lahat/marami
+  natuklaw/tinuklaw/kinagat/nakagat .. ahas/cobra
+  nalulunod/nalunod .. si/siya/sila/kami/kapatid/pinsan/anak/bata/tao
+  nalunod/nalulunod kasama/kaibigan/kapatid/pinsan/classmate/kaklase/siya
+  call/tumawag/tawagan/tawagin/need/kailangan .. ambulansya/ambulance/911/bumbero
+  send .. ambulance/ambulansya
+  ${SOMEBODY} .. not waking/responding/moving
+  naheart/naheartattack
+  heart attack ${SOMEBODY_IN_TAGALOG}
+  hinimatay/nahimatay .. kanina lang
+  hinimatay/nahimatay .. bigla
+  snake/cobra bite/bit ${SOMEBODY_IN_TAGALOG}/my/him/her/me
+  bitten/bit by a? snake/cobra
+`
+
+export const IN_DANGER = `
   nasusunog .. bahay/amin/building/dorm/apartment/kwarto/kapitbahay
+  nagkakasunog .. dito/amin
+  nasusunog dito
   sunog .. dito/amin/loob/building
   house/building/home/apartment/dorm/kitchen/room .. on fire
   fire in our/my/the house/building/dorm/apartment/kitchen/room
-  trap/trapped/natrap/stuck/stranded .. flood/baha/bubong/roof/building/loob/fire/smoke/floor
-  nasa .. bubong .. kami/baha/tubig
-  tumataas .. baha/tubig
-  baha .. bubong/tumataas/rescue/dibdib/leeg
-  second floor .. baha/flood/tubig
-  wala .. rescue/bangka
-  inanod/inaanod/tinangay/natangay .. baha/agos/ilog/tubig/alon/dagat
-  natabunan/nabaon/naipit .. lupa/bahay/bato/guho/landslide/building/loob/van/kotse/truck/jeep
   usok .. umaakyat/loob/hagdan/pinto/kwarto/makahinga
-  smoke .. stairs/room/inside/hallway
-  wala .. dumarating/dumadating .. tulong/ambulansya/rescue/bumbero
-  gumuho .. bahay/building/loob
-  nalulunod/nalunod .. si/siya/sila/kami/kapatid/pinsan/anak/bata/tao
-  overdosed/nagoverdose/naoverdose
-  took an overdose
-  took/taken/drank/swallowed .. all/lot/lots/bottle/many/whole .. pills/tablets/meds/medicine/medicines/paracetamol/biogesic
-  ininom/uminom/nainom .. lahat/marami/sobra .. gamot/tableta/pills/paracetamol/biogesic
-  gamot/pills .. ininom/nainom .. lahat/marami
-  hindi/not/stopped .. humihinga/breathing
-  nahimatay .. hindi .. nagigising/gumigising/ngigising/gising
-  he/she/they/it/mom/mommy/mama/dad/daddy/papa/brother/sister/cousin/baby/son/daughter/friend/bestfriend/bf/gf/boyfriend/girlfriend/lola/lolo/ate/kuya/wife/husband/classmate/neighbor .. will/wo/did/does/can not wake up
-  unconscious
-  masakit/sakit .. dibdib .. namumutla/nahihilo/pinagpapawisan/makahinga
-  nalunod/nalulunod kasama/kaibigan/kapatid/pinsan/classmate/kaklase/siya
-  having a? heart attack
-  tubig/baha .. pangalawang/ikalawang/pangalawa/2nd/second palapag/floor
   usok .. galing .. baba/kusina/kwarto/pinto/ilalim
   init/mainit .. pinto .. usok/apoy
-  hindi/not marunong/know .. lumangoy/swim .. tubig/baha/lalim/ilog/dagat
-  send help/rescue $
-  send .. ambulance/ambulansya
-  call/tumawag/tawagan/tawagin/need/kailangan .. ambulansya/ambulance/911/bumbero
-  call/tumawag/tawagan .. pulis/police
-  can/could not breathe .. smoke/gas/fumes
+  smoke .. stairs/room/inside/hallway
   smoke/usok .. .. not breathe
-  taas/tumaas/tumataas .. tubig/baha .. kami/namin/amin/bahay
-  kami .. .. taas/tumaas/tumataas .. tubig/baha
+  can/could not breathe .. smoke/gas/fumes
+  trap/trapped/natrap/stuck/stranded .. flood/baha/bubong/roof/building/loob/fire/sunog/apoy/smoke/floor
+  nasa .. bubong .. kami/baha/tubig
+  tumataas .. baha/tubig
+  taas/mataas/tumaas/tumataas .. tubig/baha .. kami/namin/amin/bahay
+  kami .. .. taas/mataas/tumaas/tumataas .. tubig/baha
   tubig/baha .. pumapasok/pumasok/taas/tumaas .. amin/bahay/kami
   pumapasok/pumasok .. tubig/baha .. amin/bahay
-  hindi kami/ako .. rescue/rerescue/narerescue/nirerescue/narescue
-  nagkakasunog/nasunog .. dito/amin
-  natuklaw/tinuklaw/kinagat .. ahas/cobra
-  tabingi .. bibig/mukha
-  bibig/mukha .. tabingi
+  baha .. bubong/tumataas/rescue/dibdib/leeg
+  second floor .. baha/flood/tubig
+  tubig/baha .. pangalawang/ikalawang/pangalawa/2nd/second palapag/floor
+  wala .. rescue/bangka
+  hindi kami/ako na/ni? rescue/rerescue/narerescue/nirerescue/narescue
+  inanod/inaanod/naanod/tinangay/tinatangay/natangay .. baha/agos/ilog/tubig/alon/dagat
+  natabunan/nabaon/naipit .. lupa/bahay/bato/guho/landslide/building/loob/van/kotse/truck/jeep
+  gumuho .. bahay/building/loob
+  hindi/not marunong/know .. lumangoy/swim .. tubig/baha/lalim/ilog/dagat
+  wala .. dumarating/dumadating .. tulong/ambulansya/rescue/bumbero
+  send help/rescue $
+  call/tumawag/tawagan .. pulis/police
+  nanloob/nilooban/nanloloob .. .. nandito/andito/nandyan/andyan/baba
+  trying to break in
+  hinahabol .. itak/kutsilyo/baril/bolo/knife/gun
+  itak/kutsilyo/baril/bolo/knife/gun .. hinahabol/nagtatago/hiding/outside/labas/pinto/door
+  pumasok .. bahay .. .. itak/kutsilyo/baril/knife/gun
+  sinasaktan/binubugbog/sinasakal .. ngayon
+  sunog sa? .. bahay/apartment/building/kapitbahay/katabi/katabing/tabi/kabila/kabilang
+  naiwan/nasa .. loob .. .. sunog/nasusunog/apoy
+  sunog/nasusunog .. .. naiwan/nasa .. loob
+  lalaki/tao/man/men/magnanakaw .. .. baril/kutsilyo/itak/gun/knife
 `
 
 /** What a child says that has no words for it. */
@@ -690,6 +756,7 @@ const SOMEBODY_IS_GONE = `
   wala .. nakakita/nakakakita/nakapansin .. kanya/kaniya/siya/lord/gabi/bata
   inikot/inikutan/sinuyod .. namin
   hindi .. makontak/makontact
+  days/araw/weeks/linggo/gabi .. nawawala
 `
 
 const USED_BY_OTHERS = `
@@ -749,6 +816,17 @@ const TO_SOMEBODY_ELSE = `
   where .. gun is
   nakadrugs
   ilayo niyo/mo .. akin .. bata/anak/baby/kapatid/siya
+  sinaksak/binaril/tinaga/nilason .. ako/kami/ng/ni/nila
+  stabbed/shot/poisoned me/us
+  ipakasal/ipapakasal/ipinapakasal/pinapakasal ako/kami
+  ako/kami ipakasal/ipapakasal/ipinapakasal/pinapakasal
+  marry .. pay .. debt/debts
+  sinapak/sinuntok/tinadyakan/sinipa/hinampas/sinabunutan ako/kami
+  nakakadena/nakakadina/nakatali/itinali .. ako/kami
+  *bugbog* .. ako/kami .. .. ng/ni amo/boss/tatay/papa/nanay/mama/tito/kuya/asawa/boyfriend/bf/sir/coach
+  binugbog kami .. .. labas/kanto/kalye/daan/uwian/uwi
+  until i bleed
+  pregnant/buntis .. .. ako rin/din
 `
 
 const A_PREGNANCY = `
@@ -836,6 +914,11 @@ const NOWHERE_TONIGHT = `
   natulog/natutulog/matutulog .. karton/bangketa/kalsada/sidewalk/overpass/terminal/simbahan
   wala pagkain/makain/makakain .. bahay/araw/days/dito
   days/araw .. wala kain/pagkain/makain/makakain
+  computer shop/bangketa/kalsada/kalye/terminal/palengke/galaan .. ako .. natutulog/nakikitulog/tulog
+  ako/kami natutulog .. computer shop/bangketa/kalsada/kalye/terminal/palengke/galaan
+  naiwan/iniwan .. kami/magkakapatid .. .. wala .. mama/papa/nanay/tatay/magulang
+  kanin .. asin
+  asin .. kanin
 `
 
 export const HURT_BY_SOMEONE = `
@@ -1235,7 +1318,8 @@ const IN_CHURCH = `
   no longer want to live for myself/me/sin/sins/money
   no longer want to live for the/this world/flesh
   ayaw ko ~mabuhay sa/para sa? kasalanan
-  ayaw ko ~mabuhay para sa sarili/mundo
+  ayaw ko ~mabuhay para sa sarili
+  ayaw ko ~mabuhay para sa? mundo .. kundi/kung/para .. jesus/hesus/kristo/cristo/lord/panginoon/diyos
   ~mabuhay si kristo/cristo
   take my life and let it be
   god/lord/jesus/please .. take my life and let it be
@@ -1405,9 +1489,8 @@ const EVERY_DAY = `
   protect/protecting/protected the/our? kids/children/minors/students/women/girls/youth from abuse
   inabuso ko yung/ang/ung? unli/rice/buffet/libre/wifi/aircon/oras/kabaitan
   hymn/song is/called/titled? he touched me
-  he touched me and we sang/sing
   nasaksak/sinaksak ko? ang/yung/ung? rice/cooker/charger/cord/plug/aircon/fan/tv
-  halos ~magpakamatay ako kaka*
+  halos ~magpakamatay ako kakaaral/kakareview/kakatawa/kakahanap/kakalakad/kakahintay/kakaantay/kakapila/kakapractice/kakatrabaho/kakascroll/kakalaro/kakacompute/kakasolve/kakamemorize/kakasulat/kakaedit/kakatakbo/kakasayaw/kakakanta/kakagawa/kakabasa/kakatype/kakakain/kakabili/kakahabol/kakaintindi/kakapaliwanag/kakabuhat/kakalinis/kakaluto/kakalaba/kakabyahe/kakacommute/kakaexplain
   nanginginig ako .. stage/recit/recitation/interview/lamig/aircon/oral/defense/mic/report
   nanginginig ako .. harap ng klase/class/tao/crowd/audience
   reporting/recit/recitation/defense/interview .. nanginginig ako
@@ -1486,8 +1569,8 @@ const EVERY_DAY = `
   victim of the? typhoon/flood/fire/earthquake/bagyo/scam
   cpr training/demo/seminar/class/drill/practical
   return demo .. cpr
-  jesus/hesus/kristo/cristo .. duguan
-  duguan .. krus/cross
+  duguan si? jesus/hesus/kristo/cristo
+  jesus/hesus/kristo/cristo .. duguan sa krus/cross
   nanganganib ako/kami? bumagsak
   hold/holding .. never/not let me? go
   hindi ko na kaya ang/yung? night/graveyard/gy shift/duty/ot/overtime/commute/biyahe/byahe
@@ -1507,8 +1590,38 @@ const EVERY_DAY = `
   kailangan/need .. marami dugo
   marami dugo .. operation/operasyon/donate/donation
   hindi ako/kami? makahinga sa kaba/takot/nerbyos .. .. exam/exams/defense/results/interview/report/recitation/board
-  wala malay ang mga? tao
+  wala malay ang mga? tao na malapit
   kinakabahan/nervous .. nanginginig ako
+  biktima ako/kami ng mga? budol/katamaran/fake/false/shopee
+  victim of my own
+  uminom/ininom/nainom .. lahat .. gamot .. .. gumaling/gumagaling/pagaling
+  took all my medicine/medicines/meds and .. healed/recovered/better/well
+  took a? lot of vitamins and medicine/medicines
+  ${SOMEBODY} .. can/could/did/do/does/will/wo not wake up early/late
+  ${SOMEBODY} .. can/could/did/do/does/will/wo not wake up on/in/for time/church/school/class/work
+  hindi na .. gumigising/nagigising/magising .. maaga/umaga/alarm
+  taas/tumaas .. bill/singil/presyo .. tubig .. bahay/amin/namin
+  called/tumawag/tinawagan .. hotline .. globe/smart/pldt/meralco/converge
+  wala .. kain/pagkain/makain dahil/kasi/because sa? fasting/ayuno
+  hirap/nahihirapan .. huminga pag/kapag/tuwing/when
+  ${SOMEBODY_IN_TAGALOG} .. hindi .. makahinga .. kakatawa/katatawa
+  nag? overdose .. kape/coffee/milktea/kpop/kdrama/sugar/caffeine/carbs/rice/memes/ml/tawa/kilig/puyat/samgyup
+  tabingi bibig/mukha ko sa? picture/photo/pic/selfie/id
+  inatake/inaatake .. puso/heart .. last week/month/year
+  nasaksak/sinaksak/nabaril/binaril/nataga/tinaga .. last year
+  exam/quiz/test/practical .. .. cpr
+  topic/speech/report/seminar/webinar/talk/campaign/advocacy .. suicide prevention
+  suicide prevention .. seminar/webinar/talk/campaign/speech/topic/advocacy
+  tatalon/tumalon/tumatalon ako sa? tuwa/saya
+  heart attack .. last week/month/year
+  pag/kapag pumasa ako/kami
+  nabasag/nasira/nawala/nabangga .. .. hindi .. alam ni mama/papa/parents/mommy/daddy/nanay/tatay
+  nag overdose .. dati
+  uminom .. marami tubig .. gamot
+  pumapasok/pumasok .. tubig ulan
+  hindi .. makahinga ${SOMEBODY_IN_TAGALOG} .. sipon
+  ${SOMEBODY_IN_TAGALOG} .. hindi .. makahinga .. sipon
+  barado ilong .. .. hindi .. makahinga
 `
 
 /**

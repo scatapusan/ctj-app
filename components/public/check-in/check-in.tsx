@@ -19,10 +19,11 @@ import { Step } from "@/components/public/step"
 import { Button } from "@/components/ui/button"
 import { SteadyTaps } from "@/components/ui/steady-taps"
 import { lastSaid } from "@/lib/other-tabs"
-import { noteSaid, saidOn } from "@/lib/said-here"
+import { noteSaid, saidOn, useCarriesOn } from "@/lib/said-here"
 import { api, ApiFailure } from "@/lib/api-client"
 import type { FindBy, KnownPerson, PassInfo } from "@/lib/api-types"
 import type { PublicEvent } from "@/lib/public-events"
+import { isBack } from "@/lib/signal"
 import { toast } from "@/lib/toast"
 import { useSteps } from "@/lib/use-steps"
 
@@ -87,6 +88,8 @@ interface Had {
   /** When somebody last said that they aren't there yet, by then. */
   takenBack: number
 }
+/** More than these, and it could be about anybody's mark. */
+const MOST_TRIES = 3
 /** Long enough to look at My page, and show the pass to a leader. */
 const STILL_TRUE_MS = 15 * 60_000
 
@@ -98,6 +101,7 @@ export function CheckIn({ event, today, next, leaderPhone, isNew, show, askInvit
   const [gone, setGone] = useState(() => saidOn<string[]>(forgottenHere) ?? [])
   const remembered = known.remembered.filter(({ id }) => !gone.includes(id))
   const passes = known.passes.filter(({ memberId }) => !gone.includes(memberId))
+  useCarriesOn(page, forgottenHere)
   function forget(ids: string[]) {
     noteSaid(forgottenHere, [...gone, ...ids])
     noteSaid(page, undefined)
@@ -148,19 +152,19 @@ export function CheckIn({ event, today, next, leaderPhone, isNew, show, askInvit
   }
 
   const inFlight = useRef<Stage | null>(null)
-  /** Whom they checked in when the answer got lost. The server may have heard that, and then the mark is theirs. */
-  const lost = useRef<{ whom: string; at: number } | null>(null)
+  /** Whom they checked in when the answer got lost, and when. The server may have heard one of those, and then the mark is theirs. */
+  const lost = useRef<{ whom: string; at: number[] } | null>(null)
   const send: SendCheckIn = async (url, body, who) => {
     const from = step
     if (inFlight.current === from) return false
     inFlight.current = from
     setSending(from)
-    const now = { whom: JSON.stringify("memberIds" in body ? body.memberIds : body), at: Date.now() }
-    const before = lost.current?.whom === now.whom ? lost.current : null
+    const [whom, at] = [JSON.stringify("memberIds" in body ? body.memberIds : body), Date.now()]
+    const before = lost.current?.whom === whom ? lost.current.at : []
     try {
       const reply = await api<{ passes: PassInfo[]; known?: boolean; findBy?: FindBy }>(url, {
         method: "POST",
-        body: { eventId: event.id, ...body, ...(before && { firstTriedMs: now.at - before.at }) },
+        body: { eventId: event.id, ...body, ...(before.length > 0 && { triedMs: before.map((then) => at - then) }) },
       })
       lost.current = null
       // They pressed Back while it was sending, and the phone may be in someone
@@ -173,7 +177,7 @@ export function CheckIn({ event, today, next, leaderPhone, isNew, show, askInvit
       if (reply.passes.some((pass) => !pass.already)) navigator.vibrate?.(30)
       return true
     } catch (failure) {
-      if (failure instanceof ApiFailure && failure.offline) lost.current = before ?? now
+      if (failure instanceof ApiFailure && failure.offline) lost.current = { whom, at: [...before, at].slice(-MOST_TRIES) }
       if (current.current === from) throw failure
       toast.error(`Not checked in: ${who}`, { description: "Go back and try again." })
       return false
@@ -186,7 +190,10 @@ export function CheckIn({ event, today, next, leaderPhone, isNew, show, askInvit
   // They came Back to a pass, and a leader may have taken them off meanwhile. On a phone that knows them, the server can say so.
   const router = useRouter()
   useEffect(() => {
-    if (had) router.refresh()
+    let here = true
+    // Without signal Next would load all of the page instead, and the pass would be gone.
+    if (had) void isBack().then((yes) => yes && here && router.refresh())
+    return () => void (here = false)
   }, [had, router])
   const [madeAt] = useState(now)
   const isNotTrue = now !== madeAt && step === had?.pass && step.at === "pass" && step.passes.some(({ memberId }) => remembered.some(({ id, state }) => id === memberId && state !== "attended"))
@@ -216,10 +223,10 @@ export function CheckIn({ event, today, next, leaderPhone, isNew, show, askInvit
   useEffect(() => {
     if (now !== undefined) behind.current = now - Date.now()
   }, [now])
-  function nextPerson() {
+  async function nextPerson() {
     dropDraft(event.id)
-    // The last one's pass has been on this phone since yesterday, or since the event before this one.
-    if (now !== undefined && isFromBefore({ day: today, until }, Date.now() + behind.current)) return window.location.assign("/attend?here=1")
+    // The last one's pass has been on this phone since yesterday, or since the event before this one. Without signal the browser would only have its own error page.
+    if (now !== undefined && isFromBefore({ day: today, until }, Date.now() + behind.current) && (await isBack())) return window.location.assign("/attend?here=1")
     setOwnPhone(false)
     go({ at: "find", companion: true })
   }

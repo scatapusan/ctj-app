@@ -76,6 +76,8 @@ if (ON) {
   self.addEventListener("fetch", (event) => {
     const { request } = event
     const url = new URL(request.url)
+    // The search box, sent before the page was awake. The books are here, and what they typed can't be looked up.
+    if (request.mode === "navigate" && url.pathname === "/bible/find") return event.respondWith(fetch(request).catch(() => Response.redirect(new URL("/bible", self.location.origin), 303)))
     if (request.method !== "GET" || url.origin !== self.location.origin) return
     // Its name changes whenever what's in it does, so the one on the phone is always right.
     if (url.pathname.startsWith("/_next/static/")) event.respondWith(file(event, url.pathname))

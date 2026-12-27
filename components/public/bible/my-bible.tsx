@@ -11,6 +11,7 @@ import { FIRST, inVersion, isOurs, onYouVersion, versionById, VERSIONS, type Our
 /** 'Psalms KJV': whatever that finds opens in the one they named, this once. */
 const Named = createContext<VersionId | null>(null)
 export const InTheNamedOne = ({ id, children }: { id: VersionId | null; children: React.ReactNode }) => <Named value={id}>{children}</Named>
+export const useNamedBible = () => useContext(Named)
 
 /** The Bible this phone reads in: the one chosen last. The first one until the page is awake. */
 export function useMyBible(): VersionId {
