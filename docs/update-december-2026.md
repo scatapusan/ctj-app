@@ -28,6 +28,8 @@ In Supabase, open **SQL Editor**. Then, for each file, in this order:
 
 Supabase may ask if you're sure. That's expected: the first file replaces an old function, and the other two make new tables, which they close to strangers themselves. Say yes. All three can be run twice without harm, and if you happened to do them in another order, that's fine too.
 
+Have you run them before, from an earlier copy of this page? Run all three again. They've changed since.
+
 If you see an error in red instead, nothing from that file was saved, and people can still check in. Stop there, and send the message to whoever looks after the app.
 
 Then paste this to check:
@@ -42,6 +44,8 @@ select
   coalesce(has_table_privilege('anon', to_regclass('public.meetup_people'), 'select'), false) as strangers_can_see_meetings,
   coalesce(has_table_privilege('anon', to_regclass('public.prayers'), 'select'), false) as strangers_can_open_prayers,
   has_table_privilege('anon', 'public.members', 'select, update') as strangers_can_open_people,
+  exists (select from storage.buckets where id = 'member-photos' and public)
+    or exists (select from pg_policies where schemaname = 'storage' and concat(qual, with_check) like '%member-photos%') as strangers_can_open_photos,
   (select count(*) from public.members where pin = '1234' and (is_admin or is_youth_ya_core)) as leaders_without_a_pin,
   (select count(*) from public.members where pin = '1234' and not is_guest) as members_without_a_pin;
 ```
@@ -56,10 +60,13 @@ select
 | `strangers_can_see_meetings` | `false` |
 | `strangers_can_open_prayers` | `false` |
 | `strangers_can_open_people` | `false` |
+| `strangers_can_open_photos` | `false` |
 | `leaders_without_a_pin` | `0` |
 | `members_without_a_pin` | a number around 61 |
 
 If `strangers_can_open_people` is `true`, an update from June never ran. Run [`20260626120100_rls_lockdown.sql`](../supabase/migrations/20260626120100_rls_lockdown.sql) the same way, now, and check again. Until then anyone who knows how can read and change people's details.
+
+If `strangers_can_open_photos` is `true`, an update from August never ran. Run [`20260808090000_private_photo_bucket.sql`](../supabase/migrations/20260808090000_private_photo_bucket.sql) the same way, now, and check again. Until then anyone who knows how can open everybody's photos, also the ones of when they were small.
 
 If `emails_with_capitals` isn't `0`, that many people are on file twice under one email. This says who:
 
@@ -94,7 +101,8 @@ Every leader signs in once more. After that they stay signed in for 100 days on 
 Sign in as an admin and open **More**, then **Admin tools**.
 
 - **Birthdays.** The ones brought over from Bubble were probably saved one day early. The fellowship called "Feb 22, 2026" was saved as February 21 the same way. You'll see each person with the date on file and the date it probably should be. Ask two or three of them first. Uncheck anyone whose saved date is right, then move the rest. You do this once, for everybody together. After that, fix a birthday on the person's own page.
-- **Photos.** Eighteen profile photos are still on Bubble, where anyone with the link can open them, and where they disappear if that account is closed. Tap **Bring them over**. The old copies stay on Bubble until you delete them there or close that app.
+- **Photos.** Eighteen profile photos are still on Bubble, where anyone with the link can open them, and where they disappear if that account is closed. Tap **Bring them over**. The old copies stay on Bubble until you do the next one.
+- **The old app on Bubble.** Once the photos are here and nobody uses it anymore, sign in to Bubble and delete that app, or at least its list of people and their photos. Do it within a month, and write the day in your calendar now: whatever is still there isn't protected by anything on this page.
 - **Google Sheet.** The times already in it are eight hours early. Tap **Copy everything to the Sheet** and it writes them all again. That clears both tabs first, so if your team typed notes beside the rows, copy those to another tab before you start. From now on its columns about disciplers, disciples and Lifelines follow what you connect in the app. Where nobody is connected yet, they have what people typed. **Prospect Disciples** stays empty: leaders share that sheet, and nobody should read there that someone hopes to disciple them.
 
 In **Events**, correct the date of the February fellowship, and delete the March 31 event if it was only a test.
@@ -103,25 +111,25 @@ In **Events**, correct the date of the February fellowship, and delete the March
 
 From the first day, people will open **Study** and look at their own page. Until you've done this there's little to see, so do the first two soon.
 
-1. **Have a pastor read the First steps lessons.** Eight short ones for someone who is new to faith, a few minutes each. They were drafted with AI, so somebody who knows what the church teaches has to read them first. Send them [this page](for-the-pastor.md) too: it has what only they can decide, such as who a leader calls when a child is in danger. They're under **More**, **Lessons**, **Ready-made lessons**. Your pastor doesn't sign in to the app? Tap **All of them on paper** there, then print it or save it as a PDF and send it. When one is good, open it, and tap **Add to our library** at the end, or **Change it first**. Nobody outside the leaders sees a lesson before that.
+1. **Have a pastor read the First steps lessons.** Eight short ones for someone who is new to faith, a few minutes each. They were drafted with AI, so somebody who knows what the church teaches has to read them first. They're under **More**, **Lessons**, **Ready-made lessons**. Your pastor doesn't sign in to the app? Tap **All of them on paper** there, then print it or save it as a PDF and send it. It begins with [what only they can decide](for-the-pastor.md), such as who a leader calls when a child is in danger. When one is good, open it, and tap **Add to our library** at the end, or **Change it first**. Nobody outside the leaders sees a lesson before that.
 2. **Choose this week's lesson**, at the top of **Lessons**. It goes on the front page and on top of **Study**, and every Lifeline sees it too.
 3. **Connect the names people wrote.** On their profiles, 32 people wrote who disciples them, 24 who leads their Lifeline, 14 their disciples, and 9 who they hope to disciple. Until now that was only text. Open **Disciples**, **Everyone**, and tap **Names people wrote**. The app says who each one probably is, and you tap **Yes** if that's right. A name that isn't true anymore goes with **Not anymore** or **Nobody**. Ask when you aren't sure. Nobody gets a message about it, but they'll see their discipler on their own page.
 4. **Set up the Lifelines**, in **Disciples**, **Lifelines**: the name, the day, the time, the place, who leads and who is in it.
-5. **Tell whoever leads or disciples someone.** Send them [the leaders' guide](leaders-guide.md). Those who aren't core leaders find their own people on **My page**, once they've chosen a PIN.
+5. **Tell whoever leads or disciples someone.** Core leaders have [the leaders' guide](leaders-guide.md) in the app, under **More**. Everyone else finds their own people on **My page**, once they've chosen a PIN, and what they need to know is linked right there: how to meet with someone, how to lead a lesson, and what to do when someone tells them something serious. Ask them to read that last one first.
 6. **Agree who reads the prayers.** On **Pray**, anyone can ask for prayer without saying who they are, and nobody sees it until a core leader has read it. Someone should look every day, because now and then one of them can't wait. Read [Praying together](leaders-guide.md#praying-together) with your core leaders first, and write the first one yourselves: **More**, **Prayers**, **On the wall**, **Write one from the leaders**.
 7. **Tell everyone**, once there's a lesson to read. Something like this, with the link to the site:
 
    > There's something new in our app! Tap Study to read this week's lesson, or Bible to open any chapter. You don't need to sign in. Tap Pray to ask for prayer, without your name. And on My page you can see your Lifeline, and who walks with you. To put it on your phone, tap the link at the very bottom.
 
-   Parents should hear about it too: the church now keeps who disciples their child, and when they met. The privacy page, at the bottom of the site, says exactly what.
+   Parents should hear about it too: the church now keeps who disciples their child, and when they met or last talked. The privacy page, at the bottom of the site, says exactly what.
 
 ## 6. Before the next fellowship
 
-- Set the event up in **Events**, with its time and place. **Same as last time** fills most of it in.
+- Set the event up in **Events**, with its place and its start time: that's how the app knows from when on to check people in. **Same as last time** fills most of it in.
 - In **Events**, open **One QR for every event** and print the door poster. It works for every fellowship. No printer? **Save as picture** and send it to someone who has one.
 - In the event's form, say what you'll be studying. Everyone who checks in can then open it with one tap.
 - There's a second poster, for putting the app on people's phones. Open the site on a laptop, scroll to the bottom, click **Put CTJ on your phone** and print it there. Whoever scans it is shown how, for the phone they have.
-- Send leaders [the leaders' guide](leaders-guide.md). To let them practice, ask whoever looks after the app to run `npm run demo`.
+- Ask leaders to read the start of their guide, under **More**. To let them practice, ask whoever looks after the app to run `npm run demo`.
 - On the night, before people start going home, count the room, tap **Close the door** and type the number in. That count is what lets the app tell "wasn't there" from "nobody tapped them in".
 
 ## Let leaders sign in with a code
@@ -140,6 +148,11 @@ Leaders sign in once every few months. By then they've forgotten their PIN, and 
 6. **Send a test.** In the app, open **More**, then **Admin tools**. Under **Codes by email** it now says **On**. Tap **Send a test to my email**. Not there after a minute? Look in Spam. If something is wrong, it says what to do.
 7. **Check your leaders' emails.** A code only goes to the email on their page in **People**. Whoever can open that inbox can open everyone's details, so make sure that each one is right, and really theirs. Only an admin can change them.
 8. **Every admin keeps a PIN as well.** It's the spare key for a day when no email goes out. Someone who never had one signs in with a code, opens **More** and taps **Choose a PIN**.
+9. **Have two admins.** When somebody else has typed a leader's email with wrong PINs all day, that leader can't sign in on a phone where they've never signed in before. An admin gives them a new PIN, and it works at once. If you're the only admin and it happens to you, run this in Supabase, in the **SQL Editor**. It only forgets the wrong tries:
+
+   ```sql
+   delete from public.auth_throttle;
+   ```
 
 Those 16 letters are as good as a password. They belong in Vercel, and nowhere else.
 
@@ -179,7 +192,7 @@ After a rollback, Vercel doesn't put new versions live by itself. When the new a
 
 ### Taking out the third database update
 
-You shouldn't need this. The old app doesn't notice the update, and the new one is fine with nobody using it. But if the church decides not to keep who disciples whom, this deletes it for good: every Lifeline, every meeting, every lesson in your library, and every prayer.
+You shouldn't need this. The old app doesn't notice the update, and the new one is fine with nobody using it. But if the church decides not to keep who disciples whom, this deletes it for good: every Lifeline, every talk and every meeting, every lesson in your library, and every prayer.
 
 ```sql
 drop table if exists public.talks, public.meetup_people, public.meetups, public.lifeline_people, public.lifelines, public.disciples;
@@ -187,6 +200,8 @@ alter table public.events drop column if exists study_id, drop column if exists 
 drop table if exists public.studies;
 drop table if exists public.prayer_updates, public.prayers;
 drop function if exists public.praying(jsonb);
+drop function if exists public.delete_prayers(uuid[], uuid[], text);
+drop function if exists public.discipleship_version();
 drop function if exists public.met_since(date);
 drop function if exists public.set_discipler(uuid, uuid, uuid, uuid);
 drop function if exists public.save_meetup(uuid, date, uuid[], uuid, uuid, uuid, text, uuid);

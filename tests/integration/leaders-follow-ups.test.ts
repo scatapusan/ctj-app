@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("next/headers", async () => {
   const { jar } = await import("./app")
@@ -41,6 +41,10 @@ const recapOf = async (event: string) => (await reply(await recap(request("GET")
 /** That time today, in Marikina. */
 const at = (clock: string) => vi.setSystemTime(new Date(`${today}T${clock}:00+08:00`))
 
+beforeAll(async () => {
+  // In the demo it began this very hour.
+  await app.sql("update events set start_time = '15:00' where id = $1", [app.todayEventId])
+})
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] })
   at("05:30")

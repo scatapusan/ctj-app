@@ -222,7 +222,8 @@ describe("everyone", () => {
     await open()
     await tap("Everyone")
     expect(window.location.search).toBe("?view=everyone")
-    expect(screen.getByRole("heading", { name: "6 people don't have a discipler yet" })).toBeInTheDocument()
+    // The map says five: it counts whoever is waiting for somebody, and that isn't a leader.
+    expect(screen.getByRole("heading", { name: "5 people don't have a discipler yet, and neither does 1 leader" })).toBeInTheDocument()
     const names = () => screen.getAllByRole("button", { name: /^Choose a discipler for/ }).map((button) => button.getAttribute("aria-label")!.split(" ").at(-1))
     expect(names()).toEqual(["Chloe", "Eli", "Tim", "Nate", "Hannah", "Pao"])
     // Somebody has been named already, which says more than when they were last here.
@@ -231,7 +232,7 @@ describe("everyone", () => {
     await userEvent.click(within(dialog()).getByRole("button", { name: /Hannah.*Disciples Kyla/ }))
     await once(() => expect(toasts).toMatchObject([{ message: "Hannah disciples Chloe now" }]))
     expect(names()).not.toContain("Chloe")
-    await once(() => expect(screen.getByRole("heading", { name: "5 people don't have a discipler yet" })).toHaveFocus())
+    await once(() => expect(screen.getByRole("heading", { name: "4 people don't have a discipler yet, and neither does 1 leader" })).toHaveFocus())
     await tap("No Lifeline")
     expect(screen.getByRole("heading", { name: "3 people aren't in a Lifeline yet" })).toBeInTheDocument()
     await tap("Add Tim to a Lifeline")

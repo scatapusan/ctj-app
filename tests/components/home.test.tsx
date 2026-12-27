@@ -42,6 +42,7 @@ const brief = (memberId: string, firstName: string) => ({
 })
 const person = (memberId: string, firstName: string, latest: CarePerson["latest"] = null): CarePerson => ({
   ...brief(memberId, firstName),
+  minor: false,
   kind: "first-timer",
   steps: 1,
   last: { eventId: "e1", name: "Worship Night", day: "2026-11-27" },
@@ -86,8 +87,12 @@ beforeEach(() => {
       return json({ who: "self", name: "Bibi", number: "0917 555 0100", missingGuardian: false, message: "Hi Bibi!" })
     }
     if (options.method === "POST") {
-      if (url === "/api/admin/talks") talks.push(JSON.parse(String(options.body)))
-      else await saving
+      if (url === "/api/admin/talks") {
+        const talk = JSON.parse(String(options.body)) as Record<string, unknown>
+        talks.push(talk)
+        return json({ ok: true, id: talk.id, day: talk.day })
+      }
+      await saving
       return json({ ok: true })
     }
     return json({ authenticated: true })
@@ -177,7 +182,7 @@ it("puts a missing security update before everything else, not among the things 
 })
 
 it("goes on to the first new name after Show all birthdays", async () => {
-  const people: BirthdayItem[] = Array.from({ length: 8 }, (_, i) => ({ ...brief(`b${i}`, `Kid${i}`), day: "2027-01-04", inDays: 10, turning: null }))
+  const people: BirthdayItem[] = Array.from({ length: 8 }, (_, i) => ({ ...brief(`b${i}`, `Kid${i}`), minor: true, day: "2027-01-04", inDays: 10, turning: null }))
   answer = homeWith({ birthdays: { until: "2027-01-25", untilEvent: "New Year Fellowship", people } })
   show()
   await userEvent.click(await screen.findByRole("button", { name: "Show all 8" }))

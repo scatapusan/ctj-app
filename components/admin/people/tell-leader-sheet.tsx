@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button"
 import { CopyText } from "@/components/ui/copy-text"
 import { Sheet } from "@/components/ui/sheet"
+import { ourAddress } from "@/lib/our-address"
 
 export interface NewLeader {
   name: string
@@ -16,7 +17,7 @@ export function TellLeaderSheet({ leader, onDone }: { leader: NewLeader | null; 
     <Sheet open={leader !== null} onClose={onDone} title={`${leader?.name} can sign in now`} description="Send them this, so they know how." size="sm">
       {leader && (
         <div className="space-y-4">
-          <CopyText title={`For ${leader.name}`} text={howToSignIn(leader.email, window.location.origin)} />
+          <CopyText title={`For ${leader.name}`} text={howToSignIn(leader.email, ourAddress())} />
           <Button variant="outline" className="w-full" onClick={onDone}>
             Done
           </Button>

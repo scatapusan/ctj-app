@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { leaderWithEmail, signIn, type Leader } from "@/lib/leader-check"
+import { knownAs } from "@/lib/known-browser"
 import { canSendMail } from "@/lib/mail"
 import { isPinShape, UNSET_PIN } from "@/lib/pin"
-import { countTry, forgetTries, triesAtSignIn } from "@/lib/pin-gate"
+import { countTry, forgetTries, triesAtSignIn, triesWhereKnown } from "@/lib/pin-gate"
 import { verifyPinServer } from "@/lib/pin-server"
 import { getClientIp } from "@/lib/rate-limit"
 import { forgetCode } from "@/lib/sign-in-code"
@@ -20,7 +21,8 @@ import { isEmail } from "@/lib/validate"
  * slow on purpose, so somebody's is compared either way.
  *
  * A four-digit PIN has only ten thousand combinations, so tries are counted for
- * each email and for each address.
+ * each email and for each address. A browser where they've signed in before has
+ * its own, or anybody could lock a leader out by typing their email.
  */
 const REFUSED = "That email and PIN don't match. Check both, or ask an admin."
 const COULDNT = () => NextResponse.json({ error: "Couldn't sign you in just now. Please try again." }, { status: 503 })
@@ -39,10 +41,12 @@ export async function POST(request: Request) {
   }
 
   const supabase = createRouteHandlerClient()
+  const known = await knownAs(email)
   const byEmail = triesAtSignIn(email)
+  const own = known ? triesWhereKnown(known) : byEmail
   const [forIp, forEmail] = await Promise.all([
-    throttle(supabase, { scope: "login-ip", id: getClientIp(request), limit: 40, windowSeconds: 15 * 60 }),
-    countTry(supabase, byEmail),
+    known ? { ok: true, retryAfter: 0 } : throttle(supabase, { scope: "login-ip", id: getClientIp(request), limit: 40, windowSeconds: 15 * 60 }),
+    countTry(supabase, own),
   ])
   if (!forEmail.ok) return tooMany(forEmail, "tries", canSendMail() ? "sign in with a code" : "ask an admin for a new PIN")
   if (!forIp.ok) return tooMany(forIp)
@@ -61,7 +65,7 @@ export async function POST(request: Request) {
   if (valid === null) return COULDNT()
   if (!valid || !leader) return NextResponse.json({ error: REFUSED }, { status: 401 })
 
-  await forgetTries(supabase, byEmail)
+  await forgetTries(supabase, [...byEmail, ...own])
   await signIn(leader, "pin")
   await forgetCode()
   return NextResponse.json({ ok: true, role: leader.role })

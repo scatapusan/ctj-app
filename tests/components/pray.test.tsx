@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, render, screen, waitFor, within, fireEvent } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 vi.mock("next/navigation", async () => (await import("../helpers/navigation")).navigation)
@@ -56,12 +56,14 @@ function answer({ what, body }: Sent): unknown {
 beforeEach(() => {
   Object.assign(server, { wall: [], mine: new Map(), sent: [], signal: "on", read: [] })
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
-  vi.stubGlobal("fetch", async (url: string, { method = "GET", body, credentials }: RequestInit = {}) => {
+  vi.stubGlobal("fetch", async (url: string, { method = "GET", body, credentials, referrerPolicy }: RequestInit = {}) => {
     // Nobody may be told who this phone remembers.
-    // And nobody who reads our host's log may be told who was writing, and who only looked.
-    expect([credentials, method, url]).toEqual(["omit", "POST", "/api/prayers"])
+    // And nobody who reads our host's log may be told who was writing, and who only looked: not by the page it came from, or its size.
+    expect([credentials, method, url, referrerPolicy]).toEqual(["omit", "POST", "/api/prayers", "no-referrer"])
+    expect(new TextEncoder().encode(body as string).length % 4096).toBe(0)
     if (server.signal === "off") throw new TypeError("Failed to fetch")
-    const { do: what, ...rest } = JSON.parse(body as string)
+    const { do: what, pad, ...rest } = JSON.parse(body as string)
+    void pad
     const request = { what, body: rest }
     server.sent.push(request)
     if (what === "write" && server.read.includes(rest.id)) {
@@ -264,10 +266,39 @@ describe("writing", () => {
     open([onWall(1)])
     await write("Sinasaktan ako ng kuya ko")
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Before you send it")
+    // One step back is what they wrote. It isn't in the address that there was anything serious.
+    expect(window.location.search + window.location.hash).toBe("#ask")
+    await press("Back")
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("Sinasaktan ako ng kuya ko"))
     await press("Back")
     await userEvent.click(await screen.findByRole("link", { name: "Ask for prayer" }))
     expect(screen.getByRole("textbox")).toHaveValue("")
     expect(screen.queryByText(/isn't kept here/)).toBeNull()
+  })
+
+  it("finds the words again from the help, also with the phone's own Back, and is done with one tap after sending", async () => {
+    open([onWall(1)])
+    await write("My dad hits me")
+    act(() => window.history.back())
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("My dad hits me"))
+    await press("Send")
+    await press("Back to what I wrote")
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("My dad hits me"))
+    await press("Send")
+    await press("Send it to the leaders too")
+    await screen.findByText("Thank you for telling us.")
+    await press("Done")
+    expect(await screen.findByRole("heading", { level: 1, name: "Let's pray for each other" })).toBeInTheDocument()
+  })
+
+  it("is there again when the phone loads the page anew while they're writing, and our host isn't told", async () => {
+    open([onWall(1)])
+    await openForm("Ask for prayer")
+    await userEvent.type(screen.getByRole("textbox"), "For my crush")
+    expect(window.location.href).toMatch(/\/pray#ask$/)
+    throwAway()
+    open([onWall(1)])
+    expect(await screen.findByRole("textbox")).toHaveValue("For my crush")
   })
 
   it("isn't there for whoever comes in by the wall, after a page that was lost", async () => {
@@ -318,6 +349,34 @@ describe("writing", () => {
     await press("Send")
     await screen.findByText("Thank you. It's sent.")
     expect(row()).toBeInTheDocument()
+  })
+
+  it("puts where to get help before anything that's wrong with the words, and lets a number through to the leaders", async () => {
+    open([onWall(1)])
+    await write("Gusto ko na pong mamatay. Please call me po 0917 555 0470")
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Before you send it")
+    expect(screen.getByRole("link", { name: "911" })).toBeInTheDocument()
+    expect(screen.getByText(/You left a way to reach you\. Only our leaders will see it/)).toBeInTheDocument()
+    // Not on the wall, though.
+    await userEvent.click(screen.getByRole("checkbox", { name: /Put it on the wall too/ }))
+    expect(screen.getByRole("alert")).toHaveTextContent("Please take out the phone number. Or take it off the wall, and it can go to the leaders as it is.")
+    expect(screen.getByRole("button", { name: "Send it to the leaders too" })).toBeDisabled()
+    await userEvent.click(screen.getByRole("checkbox", { name: /Put it on the wall too/ }))
+    await press("Send it to the leaders too")
+    expect(await screen.findByText(/they can reach you the way you wrote/)).toBeInTheDocument()
+    expect(sent("write")).toMatchObject([{ audience: "leaders", words: "Gusto ko na pong mamatay. Please call me po 0917 555 0470" }])
+  })
+
+  it("has room for all of it when somebody tells the leaders what's happening to them", async () => {
+    open([onWall(1)])
+    await openForm("Ask for prayer")
+    const long = `Sinasaktan po ako ng tito ko. ${"Hindi ko po alam ang gagawin ko. ".repeat(30)}`.trim()
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: long } })
+    expect(screen.queryByText(/too many/)).toBeNull()
+    await press("Send")
+    await press("Send it to the leaders too")
+    await screen.findByText("Thank you for telling us.")
+    expect(sent("write")[0].words).toBe(long)
   })
 
   it("only tells the leaders something serious, unless they want everyone to pray", async () => {
@@ -542,9 +601,39 @@ describe("yours", () => {
     await press("Send it to the leaders too", within(screen.getByRole("dialog")))
     const sheet = await screen.findByRole("dialog", { name: "Thank you for telling us" })
     expect(within(sheet).getByRole("link", { name: "911" })).toBeInTheDocument()
-    expect(sent("update")).toMatchObject([{ words: "Gusto ko na pong mamatay" }])
     await press("Done", within(sheet))
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  })
+
+  // The one they're afraid of may open "Yours" on the same phone.
+  it("sends a serious update to the leaders by itself, and keeps nothing of it on the phone", async () => {
+    const id = await written({ place: "wall" })
+    const update = async (words: string) => {
+      const add = screen.queryByRole("button", { name: "Add an update" })
+      if (!add) await userEvent.click(await screen.findByRole("button", { name: /Yours/ }))
+      await press("Add an update")
+      await userEvent.type(within(await screen.findByRole("dialog")).getByRole("textbox"), words)
+      await press("Send", within(screen.getByRole("dialog")))
+      expect(within(screen.getByRole("dialog")).getByRole("checkbox", { name: /Remember it on this phone/ })).not.toBeChecked()
+      return within(screen.getByRole("dialog"))
+    }
+    const before = sent("write").length
+    await press("Send it to the leaders too", await update("Sinasaktan na po ako ni papa"))
+    expect(await screen.findByText("It isn't kept on this phone.")).toBeInTheDocument()
+    expect(sent("update")).toEqual([])
+    expect(sent("write").slice(before)).toMatchObject([{ kind: "ask", audience: "leaders", words: "Sinasaktan na po ako ni papa" }])
+    expect(sent("write").at(-1)!.id).not.toBe(id)
+    expect(JSON.stringify({ ...window.localStorage, ...window.sessionStorage })).not.toMatch(new RegExp(`Sinasaktan|${sent("write").at(-1)!.id}`))
+    await press("Done", within(screen.getByRole("dialog")))
+
+    // Unless they want it there, or for everyone who prays with them.
+    const again = await update("Sinaktan na naman po ako ni papa")
+    await userEvent.click(again.getByRole("checkbox", { name: /Put it on the wall too/ }))
+    expect(again.queryByRole("checkbox", { name: /Remember it/ })).toBeNull()
+    expect(again.getByText(/Whoever uses this phone can find it under “Yours”/)).toBeInTheDocument()
+    await press("Send it to the leaders too", again)
+    expect(await screen.findByText(/It's on this phone, under “Yours”/)).toBeInTheDocument()
+    expect(sent("update")).toMatchObject([{ prayerId: id, words: "Sinaktan na naman po ako ni papa" }])
   })
 
   it("says when one isn't there anymore, and forgets all of them when asked", async () => {

@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest"
+import { lookUp } from "@/lib/bible/look-up"
+import { formatRef, formatRefs } from "@/lib/bible/refs"
+import { understand } from "@/lib/bible/understand"
+
+const read = (typed: string) => {
+  const refs = understand(typed)
+  return refs && formatRefs(refs)
+}
+const places = async (typed: string) => (await lookUp(typed))?.map(({ ref }) => formatRef(ref)) ?? null
+
+describe("a book without its number", () => {
+  it("is all of the books it could be, for somebody who doesn't know there are two", async () => {
+    expect(await places("Corinthians 13")).toEqual(["1 Corinthians 13", "2 Corinthians 13"])
+    expect(await places("corinthians 13:4")).toEqual(["1 Corinthians 13:4", "2 Corinthians 13:4"])
+    expect(await places("Thessalonians 5:18")).toEqual(["1 Thessalonians 5:18"])
+    expect(await places("Timothy 3:16")).toEqual(["1 Timothy 3:16", "2 Timothy 3:16"])
+    expect(await places("Samuel 16:7")).toEqual(["1 Samuel 16:7", "2 Samuel 16:7"])
+    expect(await places("Chronicles 7:14")).toEqual(["1 Chronicles 7:14", "2 Chronicles 7:14"])
+    expect(await places("kings 19")).toEqual(["1 Kings 19", "2 Kings 19"])
+  })
+
+  it("is only the one that has the chapter, also with a slip or in short", async () => {
+    expect(await places("peter 5:7")).toEqual(["1 Peter 5:7"])
+    expect(await places("corintians 16")).toEqual(["1 Corinthians 16"])
+    expect(await places("cor 13:4")).toEqual(["1 Corinthians 13:4", "2 Corinthians 13:4"])
+  })
+
+  it("doesn't get in the way of books that have a name of their own", async () => {
+    expect(read("John 3:16")).toBe("John 3:16")
+    expect(read("1 Corinthians 13:4")).toBe("1 Corinthians 13:4")
+    expect(read("1 corintians 13")).toBe("1 Corinthians 13")
+    expect(await places("love 13")).toBeNull()
+    expect(await places("the 5 loaves")).toBeNull()
+  })
+})
+
+describe("several at once, as in a chat", () => {
+  it("can have and, &, +, a slash or only a space between them", () => {
+    for (const typed of ["John 3:16 and Romans 8:28", "John 3:16 & Romans 8:28", "john 3:16, and rom 8:28", "John 3:16 / Rom 8:28", "John 3:16 + Rom 8:28", "John 3:16 Romans 8:28", "John 3:16 at Roma 8:28"]) {
+      expect(read(typed), typed).toBe("John 3:16; Romans 8:28")
+    }
+    expect(read("Isaiah 41:10 Philippians 4:13")).toBe("Isaiah 41:10; Philippians 4:13")
+    expect(read("1 John 4:8 1 Peter 5:7")).toBe("1 John 4:8; 1 Peter 5:7")
+    expect(read("1 John 4:8 and 1 Peter 5:7")).toBe("1 John 4:8; 1 Peter 5:7")
+    expect(understand("Proverbs 3:5 and 6")!.map(formatRef)).toEqual(["Proverbs 3:5", "Proverbs 3:6"])
+  })
+
+  it("reads what's beside the colon on the keyboard, and v without a space", () => {
+    for (const typed of ["John 3;16", "john 3v16", "John ch3 v16", "John chapter 3, verse 16", "john 3 vs. 16"]) expect(read(typed), typed).toBe("John 3:16")
+    expect(read("1 John 4;8")).toBe("1 John 4:8")
+    // The way the missal has it, and one that was pasted with everything around it.
+    for (const [typed, ref] of [["Juan 3,16", "John 3:16"], ["Mateo 5,3-12", "Matthew 5:3-12"], ["john 3:16!", "John 3:16"], ["“John 3:16”", "John 3:16"], ["Psalm 139:1-6,13-16", "Psalm 139:1-6; 139:13-16"]]) expect(read(typed), typed).toBe(ref)
+    // With a space it's two chapters, as in our own lessons.
+    expect(understand("John 3; 16")!.map(formatRef)).toEqual(["John 3", "John 16"])
+  })
+
+  it("leaves words alone", () => {
+    for (const typed of ["faith and works", "love your enemies", "salt and light", "10 commandments", "2 fish and 5 loaves"]) expect(understand(typed), typed).toBeNull()
+  })
+})

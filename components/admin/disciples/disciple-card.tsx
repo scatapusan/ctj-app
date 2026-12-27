@@ -42,10 +42,11 @@ export function DiscipleCard({
   return (
     <article className="panel overflow-hidden">
       <Link href={personHref(person.memberId, "disciples")} className="flex items-start gap-3.5 px-4 pb-3 pt-4 -outline-offset-4 hover:bg-secondary">
-        <PersonAvatar name={`${name} ${person.lastName}`} photoUrl={person.photoUrl} seed={person.memberId} className="size-14 text-lg" />
+        <PersonAvatar name={`${name} ${person.lastName}`} photoUrl={person.photoUrl} seed={person.memberId} className="size-14 text-[18px]" />
         <span className="min-w-0 flex-1">
           <h3>
-            <PersonName person={person} className="line-clamp-2 break-words text-xl" />
+            {/* Also with very big letters, a last name like "Panganiban" stays in one piece. */}
+            <PersonName person={person} className="line-clamp-3 break-words text-[min(1.25rem,9vw)]" />
           </h3>
           <span className="mt-1 block text-[15px] font-bold leading-snug">
             {lastOneOnOne ? (

@@ -26,6 +26,7 @@ import { ChangePinSheet } from "@/components/admin/change-pin-sheet"
 import { useConsole } from "@/components/admin/console"
 import { useSendLeftovers, WaitingLine } from "@/components/admin/door/waiting-line"
 import { WaitingCount } from "@/components/admin/prayers/waiting"
+import { TalkHost } from "@/components/admin/talking"
 import { useKeyboardUp } from "@/lib/use-keyboard-up"
 import { useSteadyTaps } from "@/components/admin/use-steady-taps"
 import { Mark } from "@/components/brand/mark"
@@ -209,6 +210,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
       </main>
 
       {!atTheDoor && !typing && <WaitingLine />}
+      <TalkHost />
 
       <nav
         aria-label="Leader console"

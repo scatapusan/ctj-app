@@ -2,7 +2,7 @@ import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { lookUpHref, parseRefs } from "@/lib/bible/refs"
 import { addDays, manilaDay } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
-import { checkInWindow, type CheckInWindow } from "@/lib/check-in-window"
+import { checkInWindow, doorsOpenLater, type CheckInWindow } from "@/lib/check-in-window"
 import { lessonPath } from "@/lib/studies/texts"
 import { isUuid } from "@/lib/validate"
 import type { RegistrationMode } from "@/lib/types"
@@ -23,6 +23,8 @@ export interface PublicEvent {
   location: string | null
   mode: RegistrationMode
   window: CheckInWindow
+  /** It's today, but only from this time on ('14:00') are people at the door. Until then, whoever looks may still be at home. */
+  doorsOpen?: string | null
   study: EventStudy | null
 }
 
@@ -65,14 +67,16 @@ function studyOf(row: EventRow, lessons: Lessons): EventStudy | null {
 
 function toPublicEvent(row: EventRow, today: string, lessons: Lessons): PublicEvent {
   const day = String(row.event_date).slice(0, 10)
+  const startTime = typeof row.start_time === "string" ? row.start_time : null
   return {
     id: String(row.id),
     name: String(row.name),
     day,
-    startTime: typeof row.start_time === "string" ? row.start_time : null,
+    startTime,
     location: typeof row.location === "string" ? row.location : null,
     mode: row.registration_mode === "retreat" ? "retreat" : "checkin",
     window: checkInWindow(day, today),
+    doorsOpen: doorsOpenLater(day, startTime),
     study: studyOf(row, lessons),
   }
 }

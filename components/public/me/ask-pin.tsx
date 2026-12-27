@@ -24,6 +24,8 @@ interface PinStatus {
   askLeader: boolean
   /** A leader who came in with a code, on this phone. They can choose one themselves, in the console. */
   inConsole?: true
+  /** Leaders can sign in with a code from their email. */
+  codes?: true
 }
 
 type OnOpen = (pin: string, profile: Profile) => void
@@ -95,6 +97,16 @@ export function AskPin({
           You don&apos;t have a PIN yet. Tell a leader, and an admin will set your first one, so we&apos;re sure it&apos;s you. Once you
           have it, come back here.
         </p>
+        {/* Everyone gets to see it, so that it doesn't tell on anybody. */}
+        {status.codes && (
+          <p className="mt-2 text-[15px]">
+            Are you a leader? Then you can do it yourself: sign in under{" "}
+            <Link href="/admin" prefetch={false} className="link">
+              Leaders
+            </Link>{" "}
+            with a code from your email, tap More, then Choose a PIN.
+          </p>
+        )}
       </div>
     )
   }

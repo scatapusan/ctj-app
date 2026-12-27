@@ -116,6 +116,10 @@ export function circleOf(memberId: string, everything: Everything, today: string
     }
   }
 
+  const lastTalkWith = (id: string) => {
+    const last = everything.talks.find((talk) => talk.member_id === id && talk.leader_id === memberId)
+    return last ? { id: last.id, day: last.talked_on.slice(0, 10) } : null
+  }
   const walking = links.filter((link) => link.kind === "disciple")
   const discipler = walking.find((link) => link.discipleId === memberId)
   const read = coveredBy(met)
@@ -133,7 +137,7 @@ export function circleOf(memberId: string, everything: Everything, today: string
         name: shortName(person),
         minor: treatAsMinor(person.birthdate, today),
         // Only their own. What another leader notes is for leaders.
-        talked: everything.talks.find((talk) => talk.member_id === person.id && talk.leader_id === memberId)?.talked_on.slice(0, 10) ?? null,
+        talked: lastTalkWith(person.id),
         ...lastTime(withMe),
         // On from what the two of them last read, leaving out what this person has read at a Lifeline or with someone else.
         next: nextStudy(lessons, [met.find(withMe)?.studyId ?? "", ...(read.get(person.id) ?? [])]),

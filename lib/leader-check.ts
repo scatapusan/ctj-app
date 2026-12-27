@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { nowSeconds, pinMark, writeSession, type AdminRole, type AdminSession } from "@/lib/admin-session"
+import { rememberHere } from "@/lib/known-browser"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 
 export type LeaderCheck =
@@ -67,4 +68,5 @@ export async function leaderWithEmail(supabase: SupabaseClient, email: string): 
 export async function signIn({ id, email, role, pin }: Leader, by: "pin" | "code"): Promise<void> {
   const now = nowSeconds()
   await writeSession({ memberId: id, email, role, pinAt: now, ...(by === "code" && { codeAt: now }), pinMark: pinMark(id, pin) })
+  await rememberHere(email)
 }

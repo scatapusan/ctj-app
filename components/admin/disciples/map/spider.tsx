@@ -42,6 +42,7 @@ export function Spider({
   landed,
   countOf,
   isChosen,
+  about,
   handles,
   onTap,
 }: {
@@ -57,6 +58,7 @@ export function Spider({
   /** How many somebody disciples. */
   countOf: (memberId: string) => number
   isChosen: (person: DisciplePerson) => boolean
+  about: React.ComponentProps<typeof Face>["about"]
   handles: ReturnType<typeof useDrag>["handles"]
   onTap: (person: DisciplePerson) => void
 }) {
@@ -73,7 +75,7 @@ export function Spider({
       aria-label={`${name}: ${around.length} ${around.length === 1 ? "disciple" : "disciples"}`}
       style={{ gridRowEnd: `span ${Math.ceil((height + 4 + GAP_PX) / ROW_PX)}` }}
       className={cn(
-        "panel self-start [--ground:hsl(var(--card))]",
+        "panel self-start break-inside-avoid [--ground:hsl(var(--card))]",
         canLand && "border-dashed",
         over && "border-solid bg-secondary [--ground:hsl(var(--secondary))]",
       )}
@@ -96,7 +98,7 @@ export function Spider({
               style={at(places[i], height)}
             >
               <Holdable person={person} held={held} onTap={() => onTap(person)} handles={handles}>
-                <Face person={person} name={nameOf(person)} today={today} has={countOf(person.memberId)} chosen={isChosen(person)} />
+                <Face person={person} name={nameOf(person)} today={today} has={countOf(person.memberId)} chosen={isChosen(person)} about={about} />
               </Holdable>
             </li>
           ))}

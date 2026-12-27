@@ -1,6 +1,6 @@
 # The leaders' guide
 
-Everything here works on your own phone. Open the site, tap **Leaders** at the top, and type your email. Tap **Email me a code**, and type the six digits from the email. Your PIN works too. (If it only asks for a PIN, codes aren't set up here yet.)
+Everything here works on your own phone. Open the site, tap **Leaders** at the top, and type your email. Tap **Email me a code**, and type the six digits from the email. Your PIN works too. (If it only asks for a PIN, codes aren't set up here yet.) Never had a PIN? Open **More**, tap **Choose a PIN**, and do it before the next fellowship: it's the way in on a day when no email arrives.
 
 You stay signed in for 100 days. When you open someone's personal details it asks for your PIN again, or sends you a new code. That's to protect them if you lose your phone. Keep a lock on it: whoever can open your email can open the rest.
 
@@ -23,13 +23,15 @@ Open the event in **Events**. Under **Tell people** are the link, a picture, and
 
 People can tap **I'm coming** on the event's page. You'll see how many did, so you know how much food to get, and on the day they're at the top of the door list. It only means that they plan to come. They still get tapped in at the door, and if they don't make it, nobody sees it afterwards and there's nothing to ask them.
 
+**Give the event a start time.** Until an hour before it, its link asks who's coming. From then on it checks people in. Without a time it does that from midnight on, also for someone who taps it at home. Here early, to set up the chairs? Tap **I'm here already**.
+
 Know what you'll be reading? Say so in the event's form. Whoever checks in can then open the lesson or the passage with one tap, also someone who has never owned a Bible.
 
 ### Before people arrive
 
 1. Open **Door**. It opens on today's event by itself.
 2. Put the poster where people can see it. Anyone can scan it and check themselves in, first-timers too.
-3. Got a TV or projector? **Big screen**, under More, shows the QR code and how many are in, and says hello to people by nickname as they arrive. A new face gets "Welcome, new friend!", without a name. Tap **Hide names** if you'd rather it showed nobody's.
+3. Got a TV or projector? **Big screen**, under More, shows the QR code and how many are in, and says hello to people by nickname as they arrive. A new face gets "Welcome, new friend!", without a name. Tap **Hide names** if you'd rather it showed nobody's. Once it's open, everything else on that laptop asks for your PIN first, so you can leave it alone in front of everybody. Is it somebody else's laptop? Sign out on it before you go home.
 
 ### While people arrive
 
@@ -87,10 +89,11 @@ Open **Disciples**. **Mine** has your own people. **Map** shows who walks with w
 - **Begin with one person.** Under **Mine**, tap **Choose someone**. If they already have a discipler, it says who. Talk to that person first.
 - **Hoping to disciple** is for people you're praying for and want to ask. When they say yes, tap **Start**. Other leaders can see your list. The person can't.
 - **After you talk, tap We talked.** One tap, for a talk in person, a call or a chat. It wasn't today? Tap **Not today** right after. **Message** remembers by itself that you wrote to them.
+- **Tapped the wrong one?** **Undo** comes up right after. Later, open that person's page. Under **Keeping in touch**, tap **Show each talk**, then **Remove**.
 - **After you meet, tap We met.** The day and the lesson are filled in already, so it takes two taps. That's how the app knows what you two could read next.
 - **Each card has the last time** somebody talked with them, their last Bible study, and the last time they came. The small marks beside it are the last twelve weeks. Whoever has waited longest is first, and **Home** reminds you after two weeks.
 - **Message** has words ready to ask someone to meet. For anyone under 18, it asks their parent or guardian.
-- **You don't have to be a core leader to disciple someone.** Under **Everyone**, tap **Choose** and pick who will. They find their people on their own page, under **My page**, with **We talked** and **We met** there too. They see first names, when they met and what to read next, and nothing else. On their own phone, **Remember me**, at the bottom of that page, saves them typing their email every time.
+- **You don't have to be a core leader to disciple someone.** Under **Everyone**, tap **Choose** and pick who will. They find their people on their own page, under **My page**, with **We talked** and **We met** there too, and the parts of this guide that they need. They see first names, when they met and what to read next, and nothing else. On their own phone, **Remember me**, at the bottom of that page, saves them typing their email every time.
 
 There is nowhere to write what you talked about. That stays between you.
 
@@ -151,8 +154,9 @@ The app puts these on top and marks them, but it only goes by the words, and it 
 
 1. Tap **This sounds serious**. The prayer stays off the wall. The phone that wrote it shows who to call, and asks them to come to one of us. There's no other way to answer someone without a name.
 2. **Tell your pastor the same day**, as in [If someone tells you something serious](#if-someone-tells-you-something-serious).
-3. **Say it from the front**, without the words they used: "If something is too heavy to carry alone, come to one of us. You're not in trouble."
-4. **Look after everyone** when you're together. Ask how they are, and wait for the answer.
+3. **Did they leave a number, or another way to reach them?** Only leaders can see it. Reach out today, with another leader beside you. Ask first if they're safe, and if they can talk now. Talk to your pastor before you tell their family: it may be about someone at home.
+4. **Say it from the front**, without the words they used: "If something is too heavy to carry alone, come to one of us. You're not in trouble."
+5. **Look after everyone** when you're together. Ask how they are, and wait for the answer.
 
 ## Leading a lesson for the first time
 
@@ -222,6 +226,8 @@ If a number doesn't connect, try the next one, or call 911. The same steps and n
 
 **Someone forgot their PIN, or has a new email.** They don't need a PIN to check in, only to open their own page. An admin can fix either one, on their page in **People**. Only an admin can change the email of a leader, because that's where the codes go. The leader then signs in again, with the new one.
 
+**I lost my phone.** On any other phone, tap **Leaders** and sign in. Then open **More** and tap **Change my PIN**: that signs the lost one out, right away. Can't sign in? An admin taps **Reset PIN** on your page in **People**, which does the same. Don't wait until you've looked everywhere. Without your PIN, whoever has it can still see names, and who walks with whom.
+
 **Someone's birthday or number is wrong.** Open their page in **People**, and tap **Edit** beside it.
 
 **I tapped someone in at the wrong event.** In **Door**, tap **Change** and pick that event. Open **Here already**, tap their name, then **Undo check-in**.
@@ -230,7 +236,7 @@ If a number doesn't connect, try the next one, or call 911. The same steps and n
 
 **I recorded the wrong day, or the wrong people.** If it was a Lifeline, open it, find the day under **When you met**, and tap **Change**. Whoever leads it or helps lead it can do that, also when somebody else recorded it. If it was one on one, open their page in **People**, and do the same under **When they met**: that's for whoever recorded it, or an admin. On **My page**, tap **Change who was there**, or tap **We met** again and pick that day.
 
-**A member asks who can see all this.** Leaders see who disciples whom, and when people met. Nobody sees what they read by themselves. It's all on the site's privacy page, at the bottom of every page.
+**A member asks who can see all this.** Leaders see who disciples whom, and when people met or last talked. Nobody sees what they read by themselves. It's all on the site's privacy page, at the bottom of every page.
 
 **How do I get the app on everybody's phone?** Open **More**, then **Put CTJ on your phone**. It shows how for every kind of phone. On a laptop, open the public site and click the link at the very bottom. There it has a QR code to scan, and a poster for the wall.
 

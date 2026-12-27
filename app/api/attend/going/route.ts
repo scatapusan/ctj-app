@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   if (event.mode === "retreat") {
     return NextResponse.json({ error: "Retreats have their own sign-up." }, { status: 409 })
   }
-  if (event.window !== "upcoming") {
+  if (event.window !== "upcoming" && !event.doorsOpen) {
     return NextResponse.json({ error: "This event is today, or already over. If you're there, just check in.", code: "NOT_UPCOMING" }, { status: 409 })
   }
 

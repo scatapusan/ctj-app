@@ -2,12 +2,13 @@ import { forwardRef } from "react"
 import { Face } from "@/components/admin/disciples/map/face"
 import { giveTo, heldAt, type Dragged } from "@/components/admin/disciples/map/use-drag"
 import type { DisciplePerson } from "@/lib/api-types"
+import { useCoversThePage } from "@/lib/open-sheets"
 import { cn } from "@/lib/utils"
 
 /** What a drop on the empty circle means. Nobody has this id. */
 export const NOBODY = "nobody"
 
-/** Up to this many fit without scrolling, five in a row. */
+/** Up to this many fit on any phone. With more of them the faces are smaller, but there are never six in a row: that would cut off their names. */
 const FEW = 14
 
 /**
@@ -28,17 +29,24 @@ export function Tray({
   today: string
   nameOf: (person: DisciplePerson) => string
 }) {
+  // The message about the last one lies where the faces come up, so it goes to the top.
+  useCoversThePage(true)
+  const under = disciplers.find(({ memberId }) => memberId === over)
+  const onto = under ? (nameOf(under) === "You" ? "you" : `${under.firstName} ${under.lastName}`) : over === NOBODY ? "nobody" : "someone"
   const choices = disciplers.filter(({ memberId }) => memberId !== now?.memberId && memberId !== person.memberId)
   const small = choices.length > FEW
   const target = "grid place-items-center rounded-xl border-2 border-dashed border-border py-1"
   const landing = "border-solid border-foreground bg-primary"
   return (
     <div className="sheet-in fixed inset-x-0 bottom-0 z-50 border-t-2 border-foreground bg-background px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-2.5">
-      <p className="mb-2 text-center text-[15px] font-extrabold">Drop {nameOf(person)} on someone</p>
-      <ul data-tray className={cn("mx-auto grid max-h-[46vh] max-w-xl gap-1.5 overflow-hidden", small ? "grid-cols-6" : "grid-cols-5")}>
+      {/* The names under the faces are short, and there may be two of the same. */}
+      <p className="mb-2 break-words text-center text-[15px] font-extrabold leading-tight">
+        Drop {nameOf(person)} on {onto}
+      </p>
+      <ul data-tray className="mx-auto grid max-h-[50vh] max-w-xl grid-cols-5 gap-1.5 overflow-hidden">
         {choices.map((one) => (
           <li key={one.memberId} {...giveTo(one.memberId)} className={cn(target, over === one.memberId && landing)}>
-            <Face person={one} name={nameOf(one)} today={today} small={small} bare />
+            <Face person={one} name={nameOf(one)} today={today} small={small} bare twoLines />
           </li>
         ))}
         {now && (

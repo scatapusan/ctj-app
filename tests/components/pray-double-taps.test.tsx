@@ -19,7 +19,7 @@ it("a double tap on Send doesn't call anyone, or send what they haven't read", (
   vi.stubGlobal("fetch", fetch)
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   window.scrollTo = vi.fn()
-  window.history.replaceState(null, "", "/pray?write=ask")
+  window.history.replaceState(null, "", "/pray#ask")
   const verse = { words: "Amen", reference: "John 3:16" }
   render(<Pray first={{ enabled: true, today: "2026-12-26", prayers: [] }} verses={{ toBegin: verse, toEnd: verse }} />)
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "I want to die" } })

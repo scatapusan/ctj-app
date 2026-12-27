@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { MOST_LETTERS, problemWith, tidy } from "@/lib/prayer-words"
+import { MOST_LETTERS, MOST_LETTERS_TO_LEADERS, problemWith, saysHowToReachThem, tidy } from "@/lib/prayer-words"
 
 /** One a line, the way people really type them. */
 const lines = (text: string) => text.trim().split(/\n\s*/)
@@ -23,6 +23,10 @@ describe("what may be in a prayer", () => {
       Messenger is down and I miss my mom
       Ages 9, 12, 15 and 17, and 9 10 11 12 13 more
       Meet me at the cross, Lord
+      Exam bukas @ school, 8am
+      Nasa ospital @ Marikina si lola
+      Score ko po 85 90 92 88 91, sana umangat pa
+      BP ni papa 140 135 128 150 this week
     `)
     for (const words of fine) expect(problemWith(tidy(words)), words).toBeNull()
   })
@@ -78,6 +82,17 @@ describe("what may be in a prayer", () => {
     for (const [what, list] of Object.entries(refused)) {
       for (const words of list) expect(problemWith(tidy(words)), words).toMatch(`take out the ${what}`)
     }
+  })
+
+  // Someone in danger who leaves her number wants to be called, and nobody else reads it.
+  it("may be a way to reach them when it's serious and only for the leaders, and longer than on the wall", () => {
+    const words = "Sinasaktan po ako ni papa. Please call me po 0917 555 0470"
+    expect(problemWith(words)).toMatch("phone number")
+    expect(problemWith(words, { toLeaders: true })).toBeNull()
+    expect(problemWith("a".repeat(MOST_LETTERS_TO_LEADERS), { toLeaders: true })).toBeNull()
+    expect(problemWith("a".repeat(MOST_LETTERS_TO_LEADERS + 1), { toLeaders: true })).toMatch("1 letter shorter")
+    expect(problemWith("", { toLeaders: true })).toMatch("Write something first")
+    expect([words, "ig ko @kyla_15", "kyla@example.com", "Sinasaktan po ako ni papa"].map(saysHowToReachThem)).toEqual([true, true, true, false])
   })
 
   it("can't hide a link or a number behind letters nobody sees", () => {

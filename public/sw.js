@@ -20,7 +20,7 @@ const ON = true
 const CHAPTER = /^\/bible\/([a-z0-9-]+)\/\d+$/
 const KEPT = [
   CHAPTER,
-  /^\/(bible|study|install)$/,
+  /^\/(bible|study|guide|install)$/,
   /^\/study\/[a-z0-9-]+(\/lead)?$/,
   /^\/study\/plans\/[a-z0-9-]+(\/\d+)?$/,
 ]
@@ -143,20 +143,33 @@ function ask(request) {
   return answer
 }
 
+/** An answer came after all, when we'd given up on it. So there's signal, and the next page gets all the time it needs. */
+let slow = false
+
 /**
  * With a copy at hand the network gets four seconds, and hardly any when it has
  * just been quiet. Without one it gets a minute, but only if it's really just
- * slow: after six seconds, something tiny has to come back too.
+ * slow: after six seconds, something has to come back soon. That's something
+ * tiny, or the page itself, when everything takes as long.
  */
 async function within(answer, copy) {
   const late = (ms) => new Promise((resolve) => setTimeout(resolve, ms, "late"))
   const first = await Promise.race([answer, late(copy ? (quiet ? 400 : 4_000) : 6_000)])
-  if (first !== "late") return first
-  const tiny = () => fetch("/icon-192.png", { method: "HEAD", cache: "no-store" }).catch(() => "late")
-  if (!copy && !quiet && (await Promise.race([tiny(), late(4_000)])) !== "late") {
-    const second = await Promise.race([answer, late(54_000)])
-    if (second !== "late") return second
+  if (first !== "late") {
+    slow = false
+    return first
   }
+  if (!copy && (slow || !quiet)) {
+    const tiny = () =>
+      fetch("/icon-192.png", { method: "HEAD", cache: "no-store" }).then(
+        () => "tiny",
+        () => "late",
+      )
+    let next = slow ? "tiny" : await Promise.race([answer, tiny(), late(4_000)])
+    if (next === "tiny") next = await Promise.race([answer, late(54_000)])
+    if (next !== "late") return next
+  }
+  answer.then(() => (slow = true), nothing)
   hear(false)
   throw new Error("No answer")
 }

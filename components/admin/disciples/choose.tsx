@@ -37,7 +37,7 @@ export function ChooseDiscipler({
   const theirs = (person: DisciplePerson) => walkingWith(data, person.memberId)
   const likely = matchName(wrote ?? "", people).people.slice(0, 3)
   const me = people.filter((person) => person.memberId === memberId)
-  const others = people.filter((person) => person.core || theirs(person).length > 0).sort(byName)
+  const others = people.filter((person) => person.leader || theirs(person).length > 0).sort(byName)
   return (
     <PickPersonSheet
       title={title}
@@ -66,8 +66,7 @@ export function DisciplerFor({
   data: DisciplesResponse
   person: DisciplePerson
   onPick: (discipler: DisciplePerson) => void
-  /** Given who it was until now. */
-  onNobody?: (before: DisciplePerson) => void
+  onNobody?: () => void
   onClose: () => void
 }) {
   const now = disciplerOf(data, person.memberId)
@@ -86,7 +85,7 @@ export function DisciplerFor({
             Now: <strong className="font-extrabold">{`${now.firstName} ${now.lastName}`}</strong>
           </p>
           {onNobody && (
-            <Button variant="ghost" size="sm" className="shrink-0 px-3 underline underline-offset-4" onClick={() => onNobody(now)}>
+            <Button variant="ghost" size="sm" className="shrink-0 px-3 underline underline-offset-4" onClick={onNobody}>
               Nobody for now
             </Button>
           )}

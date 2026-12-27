@@ -1,9 +1,10 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import { useConfirm } from "@/components/admin/confirm-dialog"
 import { useConsole } from "@/components/admin/console"
 import { disciplerOf, linksOf, withLinks, withTyped } from "@/components/admin/disciples/changes"
+import { fullNamesOf } from "@/components/admin/disciples/map/web"
 import type { Disciples } from "@/components/admin/disciples/use-disciples"
 import { theNames } from "@/components/admin/disciples/words"
 import { BOXES, type WrittenName } from "@/components/admin/disciples/written-names"
@@ -48,6 +49,8 @@ const givenTo = (disciplerId: string, discipleId: string, links: DiscipleLink[])
 export function useLinks({ data, change, reload }: Pick<Disciples, "data" | "change" | "reload">) {
   const { call, memberId: me } = useConsole()
   const { confirm, confirmDialog } = useConfirm()
+  /** Two of them are called Josh, and it matters which. */
+  const called = useMemo(() => fullNamesOf(data?.people ?? []), [data])
   /** What's on its way about one person. One after the other, so on slow signal the last tap is also the last one saved. */
   const lines = useRef(new Map<string, { saved: DiscipleLink[]; waiting: number; tail: Promise<unknown> }>())
   const typedLine = useRef<Promise<unknown>>(Promise.resolve())
@@ -99,7 +102,7 @@ export function useLinks({ data, change, reload }: Pick<Disciples, "data" | "cha
   }
 
   const nowWith = (discipler: Discipler, disciple: DisciplePerson) =>
-    discipler.memberId === me ? `${callName(disciple)} is your disciple now` : `${callName(discipler)} disciples ${callName(disciple)} now`
+    discipler.memberId === me ? `${called(disciple)} is your disciple now` : `${called(discipler)} disciples ${called(disciple)} now`
 
   /** For what never takes anyone from somebody else. There's nothing to ask then, only to say. */
   function orSay(person: DisciplePerson, outcome: Outcome): boolean {
@@ -159,14 +162,15 @@ export function useLinks({ data, change, reload }: Pick<Disciples, "data" | "cha
     return sent
   }
 
+  const theyWalkTogether = (discipler: Discipler, disciple: DisciplePerson) =>
+    `${discipler.firstName} ${discipler.lastName} disciples ${called(disciple)} now. Talk with ${callName(discipler)} first, if you haven't yet. Every time they met stays on file.`
+
   function mayTake(disciple: DisciplePerson, from: Discipler, to: DisciplePerson, byItself: boolean) {
-    const name = callName(disciple)
+    const name = called(disciple)
     return confirm({
-      title: `Move ${name} to ${to.memberId === me ? "you" : callName(to)}?`,
+      title: `Move ${name} to ${to.memberId === me ? "you" : called(to)}?`,
       body:
-        from.memberId === me
-          ? `You disciple ${name} now. Tell them first, if you haven't yet. Every time you met stays on file.`
-          : `${from.firstName} ${from.lastName} disciples ${name} now. Talk with ${callName(from)} first, if you haven't yet. Every time they met stays on file.`,
+        from.memberId === me ? `You disciple ${name} now. Tell them first, if you haven't yet. Every time you met stays on file.` : theyWalkTogether(from, disciple),
       confirmLabel: `Move ${name}`,
       cancelLabel: "Leave it as it is",
       tone: "default",
@@ -174,8 +178,33 @@ export function useLinks({ data, change, reload }: Pick<Disciples, "data" | "cha
     })
   }
 
+  /** Not their discipler any more, or no longer hoping to be. */
+  async function end(disciplerId: string, person: DisciplePerson, said: string): Promise<boolean> {
+    const from = linksOf(data!, person.memberId)
+    const to = from.filter((link) => link.disciplerId !== disciplerId)
+    return orSay(person, await move(person, from, to, said))
+  }
+
   return {
     confirmDialog,
+    end,
+
+    /** Nobody disciples them, for now. Asks first when it's somebody else who does. */
+    async release(person: DisciplePerson): Promise<boolean> {
+      const now = disciplerOf(data!, person.memberId)
+      if (!now) return true
+      const name = called(person)
+      const mayGo =
+        now.memberId === me ||
+        (await confirm({
+          title: `Nobody for ${name}?`,
+          body: theyWalkTogether(now, person),
+          confirmLabel: "Nobody for now",
+          cancelLabel: "Leave it as it is",
+          tone: "default",
+        }))
+      return mayGo && end(now.memberId, person, `${name} has no discipler for now`)
+    },
 
     /** Asks first when it would take them away from someone else, also when only the server knew that. Resolves to whether it was saved, like the others. */
     async give(discipler: DisciplePerson, disciple: DisciplePerson, options: Options = {}): Promise<boolean> {
@@ -200,13 +229,6 @@ export function useLinks({ data, change, reload }: Pick<Disciples, "data" | "cha
       if (from.some((link) => link.disciplerId === discipler.memberId)) return true
       const to: DiscipleLink[] = [...from, { disciplerId: discipler.memberId, discipleId: person.memberId, kind: "prospect" }]
       return orSay(person, await move(person, from, to, `You hope to disciple ${callName(person)}`, options))
-    },
-
-    /** Not their discipler any more, or no longer hoping to be. */
-    async end(disciplerId: string, person: DisciplePerson, said: string): Promise<boolean> {
-      const from = linksOf(data!, person.memberId)
-      const to = from.filter((link) => link.disciplerId !== disciplerId)
-      return orSay(person, await move(person, from, to, said))
     },
 
     /** Nobody, or not anymore: the names go off the profiles they were typed on, and stop asking who it is. */

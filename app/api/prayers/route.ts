@@ -4,6 +4,8 @@ import type { MyPrayersResponse, PrayerKey, WallResponse } from "@/lib/prayer-ty
 import { fingerprint, lastDayFrom, loadPrayers, logProblem, mostWaiting, notSaved, NOT_YET, openedBy, praying, readWords, tooManyToday, wallOf } from "@/lib/prayers"
 import { manilaDay } from "@/lib/manila"
 import { getClientIp, rateLimit } from "@/lib/rate-limit"
+import { filledUpAtRandom } from "@/lib/same-size"
+import { soundsSerious } from "@/lib/sounds-serious"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { isUuid } from "@/lib/validate"
 
@@ -16,6 +18,8 @@ const OK = () => NextResponse.json({ ok: true })
 const refuse = (error: string, status: number, code?: string) => NextResponse.json({ error, ...(code && { code }) }, { status })
 const START_AGAIN = "That didn't work. Please go back and write it again."
 const NOT_NOW = "That's a lot of prayers for one day. Please send the rest tomorrow, or tell one of our leaders."
+/** Never "tomorrow" to somebody who needs help today. The form says what they can do instead. */
+const DIDNT_GET_THROUGH = "This didn't get through to our leaders."
 const FULL = "Our leaders have a lot to read right now. Please try again tomorrow, or tell one of them yourself."
 const GONE = "That prayer isn't here anymore. You can write a new one."
 
@@ -80,9 +84,9 @@ const write: Answer = async (supabase, body, request) => {
   if (!isUuid(id) || !isUuid(key) || !isUuid(phone) || !(kind === "ask" || kind === "thanks") || !(audience === "everyone" || audience === "leaders")) {
     return refuse(START_AGAIN, 400)
   }
-  const { words, problem } = readWords(body.words)
+  const { words, problem } = readWords(body.words, { toLeaders: audience === "leaders" })
   if (problem) return refuse(problem, 400)
-  if (tooManyToday(request, phone, words)) return refuse(NOT_NOW, 429)
+  if (tooManyToday(request, phone, words)) return refuse(soundsSerious(words) ? DIDNT_GET_THROUGH : NOT_NOW, 429)
   const theirs = { words, last_day: lastDayFrom(manilaDay()), most: mostWaiting(words) }
   return save(supabase, "save a prayer", { do: "write", id, key_hash: fingerprint(key), kind, audience, ...theirs })
 }
@@ -97,7 +101,7 @@ const update: Answer = async (supabase, body, request) => {
   if (!isUuid(id) || !isUuid(prayerId) || !isUuid(key) || !isUuid(phone)) return refuse(START_AGAIN, 400)
   const { words, problem } = readWords(body.words)
   if (problem) return refuse(problem, 400)
-  if (tooManyToday(request, phone, words)) return refuse(NOT_NOW, 429)
+  if (tooManyToday(request, phone, words)) return refuse(soundsSerious(words) ? DIDNT_GET_THROUGH : NOT_NOW, 429)
   const theirs = { words, last_day: lastDayFrom(manilaDay()), most: mostWaiting(words) }
   return save(supabase, "save an update", { do: "update", id, prayer: prayerId, key_hash: fingerprint(key), answered: body.answered === true, ...theirs })
 }
@@ -131,9 +135,11 @@ const DO = new Map<unknown, Answer>([
 /**
  * Everything about prayers that anyone may do: { do: "wall", ... }. One address
  * for reading and for writing, because our host keeps a log of who asked for
- * which address, and when. Nobody can find out who wrote: see lib/prayers.ts.
+ * which address, and when. The answers are all filled up, so their size says
+ * nothing either. Nobody can find out who wrote: see lib/prayers.ts.
  */
 export async function POST(request: Request) {
   const body = ((await request.json().catch(() => null)) ?? {}) as Body
-  return DO.get(body.do)?.(createRouteHandlerClient(), body, request) ?? refuse("That didn't work. Please open the page again.", 400)
+  const answer = (await DO.get(body.do)?.(createRouteHandlerClient(), body, request)) ?? refuse("That didn't work. Please open the page again.", 400)
+  return NextResponse.json(filledUpAtRandom((await answer.json()) as object), { status: answer.status })
 }

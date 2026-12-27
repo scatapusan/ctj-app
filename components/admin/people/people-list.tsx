@@ -65,7 +65,8 @@ function setFilter(name: string, value: string | null) {
 }
 
 const PILL = "h-11 rounded-full pl-4 pr-9"
-const COLUMNS = "lg:grid lg:grid-cols-[minmax(0,1fr)_8.5rem_7.5rem_18rem] lg:items-center lg:gap-x-4"
+/** In px, and so is the most its headings grow: in rem, somebody with big letters on a laptop had no room left for the names. */
+const COLUMNS = "lg:grid lg:grid-cols-[minmax(0,1fr)_136px_120px_288px] lg:items-center lg:gap-x-4"
 
 export function PeopleList() {
   const { isAdmin, memberId: leaderId } = useConsole()
@@ -245,7 +246,7 @@ export function PeopleList() {
               <div className="panel overflow-hidden">
                 <div
                   aria-hidden="true"
-                  className={cn("hidden border-b-2 border-foreground bg-secondary px-4 py-2.5 pr-11 text-sm font-extrabold", COLUMNS)}
+                  className={cn("hidden border-b-2 border-foreground bg-secondary px-4 py-2.5 pr-11 text-[min(0.875rem,16px)] font-extrabold leading-5", COLUMNS)}
                 >
                   <span className="pl-14">Name</span>
                   <span>Group</span>

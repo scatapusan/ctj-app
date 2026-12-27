@@ -23,13 +23,13 @@ import { cn } from "@/lib/utils"
 const REFRESH_MS = 6_000
 const BEFORE_THEM = 3
 
-export function BigScreen() {
+export function BigScreen({ origin }: { /** Where the code on it leads. */ origin: string }) {
   const { events, event, choose, error, loading, reload } = useChosenEvent()
   useWakeLock()
   useSendLeftovers()
 
   // Just after midnight the list of events still has this one down as today's.
-  if (event) return <Room key={event.id} chosen={event} today={todaysEvent(events.filter((one) => one.id !== event.id))} onChoose={choose} />
+  if (event) return <Room key={event.id} chosen={event} today={todaysEvent(events.filter((one) => one.id !== event.id))} onChoose={choose} origin={origin} />
   return (
     <main className="mx-auto max-w-lg px-4 py-12">
       <h1 className="title-xl mb-5">Big screen</h1>
@@ -60,7 +60,7 @@ export function BigScreen() {
  * New faces are welcomed, but not by name. Anyone who scans the code can type
  * whatever they like as theirs, and this would put it on the wall in seconds.
  */
-function Room({ chosen, today, onChoose }: { chosen: ConsoleEvent; today: ConsoleEvent | null; onChoose: (id: string) => void }) {
+function Room({ chosen, today, onChoose, origin }: { chosen: ConsoleEvent; today: ConsoleEvent | null; onChoose: (id: string) => void; origin: string }) {
   const { door, state } = useDoor(chosen.id, { refreshMs: REFRESH_MS })
   const event = state.event ?? chosen
   const { people, marks } = state
@@ -126,7 +126,7 @@ function Room({ chosen, today, onChoose }: { chosen: ConsoleEvent; today: Consol
         </div>
 
         <div className="-ml-2 flex min-h-11 flex-wrap items-center gap-x-2 text-[15px] font-bold text-muted-foreground">
-          {/* The app has no Back of its own on an iPhone or a laptop. */}
+          {/* The app has no Back of its own on an iPhone or a laptop. What it leads to asks for a PIN: see close-the-rest.tsx. */}
           <Link href="/admin" className="inline-flex min-h-11 items-center rounded-lg px-2 hover:bg-muted hover:text-foreground">
             Close
           </Link>
@@ -156,7 +156,7 @@ function Room({ chosen, today, onChoose }: { chosen: ConsoleEvent; today: Consol
         )}
       >
         <EventPrint seed={event.id} width={700} height={1080} tile={72} pivot={0.8} pivotAt={[0.86, 0.04]} className="absolute inset-0" />
-        <ScanToCheckIn event={event} open={event.mode === "checkin" && checkInWindow(event.day) !== "over"} large={empty} />
+        <ScanToCheckIn event={event} open={event.mode === "checkin" && checkInWindow(event.day) !== "over"} large={empty} origin={origin} />
       </section>
     </main>
   )

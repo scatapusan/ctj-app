@@ -12,8 +12,11 @@ vi.mock("@/lib/toast", () => {
 vi.mock("next/navigation", async () => (await import("../helpers/navigation")).navigation)
 vi.mock("@/components/ui/steady-taps", () => ({ SteadyTaps: ({ children }: { children: React.ReactNode }) => children }))
 
+import { useState } from "react"
 import { Disciples } from "@/components/admin/disciples/disciples"
+import { Home } from "@/components/admin/home/home"
 import type { DisciplePerson, DisciplesResponse } from "@/lib/api-types"
+import { aPerson } from "../helpers/disciples"
 import { asLeader, aServer, DATA, dialog, once, said, server, tap } from "../helpers/disciples-page"
 
 /** Josh was talked with this week, Zeke a month ago, and Kyla not yet. */
@@ -46,9 +49,9 @@ async function open(view: "map" | "mine", data: DisciplesResponse = WITH_TALKS) 
 }
 const web = (name: string | RegExp) => screen.getByRole("region", { name })
 const someone = (name: RegExp, inside: HTMLElement = document.body) => within(inside).getByRole("button", { name })
-const pointer = (type: string, on: Element | Window, at: { x: number; y: number }, how: "mouse" | "touch") =>
+const pointer = (type: string, on: Element | Window, at: { x: number; y: number }, how: "mouse" | "touch", buttons = type === "pointerup" ? 0 : 1) =>
   // jsdom has no PointerEvent of its own with these on it.
-  fireEvent(on, Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: at.x, clientY: at.y }), { pointerId: 1, isPrimary: true, pointerType: how }))
+  fireEvent(on, Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, buttons, clientX: at.x, clientY: at.y }), { pointerId: 1, isPrimary: true, pointerType: how }))
 const place = (memberId: string) => document.querySelector(`[data-give-to="${memberId}"]`)
 
 /** Pull with a mouse, and let go over whoever has this id. */
@@ -59,6 +62,16 @@ async function drag(from: Element, onto: string) {
   under = place(onto)
   pointer("pointermove", window, { x: 200, y: 200 }, "mouse")
   pointer("pointerup", window, { x: 200, y: 200 }, "mouse")
+}
+
+/** Hold with a finger until everyone who can take them comes up, and let go over one of those. */
+async function carry(from: Element, onto: string) {
+  pointer("pointerdown", from, { x: 10, y: 300 }, "touch")
+  await once(() => expect(document.querySelector("[data-tray]")).toBeInTheDocument())
+  under = document.querySelector(`[data-tray] [data-give-to="${onto}"]`)
+  expect(under).not.toBeNull()
+  pointer("pointermove", window, { x: 80, y: 500 }, "touch")
+  pointer("pointerup", window, { x: 80, y: 500 }, "touch")
 }
 
 describe("the map", () => {
@@ -82,11 +95,15 @@ describe("the map", () => {
   it("points out who hasn't been talked with, and says that it's about what's on record", async () => {
     await open("map")
     await tap("Not talked with lately")
-    expect(screen.getByText("2 people have no talk on record in the last two weeks. Look for the yellow rings.")).toBeInTheDocument()
-    const ring = (name: RegExp) => someone(name).querySelector('[class*="ring-primary"]') !== null
+    // Zeke and Kyla, and the five without a discipler: Chloe, Eli, Tim, Nate and Hannah.
+    expect(screen.getByText("7 people have no talk on record in the last two weeks. Look for the yellow rings.")).toBeInTheDocument()
+    const ring = (name: RegExp) => someone(name).querySelector('[class*="ring-offset-primary"]') !== null
     expect([ring(/Josh/), ring(/Zeke/), ring(/Kyla/)]).toEqual([false, true, true])
     await tap("No Bible study lately")
     expect([ring(/Josh/), ring(/Zeke/), ring(/Kyla/)]).toEqual([false, true, true])
+    // The words under a face are about the same thing, for whoever can't see a ring.
+    expect(someone(/Zeke/)).toHaveTextContent(/last Bible study: 8 weeks/)
+    expect(someone(/Kyla/)).toHaveTextContent(/last Bible study: No record/)
   })
 })
 
@@ -102,6 +119,38 @@ describe("moving someone", () => {
     await once(() => expect(server.saved.map(said)).toEqual([["POST", "disciples", { disciplerId: "paolo", discipleId: "kyla", kind: "disciple", insteadOf: "hannah" }]]))
     toasts[0].action!.onClick()
     await once(() => expect(web(/^Hannah/)).toHaveAccessibleName("Hannah: 1 disciple"))
+  })
+
+  it("asks before somebody else's disciple has nobody, and not about my own", async () => {
+    await open("map")
+    await carry(someone(/Kyla/), "nobody")
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(/Nobody for Kyla\?.*Hannah Pascual disciples Kyla now\. Talk with Hannah first/)
+    await tap("Leave it as it is")
+    expect(web(/^Hannah/)).toHaveAccessibleName("Hannah: 1 disciple")
+    await carry(someone(/Zeke/, web(/^You/)), "nobody")
+    await once(() => expect(web(/^You/)).toHaveAccessibleName("You: 1 disciple"))
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
+    await once(() => expect(server.saved.map(said)).toEqual([["DELETE", "disciples", { disciplerId: "paolo", discipleId: "ezekiel", kind: "disciple" }]]))
+  })
+
+  it("says which Josh, wherever there are two", async () => {
+    await open("map", { ...DATA, people: [...DATA.people, aPerson("Josh", "Reyes", { core: true })] })
+    await drag(someone(/Tim/, web(/No discipler yet/)), "josh")
+    await once(() => expect(toasts.at(-1)).toMatchObject({ message: "Josh Reyes disciples Tim now" }))
+    // With a finger, it says the whole name of whoever is under it before they let go.
+    pointer("pointerdown", someone(/Kyla/), { x: 10, y: 300 }, "touch")
+    await once(() => expect(document.querySelector("[data-tray]")).toBeInTheDocument())
+    expect(screen.getByText("Drop Kyla on someone")).toBeInTheDocument()
+    under = document.querySelector('[data-tray] [data-give-to="josh"]')
+    pointer("pointermove", window, { x: 80, y: 500 }, "touch")
+    await once(() => expect(screen.getByText("Drop Kyla on Josh Reyes")).toBeInTheDocument())
+    fireEvent.keyDown(window, { key: "Escape" })
+  })
+
+  it("knows that an admin leads too, also one who isn't in the core", async () => {
+    await open("map", { ...DATA, people: [...DATA.people, aPerson("Adminda", "Cruz", { leader: true })] })
+    expect(within(web(/No discipler yet/)).queryByRole("button", { name: /Adminda/ })).not.toBeInTheDocument()
+    expect(within(web(/Leaders with nobody yet/)).getByRole("button", { name: /Adminda/ })).toBeInTheDocument()
   })
 
   it("doesn't ask when nobody disciples them yet", async () => {
@@ -127,6 +176,37 @@ describe("moving someone", () => {
     await once(() => expect(place("paolo")).toBeInTheDocument())
     under = place("paolo")
     fireEvent.keyDown(window, { key: "Escape" })
+    pointer("pointerup", window, { x: 200, y: 200 }, "mouse")
+    await act(async () => {})
+    expect([server.saved, screen.queryByRole("alertdialog")]).toEqual([[], null])
+  })
+
+  it("lets go when the phone never says that the finger has left, and doesn't pick up whoever a rolling page stops on", async () => {
+    await open("map")
+    const tray = () => document.querySelector<HTMLElement>("[data-tray]")
+    const hold = () => pointer("pointerdown", someone(/Kyla/), { x: 10, y: 300 }, "touch")
+    for (const ends of [() => fireEvent(window, new Event("blur")), () => fireEvent(document, new Event("visibilitychange"))]) {
+      hold()
+      await once(() => expect(tray()).toBeInTheDocument())
+      ends()
+      await once(() => expect(tray()).toBeNull())
+    }
+    fireEvent.scroll(window)
+    hold()
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(tray()).toBeNull()
+    pointer("pointerup", window, { x: 10, y: 300 }, "touch")
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("lets go when the mouse button was let go somewhere the page couldn't see", async () => {
+    await open("map")
+    pointer("pointerdown", someone(/Kyla/), { x: 10, y: 10 }, "mouse")
+    pointer("pointermove", window, { x: 60, y: 60 }, "mouse")
+    await once(() => expect(place("paolo")).toBeInTheDocument())
+    under = place("paolo")
+    pointer("pointermove", window, { x: 200, y: 200 }, "mouse", 0)
+    await once(() => expect(place("paolo")).toBeNull())
     pointer("pointerup", window, { x: 200, y: 200 }, "mouse")
     await act(async () => {})
     expect([server.saved, screen.queryByRole("alertdialog")]).toEqual([[], null])
@@ -158,6 +238,8 @@ describe("moving someone", () => {
     under = [...tray()!.querySelectorAll("li")].at(-1)!
     pointer("pointermove", window, { x: 80, y: 500 }, "touch")
     pointer("pointerup", window, { x: 80, y: 500 }, "touch")
+    // She's Hannah's, so it asks.
+    await tap("Nobody for now", await screen.findByRole("alertdialog"))
     await once(() => expect(toasts).toMatchObject([{ message: "Kyla has no discipler for now", action: { label: "Undo" } }]))
     expect(server.saved.map(said)).toEqual([["DELETE", "disciples", { disciplerId: "hannah", discipleId: "kyla", kind: "disciple" }]])
   })
@@ -175,6 +257,11 @@ describe("moving someone", () => {
 })
 
 describe("we talked", () => {
+  /** What the server has by the time the page asks again. */
+  const zekeOnFile = (talked: DisciplePerson["talked"]) => {
+    const people = WITH_TALKS.people.map((person) => (person.memberId === "ezekiel" ? { ...person, talked } : person))
+    server.instead = ({ method, url }) => (method === "GET" && url === "/api/admin/disciples" ? { json: { ...WITH_TALKS, people } } : null)
+  }
   const card = (name: RegExp) => screen.getByRole("heading", { name }).closest("article")!
   const names = () => within(screen.getByRole("region", { name: "Your disciples" })).getAllByRole("heading", { level: 3 }).map((one) => one.textContent)
 
@@ -186,7 +273,7 @@ describe("we talked", () => {
     await tap("We talked: Zeke")
     expect(card(/Zeke/)).toHaveTextContent(/Talked: today, with you/)
     await once(() => expect(toasts).toMatchObject([{ message: "You talked with Zeke today", action: { label: "Undo" }, other: { label: "Not today" } }]))
-    expect(server.saved.map(said)).toEqual([["POST", "talks", { personId: "ezekiel", day: "2026-12-26", how: "talked" }]])
+    expect(server.saved.map(said)).toEqual([["POST", "talks", { personId: "ezekiel", day: "2026-12-26", how: "talked", now: true }]])
     // He stays where he is, so the next tap isn't on somebody else.
     expect(names()).toEqual(["Zeke Ezekiel Tan", "Josh Joshua Magno"])
     toasts[0].action!.onClick()
@@ -203,23 +290,117 @@ describe("we talked", () => {
     await tap("Another day", dialog())
     const day = within(dialog()).getByLabelText("Which day?")
     fireEvent.change(day, { target: { value: "2026-12-30" } })
-    expect(within(dialog()).getByRole("button", { name: "Save" })).toBeDisabled()
+    await tap("Save", dialog())
+    expect(within(dialog()).getByRole("alert")).toHaveTextContent("That day hasn't come yet.")
     fireEvent.change(day, { target: { value: "2026-12-20" } })
+    zekeOnFile({ day: "2026-12-20", how: "talked", by: "paolo" })
     await tap("Save", dialog())
     await once(() => expect(card(/Zeke/)).toHaveTextContent(/Talked: Dec 20, with you/))
     expect(server.saved.map(said)).toEqual([
-      ["POST", "talks", { personId: "ezekiel", day: "2026-12-26", how: "talked" }],
+      ["POST", "talks", { personId: "ezekiel", day: "2026-12-26", how: "talked", now: true }],
+      // The right one is there before the wrong one goes.
+      ["POST", "talks", { personId: "ezekiel", day: "2026-12-20", how: "talked", now: false }],
       ["DELETE", "talks"],
-      ["POST", "talks", { personId: "ezekiel", day: "2026-12-20", how: "talked" }],
     ].map(([method, url, body]) => (body ? [method, url, body] : [method, url, {}])))
   })
 
-  it("goes back when it couldn't be saved", async () => {
+  it("stays today's when they close the question, or the right day can't be saved", async () => {
     await open("mine")
+    await tap("We talked: Zeke")
+    await once(() => expect(toasts).toHaveLength(1))
+    act(() => toasts[0].other!.onClick())
+    await screen.findByRole("dialog")
+    await tap("Close", dialog())
+    // It still says so, and can still be taken back.
+    await once(() => expect(toasts).toHaveLength(2))
+    expect(toasts[1]).toMatchObject({ message: "You talked with Zeke today", action: { label: "Undo" }, other: { label: "Not today" } })
+    expect(card(/Zeke/)).toHaveTextContent(/Talked: today, with you/)
+
+    server.instead = ({ method }) => (method === "POST" ? "no signal" : null)
+    act(() => toasts[1].other!.onClick())
+    await screen.findByRole("dialog")
+    await tap("Yesterday", dialog())
+    await once(() => expect(toasts.map((one) => one.message)).toContain("Not saved for Zeke"))
+    await once(() => expect(card(/Zeke/)).toHaveTextContent(/Talked: today, with you/))
+    expect(server.saved.map(({ method }) => method)).toEqual(["POST", "POST"])
+  })
+
+  it("goes back when it couldn't be saved, and trying again is the same talk", async () => {
+    await open("mine")
+    // It arrived, and only the answer got lost.
     server.instead = ({ method }) => (method === "POST" ? "no signal" : null)
     await tap("We talked: Zeke")
-    await once(() => expect(toasts).toMatchObject([{ kind: "error", message: "Not saved for Zeke" }]))
+    await once(() => expect(toasts).toMatchObject([{ kind: "error", message: "Not saved for Zeke", action: { label: "Try again" } }]))
     expect(card(/Zeke/)).toHaveTextContent(/Talked: Nov 26/)
+    server.instead = () => null
+    await tap("We talked: Zeke")
+    await once(() => expect(toasts.at(-1)).toMatchObject({ kind: "success", message: "You talked with Zeke today" }))
+    act(() => toasts.at(-1)!.action!.onClick())
+    await once(() => expect(server.saved).toHaveLength(3))
+    expect(new Set(server.saved.map((one) => one.body!.id)).size).toBe(1)
+  })
+
+  it("is one talk when it's tapped twice, or once more an hour later", async () => {
+    await open("mine")
+    const button = screen.getByRole("button", { name: "We talked: Zeke" })
+    fireEvent.click(button)
+    fireEvent.click(button)
+    await once(() => expect(toasts).toHaveLength(1))
+    expect(server.saved).toHaveLength(1)
+    await tap("We talked: Zeke")
+    await once(() => expect(toasts).toHaveLength(2))
+    expect(server.saved[1].body!.id).toBe(server.saved[0].body!.id)
+    // And one Undo is enough.
+    act(() => toasts[1].action!.onClick())
+    await once(() => expect(card(/Zeke/)).toHaveTextContent(/Talked: Nov 26, Hannah messaged/))
+  })
+
+  it("goes by what the server has kept already, from another phone of theirs", async () => {
+    await open("mine")
+    server.instead = ({ method }) => (method === "POST" ? { json: { ok: true, id: "kept-before", day: "2026-12-26" } } : null)
+    await tap("We talked: Zeke")
+    await once(() => expect(toasts).toHaveLength(1))
+    act(() => toasts[0].action!.onClick())
+    await once(() => expect(server.saved.at(-1)).toMatchObject({ method: "DELETE", body: { id: "kept-before" } }))
+  })
+
+  // Pages stay open over midnight, and some phones are a day off.
+  it("is on the day it is at the church, whatever this phone thinks", async () => {
+    await open("mine")
+    server.instead = ({ method, body }) => (method === "POST" ? { json: { ok: true, id: body!.id, day: "2026-12-27" } } : null)
+    await tap("We talked: Zeke")
+    await once(() => expect(toasts).toMatchObject([{ message: "You talked with Zeke today" }]))
+    expect(card(/Zeke/)).toHaveTextContent(/Talked: Dec 27, with you/)
+  })
+
+  it("can be undone, or put on another day, from the page after this one", async () => {
+    window.history.replaceState(null, "", "/admin")
+    const home = {
+      today: "2026-12-26", focus: null, next: null, last: null, year: [], followUps: { waiting: 0, people: [] }, birthdays: { until: "2027-01-25", untilEvent: null, people: [] },
+      disciples: { waiting: 1, people: [{ ...WITH_TALKS.people.find((one) => one.memberId === "ezekiel")!, talked: null }] }, lifelinesToday: [], prayers: { waiting: 0, serious: false }, checks: [],
+    }
+    let goTo: (page: React.ReactNode) => void = () => {}
+    function Console() {
+      const [page, setPage] = useState<React.ReactNode>(<Home origin="https://ctj.test" />)
+      goTo = (next) => act(() => setPage(next))
+      return page
+    }
+    aServer({ "/api/admin/home": home, "/api/admin/disciples": WITH_TALKS })
+    asLeader(<Console />)
+    await userEvent.click(await screen.findByRole("button", { name: "We talked: Zeke" }))
+    await once(() => expect(toasts).toHaveLength(1))
+    goTo(<Disciples origin="https://ctj.test" />)
+    await screen.findByRole("heading", { name: "Your disciples" })
+
+    act(() => toasts[0].other!.onClick())
+    expect(await screen.findByRole("dialog")).toHaveTextContent(/When did you talk with Zeke\?/)
+    zekeOnFile({ day: "2026-12-25", how: "talked", by: "paolo" })
+    await tap("Yesterday", dialog())
+    await once(() => expect(card(/Zeke/)).toHaveTextContent(/Talked: yesterday, with you/))
+    await once(() => expect(server.saved.map(({ method }) => method)).toEqual(["POST", "POST", "DELETE"]))
+    zekeOnFile(lately.ezekiel.talked!)
+    act(() => toasts.at(-1)!.action!.onClick())
+    await once(() => expect(card(/Zeke/)).toHaveTextContent(/Talked: Nov 26, Hannah messaged/))
   })
 
   it("is noted by itself when they message them, and says that it went to a parent", async () => {
@@ -229,7 +410,7 @@ describe("we talked", () => {
     await tap("Message Zeke")
     fireEvent.click(await within(dialog()).findByRole("link", { name: "Open in Messages" }))
     await once(() => expect(toasts).toMatchObject([{ message: "You messaged Zeke's parent today" }]))
-    expect(server.saved.map(said)).toEqual([["POST", "talks", { personId: "ezekiel", day: "2026-12-26", how: "messaged" }]])
+    expect(server.saved.map(said)).toEqual([["POST", "talks", { personId: "ezekiel", day: "2026-12-26", how: "messaged", now: true }]])
   })
 
   it("shows twelve weeks, and reads them out only where something happened", async () => {

@@ -1,4 +1,4 @@
-import { nearestBook } from "@/lib/bible/books"
+import { nearestBook, numberedBooks } from "@/lib/bible/books"
 import { parseRefs, wholeChapter, type Ref } from "@/lib/bible/refs"
 
 /** People add the Bible they use: 'john 3:16 niv'. */
@@ -7,10 +7,16 @@ const WHICH_BIBLE = /[\s,]+\(?(?:niv|nlt|esv|n?kjv|msg|amp|csb|nasb|bsb|gnt|cev|
 /** 'John chapter 3 verse 16' the way we write it. */
 const inNumbers = (typed: string) =>
   typed
+    .replace(/[“”"!?]+/g, " ")
+    .trim()
     .replace(WHICH_BIBLE, "")
-    .replace(/\b(?:chapter|chap|ch|kabanata)\b\.?\s*(?=\d)/gi, "")
-    .replace(/(\d)[\s,]*\b(?:verses?|vers|ver|vv?|vs|talata|bersikulo)\b\.?\s*(?=\d)/gi, "$1:")
+    .replace(/\b(?:chapter|chap|ch|kabanata)\.?\s*(?=\d)/gi, "")
+    .replace(/(\d)[\s,]*(?:verses?|vers|ver|vs|vv?|talata|bersikulo)\.?\s*(?=\d)/gi, "$1:")
     .replace(/(\d)\s*\b(?:to|until|hanggang)\b\s*(?=\d)/gi, "$1-")
+    // Several at once, the way people write them in a chat: 'John 3:16 and Rom 8:28', 'Prov 3:5 & 6', 'Isa 41:10 Phil 4:13'.
+    .replace(/(\d)\s*,?\s*(?:\b(?:and|at)\b|&|\+|\/)\s*(?=[a-z]|[123]\s*[a-z]{2})/gi, "$1; ")
+    .replace(/(\d)\s*,?\s*(?:\b(?:and|at)\b|&|\+|\/)\s*(?=\d)/gi, "$1, ")
+    .replace(/([a-z]\.?\s*\d[\d:.,-]*)\s+(?=[a-z]{2}|[123]\s*[a-z]{2})/gi, "$1; ")
     .trim()
 
 /** With a slip or two in a book's name put right. */
@@ -18,9 +24,17 @@ const spelledRight = (typed: string) =>
   typed.replace(/((?:^|[;,])\s*)((?:[123]\s*)?[^\d;,]+?)(?=\.?\s*\d)/g, (_, start: string, name: string) => `${start}${nearestBook(name)?.name ?? name}`)
 
 /** What was typed in the search box, when it's a place in the Bible. It forgives more than parseRefs, which our own lessons go through. */
-export function understand(typed: string): Ref[] | null {
+export function understand(asTyped: string): Ref[] | null {
+  // The key beside the colon, and 'Juan 3,16' as the missal has it. With a space after it, 'John 3, 16' is two chapters.
+  const typed = asTyped.trim().replace(/^(\D+\d+|[123]\D+\d+)[;,](?=\d+(?:-\d+)?$)/, "$1:")
   const plainly = inNumbers(typed)
   return parseRefs(typed) ?? parseRefs(plainly) ?? parseRefs(spelledRight(plainly))
+}
+
+/** 'Corinthians 13:4' is in both letters, and 'Peter 5:7' only in the first. Not all of them have to be in the Bible. */
+export function withoutItsNumber(typed: string): Ref[] {
+  const [, name, numbers] = /^(\D+?)\.?\s*(\d.*)$/.exec(inNumbers(typed)) ?? []
+  return name ? numberedBooks(name).flatMap((book) => parseRefs(`${book.name} ${numbers}`) ?? []) : []
 }
 
 /** 'john 316' has no colon and no space, so it's every place that it could be. Not all of them have to be in the Bible. */

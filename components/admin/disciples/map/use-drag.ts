@@ -11,6 +11,8 @@ const PULL_PX = 6
 const STILL_PX = 10
 /** Letting go before this far puts them back. What they could land on comes up under a finger that hasn't moved. */
 const AWAY_PX = 24
+/** A touch this soon after the page last moved only stops it. */
+const ROLLING_MS = 120
 /** Near the top or the bottom of the window, the page moves along. */
 const EDGE_PX = 90
 
@@ -49,12 +51,16 @@ export function useDrag(onDrop: (person: DisciplePerson, onto: string) => void) 
   })
   /** Ends whatever is going on, without dropping anyone. */
   const stop = useRef(() => {})
+  const lastScroll = useRef(-Infinity)
   useEffect(() => {
     // Safari only lets a page hold still for a finger if something was listening before the finger came down.
     const listening = () => {}
+    const scrolled = () => (lastScroll.current = performance.now())
     window.addEventListener("touchmove", listening, { passive: false })
+    window.addEventListener("scroll", scrolled, { passive: true, capture: true })
     return () => {
       window.removeEventListener("touchmove", listening)
+      window.removeEventListener("scroll", scrolled, { capture: true })
       stop.current()
     }
   }, [])
@@ -66,6 +72,7 @@ export function useDrag(onDrop: (person: DisciplePerson, onto: string) => void) 
     stop.current()
     justDropped.current = false
     const touch = down.pointerType !== "mouse"
+    if (touch && performance.now() - lastScroll.current < ROLLING_MS) return
     const from = { x: down.clientX, y: down.clientY }
     let at = from
     let holding = false
@@ -103,6 +110,8 @@ export function useDrag(onDrop: (person: DisciplePerson, onto: string) => void) 
 
     function move(event: PointerEvent) {
       if (event.pointerId !== down.pointerId) return
+      // The button was let go outside the window, or over something that kept it to itself.
+      if (!touch && event.buttons === 0) return end()
       at = { x: event.clientX, y: event.clientY }
       const far = Math.hypot(at.x - from.x, at.y - from.y)
       away ||= holding && far > AWAY_PX
@@ -127,6 +136,8 @@ export function useDrag(onDrop: (person: DisciplePerson, onto: string) => void) 
     const stay = (event: TouchEvent) => holding && event.cancelable && event.preventDefault()
     const escape = (event: KeyboardEvent) => event.key === "Escape" && end()
     const noMenu = (event: Event) => event.preventDefault()
+    /** Some phones never say that a finger has left, after a call or a notification. Whatever comes next lets go. */
+    const another = (event: PointerEvent) => event.pointerId !== down.pointerId && event.isPrimary && end()
 
     function end() {
       clearTimeout(hold)
@@ -135,6 +146,9 @@ export function useDrag(onDrop: (person: DisciplePerson, onto: string) => void) 
       window.removeEventListener("pointerup", up)
       window.removeEventListener("pointercancel", end)
       window.removeEventListener("keydown", escape)
+      window.removeEventListener("pointerdown", another, true)
+      window.removeEventListener("blur", end)
+      document.removeEventListener("visibilitychange", end)
       window.removeEventListener("contextmenu", noMenu)
       document.removeEventListener("touchmove", stay)
       stop.current = () => {}
@@ -144,6 +158,9 @@ export function useDrag(onDrop: (person: DisciplePerson, onto: string) => void) 
     window.addEventListener("pointerup", up)
     window.addEventListener("pointercancel", end)
     window.addEventListener("keydown", escape)
+    window.addEventListener("pointerdown", another, true)
+    window.addEventListener("blur", end)
+    document.addEventListener("visibilitychange", end)
     // Holding a finger on a photo brings up the phone's own menu.
     if (touch) window.addEventListener("contextmenu", noMenu)
     document.addEventListener("touchmove", stay, { passive: false })

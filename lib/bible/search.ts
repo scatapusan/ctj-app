@@ -1,6 +1,7 @@
 import { BOOKS, type Book } from "@/lib/bible/books"
 import type { Ref } from "@/lib/bible/refs"
 import { readChapter } from "@/lib/bible/text"
+import { slips } from "@/lib/slips"
 
 /**
  * Finding a verse by its words. Server only: it keeps the whole Bible in memory,
@@ -20,6 +21,8 @@ export interface Results {
   total: { old: number; new: number }
   /** When there are hardly any, the ones that come closest. */
   close: Found[]
+  /** What it looked for in place of what they typed, when that had a slip in it: 'forgiveness'. */
+  instead?: string
 }
 
 interface Line {
@@ -37,6 +40,8 @@ interface Bible {
   lines: Line[]
   /** Where each stem is, as places in `lines`. */
   places: Map<string, number[]>
+  /** Every word there is, and in how many verses. */
+  vocabulary: Map<string, number>
 }
 
 const MOST = 50
@@ -89,7 +94,28 @@ async function readAll(): Promise<Bible> {
       else places.set(one, [i])
     }
   })
-  return { lines, places }
+  const vocabulary = new Map<string, number>()
+  for (const { words } of lines) for (const word of new Set(words.trim().split(" "))) vocabulary.set(word, (vocabulary.get(word) ?? 0) + 1)
+  return { lines, places, vocabulary }
+}
+
+/** How many slips a word can have and still be the same word. 'wifi' isn't 'wife', and 'depression' isn't 'oppression'. */
+const mayBeOff = (word: string) => (word.length < 5 ? 0 : word.length === 5 ? 0.9 : word.length < 9 ? 1 : 2)
+
+/** The word they meant, when it isn't in the Bible and one that's nearly the same is: 'beleive', 'strenght'. Of two, the one that's there more often. */
+function meant(word: string, vocabulary: Bible["vocabulary"]): string {
+  const least = mayBeOff(word)
+  if (least === 0 || /\d/.test(word)) return word
+  let best: { word: string; far: number; often: number } | null = null
+  for (const [other, often] of vocabulary) {
+    // It's the start of one, so they may not be done typing.
+    if (other.startsWith(word)) return word
+    const begins = word.length < 9 ? 1 : 2
+    if (Math.abs(other.length - word.length) > least || other.slice(0, begins) !== word.slice(0, begins)) continue
+    const far = slips(word, other)
+    if (far <= least && (!best || far < best.far || (far === best.far && often > best.often))) best = { word: other, far, often }
+  }
+  return best?.word ?? word
 }
 
 /** 'love' also finds loved and loves. But 'sin' would find since and sing, so a short word has to be the whole word. */
@@ -114,7 +140,7 @@ function toFound({ book, chapter, n, text }: Line, isTyped: (word: string) => bo
  * 'greater is' says far more about which verse they mean than 'is' does, so
  * whatever is rare in the Bible counts for more.
  */
-function closest({ lines, places }: Bible, query: string, found: Line[]): Found[] {
+function closest({ lines, places }: Pick<Bible, "lines" | "places">, query: string, found: Line[]): Found[] {
   const stems = plain(query).split(" ").map(stem)
   const scores = new Map<number, number>()
   let most = 0
@@ -137,11 +163,13 @@ function closest({ lines, places }: Bible, query: string, found: Line[]): Found[
 }
 
 /** `part` is for looking in half of the Bible only. */
-export async function searchBible(query: string, part?: Book["part"]): Promise<Results> {
-  const words = [...new Set(plain(query).split(" "))].filter(Boolean)
-  if (words.length === 0) return { verses: [], total: { old: 0, new: 0 }, close: [] }
+export async function searchBible(typed: string, part?: Book["part"]): Promise<Results> {
+  if (!plain(typed)) return { verses: [], total: { old: 0, new: 0 }, close: [] }
   bible ??= readAll()
-  const { lines, places } = await bible
+  const { lines, places, vocabulary } = await bible
+  const asTyped = plain(typed).split(" ")
+  const query = asTyped.map((word) => meant(word, vocabulary)).join(" ")
+  const words = [...new Set(query.split(" "))]
   const found = lines.filter((line) => words.every((word) => line.words.includes(needle(word))))
   const wanted = part ? found.filter((line) => line.book.part === part) : found
   const phrase = needle(plain(query))
@@ -152,5 +180,6 @@ export async function searchBible(query: string, part?: Book["part"]): Promise<R
     verses: [...wordForWord, ...rest].slice(0, MOST).map((line) => toFound(line, isTyped)),
     total: { old: found.filter((line) => line.book.part === "old").length, new: found.filter((line) => line.book.part === "new").length },
     close: wordForWord.length === 0 && found.length < HARDLY_ANY ? closest({ lines, places }, query, found) : [],
+    ...(query !== asTyped.join(" ") && { instead: query }),
   }
 }

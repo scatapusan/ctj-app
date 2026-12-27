@@ -59,7 +59,7 @@ export class FakeCaches {
 }
 
 /** What the network says to one request. "nothing" fails at once, "silence" never answers. */
-export type Reply = Response | "nothing" | "silence"
+export type Reply = Response | "nothing" | "silence" | Promise<Response>
 export type Network = (path: string, init: RequestInit) => Reply
 
 type Handler = (event: Record<string, unknown>) => void

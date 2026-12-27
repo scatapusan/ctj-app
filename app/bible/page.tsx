@@ -5,12 +5,15 @@ import { Bookshelf } from "@/components/public/bible/bookshelf"
 import { CarryOn } from "@/components/public/bible/carry-on"
 import { Find } from "@/components/public/bible/find"
 import { BookFound, Places, SearchResults } from "@/components/public/bible/results"
+import { WhatHurts } from "@/components/public/bible/what-hurts"
 import { WholeBibleCard } from "@/components/public/offline/whole-bible-card"
 import { PublicShell } from "@/components/public/shell"
 import { findBook, nearestBook, type Book } from "@/lib/bible/books"
 import { lookUp } from "@/lib/bible/look-up"
 import { isOnePage, lookUpHref } from "@/lib/bible/refs"
 import { searchBible } from "@/lib/bible/search"
+import { inPhrases, telling } from "@/lib/sounds-serious"
+import { planBriefs } from "@/lib/studies/plans"
 
 interface Props {
   searchParams: Promise<{ q?: string | string[]; in?: string | string[] }>
@@ -40,7 +43,7 @@ export default async function BiblePage(props: Props) {
         <h1 className="title-xl mb-4">Bible</h1>
         <div className="space-y-5 lg:max-w-2xl">
           <Find q="" longest={LONGEST} />
-          <CarryOn />
+          <CarryOn plans={planBriefs.map(({ slug, title, days }) => ({ slug, title, days }))} />
           <WholeBibleCard />
         </div>
         <div className="mt-9">
@@ -73,13 +76,15 @@ export default async function BiblePage(props: Props) {
 
 /** Not a place in the Bible, so it's a book, or words to look for. */
 async function findWords(q: string, part: Book["part"] | undefined, named: Book | null) {
+  // Somebody types what hurts into the first box they see. A search would say "check the spelling", or show the worst story with that word in it.
+  if (!named && inPhrases(telling(q))) return <WhatHurts q={q} part={part} results={await searchBible(q, part)} />
   // They want a chapter that the book doesn't have.
   const beyond = named ? null : nearestBook(q.replace(/[\d\s:.,;–-]+$/, ""))
   if (beyond && /\d/.test(q)) return <BookFound book={beyond} beyond />
   const results = await searchBible(q, part)
   const nothing = results.total.old + results.total.new === 0
-  // A slip in a book's name, and there's no verse with that in it.
-  const book = named ?? (nothing ? beyond : null)
+  // A slip in a book's name, and there's no verse with what they typed in it.
+  const book = named ?? (nothing || results.instead ? beyond : null)
   return (
     <>
       {book && <BookFound book={book} />}

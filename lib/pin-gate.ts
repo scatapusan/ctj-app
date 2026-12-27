@@ -21,6 +21,8 @@ const tries = (scope: string, id: string, limit: number): Limit[] => [
 /** At their own page, whichever part of it asks. */
 const triesAtMyPage = (memberId: string) => tries("pin", memberId, 10)
 export const triesAtSignIn = (email: string) => tries("login", email, 8)
+/** The same in a browser where they've signed in before: see lib/known-browser.ts. */
+export const triesWhereKnown = (known: string) => tries("login-known", known, 8)
 /** At "Your PIN first", in the console. */
 export const triesAtDetails = (memberId: string) => tries("confirm-pin", memberId, 8)
 

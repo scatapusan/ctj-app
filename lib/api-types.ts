@@ -172,12 +172,13 @@ export type FollowUpAction =
   | "disciples" | "lifeline"
 
 export interface CarePerson extends PersonBrief {
+  minor: boolean
   kind: CareKind
   steps: number
   last: { eventId: string; name: string; day: string } | null
   invitedBy: string | null
-  /** The latest tap since they came onto the list. */
-  latest: { action: FollowUpAction; by: string; at: string } | null
+  /** The latest tap since they came onto the list, or when somebody has called or talked with them since. */
+  latest: { action: FollowUpAction | HowTalked; by: string; at: string } | null
 }
 
 export interface FollowUpsResponse {
@@ -203,6 +204,7 @@ export interface ContactResponse {
 }
 
 export interface BirthdayItem extends PersonBrief {
+  minor: boolean
   day: string
   inDays: number
   /** Only when it changes something: 18 (no longer a minor) or 23 (Youth to YA). */
@@ -458,6 +460,8 @@ export interface Talked {
 /** A leader's note of a talk, on the page of whoever they talked with. */
 export interface TalkedWith {
   id: string
+  /** Tapped under Follow-ups, and taken back there. */
+  followUp?: true
   day: string
   how: HowTalked
   /** Null when that leader is no longer on file. */
@@ -468,6 +472,8 @@ export interface DisciplePerson extends PersonBrief {
   /** Under 18, or no birthday on file. */
   minor: boolean
   guest: boolean
+  /** Core or admin. They can take anyone, and aren't waiting for a discipler themselves. */
+  leader: boolean
   lastSeen: { name: string; day: string } | null
   /** The last time anyone met with them, one on one or at a Lifeline. */
   lastMet: Met | null
@@ -574,8 +580,8 @@ export interface MyDisciple {
   memberId: string
   name: string
   minor: boolean
-  /** The last day they noted that the two of them talked. */
-  talked: string | null
+  /** The last time they noted that the two of them talked. */
+  talked: { id: string; day: string } | null
   /** One on one. What they did at a Lifeline is that Lifeline's. */
   lastMet: { day: string; what: string | null } | null
   onFile: MyMeeting | null

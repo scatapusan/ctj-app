@@ -85,7 +85,8 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
         <p>
           When someone taps &ldquo;I prayed&rdquo;, we count it, and only the phone that wrote the prayer sees how many did. If your words sound as if
           you need help today, the page shows who you can call, and leaders read yours first. The app itself decides that, by the words in it. It
-          asks nobody else, it can be wrong, and it still doesn&apos;t know who you are.
+          asks nobody else, it can be wrong, and it still doesn&apos;t know who you are. If you leave a number in one like that, only the leaders see
+          it, and one of them may call or message you.
         </p>
         <p>
           So that nobody can send hundreds, the app counts how many came from one phone and one internet address that day. It only keeps that count
@@ -198,8 +199,8 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
           </li>
           <li>
             <strong>Vercel</strong> runs the app, so what you send passes through it. Like the host of any website, it can note for a short time that a
-            phone opened a page. What you wrote on the Pray page isn&apos;t in those notes, and they look the same for whoever wrote something there and
-            whoever only read.
+            phone opened a page, and what somebody looked for in the Bible. What you wrote on the Pray page isn&apos;t in those notes. Every phone that opens it sends us something now and then, also
+            when nobody writes, so that the notes don&apos;t show who did.
           </li>
         </ul>
         <p>
@@ -207,8 +208,8 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
           it opens on their website.
         </p>
         <p>
-          Leaders can also download an event&apos;s list, and a retreat&apos;s childhood photos, to prepare for it. Once a file is downloaded, the app
-          can&apos;t control or delete that copy.
+          Leaders can also download an event&apos;s list, and a retreat&apos;s childhood photos, to prepare for it, and one person&apos;s record, for
+          when they or a parent ask for a copy. Once a file is downloaded, the app can&apos;t control or delete that copy.
         </p>
       </>
     ),
@@ -218,7 +219,10 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
     title: "Photos",
     body: (
       <ul>
-        <li>The photos you add are in private storage. There is no public page or link for them.</li>
+        <li>
+          The photos you add are in private storage. There is no public page or link for them. Did you add yours in our old app, before this one? It
+          may still be with <strong>Bubble</strong>, the company that ran it, until we&apos;ve moved it here. Ask us, and we&apos;ll do yours first.
+        </li>
         <li>
           When a leader opens one, the app makes a link that stops working within an hour. Links inside a downloaded retreat list work for 7
           days.
@@ -239,8 +243,8 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
       <>
         <ul>
           <li>
-            <strong>For leaders:</strong> one cookie keeps them signed in. If they sign in with a code, two more remember for ten minutes that
-            it was sent. When there&apos;s no signal at the door, the check-ins they tap wait on
+            <strong>For leaders:</strong> one cookie keeps them signed in. Another remembers that they&apos;ve signed in there before, so that
+            nobody can lock them out by trying PINs. If they sign in with a code, two more remember for ten minutes that it was sent. When there&apos;s no signal at the door, the check-ins they tap wait on
             their phone until it&apos;s back. A lesson they&apos;re still writing is kept there too.
           </li>
           <li>
@@ -280,7 +284,7 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
         <li>Your page locks itself if it&apos;s left alone for a while. The old starter PIN, 1234, no longer opens anything.</li>
         <li>When someone stops being a leader, their access ends right away.</li>
         <li>
-          The app logs when a leader downloads an event&apos;s list or photos, copies everything to the Google Sheet, changes who has access,
+          The app logs when a leader downloads an event&apos;s list or photos, or somebody&apos;s record, copies everything to the Google Sheet, changes who has access,
           resets a PIN, chooses a new one with a code, changes an email, or deletes a person, an event, a sign-up, a lesson, a prayer or a retreat&apos;s photos. Admins can read that log.
         </li>
       </ul>
@@ -304,6 +308,10 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
         <p>
           A list that a leader has downloaded is a separate copy, and the app can&apos;t reach it. Tell us, and we&apos;ll ask the leaders to
           delete those too.
+        </p>
+        <p>
+          If you were a leader, the log of what leaders did keeps your email beside what you downloaded, changed or deleted. It&apos;s there to protect
+          the people whose details those were.
         </p>
       </>
     ),

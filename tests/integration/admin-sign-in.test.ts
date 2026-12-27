@@ -5,12 +5,20 @@ vi.mock("next/headers", async () => {
   return { cookies: async () => jar }
 })
 
-import { clearCookies, cookieValue, jar, request, startApp, withId } from "./app"
+import { clearCookies, cookieValue, jar, reply, request, startApp, withId } from "./app"
+import type { DoorResponse } from "@/lib/api-types"
 import { decodeSession, encodeSession, SESSION_COOKIE } from "@/lib/admin-session"
 import { __resetRateLimit } from "@/lib/rate-limit"
+import { GET as door, POST as tapIn } from "@/app/api/admin/checkin/route"
+import { POST as confirmPin } from "@/app/api/admin/confirm-pin/route"
+import { GET as disciples } from "@/app/api/admin/disciples/route"
+import { GET as events } from "@/app/api/admin/events/route"
+import { GET as home } from "@/app/api/admin/home/route"
 import { POST as login } from "@/app/api/admin/login/route"
 import { GET as people } from "@/app/api/admin/members/route"
 import { GET as person } from "@/app/api/admin/members/[id]/route"
+import { GET as prayers } from "@/app/api/admin/prayers/route"
+import { POST as screenOpens } from "@/app/api/admin/screen/route"
 
 /** What a leader's sign-in holds up against. */
 const app = startApp()
@@ -59,6 +67,50 @@ describe("a leader's cookie", () => {
     expect((await people()).status).toBe(200)
     vi.setSystemTime(start + 101 * 24 * 60 * 60 * 1000)
     expect((await people()).status).toBe(403)
+  })
+})
+
+describe("the laptop with the big screen, in front of everybody", () => {
+  const doorOf = async () => (await reply(await door(request("GET", undefined, { url: `/?eventId=${app.todayEventId}` })))) as { status: number; body: DoorResponse }
+
+  it("opens nothing else until somebody types a PIN", async () => {
+    await signIn()
+    expect(await openHannah()).toBe(200)
+    expect((await screenOpens()).status).toBe(200)
+    // "Close", People, a page, the prayers.
+    for (const answer of [await home(), await people(), await prayers(), await disciples()]) {
+      expect(await reply(answer)).toMatchObject({ status: 401, body: { code: "PIN_NEEDED" } })
+    }
+    expect(await openHannah()).toBe(401)
+    // Loading it again changes nothing.
+    expect((await screenOpens()).status).toBe(200)
+    expect((await confirmPin(request("POST", { pin: "0000" }))).status).toBe(401)
+    expect((await people()).status).toBe(401)
+    expect((await confirmPin(request("POST", { pin: "1357" }))).status).toBe(200)
+    expect([(await home()).status, await openHannah()]).toEqual([200, 200])
+  })
+
+  it("still gets what it shows, and no more than that", async () => {
+    await signIn()
+    const all = (await doorOf()).body.people
+    await screenOpens()
+    expect((await events()).status).toBe(200)
+    const { status, body } = await doorOf()
+    expect(status).toBe(200)
+    expect(body.people.length).toBeGreaterThan(0)
+    expect(body.people.length).toBeLessThan(all.length)
+    for (const one of body.people) {
+      expect(one).toMatchObject({ state: "attended", photoUrl: null, lastSeen: null, birthday: false })
+      expect(one.lastName.length).toBeLessThanOrEqual(1)
+    }
+    // A tap that waited for signal on that laptop still arrives.
+    const { memberId } = all.find((one) => one.state === "none")!
+    expect((await tapIn(request("POST", { eventId: app.todayEventId, memberId }))).status).toBe(200)
+    await app.sql("delete from attendance where member_id = $1 and event_id = $2", [memberId, app.todayEventId])
+  })
+
+  it("is only for leaders to open", async () => {
+    expect((await screenOpens()).status).toBe(403)
   })
 })
 

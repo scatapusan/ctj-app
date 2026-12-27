@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { requireRole } from "@/lib/admin-auth"
+import { requireRole, requireRoleOrScreen } from "@/lib/admin-auth"
 import type { AdminRole } from "@/lib/admin-session"
 import { countByEvent, toConsoleEvent } from "@/lib/console-events"
 import { cleanEventInput, isLessonGone, LESSON_GONE, writeEvent } from "@/lib/event-input"
@@ -13,7 +13,7 @@ import { isUuid } from "@/lib/validate"
 
 /** Every event with who came and who only signed up, newest first. Admin or core. */
 export async function GET() {
-  const guard = await requireRole("admin", "core")
+  const guard = await requireRoleOrScreen()
   if (!guard.ok) return guard.response
 
   const supabase = createRouteHandlerClient()

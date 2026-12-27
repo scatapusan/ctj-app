@@ -1,17 +1,14 @@
 "use client"
 
-import { useRef, useState } from "react"
-import { useConsole } from "@/components/admin/console"
+import { useState } from "react"
 import { ContactSheet } from "@/components/admin/contact-sheet"
-import { withTalk } from "@/components/admin/disciples/changes"
-import { change } from "@/components/admin/disciples/use-disciples"
 import { EditSheet } from "@/components/admin/people/edit-sheet"
 import { fieldsIn, type MemberPatch } from "@/components/admin/people/fields"
 import { whatHappened } from "@/components/admin/people/follow-up-words"
+import { useSay } from "@/components/admin/talking"
 import { Button } from "@/components/ui/button"
-import { ApiFailure, messageOf } from "@/lib/api-client"
 import type { PersonDetail } from "@/lib/api-types"
-import { manilaDay, momentLabel } from "@/lib/manila"
+import { momentLabel } from "@/lib/manila"
 import { dialable, formatMobile } from "@/lib/mobile"
 import { copyText } from "@/lib/share"
 import { toast } from "@/lib/toast"
@@ -26,19 +23,16 @@ export function ReachOut({
   id,
   detail,
   onChange,
-  setDetail,
 }: {
   id: string
   detail: PersonDetail
   onChange: (patch: MemberPatch) => void
-  setDetail: React.Dispatch<React.SetStateAction<PersonDetail | null>>
 }) {
-  const { call, memberId: me } = useConsole()
+  const say = useSay()
   const { member, minor, age, kind, followUps, signUpGuardian } = detail
   const name = member.nickname || member.first_name
   const [messaging, setMessaging] = useState(false)
   const [adding, setAdding] = useState<"emergency" | "contact" | "about" | null>(null)
-  const noted = useRef(false)
 
   const about = kind === "first-timer" ? "welcome" : "missed"
   // A parent may have left their number on a retreat sign-up and nowhere else.
@@ -46,25 +40,6 @@ export function ReachOut({
   const guardian = fromSignUp ?? { name: member.emergency_contact_name, number: member.emergency_contact_number }
 
   const canMessage = minor ? Boolean(guardian.number) : true
-
-  /** So the next leader sees that someone has. One note per time the sheet opens. */
-  async function noteMessage() {
-    if (noted.current) return
-    noted.current = true
-    try {
-      const { latest } = await call<{ latest: PersonDetail["followUps"][number] }>("/api/admin/follow-ups", {
-        method: "POST",
-        body: { memberId: id, action: "messaged" },
-      })
-      setDetail((now) => now && { ...now, followUps: [latest, ...now.followUps] })
-      change(withTalk(id, { day: manilaDay(), how: "messaged", by: me }))
-    } catch (failure) {
-      // 409: this server doesn't keep follow-ups yet, so there's nothing to tell anyone.
-      if (failure instanceof ApiFailure && failure.status === 409) return
-      noted.current = false
-      toast.error("Couldn't note that you messaged them", { description: messageOf(failure) })
-    }
-  }
 
   return (
     <section aria-labelledby="reach-out" className="panel p-4 sm:p-5">
@@ -107,10 +82,7 @@ export function ReachOut({
           <Button
             size="lg"
             className="w-full"
-            onClick={() => {
-              noted.current = false
-              setMessaging(true)
-            }}
+            onClick={() => setMessaging(true)}
           >
             {minor ? "Message parent or guardian" : <span className="min-w-0 break-words">Message {name}</span>}
           </Button>
@@ -134,7 +106,7 @@ export function ReachOut({
         <div className="mt-4 border-t-2 border-muted pt-4">
           <h3 className="text-[15px] font-extrabold">Who has reached out</h3>
           <ul className="mt-1.5 space-y-1.5">
-            {followUps.map((entry) => (
+            {followUps.slice(0, 10).map((entry) => (
               <li key={`${entry.at}-${entry.action}`} className="flex flex-wrap items-baseline justify-between gap-x-3 text-[15px]">
                 <span className="font-semibold">{whatHappened(entry)}</span>
                 <span className="text-sm tabular-nums text-muted-foreground">{momentLabel(entry.at)}</span>
@@ -148,7 +120,8 @@ export function ReachOut({
         person={messaging ? { memberId: id, name } : null}
         about={about}
         onClose={() => setMessaging(false)}
-        onReached={(how) => how === "messaged" && void noteMessage()}
+        // So the next leader sees that someone has.
+        onReached={(how) => void say({ memberId: id, firstName: member.first_name, nickname: member.nickname ?? null, minor }, how)}
       />
       <EditSheet
         id={id}

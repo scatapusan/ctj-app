@@ -6,6 +6,8 @@ type ToastAction = {
 }
 
 type ToastOptions = {
+  /** One with the same id takes the place of the one that's up. */
+  id?: string
   description?: string
   action?: ToastAction
   /** A second, quieter button beside it. */
@@ -19,6 +21,7 @@ const WITH_A_BUTTON_MS = 10_000
 function build(opts?: ToastOptions): ExternalToast | undefined {
   if (!opts) return undefined
   return {
+    id: opts.id,
     description: opts.description,
     duration: opts.duration ?? (opts.action ? WITH_A_BUTTON_MS : undefined),
     action: opts.action

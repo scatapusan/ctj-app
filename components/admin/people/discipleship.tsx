@@ -12,13 +12,13 @@ import { MetRow } from "@/components/admin/disciples/met-row"
 import { useDisciples } from "@/components/admin/disciples/use-disciples"
 import { useLifelines } from "@/components/admin/disciples/use-lifelines"
 import { useLinks } from "@/components/admin/disciples/use-links"
-import { useTalked } from "@/components/admin/disciples/use-talked"
 import { useWeMet } from "@/components/admin/disciples/use-we-met"
 import { andList, onDay } from "@/components/admin/disciples/words"
 import { personHref } from "@/components/admin/people/person-href"
 import { stillOnlyWritten } from "@/components/admin/people/still-only-written"
 import { Talks } from "@/components/admin/people/talks"
 import { callName, Chevron } from "@/components/admin/person-line"
+import { useHearTalks, useSay } from "@/components/admin/talking"
 import { Button } from "@/components/ui/button"
 import { LoadError } from "@/components/ui/load-error"
 import { Sheet } from "@/components/ui/sheet"
@@ -66,12 +66,14 @@ export function Discipleship({
   const { data } = disciples
   const person = data && personIn(data, id)
   const setTalks = (change: (talks: PersonDetail["talks"]) => PersonDetail["talks"]) => setDetail((now) => now && { ...now, talks: change(now.talks) })
-  const talked = useTalked(disciples, {
-    show: ({ id: talkId, how, day }) =>
-      setTalks((talks) =>
-        [{ id: talkId, how, day, by: { memberId: me, name: nameIn(data!)(me) ?? "" } }, ...talks].sort((a, b) => b.day.localeCompare(a.day)),
-      ),
-    hide: (talkId) => setTalks((talks) => talks.filter((one) => one.id !== talkId)),
+  const say = useSay()
+  useHearTalks({
+    noted: ({ id: talkId, person: whom, how, day }) => {
+      if (whom.memberId !== id) return
+      const by = { memberId: me, name: (data && nameIn(data)(me)) ?? "" }
+      setTalks((talks) => [{ id: talkId, how, day, by }, ...talks.filter((one) => one.id !== talkId)].sort((a, b) => b.day.localeCompare(a.day)))
+    },
+    gone: ({ id: talkId }) => setTalks((talks) => talks.filter((one) => one.id !== talkId)),
   })
   const now = person ? disciplingOf(id, { ...data!, met: [] }, nameIn(data!)) : discipling
   const { discipler, hopedBy } = now
@@ -171,7 +173,7 @@ export function Discipleship({
         <Part title="Keeping in touch">
           <LastTimes person={person} data={data!} me={me} className="mt-1.5" />
           {!isMe && (
-            <Button className="mt-3 w-full" variant="outline" onClick={() => void talked.say(person)}>
+            <Button className="mt-3 w-full" variant="outline" onClick={() => void say(person)}>
               We talked
             </Button>
           )}
@@ -209,9 +211,9 @@ export function Discipleship({
             setChoosing(null)
             void links.give(next, person)
           }}
-          onNobody={(before) => {
+          onNobody={() => {
             setChoosing(null)
-            void links.end(before.memberId, person, `${callName(person)} has no discipler now`)
+            void links.release(person)
           }}
         />
       )}
@@ -228,7 +230,6 @@ export function Discipleship({
         />
       )}
       {weMet.sheet}
-      {talked.sheet}
       {links.confirmDialog}
     </section>
   )

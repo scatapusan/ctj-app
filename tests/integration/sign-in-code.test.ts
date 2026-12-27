@@ -5,7 +5,7 @@ vi.mock("next/headers", async () => {
   return { cookies: async () => jar }
 })
 
-import { clearCookies, cookieValue, jar, reply, request, startApp, withId } from "./app"
+import { clearCookies, codeInTheLast, cookieValue, jar, reply, request, startApp, withId } from "./app"
 import { decodeSession, encodeSession, SESSION_COOKIE } from "@/lib/admin-session"
 import { SENT_COOKIE } from "@/lib/code-sent"
 import { __resetRateLimit } from "@/lib/rate-limit"
@@ -31,7 +31,7 @@ async function codeFrom(sending: () => Promise<Response>): Promise<string> {
   const before = app.letters().length
   expect((await sending()).status).toBe(200)
   await vi.waitFor(() => expect(app.letters().length).toBe(before + 1))
-  return app.letters().at(-1)!.subject.slice(0, 6)
+  return codeInTheLast(app)
 }
 const askFor = (email: string, ip?: string) => ask(request("POST", { email }, { ip }))
 const codeFor = (email: string) => codeFrom(() => askFor(email))
@@ -58,9 +58,12 @@ describe("a leader", () => {
   it("gets six digits by email, and is in", async () => {
     const code = await codeFor("  Core@Example.com ")
     const letter = app.letters().at(-1)!
-    expect(letter).toMatchObject({ to: PAOLO, subject: `${code} is your CTJ Marikina code`, from: "CTJ Marikina <ctj.marikina@example.com>" })
-    expect(letter.text).toMatch(new RegExp(`^${code}\\s+It works for 10 minutes, in the browser where you asked for it\\.`))
+    expect(letter).toMatchObject({ to: PAOLO, subject: "Your CTJ Marikina code", from: "CTJ Marikina <ctj.marikina@example.com>" })
+    expect(letter.text).toMatch(/It works for 10 minutes, and only in the browser where you asked for it\./)
     expect(letter.html).toContain(`>${code}<`)
+    // A phone shows the start of it on its lock screen, to whoever sits next to it.
+    const onTheLockScreen = (text: string) => text.replace(/<[^>]+>/g, "").trim().slice(0, 150)
+    for (const text of [letter.text, letter.html]) expect(onTheLockScreen(text)).not.toMatch(/\d{6}/)
 
     expect(await typeIn(code)).toEqual({ status: 200, body: { ok: true, role: "core" } })
     expect((await people()).status).toBe(200)
@@ -72,10 +75,10 @@ describe("a leader", () => {
     expect([cookieValue(CODE_COOKIE), cookieValue(SENT_COOKIE)]).toEqual([undefined, undefined])
   })
 
-  it("can type it with a space in it, or paste the whole subject", async () => {
+  it("can type it with a space in it, or paste it with something around it", async () => {
     const code = await codeFor(PAOLO)
     expect((await typeIn(`${code.slice(0, 3)} ${code.slice(3)}`)).status).toBe(200)
-    expect((await typeIn(`${await codeFor(PAOLO)} is your CTJ Marikina code`)).status).toBe(200)
+    expect((await typeIn(`Code: ${await codeFor(PAOLO)}.`)).status).toBe(200)
   })
 
   it("uses the newest one: another code ends the one before", async () => {
@@ -278,6 +281,48 @@ describe("asking and guessing without end", () => {
     clearCookies()
     expect((await withPin(body.pin)).status).toBe(200)
     await app.sql("update members set pin = '1357' where email = $1", [PAOLO])
+  })
+
+  it("leaves a leader's own phone alone, whatever strangers do with their email", async () => {
+    // Paolo has signed in here once, and out again.
+    expect((await signInWithPin(request("POST", { email: PAOLO, pin: "1357" }))).status).toBe(200)
+    const known = cookieValue("ctj_known")!
+    expect(JSON.stringify(inside(known))).not.toContain(PAOLO)
+    clearCookies()
+    const church = "203.0.113.70"
+    const [pin, code] = [(pin: string) => signInWithPin(request("POST", { email: PAOLO, pin }, { ip: church })), () => askFor(PAOLO, church)]
+    // Somebody on the church Wi-Fi who knows his email.
+    for (let i = 0; i < 40; i++) await pin("0000")
+    for (let i = 0; i < 40; i++) await code()
+    expect([(await pin("1357")).status, (await code()).status]).toEqual([429, 429])
+
+    // His phone has tries of its own.
+    jar.set("ctj_known", known)
+    expect((await pin("0000")).status).toBe(401)
+    expect((await pin("1357")).status).toBe(200)
+    const sent = await codeFrom(code)
+    expect((await typeIn(sent, church)).status).toBe(200)
+    // And that lets him in on another one again, where he has never been.
+    clearCookies()
+    expect((await signInWithPin(request("POST", { email: PAOLO, pin: "1357" }))).status).toBe(200)
+  })
+
+  it("gives that phone no more tries than any other, and none for anyone else's email", async () => {
+    await signInWithPin(request("POST", { email: PAOLO, pin: "1357" }))
+    const tries = async (email: string) => {
+      const statuses: number[] = []
+      for (let i = 0; i < 9; i++) statuses.push((await signInWithPin(request("POST", { email, pin: "0000" }))).status)
+      return statuses
+    }
+    const eight = [...Array(8).fill(401), 429]
+    expect(await tries(PAOLO)).toEqual(eight)
+    expect(await tries("admin@example.com")).toEqual(eight)
+    // The other leader's are used up everywhere: this phone only knows Paolo.
+    clearCookies()
+    expect((await signInWithPin(request("POST", { email: "admin@example.com", pin: "2468" }))).status).toBe(429)
+    // One that somebody made up says nothing.
+    jar.set("ctj_known", `${Buffer.from(JSON.stringify({ browser: "x", leaders: ["y"] })).toString("base64url")}.nonsense`)
+    expect((await signInWithPin(request("POST", { email: "admin@example.com", pin: "2468" }))).status).toBe(429)
   })
 
   it("lets a hall of leaders ask from one address, and stops a script that goes through a list", async () => {

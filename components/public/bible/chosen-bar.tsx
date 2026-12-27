@@ -7,6 +7,7 @@ import { asMessage, asQuote, MOST_ON_A_PICTURE } from "@/lib/bible/quote"
 import { formatVerses, refsHref, stretches, type Ref } from "@/lib/bible/refs"
 import type { ChapterText } from "@/lib/bible/text"
 import { useCoversThePage } from "@/lib/open-sheets"
+import { ourAddress } from "@/lib/our-address"
 import { copyText, shareText } from "@/lib/share"
 import { toast } from "@/lib/toast"
 import { useBackToClose } from "@/lib/use-back-to-close"
@@ -37,7 +38,7 @@ export function ChosenBar({ here, text, chosen, onClear }: { here: Ref; text: Ch
   }
 
   async function share() {
-    const result = await shareText(`${message}\n${window.location.origin}${refsHref(refs)}`)
+    const result = await shareText(`${message}\n${ourAddress()}${refsHref(refs)}`)
     if (result === "copied") toast.success("Copied", { description: "Paste it in a message." })
     if (result === "failed") toast.error("Couldn't share it here", { description: "Copy it instead." })
   }

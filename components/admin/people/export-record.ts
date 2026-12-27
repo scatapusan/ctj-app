@@ -60,7 +60,8 @@ export function recordAsCsv(detail: PersonDetail, today: string = manilaDay()): 
     ...SEMINARS.map(({ key, label }): Row => ["Seminars", label, yesNo(member[key])]),
     ["Seminars", "Baptized in water", yesNo(member.baptized_in_water)],
     ...(discipling ? discipleshipRows(discipling) : []),
-    ...talks.map(({ day, how, by }): Row => ["Talked", howTheyTalked(how, by?.name ?? "a leader")!.replace(/^./, (letter) => letter.toUpperCase()), fullDay(day)]),
+    // Those under Follow-ups come with the follow-ups.
+    ...talks.filter(({ followUp }) => !followUp).map(({ day, how, by }): Row => ["Talked", howTheyTalked(how, by?.name ?? "a leader")!.replace(/^./, (letter) => letter.toUpperCase()), fullDay(day)]),
     ...came.map((entry): Row => ["Came to", entry.eventName, fullDay(entry.day)]),
     ...signedUp.map((entry): Row => ["Signed up, not marked as here", entry.eventName, fullDay(entry.day)]),
     ...followUps.map((entry): Row => ["Follow-ups", whatHappened(entry), momentLabel(entry.at)]),

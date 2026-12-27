@@ -4,6 +4,7 @@ import { isMissing } from "@/lib/migrated"
 
 export type LoggedAction =
   | "export_event"
+  | "export_person"
   | "export_photos"
   | "delete_photos"
   | "sync_sheet"

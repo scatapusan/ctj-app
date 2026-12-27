@@ -10,9 +10,9 @@ import { NeedsUpdate } from "@/components/admin/disciples/needs-update"
 import { useDisciples } from "@/components/admin/disciples/use-disciples"
 import { useLifelines } from "@/components/admin/disciples/use-lifelines"
 import { useLinks } from "@/components/admin/disciples/use-links"
-import { useTalked } from "@/components/admin/disciples/use-talked"
 import { useWeMet } from "@/components/admin/disciples/use-we-met"
 import { PageHeader } from "@/components/admin/shell"
+import { useSay } from "@/components/admin/talking"
 import { replaceInAddress } from "@/components/admin/use-opened"
 import { LoadError, StaleNote } from "@/components/ui/load-error"
 import { Loading, Skeleton } from "@/components/ui/skeleton"
@@ -36,7 +36,7 @@ export function Disciples({ origin }: { origin: string }) {
   const weMet = useWeMet(disciples)
   const links = useLinks(disciples)
   const changeLifeline = useLifelines(disciples)
-  const talked = useTalked(disciples)
+  const say = useSay()
 
   if (data && !data.enabled) {
     return (
@@ -68,16 +68,15 @@ export function Disciples({ origin }: { origin: string }) {
       ) : naming ? (
         <NamesPeopleWrote data={data} links={links} changeLifeline={changeLifeline} change={disciples.change} />
       ) : view === "mine" ? (
-        <Mine data={data} origin={origin} links={links} changeLifeline={changeLifeline} change={disciples.change} weMet={weMet.open} sayTalked={talked.say} />
+        <Mine data={data} origin={origin} links={links} changeLifeline={changeLifeline} change={disciples.change} weMet={weMet.open} say={say} />
       ) : view === "map" ? (
-        <DisciplesMap data={data} links={links} sayTalked={talked.say} weMet={weMet.open} />
+        <DisciplesMap data={data} links={links} say={say} weMet={weMet.open} />
       ) : view === "lifelines" ? (
         <Lifelines data={data} change={disciples.change} />
       ) : (
         <Everyone data={data} links={links} changeLifeline={changeLifeline} />
       )}
       {weMet.sheet}
-      {talked.sheet}
       {links.confirmDialog}
     </>
   )

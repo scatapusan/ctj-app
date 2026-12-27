@@ -290,6 +290,9 @@ export async function seed(client, shim) {
   if (migrated.length > 0) {
     await client.query(`update public.events set start_time = '15:00', location = 'CTJCC Marikina, 2nd floor' where registration_mode = 'checkin'`)
     await client.query(`update public.events set start_time = '08:00', location = 'Camp Sampaguita, Antipolo' where registration_mode = 'retreat'`)
+    // Tonight's started this hour, so whenever the demo opens, people are arriving.
+    const hour = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", hourCycle: "h23" }).format(new Date())
+    await client.query("update public.events set start_time = $2 where id = $1", [tonight.id, `${hour}:00`])
     // Most lists nearly match the room. One doesn't, so nobody who isn't on it
     // can be said to have missed that night. The latest is still open.
     for (const event of [...past.slice(0, -1), retreat]) {

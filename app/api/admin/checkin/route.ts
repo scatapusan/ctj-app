@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { afterResponse } from "@/lib/after-response"
 import type { DoorPerson, DoorRefresh, DoorResponse } from "@/lib/api-types"
-import { requireRole } from "@/lib/admin-auth"
+import { requireRole, requireRoleOrScreen } from "@/lib/admin-auth"
 import { arrive, ArrivalFailed } from "@/lib/arrive"
 import { pushAttendanceToSheets } from "@/lib/attend-sheets"
 import { countByEvent, toConsoleEvent } from "@/lib/console-events"
@@ -10,7 +10,7 @@ import { ageGroup, came, onRecord } from "@/lib/insights"
 import { addDays, arrivalStamp, manilaDay, nextBirthday, tappedAt } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
 import { signPhotos } from "@/lib/photos"
-import { loadRoster, toEventRow } from "@/lib/roster"
+import { loadRoster, toEventRow, type PersonRow } from "@/lib/roster"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { isUuid } from "@/lib/validate"
 
@@ -41,7 +41,7 @@ import { isUuid } from "@/lib/validate"
  */
 
 export async function GET(request: Request) {
-  const guard = await requireRole("admin", "core")
+  const guard = await requireRoleOrScreen()
   if (!guard.ok) return guard.response
 
   const params = new URL(request.url).searchParams
@@ -93,7 +93,10 @@ export async function GET(request: Request) {
     const retreat = event.registration_mode === "retreat"
     // A retreat needs answers (guardian, category) that only its form collects,
     // so its door list is the sign-up list. Everyone else is a walk-in.
-    const people = retreat ? roster.people.filter((person) => rowOf.has(person.id)) : roster.people
+    // And the big screen is told only what it shows: who is here, by first name and initial.
+    const onScreen = guard.session.screen === true
+    const isHere = (person: PersonRow) => came((rowOf.get(person.id) ?? { status: "none" }) as { status?: string | null })
+    const people = onScreen ? roster.people.filter(isHere) : retreat ? roster.people.filter((person) => rowOf.has(person.id)) : roster.people
 
     const before = roster.timeline.held.filter((held) => held.id !== eventId && held.event_date <= event.event_date)
     const recentIds = new Set(before.slice(-3).flatMap((held) => roster.timeline.attendees(held.id)))
@@ -105,7 +108,7 @@ export async function GET(request: Request) {
     }
     const firstTimers = new Set(roster.timeline.firstTimers(eventId))
     const greetFrom = addDays(before.at(-1)?.event_date ?? addDays(event.event_date, -30), 1)
-    const signed = await signPhotos(supabase, people.map((person) => person.photo_url))
+    const signed = await signPhotos(supabase, onScreen ? [] : people.map((person) => person.photo_url))
 
     const list: DoorPerson[] = people.map((person) => {
       const row = rowOf.get(person.id)
@@ -116,7 +119,7 @@ export async function GET(request: Request) {
         memberId: person.id,
         attendanceId: (row?.id as string | undefined) ?? null,
         firstName: person.first_name,
-        lastName: person.last_name,
+        lastName: onScreen ? person.last_name.slice(0, 1) : person.last_name,
         nickname: person.nickname,
         photoUrl: person.photo_url ? (signed.get(person.photo_url) ?? null) : null,
         group: ageGroup(person.birthdate, event.event_date),
@@ -125,9 +128,9 @@ export async function GET(request: Request) {
         isNew: attended ? firstTimers.has(person.id) : !lastSeen && (person.is_guest === true || person.created_at >= APP_OPENED),
         state: !row ? "none" : attended ? "attended" : "registered",
         attendedAt: attended ? ((row!.attended_at ?? row!.checked_in_at) as string) : null,
-        lastSeen,
+        lastSeen: onScreen ? null : lastSeen,
         recent: recentIds.has(person.id),
-        birthday: birthday !== null && birthday <= event.event_date,
+        birthday: !onScreen && birthday !== null && birthday <= event.event_date,
         retreat: retreat
           ? { category: (row?.category as "youth" | "ya" | null) ?? null, hasGuardian: Boolean(row?.guardian_name) }
           : null,
@@ -151,7 +154,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const guard = await requireRole("admin", "core")
+  const guard = await requireRoleOrScreen()
   if (!guard.ok) return guard.response
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>

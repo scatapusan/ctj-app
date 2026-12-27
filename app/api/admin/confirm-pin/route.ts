@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { requireRole } from "@/lib/admin-auth"
+import { requireRoleOrScreen } from "@/lib/admin-auth"
 import { hasPin, nowSeconds, writeSession } from "@/lib/admin-session"
 import { canSendMail } from "@/lib/mail"
 import { isPinShape } from "@/lib/pin"
@@ -10,7 +10,7 @@ import { tooMany } from "@/lib/throttle"
 
 /** A signed-in leader types their PIN again, to open details for the next twelve hours. Or a code (code/route.ts). */
 export async function POST(request: Request) {
-  const guard = await requireRole("admin", "core")
+  const guard = await requireRoleOrScreen()
   if (!guard.ok) return guard.response
 
   if (!hasPin(guard.session)) {
@@ -29,6 +29,6 @@ export async function POST(request: Request) {
   if (!valid) return NextResponse.json({ error: "That's not your PIN. Try again." }, { status: 401 })
 
   await forgetTries(supabase, limits)
-  await writeSession({ ...guard.session, pinAt: nowSeconds() })
+  await writeSession({ ...guard.session, pinAt: nowSeconds(), screen: undefined })
   return NextResponse.json({ ok: true })
 }

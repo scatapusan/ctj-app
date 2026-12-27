@@ -6,12 +6,13 @@ vi.mock("next/headers", async () => {
 })
 
 import { clearCookies, reply, request, startApp, withId } from "./app"
-import type { DisciplesResponse, HomeResponse, MyCircle, PersonDetail } from "@/lib/api-types"
+import type { DisciplesResponse, FollowUpsResponse, HomeResponse, MyCircle, PersonDetail } from "@/lib/api-types"
 import { CAME, STUDIED, TALKED } from "@/lib/keeping-up"
 import { addDays, manilaDay } from "@/lib/manila"
 import { newId } from "@/lib/new-id"
 import { __resetRateLimit } from "@/lib/rate-limit"
 import { GET as disciples } from "@/app/api/admin/disciples/route"
+import { GET as followUps } from "@/app/api/admin/follow-ups/route"
 import { GET as home } from "@/app/api/admin/home/route"
 import { POST as login } from "@/app/api/admin/login/route"
 import { GET as onePerson } from "@/app/api/admin/members/[id]/route"
@@ -68,6 +69,8 @@ describe("a leader who has talked with someone", () => {
   it("can send it twice after a lost reply, and take back their own", async () => {
     const one = { id: newId(), personId: id("Ezekiel") }
     expect([(await talked(one)).status, (await talked(one)).status]).toEqual([200, 200])
+    // A second tap has an id of its own, and is told which one it's kept under.
+    expect(await talked({ personId: id("Ezekiel") })).toMatchObject({ status: 200, body: { id: one.id } })
     expect(await onFile("Ezekiel")).toEqual([{ id: one.id, by: id("Paolo"), day: today, how: "talked" }])
     expect([(await undo(one.id)).status, (await undo(one.id)).status]).toEqual([200, 200])
     expect(await onFile("Ezekiel")).toEqual([])
@@ -104,10 +107,36 @@ describe("a leader who has talked with someone", () => {
       { day: today, how: "talked", by: { memberId: id("Paolo"), name: "Paolo Marasigan" } },
       { day: addDays(today, -9), how: "messaged" },
     ])
+    // A message from Follow-ups is one of them, and only whoever tapped it can take it back there.
+    await app.sql("insert into follow_ups (member_id, leader_id, leader_name, action, created_at) values ($1, $2, 'Andrea', 'messaged', now())", [id("Ezekiel"), id("Andrea")])
+    const withMessage = (await reply(await onePerson(request("GET"), withId(id("Ezekiel"))))).body as PersonDetail
+    expect(withMessage.talks.find((one) => one.followUp)).toMatchObject({ day: today, how: "messaged", by: { name: "Andrea Villanueva" } })
+    await app.sql("delete from follow_ups where member_id = $1", [id("Ezekiel")])
     // Whoever noted it can leave, and it stays. Whoever it's about can leave, and it goes.
     await app.sql("update talks set leader_id = null where how = 'messaged'")
     const after = (await reply(await onePerson(request("GET"), withId(id("Ezekiel"))))).body as PersonDetail
     expect(after.talks[1].by).toBeNull()
+  })
+})
+
+describe("a year of it", () => {
+  it("is all on their page, and in the file for whoever asks what we have", async () => {
+    await app.sql("insert into talks (member_id, leader_id, talked_on, how) select $1, $2, $3::date - 7 * n, 'talked' from generate_series(0, 51) n", [id("Ezekiel"), id("Paolo"), today])
+    await app.sql("insert into follow_ups (member_id, leader_id, leader_name, action) select $1, $2, 'Paolo', 'claimed' from generate_series(1, 14)", [id("Ezekiel"), id("Paolo")])
+    const { talks, followUps } = (await reply(await onePerson(request("GET"), withId(id("Ezekiel"))))).body as PersonDetail
+    expect([talks.length, followUps.length]).toEqual([52, 14])
+    await app.sql("delete from follow_ups where member_id = $1", [id("Ezekiel")])
+  })
+})
+
+describe("an event that hasn't been yet", () => {
+  it("isn't somebody's last Bible study, though a wrong tap says they came", async () => {
+    const [next] = await app.sql<{ id: string }>("select id from events where event_date > $1 order by event_date limit 1", [today])
+    await app.sql("update events set passage = 'Psalm 100' where id = $1", [next.id])
+    const before = (await personOn("Kyla")).study
+    await app.sql("insert into attendance (member_id, event_id, status) values ($1, $2, 'attended')", [id("Kyla"), next.id])
+    expect((await personOn("Kyla")).study).toEqual(before)
+    await app.sql("delete from attendance where member_id = $1 and event_id = $2", [id("Kyla"), next.id])
   })
 })
 
@@ -118,6 +147,31 @@ describe("the last twelve weeks", () => {
     const { weeks, study } = ((await reply(await disciples())).body as DisciplesResponse).people.find((one) => one.memberId === here.id)!
     expect(weeks.at(-1)! & (CAME | STUDIED)).toBe(CAME | STUDIED)
     expect(study?.day).toBe(today)
+  })
+})
+
+describe("Follow-ups", () => {
+  const list = async () => {
+    const { firstTimers, missing } = (await reply(await followUps())).body as FollowUpsResponse
+    return [...firstTimers, ...missing]
+  }
+
+  it("knows who has been talked with from any other page, so two leaders don't send the same hello", async () => {
+    await app.sql("delete from follow_ups")
+    const waiting = (await list()).filter((one) => !one.latest)
+    const [tim, bibi] = waiting
+    // From the map, or on their page.
+    await talked({ personId: tim.memberId, how: "messaged" })
+    await talked({ personId: bibi.memberId, how: "called" })
+    await asAndrea()
+    const after = await list()
+    const latest = (who: { memberId: string }) => after.find((one) => one.memberId === who.memberId)!.latest
+    expect(latest(tim)).toMatchObject({ action: "messaged", by: "Paolo" })
+    expect(latest(bibi)).toMatchObject({ action: "called", by: "Paolo" })
+    expect(manilaDay(latest(tim)!.at)).toBe(today)
+    // What a leader heard back says more than that somebody called.
+    await app.sql("insert into follow_ups (member_id, leader_id, leader_name, action) values ($1, $2, 'Andrea', 'coming')", [bibi.memberId, id("Andrea")])
+    expect((await list()).find((one) => one.memberId === bibi.memberId)!.latest).toMatchObject({ action: "coming", by: "You" })
   })
 })
 
@@ -147,7 +201,7 @@ describe("Home", () => {
     await talked({ personId: id("Gabriel"), day: addDays(today, -30), how: "called" })
     await asPaolo()
     const { people } = await waiting()
-    expect(people.find((one) => one.firstName === "Gabriel")!.talked).toEqual({ day: addDays(today, -30), how: "called", by: "Andrea" })
+    expect(people.find((one) => one.firstName === "Gabriel")!.talked).toEqual({ day: addDays(today, -30), how: "called", by: "Andi" })
     expect(JSON.stringify(people)).not.toMatch(/Sampaguita|0917|@example/)
   })
 })
@@ -158,8 +212,11 @@ describe("someone with only My page", () => {
     const one = newId()
     const { status, body } = await talkedMine({ id: one, personId: id("Christian"), day: addDays(today, -1) })
     expect(status).toBe(200)
-    expect((body.circle as MyCircle).disciples[0].talked).toBe(addDays(today, -1))
-    expect((await mine())[0].talked).toBe(addDays(today, -1))
+    expect((body.circle as MyCircle).disciples[0].talked).toEqual({ id: one, day: addDays(today, -1) })
+    expect((await mine())[0].talked).toEqual({ id: one, day: addDays(today, -1) })
+    // Once more, to be sure, is still one.
+    expect((await talkedMine({ personId: id("Christian"), day: addDays(today, -1) })).body.id).toBe(one)
+    expect(await onFile("Christian")).toHaveLength(1)
     // Their leaders see it too.
     expect((await personOn("Christian")).talked).toEqual({ day: addDays(today, -1), how: "talked", by: id("Joshua") })
 

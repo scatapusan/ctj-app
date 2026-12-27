@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { Suspense, use } from "react"
 import { EventPrint } from "@/components/brand/event-print"
+import { OnTheWay } from "@/components/public/bible/on-the-way"
 import { EventActions } from "@/components/public/check-in/event-actions"
 import { Chevron, EventRow } from "@/components/public/check-in/event-row"
 import { FreshDay } from "@/components/public/check-in/fresh-day"
@@ -43,9 +44,11 @@ export default async function Home() {
   const [events, verse, offer, remembered] = await Promise.all([getPublicEvents(today), verseFor(today), mayOffer(), rememberedIds()])
   const main = events && mainEvent(events, today)
   /** People are at the door. Nothing else gets their attention, or their signal. */
-  const onToday = events === null || events.some((event) => event.window === "open")
+  const onToday = events === null || events.some((event) => event.window === "open" && !event.doorsOpen)
   const nothingOn = events !== null && !main
-  const howMany = main?.window === "upcoming" ? await howManyGoing(main.id) : null
+  /** Whoever looks at it is most likely still at home. */
+  const before = main?.window === "upcoming" || Boolean(main?.doorsOpen)
+  const howMany = main && before ? await howManyGoing(main.id) : null
   const more = events?.filter((event) => event !== main && event.day >= today).slice(0, 4) ?? []
   const lists = [
     { title: "Also today", events: more.filter((event) => event.day === today) },
@@ -54,7 +57,7 @@ export default async function Home() {
 
   return (
     <PublicShell tab="home" wide>
-      <FreshDay day={today} />
+      <FreshDay day={today} until={main?.doorsOpen} />
       <div
         className={cn(
           "grid grid-cols-[minmax(0,1fr)] gap-6 lg:items-start lg:pt-4",
@@ -62,7 +65,7 @@ export default async function Home() {
         )}
       >
         {main ? (
-          <EventHero event={main} today={today} short={main.window === "open" && main.mode !== "retreat"}>
+          <EventHero event={main} today={today} short={!before && main.mode !== "retreat"}>
             {howMany && <p className="mt-2 font-bold">{howMany} {main.mode === "retreat" ? "people have signed up" : "people are coming"}</p>}
           </EventHero>
         ) : (
@@ -76,7 +79,7 @@ export default async function Home() {
                 <h2 className="title-lg">Are you here?</h2>
                 <p className="mt-1">Find a leader at the door. They&apos;ll check you in.</p>
               </div>
-            ) : main?.window === "upcoming" ? (
+            ) : main && before ? (
               <EventActions event={main} />
             ) : (
               <div className="space-y-3">
@@ -156,10 +159,14 @@ function ArriveButtons({ event, today }: { event: PublicEvent | null; today: str
   return (
     <div className="grid gap-3">
       <Button size="xl" asChild>
-        <Link href={`/attend?${query(false)}`}>I&apos;m here</Link>
+        <Link href={`/attend?${query(false)}`}>
+          <OnTheWay>I&apos;m here</OnTheWay>
+        </Link>
       </Button>
       <Button size="lg" variant="outline" asChild>
-        <Link href={`/attend?${query(true)}`}>I&apos;m new here</Link>
+        <Link href={`/attend?${query(true)}`}>
+          <OnTheWay>I&apos;m new here</OnTheWay>
+        </Link>
       </Button>
       <p className="text-[15px] text-muted-foreground">
         {event && event.day < today

@@ -52,7 +52,7 @@ export function MyPage({
     <Step
       title={
         <span className="flex items-center gap-3.5">
-          <PersonAvatar name={name} photoUrl={member.photo_url} seed={member.id} className="size-16 text-xl" />
+          <PersonAvatar name={name} photoUrl={member.photo_url} seed={member.id} className="size-16 text-[20px]" />
           <span className="min-w-0">
             My page
             <span className="mt-1 block break-words text-[17px] font-bold leading-tight tracking-normal text-muted-foreground">{name}</span>

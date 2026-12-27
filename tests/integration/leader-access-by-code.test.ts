@@ -5,7 +5,7 @@ vi.mock("next/headers", async () => {
   return { cookies: async () => jar }
 })
 
-import { clearCookies, cookieValue, reply, request, startApp, withId } from "./app"
+import { clearCookies, codeInTheLast, cookieValue, reply, request, startApp, withId } from "./app"
 import { SENT_COOKIE } from "@/lib/code-sent"
 import { __resetRateLimit } from "@/lib/rate-limit"
 import { CODE_COOKIE } from "@/lib/sign-in-code"
@@ -26,7 +26,7 @@ async function signInByCode(email: string) {
   const before = app.letters().length
   await ask(request("POST", { email }))
   await vi.waitFor(() => expect(app.letters().length).toBe(before + 1))
-  return reply(await type(request("PUT", { code: app.letters().at(-1)!.subject.slice(0, 6) })))
+  return reply(await type(request("PUT", { code: codeInTheLast(app) })))
 }
 
 beforeEach(async () => {
@@ -98,12 +98,12 @@ describe("My page, for a leader without a PIN", () => {
   it("sends them to the console on the phone they're signed in on, and says nothing about it anywhere else", async () => {
     const [{ id: memberId }] = await app.sql<{ id: string }>("update members set pin = '1234' where email = 'miguel.ocampo@example.com' returning id")
     const asks = async () => (await reply(await setupPin(request("POST", { memberId })))).body
-    // Signed in as Andrea, which isn't the same.
-    expect(await asks()).toEqual({ needed: true, asks: [], askLeader: true })
+    // Signed in as Andrea, which isn't the same. That leaders can sign in with a code is said to whoever has to ask one.
+    expect(await asks()).toEqual({ needed: true, asks: [], askLeader: true, codes: true })
     await signInByCode("miguel.ocampo@example.com")
-    expect(await asks()).toEqual({ needed: true, asks: [], askLeader: true, inConsole: true })
+    expect(await asks()).toEqual({ needed: true, asks: [], askLeader: true, codes: true, inConsole: true })
     clearCookies()
-    expect(await asks()).toEqual({ needed: true, asks: [], askLeader: true })
+    expect(await asks()).toEqual({ needed: true, asks: [], askLeader: true, codes: true })
   })
 })
 

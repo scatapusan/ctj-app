@@ -23,7 +23,7 @@ import { getPublicEvent, getPublicEvents, howManyGoing, type PublicEvent } from 
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 
 interface Props {
-  searchParams: Promise<{ event?: string | string[]; new?: string | string[]; going?: string | string[] }>
+  searchParams: Promise<{ event?: string | string[]; new?: string | string[]; going?: string | string[]; here?: string | string[] }>
 }
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)
@@ -98,7 +98,9 @@ export default async function AttendPage({ searchParams }: Props) {
   const chosen = id ? await eventById(id) : open.length === 1 ? open[0] : null
   if (chosen?.mode === "retreat") redirect(`/retreat?event=${chosen.id}`)
 
-  if (chosen?.window === "open") {
+  // Earlier that day most of them are still at home. Whoever isn't says so.
+  const early = Boolean(chosen?.doorsOpen) && !isNew && one(params.here) !== "1"
+  if (chosen?.window === "open" && !early) {
     const [{ remembered, passes }, session, askInviter] = await Promise.all([
       whoWeKnow(chosen),
       readSession(),
@@ -127,10 +129,10 @@ export default async function AttendPage({ searchParams }: Props) {
     )
   }
 
-  if (chosen?.window === "upcoming") {
+  if (chosen && (chosen.window === "upcoming" || early)) {
     const [{ remembered }, session, howMany] = await Promise.all([whoWeKnow(chosen), readSession(), howManyGoing(chosen.id)])
     return (
-      <Page today={today}>
+      <Page today={today} until={chosen.doorsOpen}>
         <SteadyTaps>
           <div className="space-y-5">
             <Going
@@ -144,7 +146,7 @@ export default async function AttendPage({ searchParams }: Props) {
               ask={one(params.going) === "1"}
             />
             <ShareAndSave event={chosen} />
-            {onToday.length > 0 && (
+            {onToday.length > 0 && onToday[0] !== chosen && (
               <section className="space-y-3">
                 <h2 className="title-lg">Happening today</h2>
                 <EventRow event={onToday[0]} today={today} />
@@ -177,10 +179,10 @@ export default async function AttendPage({ searchParams }: Props) {
  * would still say "See you tomorrow!" at the door, so these ask for the new day
  * by themselves. The form doesn't: someone may be typing at midnight.
  */
-function Page({ today, children }: { today: string; children: React.ReactNode }) {
+function Page({ today, until, children }: { today: string; until?: string | null; children: React.ReactNode }) {
   return (
     <PublicShell action={null}>
-      <FreshDay day={today} />
+      <FreshDay day={today} until={until} />
       {children}
     </PublicShell>
   )

@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button"
 import { eventPath } from "@/lib/event-path"
 import { inviteForFriend, type EventForText } from "@/lib/event-texts"
+import { ourAddress } from "@/lib/our-address"
 import { saveOnTap } from "@/lib/save-file"
 import { shareText } from "@/lib/share"
 import { toast } from "@/lib/toast"
@@ -20,7 +21,7 @@ export function ShareAndSave({
   className?: string
 }) {
   async function share() {
-    const text = inviteForFriend(event, window.location.origin + eventPath(event))
+    const text = inviteForFriend(event, ourAddress() + eventPath(event))
     const result = await shareText(text, event.name)
     if (result === "copied") toast.success("Copied!", { description: "Paste it in a message to your friend." })
     if (result === "failed") toast.error("Couldn't share it here", { description: "Copy the link at the top of your browser instead." })

@@ -36,7 +36,7 @@ export function MemoryVerse({ verse, text }: { verse: string; text: string }) {
         <figcaption className="mt-2 text-[17px] font-bold text-muted-foreground">{verse}</figcaption>
       </figure>
       <p className="mt-4 text-[15px] text-muted-foreground print:hidden">Say it out loud. Then hide some words, and say it again.</p>
-      <div className="mt-3 grid gap-2.5 sm:flex print:hidden">
+      <div className="mt-3 grid gap-2.5 sm:flex sm:flex-wrap print:hidden">
         <Button variant="outline" size="lg" onClick={next} className="sm:min-w-56">
           {NEXT[step]}
         </Button>

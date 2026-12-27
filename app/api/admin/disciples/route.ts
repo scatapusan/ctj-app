@@ -80,6 +80,7 @@ export async function GET() {
           ...brief.get(id)!,
           minor: treatAsMinor(person.birthdate, today),
           guest: person.is_guest === true,
+          leader: person.is_admin || person.is_youth_ya_core,
           lastSeen: last ? { name: last.name, day: last.event_date } : null,
           lastMet: lastMet.get(id) ?? null,
           lastOneOnOne: lastOneOnOne.get(id) ?? null,
@@ -187,6 +188,16 @@ export async function DELETE(request: Request) {
   const { disciplerId, discipleId, kind } = pair
 
   const supabase = createRouteHandlerClient()
+  if (kind === "disciple") {
+    // Taken back right after it was done. If it was a hope before, it's one again: see set_discipler.
+    const justNow = new Date(Date.now() - 10 * 60_000).toISOString()
+    const pairOf = supabase.from("disciples").update({ kind: "prospect", was_hope: false }).eq("discipler_id", disciplerId).eq("disciple_id", discipleId)
+    const { data: hopes } = await pairOf.eq("kind", kind).eq("was_hope", true).gt("created_at", justNow).select("id")
+    if (hopes?.length) {
+      afterResponse(() => pushWalksToSheets([discipleId, disciplerId]))
+      return NextResponse.json({ ok: true })
+    }
+  }
   const removed = await supabase.from("disciples").delete().eq("discipler_id", disciplerId).eq("disciple_id", discipleId).eq("kind", kind).select("id")
   const now =
     kind === "disciple" && removed.data?.length === 0

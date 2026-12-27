@@ -1,12 +1,13 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useState, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { useLeftOnPhone, waitingWords } from "@/components/admin/door/on-this-phone"
 import { EventPrint } from "@/components/brand/event-print"
 import { Chevron } from "@/components/public/check-in/event-row"
 import { pagesHere, type PagesHere } from "@/components/public/offline/pages-here"
 import { useWholeBible } from "@/components/public/offline/whole-bible"
+import { HelpRow } from "@/components/public/pray/help-row"
 import { PublicShell } from "@/components/public/shell"
 import { LessonRow } from "@/components/public/study/lesson-row"
 import { PlanPrint } from "@/components/public/study/plan-print"
@@ -16,7 +17,7 @@ import { Button } from "@/components/ui/button"
 import { BOOKS } from "@/lib/bible/books"
 import { useKept } from "@/lib/bible/on-this-phone"
 import { formatRef, parseRef, refHref } from "@/lib/bible/refs"
-import { heardBack, isBack } from "@/lib/signal"
+import { heardBack, isBack, onAnswer } from "@/lib/signal"
 import type { PlanBrief } from "@/lib/studies/plans"
 
 /** What the page they asked for needs signal for, and what to do about it. */
@@ -60,19 +61,27 @@ export function WithoutSignal({ plans }: { plans: PlanBrief[] }) {
   const address = useAddress()
   const down = useServerDown()
   const [here, setHere] = useState<PagesHere | null>(null)
+  /** Once it's back, here's what they asked for. More than one of us may notice. */
+  const opening = useRef(false)
+  const openIt = useCallback(() => {
+    if (!opening.current) window.location.reload()
+    opening.current = true
+  }, [])
 
   useEffect(() => {
     if (!isServerDown()) heardBack(false)
     pagesHere().then(setHere, () => {})
-    // Once it's back, here's what they asked for.
-    const look = async () => document.visibilityState === "visible" && (await worksAgain()) && window.location.reload()
+    const look = async () => document.visibilityState === "visible" && (await worksAgain(9_000)) && openIt()
     const timer = setInterval(look, 10_000)
     window.addEventListener("online", look)
+    // Their page came after all, only too late to be shown.
+    const stop = isServerDown() ? () => {} : onAnswer(openIt)
     return () => {
       clearInterval(timer)
       window.removeEventListener("online", look)
+      stop()
     }
-  }, [])
+  }, [openIt])
 
   return (
     <PublicShell tab={tabFor(address ?? "/")} wide action={null} className="w-full lg:max-w-2xl">
@@ -86,7 +95,13 @@ export function WithoutSignal({ plans }: { plans: PlanBrief[] }) {
           : address !== null && (WANTED.find(([wanted]) => wanted.test(address))?.[1] ?? "This page needs signal to open.")}
       </p>
       <CheckInsHere />
-      <TryAgain down={down} />
+      <TryAgain down={down} onBack={openIt} />
+      {/* Calling needs no data. */}
+      {address?.startsWith("/pray") && (
+        <div className="mt-2">
+          <HelpRow />
+        </div>
+      )}
       {here && <Opens here={here} plans={plans} />}
     </PublicShell>
   )
@@ -104,12 +119,12 @@ function NoBars() {
 }
 
 /** Looks first, so that a no doesn't take this page away and bring it back. */
-function TryAgain({ down }: { down: boolean }) {
+function TryAgain({ down, onBack }: { down: boolean; onBack: () => void }) {
   const [trying, setTrying] = useState(false)
   const [stillNo, setStillNo] = useState(false)
   async function tryAgain() {
     setTrying(true)
-    if (await worksAgain(6000)) return window.location.reload()
+    if (await worksAgain(15_000)) return onBack()
     setTrying(false)
     setStillNo(true)
   }

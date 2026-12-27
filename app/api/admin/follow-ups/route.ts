@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server"
 import { requireRole } from "@/lib/admin-auth"
 import type { FollowUpAction, FollowUpsResponse } from "@/lib/api-types"
+import { loadDiscipling } from "@/lib/discipling"
+import { manilaDay } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
 import { careList, loadFollowUps } from "@/lib/people"
 import { loadRoster } from "@/lib/roster"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
+import { lastTimesOf, loadTalks } from "@/lib/talks"
 import { isUuid } from "@/lib/validate"
 
 const ACTIONS: FollowUpAction[] = ["claimed", "messaged", "replied", "coming", "not_now", "moved", "wrong_number", "disciples", "lifeline"]
@@ -16,9 +19,15 @@ export async function GET() {
 
   const supabase = createRouteHandlerClient()
   try {
-    const [roster, followUps] = await Promise.all([loadRoster(supabase), loadFollowUps(supabase)])
+    const [roster, followUps, discipling, talks] = await Promise.all([
+      loadRoster(supabase),
+      loadFollowUps(supabase),
+      loadDiscipling(supabase),
+      loadTalks(supabase, manilaDay()),
+    ])
     const { timeline, today } = roster
-    const care = await careList(supabase, roster, followUps.rows, guard.session.memberId)
+    const lately = lastTimesOf(roster, discipling, talks, [])
+    const care = await careList(supabase, roster, followUps.rows, (id) => lately(id).talked, guard.session.memberId)
     const fellowships = timeline.held.filter(
       (event) => event.event_date < today && event.registration_mode !== "retreat",
     )

@@ -32,7 +32,7 @@ export function PersonHeader({ person, detail }: { person: HeaderPerson; detail:
   const fullName = `${person.firstName} ${person.lastName}`
   const invitedBy = detail?.member.invited_by
   const avatar = (
-    <PersonAvatar name={`${name} ${person.lastName}`} photoUrl={person.photoUrl} seed={person.memberId} className="size-24 text-3xl lg:size-28" />
+    <PersonAvatar name={`${name} ${person.lastName}`} photoUrl={person.photoUrl} seed={person.memberId} className="size-24 text-[30px] lg:size-28" />
   )
 
   return (

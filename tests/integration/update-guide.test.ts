@@ -19,7 +19,7 @@ const app = startApp({ skip: ["20261225", "20261226"] })
 const guide = readFileSync(join(process.cwd(), "docs/update-december-2026.md"), "utf8")
 const MIGRATIONS = join(process.cwd(), "supabase/migrations")
 const files = [...guide.matchAll(/^\| \d \| .*?\]\(\.\.\/supabase\/migrations\/(.+?)\)/gm)].map(([, file]) => file)
-const [check, whoIsTwice, givePin, wayBack] = [...guide.matchAll(/```sql\n([\s\S]+?)```/g)].map(([, sql]) => sql)
+const [check, whoIsTwice, givePin, forgetTries, wayBack] = [...guide.matchAll(/```sql\n([\s\S]+?)```/g)].map(([, sql]) => sql)
 /** `strangers_can_add_people` | `false` */
 const wanted = Object.fromEntries([...guide.matchAll(/^\| `(\w+)` \| (.+?) \|$/gm)].map(([, name, value]) => [name, value.replaceAll("`", "")]))
 
@@ -35,11 +35,23 @@ it("names every update the old app hasn't had, in the order they were made", () 
 })
 
 it("checks what it says it checks, and gets the answers it promises", async () => {
+  // Supabase has these. The files leave them alone where they aren't.
+  await app.sql(`
+    create schema storage;
+    create table storage.buckets (id text primary key, public boolean not null default false);
+    create table storage.objects (bucket_id text, name text);
+    insert into storage.buckets values ('member-photos', true);
+    create policy "Anyone can look" on storage.objects for select using (bucket_id = 'member-photos')`)
   expect(await checked()).toMatchObject({ strangers_can_add_people: "true", follow_ups_ready: "false", disciples_and_lessons_ready: "false" })
   // As it would be if June's update had never run.
   await app.sql("grant update on public.members to anon")
   expect(await checked()).toMatchObject({ strangers_can_open_people: "true" })
   await app.sql("revoke update on public.members from anon")
+  // And August's: the bucket is open, or it isn't and there's still a rule that lets anyone in.
+  expect(await checked()).toMatchObject({ strangers_can_open_photos: "true" })
+  await app.sql("update storage.buckets set public = false")
+  expect(await checked()).toMatchObject({ strangers_can_open_photos: "true" })
+  await run(guide.match(/`strangers_can_open_photos` is `true`.*?\/migrations\/(\d+\w+\.sql)\)/)![1])
   // Twice, as somebody will.
   for (const file of [...files, ...files]) await run(file)
   const { members_without_a_pin: unset, ...rest } = await checked()
@@ -59,6 +71,11 @@ it("gives an admin who still had 1234 a way in", async () => {
   const [, pin] = givePin.match(/pin = '(\d{6})'/)!
   expect(await signIn(pin)).toBe(200)
   expect(await checked()).toMatchObject({ leaders_without_a_pin: "0" })
+  // Somebody else has used up all the tries, and there's no other admin.
+  for (let i = 0; i < 9; i++) await signIn("0000")
+  expect(await signIn(pin)).toBe(429)
+  await app.sql(forgetTries)
+  expect(await signIn(pin)).toBe(200)
 })
 
 it("can be done in another order, as it says", async () => {

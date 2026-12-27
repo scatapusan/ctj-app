@@ -141,3 +141,22 @@ export function nearestBook(typed: string): Book | null {
   }
   return nearest
 }
+
+/** 'corinthians' and '1 cor' without their numbers: both letters to the Corinthians. */
+const byNumber = new Map<string, Set<Book>>()
+for (const [typed, book] of byName) {
+  const name = /^[123](\D{2,})$/.exec(typed)?.[1]
+  if (name) byNumber.set(name, (byNumber.get(name) ?? new Set()).add(book))
+}
+
+/** Somebody new to the Bible doesn't know that there are two of it, or three. Empty when that's not what they typed. */
+export function numberedBooks(typed: string): Book[] {
+  const name = nameOf(typed)
+  const exactly = byNumber.get(name)
+  if (exactly || name.length < 5) return [...(exactly ?? [])]
+  const [nearest] = [...byNumber]
+    .filter(([other]) => other.length > 4)
+    .map(([other, books]) => ({ books, far: other.startsWith(name) ? 0.8 : slips(name, other) }))
+    .sort((a, b) => a.far - b.far)
+  return nearest.far <= (name.length > 6 ? 2 : 1) ? [...nearest.books] : []
+}

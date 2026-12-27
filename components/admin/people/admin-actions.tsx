@@ -156,7 +156,7 @@ export function AdminActions({
             <ul className="list-disc space-y-0.5 pl-5">
               <li>their record: name, birthday, numbers, address and seminars</li>
               <li>{events === 0 ? "their attendance (nothing yet)" : `their place at ${events} ${events === 1 ? "event" : "events"}, sign-ups included`}</li>
-              {detail.discipling && <li>who they walk with, and when they met</li>}
+              {detail.discipling && <li>who they walk with, and when they met or last talked</li>}
               <li>their photos, retreat photos included</li>
               {(admin || core) && <li>their leader sign-in</li>}
               {detail.sheet && <li>their rows in the Google Sheet, and anything typed beside them</li>}

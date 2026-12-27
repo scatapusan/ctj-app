@@ -1,10 +1,12 @@
 import type { Metadata } from "next"
 import { PageHeader } from "@/components/admin/shell"
+import { Blocks } from "@/components/guide/blocks"
 import { Passage } from "@/components/public/bible/passage"
 import { LeaderNotes } from "@/components/public/study/lesson-parts"
 import { SomethingSerious } from "@/components/public/study/something-serious"
 import { PrintButton } from "@/components/ui/print-button"
 import { formatRef } from "@/lib/bible/refs"
+import { readForThePastor } from "@/lib/guide"
 import { readLesson, type Reading } from "@/lib/studies/reading"
 import { inSeries } from "@/lib/studies/series"
 import { SERIES_ABOUT, STARTERS, type Starter } from "@/lib/studies/starters"
@@ -15,7 +17,7 @@ export const metadata: Metadata = { title: "The ready-made lessons on paper" }
  * All the ready-made lessons in one go, for a pastor who has to read them before
  * anyone else does and has no sign-in: on paper, or as a PDF in a message. Each
  * lesson starts on a new page and ends with room for what they think of it. Most
- * of them fit on one, so it's 40 pages to read and not 60.
+ * of them fit on one, so it's 45 pages to read and not 65.
  */
 export default async function AllReadyLessonsPage() {
   const series = await Promise.all(
@@ -24,6 +26,7 @@ export default async function AllReadyLessonsPage() {
       lessons: await Promise.all(lessons.map(async (lesson) => ({ lesson, reading: await readLesson(lesson) }))),
     })),
   )
+  const decide = await readForThePastor()
   return (
     <div className="mx-auto max-w-3xl">
       <div className="print:hidden">
@@ -31,7 +34,10 @@ export default async function AllReadyLessonsPage() {
           <PrintButton />
         </PageHeader>
         <div className="mb-8 space-y-2 text-[17px]">
-          <p>All {STARTERS.length} of them, with the passages and the notes for whoever leads. It&apos;s about 40 pages.</p>
+          <p>
+            All {STARTERS.length} of them, with the passages and the notes for whoever leads. What only your pastor can decide comes first. It&apos;s about
+            45 pages.
+          </p>
           <p>
             Would your pastor rather read it on a phone or a laptop? Tap <strong className="font-extrabold">Print</strong>, choose{" "}
             <strong className="font-extrabold">Save as PDF</strong> where it asks for a printer, and send that. On an iPhone, tap the share button at the top of
@@ -57,6 +63,17 @@ export default async function AllReadyLessonsPage() {
         <p className="mb-3 mt-8">Under every lesson, whoever is leading also finds this. Which name and number should they call at your church?</p>
         <SomethingSerious />
       </header>
+
+      <section className="mb-14 space-y-6 print:mb-0 print:break-before-page print:space-y-3">
+        <h2 className="title-xl">{decide.title}</h2>
+        <Blocks blocks={decide.intro} />
+        {decide.sections.map(({ id, title, blocks }) => (
+          <section key={id} className="space-y-2">
+            <h3 className="title-lg print:break-after-avoid">{title}</h3>
+            <Blocks blocks={blocks} />
+          </section>
+        ))}
+      </section>
 
       <div className="space-y-14 print:space-y-0">
         {series.flatMap(({ name, lessons }) =>

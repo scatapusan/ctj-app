@@ -1,10 +1,9 @@
 "use client"
 
-import { useCallback, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import Link from "next/link"
 import { useLeaderData } from "@/components/admin/console"
 import { ContactSheet } from "@/components/admin/contact-sheet"
-import { useNoteTalk } from "@/components/admin/disciples/use-talked"
 import { howManyCame } from "@/components/admin/events/planning"
 import { useRecord } from "@/components/admin/follow-up/use-record"
 import { ComingUp, EventNow, NothingPlanned } from "@/components/admin/home/event-now"
@@ -12,6 +11,7 @@ import { LifelinesToday } from "@/components/admin/home/lifelines-today"
 import { Birthdays, ItsBeenAWhile, SayHello } from "@/components/admin/home/people-panels"
 import { callName, Chevron } from "@/components/admin/person-line"
 import { PrayersToRead } from "@/components/admin/prayers/waiting"
+import { useHearTalks, useSay, type Noted } from "@/components/admin/talking"
 import { TurnoutStrip } from "@/components/brand/year-strip"
 import { LoadError, StaleNote } from "@/components/ui/load-error"
 import { Loading, Skeleton } from "@/components/ui/skeleton"
@@ -27,7 +27,7 @@ const howItWent = ({ event, firstTimers }: NonNullable<HomeResponse["last"]>) =>
 export function Home({ origin }: { origin: string }) {
   // How many prayers wait doesn't go up by itself: a leader in the same room would know who has just been writing.
   const { data, error, reload, setData } = useLeaderData<HomeResponse>("/api/admin/home", { refreshMs: 5 * 60_000, onReturnOnly: "prayers" })
-  const [messaging, setMessaging] = useState<{ person: PersonBrief; about: ContactReason } | null>(null)
+  const [messaging, setMessaging] = useState<{ person: PersonBrief & { minor: boolean }; about: ContactReason } | null>(null)
 
   const show = useCallback(
     (memberId: string, latest: CarePerson["latest"]) =>
@@ -46,18 +46,29 @@ export function Home({ origin }: { origin: string }) {
   const record = useRecord(show)
 
   /** A talk with one of their disciples shows at once. The row stays until the next time, so an Undo has its place. */
-  const { note, sheet: talkedSheet } = useNoteTalk()
-  function noteTalk(person: WaitingDisciple, how?: "called" | "messaged") {
-    const put = (talked: WaitingDisciple["talked"]) =>
-      setData(
-        (old) =>
-          old && {
-            ...old,
-            disciples: { ...old.disciples, people: old.disciples.people.map((one) => (one.memberId === person.memberId ? { ...one, talked } : one)) },
-          },
-      )
-    void note(person, { show: ({ day, how }) => put({ day, how, by: "You" }), hide: () => put(person.talked) }, how)
-  }
+  const say = useSay()
+  const before = useRef(new Map<string, WaitingDisciple["talked"]>())
+  const put = ({ person }: Noted, talked: WaitingDisciple["talked"]) =>
+    setData(
+      (old) =>
+        old && {
+          ...old,
+          disciples: { ...old.disciples, people: old.disciples.people.map((one) => (one.memberId === person.memberId ? { ...one, talked } : one)) },
+        },
+    )
+  useHearTalks({
+    noted: (talk) => {
+      const now = data?.disciples.people.find((one) => one.memberId === talk.person.memberId)
+      if (!now) return
+      if (!before.current.has(talk.id)) before.current.set(talk.id, now.talked)
+      put(talk, { day: talk.day, how: talk.how, by: "You" })
+    },
+    gone: (talk) => {
+      if (before.current.has(talk.id)) put(talk, before.current.get(talk.id)!)
+      // It was noted on another page, so what came before it only the server knows.
+      else void reload()
+    },
+  })
 
   const showMeeting = useCallback(
     (id: string, met: Met | null) =>
@@ -96,11 +107,12 @@ export function Home({ origin }: { origin: string }) {
   const eventFirst = focus !== null && focus.why !== "next"
 
   function reached(how: "called" | "messaged") {
-    const isThem = (one: PersonBrief) => one.memberId === messaging?.person.memberId
-    const theirs = disciples.people.find(isThem)
-    if (theirs && messaging?.about === "meet") return noteTalk(theirs, how)
-    const person = followUps.people.find(isThem)
-    if (person && messaging?.about !== "birthday" && how === "messaged") record(person, how)
+    if (!messaging) return
+    const { person, about } = messaging
+    const waiting = about === "welcome" || about === "missed" ? followUps.people.find((one) => one.memberId === person.memberId) : undefined
+    // Follow-ups has words of its own for a message, and anyone's call or greeting is a talk.
+    if (waiting && how === "messaged") record(waiting, how)
+    else void say(person, how)
   }
 
   return (
@@ -138,7 +150,7 @@ export function Home({ origin }: { origin: string }) {
               />
             )}
             {disciples.people.length > 0 && (
-              <ItsBeenAWhile {...disciples} today={today} onMessage={(person) => setMessaging({ person, about: "meet" })} onTalked={(person) => noteTalk(person)} />
+              <ItsBeenAWhile {...disciples} today={today} onMessage={(person) => setMessaging({ person, about: "meet" })} onTalked={(person) => void say(person)} />
             )}
             {birthdays.people.length > 0 && (
               <Birthdays {...birthdays} today={today} onGreet={(person) => setMessaging({ person, about: "birthday" })} />
@@ -185,7 +197,6 @@ export function Home({ origin }: { origin: string }) {
         onClose={() => setMessaging(null)}
         onReached={reached}
       />
-      {talkedSheet}
     </>
   )
 }

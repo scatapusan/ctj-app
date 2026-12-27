@@ -8,7 +8,8 @@ import { ChangePin } from "@/components/public/me/change-pin"
 import { EditTopic, type Typing } from "@/components/public/me/edit-topic"
 import { MyPage } from "@/components/public/me/my-page"
 import { openProfile, type Profile } from "@/components/public/me/profile"
-import { TalkedWhenSheet } from "@/components/public/me/talked-when"
+import { PinAgain, wantsPin } from "@/components/public/me/pin-again"
+import { WeTalked } from "@/components/public/me/we-talked"
 import { topicsFor, type TopicKey } from "@/components/public/me/topics"
 import { useAutoLock } from "@/components/public/me/use-auto-lock"
 import { groupFor, WeMet, type MeetingDraft, type SentMeeting } from "@/components/public/me/we-met"
@@ -17,8 +18,6 @@ import { Step } from "@/components/public/step"
 import { Button } from "@/components/ui/button"
 import { api, messageOf } from "@/lib/api-client"
 import type { KnownPerson, MyCircle, MyDisciple } from "@/lib/api-types"
-import { whenWas } from "@/lib/event-texts"
-import { newId } from "@/lib/new-id"
 import { toast } from "@/lib/toast"
 import { useSteps } from "@/lib/use-steps"
 
@@ -104,60 +103,57 @@ export function MyWalk({
   useEffect(() => {
     pinNow.current = opened?.pin ?? ""
   }, [opened])
-  /** Undo: a meeting is on file as it was before, or not at all. */
-  async function takeBack(memberId: string, id: string, before: SentMeeting | null) {
-    const pin = pinNow.current
+  /** What goes on once they've typed their new PIN: it was changed somewhere else, so the old one can't undo anything. */
+  const [pinChanged, setPinChanged] = useState<{ carryOn: (pin: string) => void } | null>(null)
+  /** Take something back, or put it back. It's done without a sheet, so what goes wrong is said in a message. */
+  async function change(
+    memberId: string,
+    { path, method, body, done, failed }: { path: "met" | "talked"; method: "POST" | "DELETE"; body: object; done: () => void; failed: string },
+    pin = pinNow.current,
+  ): Promise<void> {
+    const again = (next?: string) => void change(memberId, { path, method, body, done, failed }, next)
     try {
-      const { circle } = await api<{ circle: MyCircle }>("/api/attend/met", { method: before ? "POST" : "DELETE", body: { memberId, pin, id, ...before } })
+      const { circle } = await api<{ circle: MyCircle }>(`/api/attend/${path}`, { method, body: { memberId, pin, ...body } })
       update(memberId, { circle })
-      toast.success("Undone")
+      done()
     } catch (failure) {
-      toast.error("Couldn't undo that", {
-        description: messageOf(failure),
-        action: { label: "Try again", onClick: () => void takeBack(memberId, id, before) },
-      })
+      // Trying the old PIN over and over would lock them out, on their other phone as well.
+      if (wantsPin(failure)) setPinChanged({ carryOn: again })
+      else toast.error(failed, { description: messageOf(failure), action: { label: "Try again", onClick: () => again() } })
     }
   }
-  /** It never happened. */
-  async function remove(memberId: string, meeting: SentMeeting) {
-    try {
-      const { circle } = await api<{ circle: MyCircle }>("/api/attend/met", { method: "DELETE", body: { memberId, pin: pinNow.current, id: meeting.id } })
-      update(memberId, { circle })
-      toast.success("Meeting removed", { action: { label: "Undo", onClick: () => void takeBack(memberId, meeting.id, meeting) } })
-    } catch (failure) {
-      toast.error("It's still on file", { description: messageOf(failure), action: { label: "Try again", onClick: () => void remove(memberId, meeting) } })
-    }
-  }
+  const undone = () => toast.success("Undone")
 
-  /** "We talked", on the day they say. It comes with a way back. */
-  async function talked(memberId: string, disciple: MyDisciple, day: string, today: string) {
-    const about = { memberId, id: newId() }
-    const send = async (method: "POST" | "DELETE") => {
-      const { circle } = await api<{ circle: MyCircle }>("/api/attend/talked", {
-        method,
-        body: { ...about, pin: pinNow.current, personId: disciple.memberId, day },
-      })
-      update(memberId, { circle })
-    }
-    const attempt = async (method: "POST" | "DELETE") => {
-      try {
-        await send(method)
-        if (method === "DELETE") toast.success("Undone")
-        // Once it has locked, an Undo would have no PIN to go with.
-        else toast.success(`You talked with ${disciple.name} ${whenWas(day, today)}`, pinNow.current ? { action: { label: "Undo", onClick: () => void attempt("DELETE") } } : undefined)
-      } catch (failure) {
-        toast.error(method === "POST" ? "Not saved" : "Couldn't undo that", {
-          description: messageOf(failure),
-          action: { label: "Try again", onClick: () => void attempt(method) },
-        })
-      }
-    }
-    await attempt("POST")
+  /** Undo: a meeting is on file as it was before, or not at all. */
+  const takeBack = (memberId: string, id: string, before: SentMeeting | null) =>
+    change(memberId, { path: "met", method: before ? "POST" : "DELETE", body: { id, ...before }, done: undone, failed: "Couldn't undo that" })
+  /** It never happened. */
+  const remove = (memberId: string, meeting: SentMeeting) =>
+    change(memberId, {
+      path: "met",
+      method: "DELETE",
+      body: { id: meeting.id },
+      done: () => toast.success("Meeting removed", { action: { label: "Undo", onClick: () => void takeBack(memberId, meeting.id, meeting) } }),
+      failed: "It's still on file",
+    })
+  /** The same two for a talk. */
+  const takeTalkBack = (memberId: string, id: string) =>
+    change(memberId, { path: "talked", method: "DELETE", body: { id }, done: undone, failed: "Couldn't undo that" })
+  const removeTalk = (memberId: string, { memberId: personId }: MyDisciple, talk: { id: string; day: string }) => {
+    const putBack = () => change(memberId, { path: "talked", method: "POST", body: { ...talk, personId }, done: undone, failed: "Couldn't undo that" })
+    return change(memberId, {
+      path: "talked",
+      method: "DELETE",
+      body: { id: talk.id },
+      done: () => toast.success("Talk removed", { action: { label: "Undo", onClick: () => void putBack() } }),
+      failed: "It's still on file",
+    })
   }
 
   function lock(next: MeStep) {
     // An Undo that's still up would hold on to the PIN.
     toast.dismiss()
+    setPinChanged(null)
     setOpened(null)
     finish(next)
   }
@@ -246,13 +242,38 @@ export function MyWalk({
           />
         )}
         {talkedWith && (
-          <TalkedWhenSheet
-            name={talkedWith.name}
+          <WeTalked
+            key={sheet}
+            disciple={talkedWith}
+            memberId={member.id}
+            pin={pin}
             today={today}
             onClose={back}
-            onDay={(day) => {
+            onPin={(newPin, fresh) => setOpened({ pin: newPin, profile: fresh })}
+            onSaved={({ id, when }, saved) => {
+              update(member.id, { circle: saved })
               closeSheet(step)
-              void talked(member.id, talkedWith, day, today)
+              const locked = current.current.at !== "page"
+              toast.success(
+                `You talked with ${talkedWith.name} ${when}`,
+                locked ? undefined : { action: { label: "Undo", onClick: () => void takeTalkBack(member.id, id) } },
+              )
+            }}
+            onRemove={(talk) => {
+              closeSheet(step)
+              void removeTalk(member.id, talkedWith, talk)
+            }}
+          />
+        )}
+        {pinChanged && !sheet && (
+          <PinAgain
+            memberId={member.id}
+            undoing
+            onClose={() => setPinChanged(null)}
+            onOpen={(newPin, fresh) => {
+              setOpened({ pin: newPin, profile: fresh })
+              setPinChanged(null)
+              pinChanged.carryOn(newPin)
             }}
           />
         )}

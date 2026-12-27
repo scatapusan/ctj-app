@@ -37,7 +37,9 @@ export function change(apply: Change) {
   if (last) last = { ...last, data: apply(last.data) }
   showing.forEach((page) => page.change(apply))
 }
-async function reload() {
+/** Somebody as they're shown now, or null when this leader hasn't opened Disciples yet. */
+export const personNow = (memberId: string) => last?.data.people.find((person) => person.memberId === memberId) ?? null
+export async function reload() {
   await Promise.all([...showing].map((page) => page.reload()))
 }
 

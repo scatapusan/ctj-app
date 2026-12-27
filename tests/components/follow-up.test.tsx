@@ -26,6 +26,7 @@ const person = (memberId: string, firstName: string, more: Partial<CarePerson> =
   last: { eventId: "e2", name: "Worship Night", day: "2026-11-27" },
   invitedBy: null,
   latest: null,
+  minor: false,
   ...more,
 })
 

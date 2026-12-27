@@ -8,6 +8,8 @@ export function whatHappened({ by, action, person, event }: Pick<LogEntry, "by" 
   switch (action) {
     case "export_event":
       return `${by} downloaded the list for ${what}`
+    case "export_person":
+      return `${by} saved the record of ${who}`
     case "export_photos":
       return `${by} downloaded the baby photos from ${what}`
     case "delete_photos":

@@ -34,7 +34,7 @@ export function Talks({
     const others = talks.filter((one) => one.id !== talk.id)
     onChange(others, false)
     try {
-      await call("/api/admin/talks", { method: "DELETE", body: { id: talk.id } })
+      await call(talk.followUp ? "/api/admin/follow-ups" : "/api/admin/talks", { method: "DELETE", body: { id: talk.id } })
       onChange(others, true)
       toast.success("Removed")
     } catch (failure) {
@@ -51,7 +51,7 @@ export function Talks({
           {talks.slice(0, showing).map((talk) => (
             <li key={talk.id} className="flex min-h-11 items-center justify-between gap-3">
               <span className="min-w-0 break-words font-bold first-letter:uppercase">{inWords(talk)}</span>
-              {(isAdmin || talk.by?.memberId === me) && (
+              {((isAdmin && !talk.followUp) || talk.by?.memberId === me) && (
                 <Button variant="link" size="sm" className="shrink-0 px-0" onClick={() => void remove(talk)} aria-haspopup="dialog" aria-label={`Remove: ${inWords(talk)}`}>
                   Remove
                 </Button>

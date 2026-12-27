@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { readSession } from "@/lib/admin-session"
 import { countInRoom, moreThanARoom } from "@/lib/full-room"
 import { isTheirBirthday } from "@/lib/imported"
+import { canSendMail } from "@/lib/mail"
 import { mobileKey, mobileKeys } from "@/lib/mobile"
 import { newPinProblem, UNSET_PIN } from "@/lib/pin"
 import { tooManyGuesses, wrongOnes } from "@/lib/pin-gate"
@@ -81,7 +82,9 @@ export async function POST(request: Request) {
     const justTyped = proof !== null && typed !== null && proof.numbers.includes(typed)
     const asks = !proof ? [] : justTyped ? ["birthdate"] : ["birthdate", proof.ask]
     const inConsole = needed && (await readSession())?.memberId === member.id
-    return NextResponse.json({ needed, asks, askLeader: needed && !proof, ...(inConsole && { inConsole }) })
+    const askLeader = needed && !proof
+    // Said to everyone who has to ask a leader, so it doesn't tell who is one.
+    return NextResponse.json({ needed, asks, askLeader, ...(askLeader && canSendMail() && { codes: true }), ...(inConsole && { inConsole }) })
   }
 
   if (!needed) return NextResponse.json({ error: "You already have a PIN." }, { status: 409 })

@@ -8,9 +8,11 @@ import { forget, isLimited, rateLimit } from "@/lib/rate-limit"
  *
  * lib/rate-limit.ts counts in one server's memory. Vercel runs many, so someone
  * guessing PINs got a fresh allowance from each. This asks the database to
- * count as well. Until 20261225090000_pin_and_access_security.sql is applied
- * the database can't, and the in-memory count is what's left — the same
- * protection as before, never less.
+ * count, and its answer is the one that holds: when an admin gives someone a new
+ * PIN, their old tries are forgotten everywhere, not only on the server that
+ * the admin happened to reach. Until 20261225090000_pin_and_access_security.sql
+ * is applied, or when the database doesn't answer, the in-memory count is what's
+ * left — the same protection as before, never less.
  */
 
 export interface ThrottleResult {
@@ -34,7 +36,6 @@ function storageKey({ scope, id }: Pick<Rule, "scope" | "id">): string {
 }
 
 async function hit(supabase: SupabaseClient, rule: Rule, cost: 0 | 1, local: ThrottleResult): Promise<ThrottleResult> {
-  if (!local.ok) return local
   try {
     const { data, error } = await supabase.rpc("throttle_hit", {
       p_key: storageKey(rule),
@@ -48,8 +49,8 @@ async function hit(supabase: SupabaseClient, rule: Rule, cost: 0 | 1, local: Thr
       return local
     }
     const row = (Array.isArray(data) ? data[0] : data) as { allowed?: boolean; retry_after?: number } | null
-    if (row && typeof row === "object" && row.allowed === false) {
-      return { ok: false, retryAfter: row.retry_after ?? rule.windowSeconds }
+    if (row && typeof row === "object" && typeof row.allowed === "boolean") {
+      return row.allowed ? { ok: true, retryAfter: 0 } : { ok: false, retryAfter: row.retry_after ?? rule.windowSeconds }
     }
   } catch (error) {
     console.error("throttle_hit failed:", error)

@@ -11,6 +11,7 @@ import { Empty } from "@/components/ui/empty"
 import { Tag } from "@/components/ui/tag"
 import { howFar } from "@/lib/manila"
 import type { LeaderPrayer } from "@/lib/prayer-types"
+import { saysHowToReachThem } from "@/lib/prayer-words"
 import { useCoversThePage } from "@/lib/open-sheets"
 import { cn } from "@/lib/utils"
 
@@ -78,6 +79,19 @@ export function ToRead({ prayers, all, today }: { prayers: Prayers; all: LeaderP
   )
 }
 
+/** The only way anyone can get to somebody without a name, and they chose to leave it. */
+function TheyLeftAWay() {
+  return (
+    <div className="mt-3 rounded-xl border-2 border-foreground bg-secondary px-4 py-3">
+      <h2 className="font-extrabold">They left a way to reach them</h2>
+      <p className="mt-0.5 text-[15px]">
+        Reach out today, with another leader beside you. Ask first if they&apos;re safe, and if they can talk now. Talk to your pastor before you tell
+        their family.
+      </p>
+    </div>
+  )
+}
+
 function Reading({ prayer, today, prayers, onLater }: { prayer: LeaderPrayer; today: string; prayers: Prayers; onLater: (() => void) | null }) {
   const unread = unreadIn(prayer)
   const actions = useActions({ prayer, parts: unread, prayers })
@@ -116,6 +130,7 @@ function Reading({ prayer, today, prayers, onLater }: { prayer: LeaderPrayer; to
         ))}
       </div>
 
+      {prayer.audience === "leaders" && unread.some((part) => saysHowToReachThem(part.words)) && <TheyLeftAWay />}
       <div className="mt-4 grid grid-cols-2 gap-2.5">
         <Button size="xl" className="col-span-2" onClick={first[1]}>
           {first[0]}

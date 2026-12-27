@@ -1,6 +1,7 @@
 "use client"
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
+import { useCloseWithTheScreen } from "@/components/admin/live/other-tabs"
 import { PinDialog } from "@/components/admin/pin-dialog"
 import { StillLoading } from "@/components/public/still-loading"
 import { Button } from "@/components/ui/button"
@@ -123,6 +124,8 @@ export function ConsoleProvider({
     document.addEventListener("visibilitychange", visit)
     return () => document.removeEventListener("visibilitychange", visit)
   }, [])
+
+  useCloseWithTheScreen()
 
   const { memberId, email, role } = leader
   const value = useMemo<ConsoleValue>(

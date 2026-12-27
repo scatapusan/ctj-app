@@ -12,9 +12,11 @@ import { giveTo, useDrag } from "@/components/admin/disciples/map/use-drag"
 import { namesOf, websOf } from "@/components/admin/disciples/map/web"
 import { WhoSheet } from "@/components/admin/disciples/map/who-sheet"
 import type { useLinks } from "@/components/admin/disciples/use-links"
-import type { SayTalked } from "@/components/admin/disciples/use-talked"
 import type { useWeMet } from "@/components/admin/disciples/use-we-met"
 import { callName } from "@/components/admin/person-line"
+import type { Say } from "@/components/admin/talking"
+import { replaceInAddress } from "@/components/admin/use-opened"
+import { Button } from "@/components/ui/button"
 import { FilterChips } from "@/components/ui/choice"
 import type { DisciplePerson, DisciplesResponse } from "@/lib/api-types"
 import { laceOf, type Lace } from "@/lib/keeping-up"
@@ -27,6 +29,13 @@ type Look = "all" | "talk" | "study"
 const NO_STUDY_DAYS = 28
 
 const people = (n: number) => (n === 1 ? "1 person has" : `${n} people have`)
+
+/** With more than this many who wait, they stand in two rows, and there's a search. */
+const MANY = 12
+/** Faces side by side, off the edge of a phone. On a laptop and on paper all of them are in sight. */
+const SHELF =
+  "scrollbar-none -mx-4 gap-1 overflow-x-auto px-4 py-1 sm:-mx-6 sm:px-6 print:flex print:flex-wrap print:overflow-visible lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-y-3 lg:overflow-visible lg:px-0"
+const TWO_ROWS = "grid auto-cols-[84px] grid-flow-col grid-rows-2 lg:grid-flow-row lg:auto-cols-auto lg:grid-rows-none"
 
 /** Whom each choice points out. It's about what's on record: a leader may have talked with them and not said so here. */
 const LOOKS: Record<Look, { label: string; isIt: (person: DisciplePerson, today: string) => boolean; inWords: (n: number) => string }> = {
@@ -50,12 +59,12 @@ const LOOKS: Record<Look, { label: string; isIt: (person: DisciplePerson, today:
 export function DisciplesMap({
   data,
   links,
-  sayTalked,
+  say,
   weMet,
 }: {
   data: DisciplesResponse
   links: ReturnType<typeof useLinks>
-  sayTalked: SayTalked
+  say: Say
   weMet: ReturnType<typeof useWeMet>["open"]
 }) {
   const { memberId: me } = useConsole()
@@ -69,11 +78,7 @@ export function DisciplesMap({
   const { webs, free, waiting } = useMemo(() => websOf(data, me), [data, me])
   const nameOf = useMemo(() => namesOf(data.people, me), [data.people, me])
   const { dragged, held: heldRef, handles } = useDrag((person, onto) => {
-    const now = disciplerOf(data, person.memberId)
-    if (onto === NOBODY) {
-      if (now) void links.end(now.memberId, person, `${callName(person)} has no discipler for now`)
-      return
-    }
+    if (onto === NOBODY) return void links.release(person)
     const discipler = personIn(data, onto)
     if (discipler && discipler !== person) move(person, discipler)
   })
@@ -89,12 +94,13 @@ export function DisciplesMap({
   }, [landed])
   const held = dragged?.person ?? null
 
+  const wordsAbout = look === "study" ? "study" : "talk"
   const isChosen = (person: DisciplePerson) => LOOKS[look].isIt(person, today)
-  const chosen = webs.flatMap(({ around }) => around).filter(isChosen).length
+  // Whoever disciples others may be waiting for somebody too, and is one person.
+  const chosen = new Set([...webs.flatMap(({ around }) => around), ...waiting].filter(isChosen)).size
   const countOf = (memberId: string) => walkingWith(data, memberId).length
   const about = open ? personIn(data, open) : null
   const tap = (person: DisciplePerson) => setOpen(person.memberId)
-  const row = "scrollbar-none -mx-4 flex gap-1 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-y-3 lg:overflow-visible lg:px-0"
 
   return (
     <div className="space-y-6">
@@ -118,14 +124,22 @@ export function DisciplesMap({
         <div className="contents lg:sticky lg:top-6 lg:block lg:min-w-0 lg:space-y-6">
           {waiting.length > 0 && (
             <section aria-labelledby="waiting" className="min-w-0">
-              <h2 id="waiting" className="title-md mb-2">
-                No discipler yet <span className="font-semibold text-muted-foreground">{waiting.length}</span>
-              </h2>
-              <ul className={cn(row, "lg:max-h-[min(25rem,45vh)] lg:overflow-y-auto")}>
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
+                <h2 id="waiting" className="title-md">
+                  No discipler yet <span className="font-semibold text-muted-foreground">{waiting.length}</span>
+                </h2>
+                {/* On the first day that's everyone. */}
+                {waiting.length > MANY && (
+                  <Button variant="link" size="sm" className="-my-2 px-0 lg:-my-1 print:hidden" onClick={() => replaceInAddress("view", "everyone")}>
+                    Search by name
+                  </Button>
+                )}
+              </div>
+              <ul className={cn(SHELF, waiting.length > MANY ? TWO_ROWS : "flex", "lg:max-h-[min(25rem,45vh)] lg:overflow-y-auto print:max-h-none")}>
                 {waiting.map((person) => (
                   <li key={person.memberId} className="w-[84px] shrink-0 lg:w-auto">
                     <Holdable person={person} held={held} onTap={() => tap(person)} handles={handles}>
-                      <Face person={person} name={nameOf(person)} today={today} has={countOf(person.memberId)} />
+                      <Face person={person} name={nameOf(person)} today={today} has={countOf(person.memberId)} chosen={isChosen(person)} about={wordsAbout} />
                     </Holdable>
                   </li>
                 ))}
@@ -137,7 +151,7 @@ export function DisciplesMap({
               <h2 id="free" className="title-md mb-2">
                 Leaders with nobody yet
               </h2>
-              <ul className={row}>
+              <ul className={cn(SHELF, "flex")}>
                 {free.map((person) => {
                   const canLand = held !== null && held.memberId !== person.memberId
                   return (
@@ -168,6 +182,7 @@ export function DisciplesMap({
               landed={landed}
               countOf={countOf}
               isChosen={isChosen}
+              about={wordsAbout}
               handles={handles}
               onTap={tap}
             />
@@ -188,7 +203,7 @@ export function DisciplesMap({
           person={about}
           data={data}
           me={me}
-          sayTalked={sayTalked}
+          say={say}
           onClose={() => setOpen(null)}
           onMove={() => {
             setOpen(null)
@@ -213,9 +228,9 @@ export function DisciplesMap({
             setMoving(null)
             move(moving, discipler)
           }}
-          onNobody={(before) => {
+          onNobody={() => {
             setMoving(null)
-            void links.end(before.memberId, moving, `${callName(moving)} has no discipler for now`)
+            void links.release(moving)
           }}
         />
       )}
@@ -223,7 +238,7 @@ export function DisciplesMap({
         person={messaging && { memberId: messaging.memberId, name: callName(messaging) }}
         about="meet"
         onClose={() => setMessaging(null)}
-        onReached={(how) => messaging && void sayTalked(messaging, how)}
+        onReached={(how) => messaging && void say(messaging, how)}
       />
     </div>
   )

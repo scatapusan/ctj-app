@@ -85,6 +85,30 @@ describe("who walks with whom", () => {
     expect(await disciplerOf("Timothy")).toBe("Paolo")
   })
 
+  it("gives a hope back that a leader undid without knowing of it", async () => {
+    const [andrea, paolo, hannah] = [await id("Andrea"), await id("Paolo"), await id("Hannah")]
+    const about = () => app.sql("select discipler_id as by, kind from disciples where disciple_id = $1 order by kind", [andrea])
+    await app.sql("delete from disciples where disciple_id = $1", [andrea])
+    await app.sql("insert into disciples (discipler_id, disciple_id, kind) values ($1, $3, 'disciple'), ($2, $3, 'prospect')", [hannah, paolo, andrea])
+    const before = await about()
+    // She moves herself to Paolo, and takes it back. Nobody has told her what he hopes.
+    await asAdmin()
+    expect((await link(request("POST", { disciplerId: paolo, discipleId: andrea, insteadOf: hannah }))).status).toBe(200)
+    expect(await about()).toEqual([{ by: paolo, kind: "disciple" }])
+    expect((await link(request("POST", { disciplerId: hannah, discipleId: andrea, insteadOf: paolo }))).status).toBe(200)
+    expect(await about()).toEqual(before)
+    // The same with nobody before him.
+    await app.sql("delete from disciples where disciple_id = $1 and kind = 'disciple'", [andrea])
+    await link(request("POST", { disciplerId: paolo, discipleId: andrea }))
+    expect((await unlink(request("DELETE", { disciplerId: paolo, discipleId: andrea }))).status).toBe(200)
+    expect(await about()).toEqual([{ by: paolo, kind: "prospect" }])
+    // Once it's been a while, the end is the end.
+    await link(request("POST", { disciplerId: paolo, discipleId: andrea }))
+    await app.sql("update disciples set created_at = now() - interval '1 day' where disciple_id = $1", [andrea])
+    await unlink(request("DELETE", { disciplerId: paolo, discipleId: andrea }))
+    expect(await about()).toEqual([])
+  })
+
   it("says no to oneself and to someone who's gone", async () => {
     await asCore()
     const paolo = await id("Paolo")

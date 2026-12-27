@@ -4,6 +4,7 @@ import { catchInstallPrompt } from "@/components/public/install/catch-prompt"
 import { InTheApp } from "@/components/public/install/in-the-app"
 import { LostFilesBar, watchForLostFiles } from "@/components/public/lost-files"
 import { KeepPages } from "@/components/public/offline/keep-pages"
+import { bearTranslating } from "@/components/public/translated"
 import { Toaster } from "@/components/ui/toaster"
 import { siteUrl } from "@/lib/site"
 import "./globals.css"
@@ -49,7 +50,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en-PH">
       <head>
-        <script dangerouslySetInnerHTML={{ __html: `${watchForLostFiles};${catchInstallPrompt}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `${watchForLostFiles};${catchInstallPrompt};${bearTranslating}` }} />
       </head>
       <body className={`${gabarito.variable} font-sans`}>
         <LostFilesBar />

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 const { api } = vi.hoisted(() => ({ api: vi.fn() }))
@@ -79,9 +79,9 @@ async function server(...[url, { method, body }]: Call) {
   }
   if (url === "/api/attend/talked") {
     await trouble?.()
-    const talked = method === "POST" ? (body.day as string) : null
-    // Whom it was about, the server knows from the first time.
-    return { ok: true, circle: hannahs({ disciples: hannahs().disciples.map((one) => (one.memberId === KYLA ? { ...one, talked } : one)) }) }
+    const day = body.now ? TODAY : (body.day as string)
+    const talked = method === "POST" ? { id: body.id as string, day } : null
+    return { ok: true, id: body.id, day, circle: hannahs({ disciples: hannahs().disciples.map((one) => (one.memberId === KYLA ? { ...one, talked } : one)) }) }
   }
   if (url !== "/api/attend/met") throw new Error(`unexpected ${url}`)
   await trouble?.()
@@ -443,6 +443,7 @@ describe("we met", () => {
 })
 
 describe("we talked", () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T10:00:00+08:00`) }))
   const talks = () => (api.mock.calls as Call[]).filter(([url]) => url === "/api/attend/talked").map(([, { method, body }]) => [method, body])
   const weTalked = async () => {
     await userEvent.click(screen.getByRole("button", { name: "We talked: Kyla E." }))
@@ -456,7 +457,7 @@ describe("we talked", () => {
     await userEvent.click(sheet.getByRole("button", { name: "Yesterday" }))
     await sheetGone()
     expect(await screen.findByText("Talked yesterday")).toBeInTheDocument()
-    expect(talks()).toEqual([["POST", { memberId: HANNAH, pin: realPin, id: expect.stringMatching(/^[0-9a-f-]{36}$/), personId: KYLA, day: "2026-12-25" }]])
+    expect(talks()).toEqual([["POST", { memberId: HANNAH, pin: realPin, id: expect.stringMatching(/^[0-9a-f-]{36}$/), personId: KYLA, day: "2026-12-25", now: false }]])
     expect(screen.getByRole("button", { name: "We talked: Kyla E." })).toHaveFocus()
 
     await userEvent.click(await screen.findByRole("button", { name: "Undo" }))
@@ -470,14 +471,90 @@ describe("we talked", () => {
     trouble = () => {
       throw new ApiFailure("No signal. Try again in a moment.", 0)
     }
-    await userEvent.click((await weTalked()).getByRole("button", { name: "Today" }))
-    expect(await screen.findByText("Not saved")).toBeInTheDocument()
-    expect(screen.queryByText("Talked today")).toBeNull()
+    const sheet = await weTalked()
+    await userEvent.click(sheet.getByRole("button", { name: "Today" }))
+    expect(await sheet.findByRole("alert")).toHaveTextContent("Not saved. No signal. Try again in a moment.")
     trouble = null
-    await userEvent.click(screen.getByRole("button", { name: "Try again" }))
-    expect(await screen.findByText("Talked today")).toBeInTheDocument()
+    await userEvent.click(sheet.getByRole("button", { name: "Today" }))
+    await sheetGone()
+    expect(screen.getByText("Talked today")).toBeInTheDocument()
     const [first, second] = talks() as [string, Record<string, unknown>][]
     expect(second[1].id).toBe(first[1].id)
+  })
+
+  it("stays open while it's being saved, so nobody taps it a second time to be sure", async () => {
+    await openMyPage()
+    let through = () => {}
+    trouble = () => new Promise<void>((resolve) => (through = resolve))
+    const sheet = await weTalked()
+    await userEvent.click(sheet.getByRole("button", { name: "Today" }))
+    expect(sheet.getByRole("button", { name: "Saving" })).toHaveAttribute("aria-busy", "true")
+    await userEvent.click(sheet.getByRole("button", { name: "Saving" }))
+    await userEvent.click(sheet.getByRole("button", { name: "Yesterday" }))
+    act(() => through())
+    await sheetGone()
+    expect(talks()).toHaveLength(1)
+  })
+
+  it("can still be removed after the message has gone, and put back", async () => {
+    circle = hannahs({ disciples: hannahs().disciples.map((one) => (one.memberId === KYLA ? { ...one, talked: { id: "a-talk", day: "2026-12-25" } } : one)) })
+    await openMyPage()
+    const sheet = await weTalked()
+    expect(sheet.getByText(/^You talked/)).toHaveTextContent("You talked yesterday.")
+    await userEvent.click(sheet.getByRole("button", { name: "This didn't happen, remove it" }))
+    await sheetGone()
+    await waitFor(() => expect(screen.queryByText("Talked yesterday")).toBeNull())
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }))
+    expect(await screen.findByText("Talked yesterday")).toBeInTheDocument()
+    expect(talks()).toMatchObject([["DELETE", { id: "a-talk" }], ["POST", { id: "a-talk", personId: KYLA, day: "2026-12-25" }]])
+  })
+
+  // The old PIN, tried again and again, would lock them out on their other phone too.
+  it("says what's wrong with a day that can't be, because an iPhone offers those too", async () => {
+    await openMyPage()
+    const sheet = await weTalked()
+    await userEvent.click(sheet.getByRole("button", { name: "Another day" }))
+    const [day, save] = [sheet.getByLabelText("Which day?"), sheet.getByRole("button", { name: "Save" })]
+    await userEvent.click(save)
+    expect(sheet.getByRole("alert")).toHaveTextContent("Pick a day first.")
+    for (const [picked, wrong] of [["2026-10-20", "Pick a day in the last two months."], ["2026-12-30", "That day hasn't come yet."]]) {
+      fireEvent.change(day, { target: { value: picked } })
+      expect(sheet.queryByRole("alert")).not.toBeInTheDocument()
+      await userEvent.click(save)
+      expect(sheet.getByRole("alert")).toHaveTextContent(wrong)
+    }
+    expect(talks()).toEqual([])
+    fireEvent.change(day, { target: { value: "2026-11-05" } })
+    await userEvent.click(save)
+    await sheetGone()
+    expect(talks()).toMatchObject([["POST", { day: "2026-11-05", now: false }]])
+  })
+
+  it("goes by the day it is now, on a page that's been open since before midnight", async () => {
+    vi.setSystemTime(new Date(`${TODAY}T23:58:00+08:00`))
+    await openMyPage()
+    vi.setSystemTime(new Date("2026-12-27T00:01:00+08:00"))
+    await userEvent.click((await weTalked()).getByRole("button", { name: "Yesterday" }))
+    await sheetGone()
+    expect(talks()).toMatchObject([["POST", { day: "2026-12-26", now: false }]])
+    expect(screen.getByText("You talked with Kyla E. yesterday")).toBeInTheDocument()
+  })
+
+  it("asks for the new PIN when it was changed elsewhere, to save and to undo", async () => {
+    await openMyPage()
+    realPin = "95173"
+    await userEvent.click((await weTalked()).getByRole("button", { name: "Today" }))
+    await userEvent.type(await screen.findByLabelText("Your PIN"), "95173{Enter}")
+    expect(await screen.findByText("Talked today")).toBeInTheDocument()
+    expect(talks().at(-1)).toMatchObject(["POST", { pin: "95173", now: true }])
+
+    realPin = "62840"
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }))
+    const again = within(await screen.findByRole("dialog", { name: "Your PIN again, please" }))
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull()
+    await userEvent.type(again.getByLabelText("Your PIN"), "62840{Enter}")
+    await waitFor(() => expect(screen.queryByText("Talked today")).toBeNull())
+    expect(talks().at(-1)).toMatchObject(["DELETE", { pin: "62840" }])
   })
 })
 

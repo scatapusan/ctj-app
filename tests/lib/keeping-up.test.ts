@@ -110,6 +110,10 @@ describe("a talk from a phone", () => {
     expect(readTalk(sent, TODAY)).toEqual(sent)
     expect(readTalk({ ...sent, day: "2026-10-27", how: "messaged" }, TODAY)).toMatchObject({ day: "2026-10-27" })
   })
+  it("is today's when they say it was now, whatever their phone thinks", () => {
+    for (const day of ["2026-12-27", "2026-12-25", undefined]) expect(readTalk({ ...sent, day, now: true }, TODAY)).toMatchObject({ day: TODAY })
+    expect(readTalk({ ...sent, day: "2026-12-27" }, TODAY)).toBeNull()
+  })
   it("isn't when it can't be right, and nothing they typed along comes with it", () => {
     for (const wrong of [{ day: "2026-12-27" }, { day: "2026-10-26" }, { day: "soon" }, { how: "prayed" }, { personId: "kyla" }, { id: undefined }]) {
       expect(readTalk({ ...sent, ...wrong }, TODAY), JSON.stringify(wrong)).toBeNull()

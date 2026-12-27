@@ -290,6 +290,22 @@ describe("the page in place of one that isn't here", () => {
     delete document.documentElement.dataset.serverDown
   })
 
+  it("opens their page when its answer came after all, too late for the worker", async () => {
+    await open("/attend")
+    online = true
+    act(() => heardBack(true))
+    expect(went).toEqual(["again"])
+  })
+
+  it("still has the way to the numbers in place of Pray, because a call needs no data", async () => {
+    await open("/pray")
+    await userEvent.click(screen.getByRole("button", { name: /Is someone hurting you, or do you want to hurt yourself\?/ }))
+    expect(within(await screen.findByRole("dialog", { name: "Who you can call" })).getByRole("link", { name: "911" })).toHaveAttribute("href", "tel:911")
+    cleanup()
+    await open("/me")
+    expect(screen.queryByRole("button", { name: /Is someone hurting you/ })).toBeNull()
+  })
+
   it("tells a leader that check-ins from the door are safe", async () => {
     window.localStorage.setItem("ctj-door-1", JSON.stringify({ a: "2026-12-26T07:00:00Z", b: "2026-12-26T07:01:00Z" }))
     await open("/admin/checkin")

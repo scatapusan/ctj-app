@@ -54,7 +54,8 @@ export function Everyone({
   const { people } = data
   const lists = useMemo<Record<Show, DisciplePerson[]>>(
     () => ({
-      "no-discipler": data.people.filter((person) => !disciplerOf(data, person.memberId)),
+      // The leaders come last. The map doesn't count them as waiting for somebody.
+      "no-discipler": data.people.filter((person) => !disciplerOf(data, person.memberId)).sort((a, b) => Number(a.leader) - Number(b.leader)),
       "no-lifeline": data.people.filter((person) => lifelinesOf(data.lifelines, person.memberId).length === 0),
       everybody: data.people,
     }),
@@ -86,7 +87,7 @@ export function Everyone({
   }
 
   const inWords = {
-    "no-discipler": count(list.length, "doesn't have a discipler yet", "don't have a discipler yet") ?? "Everybody has a discipler.",
+    "no-discipler": withoutDiscipler(list),
     "no-lifeline": count(list.length, "isn't in a Lifeline yet", "aren't in a Lifeline yet") ?? "Everybody is in a Lifeline.",
     everybody: count(people.length, "is on file", "are on file")!,
   }[show]
@@ -190,3 +191,11 @@ export function Everyone({
 
 /** "12 people don't have a discipler yet", or null for nobody. */
 const count = (n: number, one: string, many: string) => (n === 0 ? null : n === 1 ? `1 person ${one}` : `${n} people ${many}`)
+/** The map counts only whoever is waiting for somebody, and that isn't a leader. So this keeps the two apart. */
+function withoutDiscipler(list: DisciplePerson[]): string {
+  const leaders = list.filter(({ leader }) => leader).length
+  const waiting = count(list.length - leaders, "doesn't have a discipler yet", "don't have a discipler yet")
+  if (leaders === 0) return waiting ?? "Everybody has a discipler."
+  const them = leaders === 1 ? "1 leader" : `${leaders} leaders`
+  return waiting ? `${waiting}, and neither ${leaders === 1 ? "does" : "do"} ${them}` : `Everybody has a discipler, except ${them}`
+}

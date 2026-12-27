@@ -10,7 +10,7 @@ import { isBubbleFile, isImported, isUntouched } from "@/lib/imported"
 import { treatAsMinor, upcomingBirthdays } from "@/lib/insights"
 import { laceOf, longestWaitFirst } from "@/lib/keeping-up"
 import { addDays, manilaDay } from "@/lib/manila"
-import { isMissing } from "@/lib/migrated"
+import { DISCIPLESHIP_VERSION, isMissing } from "@/lib/migrated"
 import { birthdayWindow, briefs, careList, loadFollowUps } from "@/lib/people"
 import { UNSET_PIN } from "@/lib/pin"
 import { countWaiting, loadPrayers } from "@/lib/prayers"
@@ -29,9 +29,10 @@ async function toTidyUp(
   supabase: SupabaseClient,
   { events, today, remembers, connects }: { events: ConsoleEvent[]; today: string; remembers: boolean; connects: boolean },
 ): Promise<HomeResponse["checks"]> {
-  const [security, { count: unset }, { data: withBirthday }, { data: photos }] = await Promise.all([
+  const [security, { data: version, error: noVersion }, { count: unset }, { data: withBirthday }, { data: photos }] = await Promise.all([
     // Clears a counter nobody has. All that matters is whether the function is there.
     supabase.rpc("throttle_clear", { p_key: "nobody" }),
+    supabase.rpc("discipleship_version"),
     supabase.from("members").select("id", { count: "exact", head: true }).eq("pin", UNSET_PIN).eq("is_guest", false),
     supabase
       .from("members")
@@ -59,6 +60,11 @@ async function toTidyUp(
     checks.push({
       id: "discipleship",
       text: `The discipleship and Bible study update hasn't run yet. Disciples, Lifelines, lessons and the Pray page switch on once it does. ${STEPS}`,
+    })
+  } else if (isMissing(noVersion) || (typeof version === "number" && version < DISCIPLESHIP_VERSION)) {
+    checks.push({
+      id: "discipleship",
+      text: `The discipleship and Bible study update has changed since you ran it. Please run the new one too. Nothing gets lost, and until then some things can't be saved. ${STEPS}`,
     })
   }
   // Asked for a month. If they didn't come there is nothing to mark, and later nobody remembers.
@@ -146,7 +152,9 @@ export async function GET() {
     const lastHeld = timeline.held.filter((event) => event.event_date < today).at(-1)
     const lastNew = lastHeld ? timeline.firstTimers(lastHeld.id).length : 0
 
-    const care = await careList(supabase, roster, followUps.rows, guard.session.memberId)
+    // Without the taps under Follow-ups: those the list has by itself.
+    const noted = lastTimesOf(roster, discipling, talks, [])
+    const care = await careList(supabase, roster, followUps.rows, (id) => noted(id).talked, guard.session.memberId)
     const waiting = [...care.firstTimers, ...care.missing].filter(isWaiting)
 
     const window = birthdayWindow(roster)
@@ -154,6 +162,7 @@ export async function GET() {
     const brief = await briefs(supabase, upcoming.map(({ person }) => person), today)
     const birthdays: BirthdayItem[] = upcoming.map(({ person, day, inDays, turning }) => ({
       ...brief.get(person.id)!,
+      minor: treatAsMinor(person.birthdate, today),
       day,
       inDays,
       turning: turning === 18 || turning === 23 ? turning : null,
@@ -180,6 +189,11 @@ export async function GET() {
       .sort(longestWaitFirst)
     const first = longWait.slice(0, 3)
     const disciple = await briefs(supabase, first.map(({ person }) => person), today)
+
+    const calledBy = (id: string | null) => {
+      const leader = roster.personById.get(id ?? "")
+      return leader ? leader.nickname || leader.first_name : null
+    }
 
     const yearStart = addDays(today, -365)
     const checks =
@@ -221,7 +235,7 @@ export async function GET() {
         people: first.map(({ person, talked }) => ({
           ...disciple.get(person.id)!,
           minor: treatAsMinor(person.birthdate, today),
-          talked: talked && { ...talked, by: talked.by === me ? "You" : (roster.personById.get(talked.by ?? "")?.first_name ?? null) },
+          talked: talked && { ...talked, by: talked.by === me ? "You" : calledBy(talked.by) },
         })),
       },
       lifelinesToday,

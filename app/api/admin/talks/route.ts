@@ -4,12 +4,14 @@ import { NEEDS_UPDATE } from "@/lib/discipling"
 import { manilaDay } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
-import { readTalk } from "@/lib/talks"
+import { readTalk, saveTalk } from "@/lib/talks"
 import { isUuid } from "@/lib/validate"
 
 /**
- * "We talked": { id, personId, day, how }. The phone makes the id, so a second
- * try is still one, and Undo knows which. There's nothing to type, on purpose.
+ * "We talked": { id, personId, how, day }, or { now: true } for today, -> { id,
+ * day }. The phone makes the id, and gets back the one it's kept under: tapped
+ * twice, or again after a lost reply, it's the same talk. There's nothing to
+ * type, on purpose.
  */
 export async function POST(request: Request) {
   const guard = await requireRole("admin", "core")
@@ -17,12 +19,8 @@ export async function POST(request: Request) {
 
   const talk = readTalk((await request.json().catch(() => ({}))) as Record<string, unknown>, manilaDay())
   if (!talk || talk.personId === guard.session.memberId) return NextResponse.json({ error: "Couldn't save that." }, { status: 400 })
-  const { id, personId, day, how } = talk
-
-  const { error } = await createRouteHandlerClient()
-    .from("talks")
-    .upsert({ id, member_id: personId, leader_id: guard.session.memberId, talked_on: day, how }, { onConflict: "id", ignoreDuplicates: true })
-  if (!error) return NextResponse.json({ ok: true })
+  const { error, id } = await saveTalk(createRouteHandlerClient(), guard.session.memberId, talk)
+  if (!error) return NextResponse.json({ ok: true, id, day: talk.day })
   if (isMissing(error)) return NextResponse.json({ error: NEEDS_UPDATE }, { status: 409 })
   if (error.code === "23503") return NextResponse.json({ error: "That person is no longer on file." }, { status: 404 })
   console.error("talk save error:", error.message)

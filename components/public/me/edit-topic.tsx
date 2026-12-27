@@ -114,7 +114,9 @@ export function EditTopic({ topic, member, pin, typedBefore, onTyping, onClose, 
         try {
           input.photo_url = await uploadPhoto(photo, "profile")
         } catch (failure) {
-          setProblems({ photo: `The photo wasn't sent. ${messageOf(failure)}` })
+          setProblems({ photo: "This photo wasn't sent." })
+          // The photo is at the top, and they're down here. Nothing else was saved either.
+          setError(`Not saved, because the photo wasn't sent. ${messageOf(failure)}`)
           return
         }
       } else if (removePhoto) input.photo_url = null

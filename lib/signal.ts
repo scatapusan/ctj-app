@@ -46,4 +46,9 @@ function watch(changed: () => void) {
   }
 }
 
+/** Tells `listener` when something gets through again. Gives back how to stop. */
+export function onAnswer(listener: () => void): () => void {
+  return watch(() => !noSignal() && listener())
+}
+
 export const useNoSignal = () => useSyncExternalStore(watch, noSignal, () => false)

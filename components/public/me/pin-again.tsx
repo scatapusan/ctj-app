@@ -11,10 +11,13 @@ export const wantsPin = (failure: unknown) =>
 /** In place of the sheet they were saving, which keeps what they typed and carries on with the new PIN. */
 export function PinAgain({
   memberId,
+  undoing = false,
   onOpen,
   onClose,
 }: {
   memberId: string
+  /** They were taking something back. */
+  undoing?: boolean
   onOpen: (pin: string, profile: Profile) => void
   onClose: () => void
 }) {
@@ -24,11 +27,11 @@ export function PinAgain({
       onClose={onClose}
       dismissible={false}
       title="Your PIN again, please"
-      description="Your PIN was changed. Type the new one, and we'll save what you typed."
+      description={`Your PIN was changed. Type the new one, and we'll ${undoing ? "take it back" : "save what you typed"}.`}
     >
       <AskPin memberId={memberId} onOpen={onOpen} />
       <Button variant="ghost" className="mt-2 w-full" onClick={onClose}>
-        Don&apos;t save
+        {undoing ? "Leave it as it is" : "Don't save"}
       </Button>
     </Sheet>
   )

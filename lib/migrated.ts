@@ -20,3 +20,6 @@ const MISSING = new Set([
 export function isMissing(error: DbError | null | undefined): boolean {
   return Boolean(error?.code && MISSING.has(error.code))
 }
+
+/** The third update has changed since it was first there to run. The number is at the end of its file. */
+export const DISCIPLESHIP_VERSION = 2

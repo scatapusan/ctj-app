@@ -1,4 +1,4 @@
-import type { CarePerson, FollowUpAction } from "@/lib/api-types"
+import type { CarePerson } from "@/lib/api-types"
 import { ME } from "@/lib/follow-ups"
 import { daysBetween, manilaDay, shortDay } from "@/lib/manila"
 
@@ -17,9 +17,11 @@ export function whyThemShort({ kind, last }: CarePerson, today: string): string 
   return `${kind === "first-timer" ? "First time" : "Last here"} ${shortDay(last.day, today)}`
 }
 
-const SAID: Record<FollowUpAction, (by: string) => string> = {
+const SAID: Record<NonNullable<CarePerson["latest"]>["action"], (by: string) => string> = {
   claimed: (by) => (by === ME ? "You're on it" : `${by} is on it`),
   messaged: (by) => `${by} messaged`,
+  called: (by) => `${by} called`,
+  talked: (by) => `${by} talked with them`,
   replied: (by) => `They replied to ${by === ME ? "you" : by}`,
   coming: (by) => `They're coming, ${by === ME ? "you" : by} heard`,
   wrong_number: (by) => `Wrong number, ${by === ME ? "you" : by} tried`,

@@ -4,8 +4,10 @@ import { useMemo } from "react"
 import { api, ApiFailure } from "@/lib/api-client"
 import { isAnswered, isGlad } from "@/components/public/pray/glad"
 import { keep, kept, useKept, type Kept } from "@/lib/bible/on-this-phone"
+import { manilaDay } from "@/lib/manila"
 import { newId } from "@/lib/new-id"
-import type { MyPrayer, PrayerKey, WallPrayer } from "@/lib/prayer-types"
+import { filledUp } from "@/lib/same-size"
+import type { Audience, MyPrayer, PrayerKey, PrayerKind, WallPrayer } from "@/lib/prayer-types"
 
 /**
  * What this phone keeps about prayers: the keys to the ones written here, though
@@ -15,9 +17,34 @@ import type { MyPrayer, PrayerKey, WallPrayer } from "@/lib/prayer-types"
 
 type Wish = "wall" | "mine" | "write" | "update" | "take down" | "prayed" | "not after all"
 
-/** Asks our server without cookies, so it isn't told who this phone remembers. Always the same address: see app/api/prayers/route.ts. */
-export const withoutName = <T = Record<string, unknown>>(wish: Wish, body: Record<string, unknown> = {}) =>
-  api<T>("/api/prayers", { method: "POST", body: { do: wish, ...body }, credentials: "omit" })
+/**
+ * Asks our server without cookies, so it isn't told who this phone remembers.
+ * Always the same address, as big as any other, and it doesn't say which page it
+ * comes from: see app/api/prayers/route.ts.
+ */
+export function withoutName<T = Record<string, unknown>>(wish: Wish, body: Record<string, unknown> = {}): Promise<T> {
+  // What they write goes in place of one that means nothing.
+  if (wish === "write" || wish === "update") clearTimeout(meaningNothing.pop())
+  return api<T>("/api/prayers", { method: "POST", body: filledUp({ do: wish, ...body }), credentials: "omit", referrerPolicy: "no-referrer" })
+}
+
+let meaningNothing: ReturnType<typeof setTimeout>[] = []
+
+/**
+ * Whoever writes something sends a request for it, by itself. Our host can note
+ * when a phone sends one, so everyone who opens Pray sends one or two like that,
+ * some time in the next minutes. What comes back isn't looked at. Gives back how
+ * to stop, for when they leave.
+ */
+export function sendAsMuchAsAnyone(): () => void {
+  meaningNothing = Array.from({ length: Math.random() < 0.5 ? 1 : 2 }, () =>
+    setTimeout(() => void withoutName("mine", { keys: [] }).catch(() => {}), 15_000 + Math.random() * 150_000),
+  )
+  return () => {
+    meaningNothing.forEach(clearTimeout)
+    meaningNothing = []
+  }
+}
 
 /**
  * Send words under an id, and once more under a new one when that id turns out to
@@ -74,6 +101,31 @@ export function remember(one: Written) {
 
 export function forget(...ids: string[]) {
   keep("ctj-prayers", JSON.stringify(now<Written[]>("ctj-prayers", []).filter(({ id }) => !ids.includes(id))))
+}
+
+/** Send a prayer under the ids of its form, and keep them here only if they want that. `onNew` hears it when it had to be under others. */
+export function sendPrayer(
+  ids: PrayerKey,
+  { remembered, ...prayer }: { kind: PrayerKind; words: string; audience: Audience; remembered: boolean },
+  onNew: (ids: PrayerKey) => void,
+): Promise<void> {
+  return sendOnce(
+    ids,
+    async ({ id, key }) => {
+      const written = justWritten({ id, key }, manilaDay())
+      // Before we know that it arrived: if the answer gets lost, they can still take it down.
+      if (remembered) remember(written)
+      else forget(id)
+      try {
+        await withoutName("write", { id, key, phone: numberFor(written.day), ...prayer })
+      } catch (failure) {
+        if (failure instanceof ApiFailure && failure.status >= 400 && failure.status < 500 && failure.code !== "ANOTHER") forget(id)
+        throw failure
+      }
+      if (remembered) remember({ ...written, arrived: true })
+    },
+    onNew,
+  )
 }
 
 /** For the counter that stops one phone from burying the leaders. A new number every day, so it can't tie anything together. */

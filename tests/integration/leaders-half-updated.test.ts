@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, it, vi } from "vitest"
 
 vi.mock("next/headers", async () => {
@@ -36,5 +38,25 @@ describe.each([
       expect(text).toContain("docs/update-december-2026.md")
       if (id === "security") expect(text).toMatch(/^The security update hasn't run yet\. PINs can be read, and strangers can add people\./)
     }
+  })
+})
+
+describe("Home, when an earlier copy of the newest has run", () => {
+  const app = startApp()
+  const said = async () => {
+    clearCookies()
+    await login(request("POST", { email: "admin@example.com", pin: "2468" }))
+    return ((await reply(await home())).body as HomeResponse).checks.find((check) => check.id === "discipleship")?.text
+  }
+
+  it("says that there's a new one, until that has run", async () => {
+    expect(await said()).toBeUndefined()
+    await app.sql("create or replace function public.discipleship_version() returns int language sql as 'select 1'")
+    expect(await said()).toMatch(/^The discipleship and Bible study update has changed since you ran it\. Please run the new one too\..*docs\/update-december-2026\.md/)
+    // The very first copies didn't say which they were.
+    await app.sql("drop function public.discipleship_version()")
+    expect(await said()).toMatch(/has changed since you ran it/)
+    await app.sql(readFileSync(join(process.cwd(), "supabase/migrations/20261226090000_discipleship_and_bible_study.sql"), "utf8"))
+    expect(await said()).toBeUndefined()
   })
 })

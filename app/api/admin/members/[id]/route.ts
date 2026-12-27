@@ -10,7 +10,7 @@ import { disciplingOf } from "@/lib/discipling-rules"
 import { isSheetsConfigured } from "@/lib/google-sheets"
 import { ageGroup, came, onRecord, treatAsMinor, type MilestoneKey } from "@/lib/insights"
 import { logAction } from "@/lib/leader-log"
-import { addDays, ageOn } from "@/lib/manila"
+import { addDays, ageOn, manilaDay } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
 import { hopesToShow } from "@/lib/name-match"
 import { pinForNewLeader } from "@/lib/new-leader"
@@ -109,6 +109,10 @@ export async function GET(_request: Request, { params }: Params) {
     const progress = roster.timeline.progress(id)
     const signUp = member.emergency_contact_number ? undefined : attendance?.find((entry) => entry.guardian_contact)
     const yearStart = addDays(roster.today, -365)
+    const leaderWith = (leaderId: string | null) => {
+      const leader = roster.personById.get(leaderId ?? "")
+      return leader ? { memberId: leader.id, name: fullName(leader) } : null
+    }
 
     const detail: PersonDetail = {
       member: {
@@ -149,12 +153,13 @@ export async function GET(_request: Request, { params }: Params) {
       pinUnset: pin === UNSET_PIN,
       followUps: followUps.rows
         .filter((entry) => entry.member_id === id)
-        .slice(0, 10)
         .map((entry) => ({ action: entry.action, by: entry.leader_name, at: entry.created_at })),
-      talks: talks.map((talk) => {
-        const by = talk.leader_id ? roster.personById.get(talk.leader_id) : undefined
-        return { id: talk.id, day: talk.talked_on.slice(0, 10), how: talk.how, by: by ? { memberId: by.id, name: fullName(by) } : null }
-      }),
+      talks: [
+        ...talks.map(({ id, talked_on, how, leader_id }) => ({ id, day: talked_on.slice(0, 10), how, by: leaderWith(leader_id) })),
+        ...followUps.rows
+          .filter((tap) => tap.member_id === id && (tap.action === "messaged" || tap.action === "replied"))
+          .map((tap) => ({ id: tap.id, day: manilaDay(tap.created_at), how: "messaged" as const, by: leaderWith(tap.leader_id), followUp: true as const })),
+      ].sort((a, b) => b.day.localeCompare(a.day)),
       discipling: discipling.enabled
         ? disciplingOf(id, { ...discipling, studies: library.studies }, (other) => {
             const person = roster.personById.get(other)

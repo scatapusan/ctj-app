@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { Pass } from "@/components/brand/pass"
-import { JustComeNote } from "@/components/public/check-in/event-actions"
+import { HereAlready, JustComeNote } from "@/components/public/check-in/event-actions"
 import { Forget } from "@/components/public/check-in/forget"
 import { TimeToRead } from "@/components/public/check-in/time-to-read"
 import { FindMe } from "@/components/public/find-me"
@@ -15,7 +15,7 @@ import { FormError } from "@/components/ui/field"
 import { Sheet } from "@/components/ui/sheet"
 import { api, ApiFailure, messageOf } from "@/lib/api-client"
 import type { KnownPerson } from "@/lib/api-types"
-import { weAreIn, whenShort } from "@/lib/event-texts"
+import { weAreIn, whenNext, whenShort } from "@/lib/event-texts"
 import { daysBetween } from "@/lib/manila"
 import type { PublicEvent } from "@/lib/public-events"
 import { toast } from "@/lib/toast"
@@ -113,17 +113,19 @@ export function Going({
     document.getElementById(HEADING)?.focus()
   }
 
-  const when = whenShort(event.day)
-  const tomorrow = daysBetween(today, event.day) === 1
+  // 'tomorrow', 'on Sunday, Jan 24', or 'today at 3 PM' for whoever looks before they leave home.
+  const when = daysBetween(today, event.day) === 1 ? "tomorrow" : event.day === today ? whenNext(event, today) : `on ${whenShort(event.day)}`
   return (
     <div className="space-y-5">
       <div>
         <h1 id={HEADING} tabIndex={-1} className="title-xl outline-none">
-          {going.length > 0 ? `See you ${tomorrow ? "tomorrow" : `on ${when}`}!` : `It's ${tomorrow ? "tomorrow" : `on ${when}`}.`}
+          {going.length > 0 ? `See you ${when}!` : `It's ${when}.`}
         </h1>
         <p className="mt-2 text-muted-foreground">
           {going.length > 0
-            ? "Add it to your calendar so you don't forget."
+            ? event.doorsOpen
+              ? "Check in when you get there."
+              : "Add it to your calendar so you don't forget."
             : `${howMany ? `${howMany} people are coming. Tell us if you are too` : "Tell us if you're coming"}, so we can prepare for you.`}
         </p>
       </div>
@@ -194,6 +196,7 @@ export function Going({
             {undecided.length === 1 && going.length === 0 ? `I'm not ${undecided[0].firstName}` : "Someone else is coming too"}
           </Button>
         )}
+        {event.doorsOpen && <HereAlready event={event} />}
         {kept.length > 0 && <Forget ids={kept} onForgotten={forgotten} />}
       </div>
 

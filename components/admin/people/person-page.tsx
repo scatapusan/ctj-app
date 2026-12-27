@@ -44,7 +44,7 @@ const fromDetail = ({ member, group, age }: PersonDetail): HeaderPerson => ({
 export function PersonPage({ id }: { id: string }) {
   const router = useRouter()
   const back = wayBack(useSearchParams().get("from"))
-  const { isAdmin, memberId: leaderId } = useConsole()
+  const { isAdmin, memberId: leaderId, call } = useConsole()
   const { data: detail, error, failure, reload, setData } = useLeaderData<PersonDetail>(`/api/admin/members/${encodeURIComponent(id)}`)
   const gone = failure?.status === 404
 
@@ -67,11 +67,13 @@ export function PersonPage({ id }: { id: string }) {
 
   const exportRecord = useCallback(async () => {
     if (!detail) return
+    // Not waited for: a phone only opens its share sheet right after a tap.
+    void call(`/api/admin/members/${id}/exported`, { method: "POST", keepalive: true }).catch(() => {})
     const saved = await saveRecord(detail)
     toast.success(saved ? "Record saved to this device" : "Take care of that file", {
       description: "It has personal details. Send it only to them or their parent, then delete it.",
     })
-  }, [detail])
+  }, [detail, call, id])
 
   function onDeleted() {
     forgetPerson(id)
@@ -92,7 +94,7 @@ export function PersonPage({ id }: { id: string }) {
         <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-5">
           <div className="min-w-0 space-y-4 lg:space-y-5">
             {detail.member.is_guest && <MakeMember id={id} name={callName(fromDetail(detail))} onChange={change} />}
-            {id !== leaderId && <ReachOut id={id} detail={detail} onChange={change} setDetail={setData} />}
+            {id !== leaderId && <ReachOut id={id} detail={detail} onChange={change} />}
             {detail.discipling && <Discipleship id={id} detail={detail} discipling={detail.discipling} setDetail={setData} />}
             <Milestones id={id} name={callName(fromDetail(detail))} member={detail.member} onChange={change} />
             <TheirYear detail={detail} />

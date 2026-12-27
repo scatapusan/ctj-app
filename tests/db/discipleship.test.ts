@@ -63,6 +63,8 @@ describe("discipleship and Bible study", () => {
       { discipler_id: HANNAH, disciple_id: KYLA, kind: "disciple" },
       { discipler_id: PAOLO, disciple_id: KYLA, kind: "prospect" },
     ])
+    // That was a while ago. What happens to a hope when it's taken back at once: tests/integration/disciples.test.ts.
+    await service("update disciples set created_at = now() - interval '1 day'")
     const give = async (discipler: string, before: string | null) =>
       (await service("select set_discipler($1, $2, null, $3) as now", [KYLA, discipler, before]))[0].now
     expect(await give(PAOLO, HANNAH)).toBe(PAOLO)

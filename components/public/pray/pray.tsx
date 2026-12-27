@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
-import { useOpened } from "@/components/admin/use-opened"
 import { StayWithoutSignal } from "@/components/public/bible/stay-without-signal"
 import { useReady } from "@/components/public/check-in/use-ready"
-import { tell, usePrayed, withoutName } from "@/components/public/pray/on-this-phone"
+import { sendAsMuchAsAnyone, tell, usePrayed, withoutName } from "@/components/public/pray/on-this-phone"
 import { beginPraying, PrayThrough } from "@/components/public/pray/pray-through"
 import { HelpRow } from "@/components/public/pray/help-row"
+import { kindInAddress, startWriting, useWriting, writeHref } from "@/components/public/pray/use-writing"
 import { EmptyWall, Wall } from "@/components/public/pray/wall"
 import { forgetDrafts, Write } from "@/components/public/pray/write"
 import { Yours } from "@/components/public/pray/yours"
@@ -53,12 +53,12 @@ function useWall(first: WallResponse | null) {
  */
 export function Pray({ first, verses }: { first: WallResponse | null; verses: { toBegin: Verse; toEnd: Verse } }) {
   const { wall, setWall, error, load } = useWall(first)
-  const writing = useOpened("write")
+  useEffect(() => sendAsMuchAsAnyone(), [])
+  const { kind, close } = useWriting()
   const through = useSearchParams().has("through")
   const ready = useReady()
   const prayed = usePrayed()
   const prayers = wall?.prayers ?? []
-  const kind = writing.value === "ask" || writing.value === "thanks" ? writing.value : null
   const view = through && prayers.length > 0 ? "through" : kind ? "write" : "wall"
 
   // Each opens at its top, and coming back to the wall is coming back to where they were.
@@ -66,7 +66,8 @@ export function Pray({ first, verses }: { first: WallResponse | null; verses: { 
   const wasAt = useRef(0)
   const shown = useRef(view)
   useEffect(() => {
-    if (shown.current === "wall") forgetDrafts()
+    // A page that was lost while they were writing begins at the wall too, for a moment.
+    if (shown.current === "wall" && !kindInAddress()) forgetDrafts()
     const keep = () => {
       if (shown.current === "wall") wasAt.current = window.scrollY
     }
@@ -100,7 +101,7 @@ export function Pray({ first, verses }: { first: WallResponse | null; verses: { 
         <Write
           key={kind}
           kind={kind!}
-          onClose={writing.close}
+          onClose={close}
           onPray={prayers.length > 0 ? () => beginPraying(prayers, prayed, { instead: true }) : null}
         />
       </SteadyTaps>
@@ -124,10 +125,10 @@ export function Pray({ first, verses }: { first: WallResponse | null; verses: { 
                   {/* A link, so that a tap counts before our code is here. */}
                   <a
                     data-opens-here=""
-                    href={`/pray?write=${one}`}
+                    href={writeHref(one)}
                     onClick={(event) => {
                       event.preventDefault()
-                      writing.open(one)
+                      startWriting(one)
                     }}
                   >
                     {one === "ask" ? "Ask for prayer" : "Thank God"}
@@ -142,7 +143,7 @@ export function Pray({ first, verses }: { first: WallResponse | null; verses: { 
             {wall && prayers.length === 0 && (
               <div className="space-y-6">
                 {yours}
-                <EmptyWall verse={verses.toBegin} onWrite={writing.open} />
+                <EmptyWall verse={verses.toBegin} onWrite={startWriting} />
               </div>
             )}
             <div className="mt-8">

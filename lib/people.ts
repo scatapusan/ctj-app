@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
-import type { CarePerson, FollowUpAction, PersonBrief } from "@/lib/api-types"
-import { isSettled, ME } from "@/lib/follow-ups"
-import { ageGroup } from "@/lib/insights"
+import type { CarePerson, FollowUpAction, PersonBrief, Talked } from "@/lib/api-types"
+import { fetchAll } from "@/lib/fetch-all"
+import { isSettled, ME, talkSaysMore } from "@/lib/follow-ups"
+import { ageGroup, treatAsMinor } from "@/lib/insights"
 import { addDays, manilaDay } from "@/lib/manila"
 import { isMissing } from "@/lib/migrated"
 import { nextFellowship } from "@/lib/next-fellowship"
@@ -32,6 +33,7 @@ export async function briefs(
 }
 
 export interface FollowUpRow {
+  id: string
   member_id: string
   leader_id: string | null
   leader_name: string
@@ -41,14 +43,21 @@ export interface FollowUpRow {
 
 /** Every follow-up, newest first. `enabled: false` until its table exists. */
 export async function loadFollowUps(supabase: SupabaseClient): Promise<{ enabled: boolean; rows: FollowUpRow[] }> {
-  const { data, error } = await supabase
-    .from("follow_ups")
-    .select("member_id, leader_id, leader_name, action, created_at")
-    .order("created_at", { ascending: false })
-    .limit(1000)
-  if (isMissing(error)) return { enabled: false, rows: [] }
-  if (error) throw new Error(error.message)
-  return { enabled: true, rows: (data ?? []) as FollowUpRow[] }
+  try {
+    const rows = await fetchAll<FollowUpRow>((from, to) =>
+      supabase
+        .from("follow_ups")
+        .select("id, member_id, leader_id, leader_name, action, created_at")
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to)
+        .returns<FollowUpRow[]>(),
+    )
+    return { enabled: true, rows }
+  } catch (error) {
+    if (isMissing(error as { code?: string })) return { enabled: false, rows: [] }
+    throw error
+  }
 }
 
 export interface CareList {
@@ -70,6 +79,8 @@ export async function careList(
   supabase: SupabaseClient,
   roster: Roster,
   followUps: FollowUpRow[],
+  /** When somebody last talked with whoever has this id, and who it was. From every page, so two leaders don't send the same hello. */
+  lastTalk: (memberId: string) => Talked | null,
   /** The leader asking. */
   leaderId: string,
 ): Promise<CareList> {
@@ -77,7 +88,8 @@ export async function careList(
   const latestOf = new Map<string, FollowUpRow>()
   for (const row of followUps) if (!latestOf.has(row.member_id)) latestOf.set(row.member_id, row)
 
-  const chosen: { person: PersonRow; kind: "first-timer" | "missing" | "unsure"; latest: FollowUpRow | null }[] = []
+  const nameOf = (id: string | null, name: string | undefined) => (id === leaderId ? ME : (name ?? "A leader"))
+  const chosen: { person: PersonRow; kind: "first-timer" | "missing" | "unsure"; latest: CarePerson["latest"] }[] = []
   for (const person of roster.people) {
     if (person.is_youth_ya_core || person.is_admin) continue
     const kind = timeline.care(person.id)
@@ -85,8 +97,15 @@ export async function careList(
 
     const { last } = timeline.progress(person.id)
     const tap = latestOf.get(person.id)
-    const latest = tap && last && manilaDay(tap.created_at) >= last.event_date ? tap : null
-    if (latest && isSettled({ latest }) && manilaDay(latest.created_at) < today) continue
+    const since = (day: string) => last !== null && day >= last.event_date
+    const tapped = tap && since(manilaDay(tap.created_at)) ? tap : null
+    if (tapped && isSettled({ latest: tapped }) && manilaDay(tapped.created_at) < today) continue
+    const talk = lastTalk(person.id)
+    const latest =
+      talk && since(talk.day) && talkSaysMore(talk.day, tapped && { action: tapped.action, day: manilaDay(tapped.created_at) })
+        ? // The hour isn't kept, and noon is on the same day everywhere.
+          { action: talk.how === "met" ? "talked" : talk.how, by: nameOf(talk.by, roster.personById.get(talk.by ?? "")?.first_name), at: `${talk.day}T04:00:00Z` } as const
+        : tapped && { action: tapped.action, by: nameOf(tapped.leader_id, tapped.leader_name), at: tapped.created_at }
     chosen.push({ person, kind, latest })
   }
 
@@ -99,11 +118,12 @@ export async function careList(
     const { steps, last } = timeline.progress(person.id)
     return {
       ...brief.get(person.id)!,
+      minor: treatAsMinor(person.birthdate, today),
       kind,
       steps,
       last: last ? { eventId: last.id, name: last.name, day: last.event_date } : null,
       invitedBy: invitedBy.get(person.id) ?? null,
-      latest: latest && { action: latest.action, by: latest.leader_id === leaderId ? ME : latest.leader_name, at: latest.created_at },
+      latest,
     }
   }
 

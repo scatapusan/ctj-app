@@ -42,6 +42,8 @@ export interface AdminSession {
    * every device. The old app's cookies have none, so those sign in again.
    */
   pinMark?: string
+  /** This browser shows the big screen, in front of everybody. Until a PIN is typed here, that's all it opens. */
+  screen?: boolean
 }
 
 function getSecret(): string {

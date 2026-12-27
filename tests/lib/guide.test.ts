@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { type Block, parseGuide, readGuide, type Words } from "@/lib/guide"
+import { type Block, parseGuide, readForThePastor, readForWhoeverLeads, readGuide, type Words } from "@/lib/guide"
 import { HELP_LINES } from "@/lib/help-lines"
 import { PLANS } from "@/lib/studies/plans"
 
 const said = (words: Words) => words.map((part) => (typeof part === "string" ? part : "bold" in part ? part.bold : part.text)).join("")
 const all = (blocks: Block[]) =>
-  blocks.flatMap((block) => (block.kind === "heading" ? [block.text] : block.kind === "words" ? [said(block.words)] : block.items.map(said)))
+  blocks.flatMap((block) => (block.kind === "heading" ? [block.text] : block.kind === "words" ? [said(block.words)] : block.kind === "table" ? [block.head, ...block.rows].flat().map(said) : block.items.map(said)))
 
 describe("the leaders' guide in the app", () => {
   it("reads headings, paragraphs, lists, bold words and links", () => {
@@ -45,6 +45,34 @@ one paragraph.
     })
   })
 
+  it("reads a table too, for the pastor's page", async () => {
+    const { sections } = parseGuide(`# For the pastor
+
+## Where churches differ
+
+| Question | Where |
+|---|---|
+| Can I be **sure**? | [John 15](/bible/john/15) |`)
+    expect(sections[0].blocks).toEqual([
+      { kind: "table", head: [["Question"], ["Where"]], rows: [[["Can I be ", { bold: "sure" }, "?"], [{ text: "John 15", href: "/bible/john/15" }]]] },
+    ])
+    const real = await readForThePastor()
+    const table = real.sections.flatMap(({ blocks }) => blocks).find((block) => block.kind === "table")!
+    expect(table.kind === "table" && table.rows.length).toBeGreaterThan(10)
+    expect(table.kind === "table" && table.rows.every((row) => row.length === 3)).toBe(true)
+  })
+
+  it("has the parts for whoever leads without being a leader here, and nothing in them that only leaders have", async () => {
+    const sections = await readForWhoeverLeads()
+    expect(sections.map(({ title }) => title)).toEqual(["Meeting with one person", "Leading a lesson for the first time", "If someone tells you something serious"])
+    const words = sections.flatMap(({ blocks }) => all(blocks)).join("\n")
+    expect(words).not.toMatch(/under More|\bHome\b|Admin tools|\bRecords\b/)
+    // Its links stay on that page.
+    const ids = [...sections.map(({ id }) => id), ...sections.flatMap(({ blocks }) => blocks.flatMap((block) => (block.kind === "heading" ? [block.id] : [])))]
+    const links = sections.flatMap(({ blocks }) => JSON.stringify(blocks).match(/"href":"#[^"]+/g) ?? []).map((link) => link.slice(9))
+    for (const link of links) expect(ids).toContain(link)
+  })
+
   it("has every part that another part links to", async () => {
     const { intro, sections } = await readGuide()
     const blocks = [...intro, ...sections.flatMap((section) => section.blocks)]
@@ -57,10 +85,10 @@ one paragraph.
   })
 
   it("shows the real one whole, with nothing left the way it was typed", async () => {
-    const { title, intro, sections } = await readGuide()
-    expect(title).toBe("The leaders' guide")
-    expect(sections.length).toBeGreaterThan(5)
-    for (const { title: name, blocks } of [{ title: "the start", blocks: intro }, ...sections]) {
+    const [guide, pastor] = await Promise.all([readGuide(), readForThePastor()])
+    expect(guide.title).toBe("The leaders' guide")
+    expect(guide.sections.length).toBeGreaterThan(5)
+    for (const { title: name, blocks } of [{ title: "the start", blocks: guide.intro }, ...guide.sections, { title: "the pastor's", blocks: pastor.intro }, ...pastor.sections]) {
       const lines = all(blocks)
       expect(lines.length, name).toBeGreaterThan(0)
       // Stars, hashes, backticks, brackets, bars, or a dash at the start of a line.

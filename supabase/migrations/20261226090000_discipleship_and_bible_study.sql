@@ -56,6 +56,8 @@ create table if not exists public.disciples (
 );
 -- One discipler each. Several people may hope to disciple the same person.
 create unique index if not exists disciples_one_discipler on public.disciples (disciple_id) where kind = 'disciple';
+-- They hoped for it before. If a leader takes the move back right after, they hope again: see set_discipler.
+alter table public.disciples add column if not exists was_hope boolean not null default false;
 
 -- 3. Lifelines ----------------------------------------------------------------------------
 create table if not exists public.lifelines (
@@ -106,6 +108,9 @@ create index if not exists meetup_people_member_idx on public.meetup_people (mem
 -- Two steps that must both happen or neither, and are safe to send twice. `p_before` is who disciples them
 -- now as far as the leader knows, or null for nobody. If it's somebody else, because another leader was
 -- quicker, nothing changes: nobody loses a disciple without being asked. Gives back who disciples them now.
+--
+-- Undo is the same thing the other way around, a moment later. A phone puts back every hope it knows of. But
+-- nobody is told that someone hopes to disciple THEM, so a leader who moves herself can't, and this does.
 create or replace function public.set_discipler(p_disciple uuid, p_discipler uuid, p_by uuid default null, p_before uuid default null)
 returns uuid
 language plpgsql
@@ -113,16 +118,20 @@ set search_path = ''
 as $$
 declare
   v_now uuid;
+  v_hoped boolean;
 begin
   -- Of two leaders in the same second, the later one waits here, and then sees what the first one did.
   perform 1 from public.members where id = p_disciple for no key update;
   select discipler_id into v_now from public.disciples where disciple_id = p_disciple and kind = 'disciple';
   if v_now is null or v_now = p_before then
+    v_hoped := exists (select from public.disciples where disciple_id = p_disciple and discipler_id = p_discipler and kind = 'prospect');
+    update public.disciples set kind = 'prospect', was_hope = false
+     where disciple_id = p_disciple and kind = 'disciple' and discipler_id <> p_discipler and was_hope and created_at > now() - interval '10 minutes';
     delete from public.disciples
      where disciple_id = p_disciple
        and (kind = 'disciple' or discipler_id = p_discipler);
-    insert into public.disciples (discipler_id, disciple_id, kind, created_by)
-    values (p_discipler, p_disciple, 'disciple', p_by);
+    insert into public.disciples (discipler_id, disciple_id, kind, created_by, was_hope)
+    values (p_discipler, p_disciple, 'disciple', p_by, v_hoped);
     v_now := p_discipler;
   end if;
   return v_now;
@@ -180,6 +189,10 @@ create table if not exists public.talks (
 );
 create index if not exists talks_day_idx on public.talks (talked_on desc);
 create index if not exists talks_member_idx on public.talks (member_id, talked_on desc);
+-- Tapped twice, or again after the answer got lost, it's one talk. An earlier version of this file let both in.
+delete from public.talks a using public.talks b
+ where a.ctid > b.ctid and a.member_id = b.member_id and a.leader_id = b.leader_id and a.talked_on = b.talked_on and a.how = b.how;
+create unique index if not exists talks_once_idx on public.talks (member_id, leader_id, talked_on, how);
 
 -- 5. What we're studying at an event ------------------------------------------------------------
 alter table public.events
@@ -208,7 +221,8 @@ end $$;
 create table if not exists public.prayers (
   id uuid primary key default gen_random_uuid(),
   kind text not null default 'ask' constraint prayers_kind_check check (kind in ('ask', 'thanks')),
-  words text not null check (char_length(words) between 1 and 600),
+  -- 600 on the wall. Someone who tells the leaders what is happening to them may need more.
+  words text not null check (char_length(words) between 1 and 2000),
   -- Who the writer wants to see it.
   audience text not null default 'everyone' constraint prayers_audience_check check (audience in ('everyone', 'leaders')),
   -- 'waiting' until a leader has read it, then on the 'wall' or with the 'leaders'.
@@ -245,11 +259,14 @@ create index if not exists prayer_updates_prayer_idx on public.prayer_updates (p
 
 -- For a database where an earlier version of this file has run.
 alter table public.prayer_updates add column if not exists nth int not null default 1;
+alter table public.prayers drop constraint if exists prayers_words_check;
+alter table public.prayers add constraint prayers_words_check check (char_length(words) between 1 and 2000);
 drop function if exists public.pray_for(uuid, boolean);
 drop function if exists public.set_discipler(uuid, uuid, uuid);
 
 -- The one door for whatever a phone does here, reading included. The log of the database keeps the
--- address, the size and the time of every request. This way it only ever says "praying", and when.
+-- address, the size and the time of every request, and may keep the size of the answer. This way it only
+-- ever says "praying", and when.
 --
 -- Postgres itself also notes on each row which transaction wrote it last, and those numbers run in step
 -- with the check-ins, which do have times. One question in the SQL editor would tell who had just come
@@ -269,6 +286,9 @@ declare
   v_today date := (p ->> 'today')::date;
   v_said text := 'ok';
   v_one uuid;
+  v_answer jsonb;
+  v_long int;
+  v_filled int;
 begin
   -- One at a time, or two of them would wait for each other's rows. Whoever only reads doesn't wait.
   if v_do <> 'read' then
@@ -323,12 +343,52 @@ begin
     end loop;
   end if;
 
-  return jsonb_build_object(
+  v_answer := jsonb_build_object(
     'said', v_said,
     'prayers', (select coalesce(jsonb_agg(prayer), '[]') from public.prayers prayer),
     'updates', (select coalesce(jsonb_agg(one), '[]') from public.prayer_updates one)
   );
+  -- All of them are in every answer, so it would grow at the very second somebody writes one, by as many
+  -- letters as they wrote. Random letters fill it up to a round number, and which one that is depends on
+  -- chance too, so there's no moment at which it steps up to the next. A few more, because the answer may
+  -- be made smaller on its way.
+  v_long := octet_length(v_answer::text);
+  v_filled := ceil((v_long + random() * 16384) / 16384)::int * 16384 + (random() * 4096)::int;
+  return v_answer || jsonb_build_object('pad', (
+    select coalesce(string_agg(md5(random()::text), ''), '') from generate_series(1, (v_filled - v_long) / 32)
+  ));
 end $$;
+
+-- A leader deletes some: only what's still where they saw it. Behind the same lock, or this and the
+-- function above could each wait for a prayer that the other one is holding.
+create or replace function public.delete_prayers(p_prayers uuid[], p_updates uuid[], p_was text)
+returns jsonb
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_prayers int;
+  v_updates int;
+begin
+  perform pg_advisory_xact_lock(hashtext('prayers'));
+  delete from public.prayers where id = any(p_prayers) and place = p_was;
+  get diagnostics v_prayers = row_count;
+  delete from public.prayer_updates where id = any(p_updates) and place = p_was;
+  get diagnostics v_updates = row_count;
+  return jsonb_build_object(
+    'deleted', v_prayers + v_updates,
+    'left', (select count(*) from public.prayers where id = any(p_prayers)) + (select count(*) from public.prayer_updates where id = any(p_updates))
+  );
+end $$;
+
+-- Which copy of this file ran last. An admin's Home says so when it's older than what the app needs.
+-- Add one here, and in lib/migrated.ts, with every change to this file.
+create or replace function public.discipleship_version()
+returns int
+language sql
+immutable
+set search_path = ''
+as 'select 2';
 
 -- 8. Server only ---------------------------------------------------------------------------------
 -- Supabase gives new tables to anon by default. Published lessons and the prayer wall are
@@ -352,3 +412,7 @@ revoke all on function public.met_since(date) from public, anon, authenticated;
 grant execute on function public.met_since(date) to service_role;
 revoke all on function public.praying(jsonb) from public, anon, authenticated;
 grant execute on function public.praying(jsonb) to service_role;
+revoke all on function public.delete_prayers(uuid[], uuid[], text) from public, anon, authenticated;
+grant execute on function public.delete_prayers(uuid[], uuid[], text) to service_role;
+revoke all on function public.discipleship_version() from public, anon, authenticated;
+grant execute on function public.discipleship_version() to service_role;

@@ -11,6 +11,7 @@ import type { MyCircle, MyDisciple, MyLifeline } from "@/lib/api-types"
 import { lifelineInvite, meetsOn, nextMeets, WEEKDAYS } from "@/lib/discipling-rules"
 import { timeShort, whenWas } from "@/lib/event-texts"
 import { addDays } from "@/lib/manila"
+import { ourAddress } from "@/lib/our-address"
 import { tellTheGroup } from "@/lib/tell-the-group"
 
 /** 'Bea S. and Kyla E.', with each initial on the same line as its name. */
@@ -149,7 +150,7 @@ function LifelineCard({
     lifelineInvite(lifeline, {
       day: nextMeets(lifeline, metToday ? addDays(today, 1) : today),
       today,
-      reading: study && { passage: study.passage, link: `${window.location.origin}/study/${study.slug}` },
+      reading: study && { passage: study.passage, link: `${ourAddress()}/study/${study.slug}` },
     })
   return (
     <section aria-labelledby={`lifeline-${id}`} className="panel overflow-hidden">
@@ -221,6 +222,13 @@ function LifelineCard({
             </p>
           )}
           {people.length > 0 && <p>{sentence(`In it with you: ${list(people)}`)}</p>}
+          {leads && (
+            <p>
+              <Link href="/guide#leading-a-lesson-for-the-first-time" prefetch={false} className="link inline-block py-1">
+                How to lead a lesson
+              </Link>
+            </p>
+          )}
         </div>
       </div>
     </section>
@@ -253,7 +261,7 @@ function Disciples({
               <PersonAvatar name={name} seed={memberId} />
               <div className="min-w-0 flex-1 break-words leading-snug">
                 <h3 className="text-[17px] font-extrabold leading-tight">{name}</h3>
-                {talked && talked > (lastMet?.day ?? "") && <p className="text-[15px] font-bold">Talked {whenWas(talked, today)}</p>}
+                {talked && talked.day > (lastMet?.day ?? "") && <p className="text-[15px] font-bold">Talked {whenWas(talked.day, today)}</p>}
                 <p className="text-[15px] text-muted-foreground">{lastMet ? `Met ${lastTime(lastMet, today)}` : "No one-on-one yet"}</p>
               </div>
             </div>
@@ -286,6 +294,11 @@ function Disciples({
             When you meet with {list(minors, "disjunction")}, make sure a parent knows, and stay where other people are around.
           </p>
         )}
+        <p>
+          <Link href="/guide" prefetch={false} className="link inline-block py-1">
+            How to walk with someone
+          </Link>
+        </p>
         <p className="text-muted-foreground">
           Someone missing here?{" "}
           {leader ? (

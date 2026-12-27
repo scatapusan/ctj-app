@@ -81,6 +81,22 @@ describe("prayers", () => {
     expect(await prayed(3)).toBe(0)
   })
 
+  // The database's log has the time of every request, and may have the size of the answer. All of the prayers are in it.
+  it("doesn't show in the size of the answer that somebody has just written one", async () => {
+    const today = "2026-12-26"
+    const size = async (p: object) => JSON.stringify((await service("select praying($1)", [p]))[0].praying).length
+    const before = await Promise.all(Array.from({ length: 8 }, () => size({ do: "read", today })))
+    const words = "a".repeat(300)
+    const wrote = await size({ do: "write", kind: "ask", audience: "everyone", words, id: id(900), key_hash: "k", today, last_day: "2027-01-25", most: 200 })
+    for (const one of [...before, wrote]) {
+      expect(one).toBeGreaterThan(16384 - 100)
+      expect(one).toBeLessThan(2 * 16384 + 4096 + 100)
+    }
+    // Two answers about the same prayers aren't the same size either.
+    expect(new Set(before).size).toBeGreaterThan(4)
+    await service("delete from prayers where id = $1", [id(900)])
+  })
+
   it("don't get in each other's way when a whole room writes, prays and looks at once", async () => {
     const { Pool } = await import("pg")
     const pool = new Pool({ host: "127.0.0.1", port: db.port, user: "postgres", password: "postgres", database: "ctjtest", max: 12 })
@@ -95,6 +111,24 @@ describe("prayers", () => {
       const answers = await Promise.all(all)
       expect(answers.every(({ rows }) => rows[0].praying.said === "ok")).toBe(true)
       expect(await service("select id from prayers")).toHaveLength(40)
+    } finally {
+      await pool.end()
+    }
+  })
+
+  it("can be deleted twelve at a time while others are praying", async () => {
+    const { Pool } = await import("pg")
+    const pool = new Pool({ host: "127.0.0.1", port: db.port, user: "postgres", password: "postgres", database: "ctjtest", max: 12 })
+    const today = "2026-12-26"
+    try {
+      await service("insert into prayers (id, words, key_hash, written_on, last_day) select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, 'junk', 'x', $1, '2027-01-25' from generate_series(1, 240) n", [today])
+      const looking = Array.from({ length: 80 }, () => pool.query("select praying($1)", [{ do: "prayed", id: id(239), today }]))
+      const deleting = Array.from({ length: 19 }, (_, n) =>
+        pool.query("select delete_prayers($1, '{}', 'waiting') as answer", [Array.from({ length: 12 }, (_, i) => id(12 * n + i + 1))]),
+      )
+      expect((await Promise.all(deleting)).map(({ rows }) => rows[0].answer)).toEqual(Array(19).fill({ deleted: 12, left: 0 }))
+      await Promise.all(looking)
+      expect(await service("select id from prayers")).toHaveLength(12)
     } finally {
       await pool.end()
     }
@@ -115,5 +149,16 @@ describe("prayers", () => {
     await write(1)
     await applyMigrations(db.client, [MIGRATION])
     expect(await service("select id from prayers")).toEqual([{ id: id(1) }])
+  })
+
+  it("have as much room after an earlier version of the update, and talks that were in it twice are one", async () => {
+    await db.client.query("alter table prayers drop constraint prayers_words_check, add constraint prayers_words_check check (char_length(words) between 1 and 600)")
+    await db.client.query("drop index talks_once_idx")
+    await service("insert into members (id, email, first_name, last_name) values ($1, 'lea@x.test', 'Lea', 'Der'), ($2, 'dis@x.test', 'Dis', 'Ciple')", [id(30), id(31)])
+    for (const how of ["talked", "talked", "called"]) await service("insert into talks (member_id, leader_id, talked_on, how) values ($1, $2, '2026-12-20', $3)", [id(31), id(30), how])
+    await applyMigrations(db.client, [MIGRATION])
+    expect(await service("select how from talks order by how")).toEqual([{ how: "called" }, { how: "talked" }])
+    await service("insert into prayers (words, key_hash, written_on, last_day) values ($1, 'x', '2026-12-26', '2027-01-25')", ["a".repeat(2000)])
+    await service("delete from members where id in ($1, $2)", [id(30), id(31)])
   })
 })

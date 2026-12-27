@@ -58,13 +58,31 @@ export async function talksWith(supabase: SupabaseClient, memberId: string): Pro
   return data ?? []
 }
 
+/** Keeps one, under its id or under the one it has already. */
+export async function saveTalk(
+  supabase: SupabaseClient,
+  leaderId: string,
+  { id, personId, day, how }: NonNullable<ReturnType<typeof readTalk>>,
+): Promise<{ id: string; error: { code?: string; message: string } | null }> {
+  const row = { member_id: personId, leader_id: leaderId, talked_on: day, how }
+  const { error } = await supabase.from("talks").insert({ id, ...row })
+  if (error?.code !== "23505") return { id, error }
+  const { data, error: failed } = await supabase.from("talks").select("id").match(row).maybeSingle<{ id: string }>()
+  return { id: data?.id ?? id, error: failed }
+}
+
 const HOW: HowTalked[] = ["talked", "called", "messaged"]
 /** People note it down later that week, not a year after. */
 const DAYS_BACK = 60
 
-/** { id, personId, day, how } from a phone. Null when it makes no sense. */
+/**
+ * { id, personId, day, how } from a phone. Null when it makes no sense. With
+ * `now` it was today, whatever day the phone thinks it is: some are a day off,
+ * and a page can be open since before midnight.
+ */
 export function readTalk(body: Record<string, unknown>, today: string): { id: string; personId: string; day: string; how: HowTalked } | null {
-  const { id, personId, day, how } = body
+  const { id, personId, how, now } = body
+  const day = now === true ? today : body.day
   if (!isUuid(id) || !isUuid(personId) || !isDay(day) || !HOW.includes(how as HowTalked)) return null
   if (day > today || day < addDays(today, -DAYS_BACK)) return null
   return { id, personId, day, how: how as HowTalked }
@@ -107,7 +125,8 @@ export function lastTimesOf(
   }
   for (const row of attendance) {
     const event = eventById.get(row.event_id)
-    if (!event || !came(row)) continue
+    // Somebody was tapped in at the next one by mistake.
+    if (!event || !came(row) || event.event_date > today) continue
     cameOn.add(row.member_id, event.event_date)
     if (event.study_id || event.passage) studied.add(row.member_id, { day: event.event_date, at: event.name })
   }

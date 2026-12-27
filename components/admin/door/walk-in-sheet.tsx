@@ -4,6 +4,7 @@ import Link from "next/link"
 import { QrCode } from "@/components/admin/qr-code"
 import { Button } from "@/components/ui/button"
 import { Sheet } from "@/components/ui/sheet"
+import { ourAddress } from "@/lib/our-address"
 
 /**
  * Someone at a retreat who never signed up. Their own phone comes first: the
@@ -43,7 +44,7 @@ export function WalkInSheet({
           They scan this and answer a few questions. Their name shows up here by itself, then you tap them in.
         </p>
         <div className="mx-auto mt-4 w-full max-w-[13rem] rounded-xl border-2 border-foreground bg-card p-4">
-          {open && <QrCode text={`${window.location.origin}/retreat?event=${eventId}`} label="QR code for signing up" />}
+          {open && <QrCode text={`${ourAddress()}/retreat?event=${eventId}`} label="QR code for signing up" />}
         </div>
       </section>
       <section className="mt-6 border-t-2 border-muted pt-5">

@@ -78,7 +78,7 @@ describe("a person's page", () => {
     await once(() => expect(part()).toHaveTextContent(/Keeping in touch\s*Talked: Dec 22, you called/))
     await tap("We talked", part())
     expect(part()).toHaveTextContent(/Talked: today, with you/)
-    await once(() => expect(server.saved.map(said)).toEqual([["POST", "talks", { personId: "joshua", day: "2026-12-26", how: "talked" }]]))
+    await once(() => expect(server.saved.map(said)).toEqual([["POST", "talks", { personId: "joshua", day: "2026-12-26", how: "talked", now: true }]]))
 
     await tap("Show each talk", part())
     // Hannah's is hers, or an admin's, to take away.

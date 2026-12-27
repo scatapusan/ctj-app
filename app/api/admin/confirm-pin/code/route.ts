@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
-import { requireRole } from "@/lib/admin-auth"
-import { nowSeconds, writeSession } from "@/lib/admin-session"
+import { requireRoleOrScreen } from "@/lib/admin-auth"
+import { hasPin, nowSeconds, writeSession } from "@/lib/admin-session"
 import { checkCode, sendCode } from "@/lib/sign-in-code"
 
 /**
@@ -11,12 +11,12 @@ import { checkCode, sendCode } from "@/lib/sign-in-code"
  * PUT  { code }   details open for the next twelve hours
  */
 export async function POST(request: Request) {
-  const guard = await requireRole("admin", "core")
-  return guard.ok ? sendCode(request, guard.session.email) : guard.response
+  const guard = await requireRoleOrScreen()
+  return guard.ok ? sendCode(request, guard.session.email, { noPin: !hasPin(guard.session) }) : guard.response
 }
 
 export async function PUT(request: Request) {
-  const guard = await requireRole("admin", "core")
+  const guard = await requireRoleOrScreen()
   if (!guard.ok) return guard.response
 
   const { code } = (await request.json().catch(() => ({}))) as { code?: unknown }
@@ -27,6 +27,6 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "That code is for someone else. Ask for your own.", code: "NEW_CODE" }, { status: 410 })
   }
   const now = nowSeconds()
-  await writeSession({ ...guard.session, pinAt: now, codeAt: now })
+  await writeSession({ ...guard.session, pinAt: now, codeAt: now, screen: undefined })
   return NextResponse.json({ ok: true })
 }

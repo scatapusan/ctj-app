@@ -18,6 +18,7 @@ import { WasThereSheet, type RecentEvent } from "@/components/admin/follow-up/wa
 import { whoHasIt } from "@/components/admin/follow-up/words"
 import { callName } from "@/components/admin/person-line"
 import { PageHeader } from "@/components/admin/shell"
+import { useHearTalks, useSay } from "@/components/admin/talking"
 import { Button } from "@/components/ui/button"
 import { Disclosure } from "@/components/ui/disclosure"
 import { Empty } from "@/components/ui/empty"
@@ -57,6 +58,19 @@ export function FollowUp() {
     [setData],
   )
   const record = useRecord(show)
+  // A call isn't one of the taps here, but whoever got one has been reached.
+  const say = useSay()
+  const before = useRef(new Map<string, CarePerson["latest"]>())
+  useHearTalks({
+    noted: ({ id, person: { memberId }, how, day }) => {
+      const now = [...(data?.firstTimers ?? []), ...(data?.missing ?? []), ...(data?.unsure ?? [])].find((one) => one.memberId === memberId)
+      if (!now || day !== manilaDay()) return
+      if (!before.current.has(id)) before.current.set(id, now.latest)
+      setTapped(memberId)
+      show(memberId, { action: how, by: ME, at: new Date().toISOString() })
+    },
+    gone: ({ id, person: { memberId } }) => before.current.has(id) && show(memberId, before.current.get(id)!),
+  })
 
   function tap(person: CarePerson, action: FollowUpAction) {
     setTapped(person.memberId)
@@ -258,7 +272,11 @@ export function FollowUp() {
         person={messaging && { memberId: messaging.memberId, name: callName(messaging) }}
         about={messaging?.kind === "first-timer" ? "welcome" : "missed"}
         onClose={() => setOpen(null)}
-        onReached={(how) => how === "messaged" && messaging && enabled && tap(messaging, "messaged")}
+        onReached={(how) => {
+          if (!messaging) return
+          if (how === "called") void say(messaging, how)
+          else if (enabled) tap(messaging, how)
+        }}
       />
       <MoreSheet
         person={inSheet("more")}

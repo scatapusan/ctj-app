@@ -24,7 +24,8 @@ export function initialsOf(name: string): string {
  * A person's photo, or their initials on their own color. The initials are
  * always there, and the photo covers them once it arrives. It's only fetched
  * when it comes near the screen: a list of eighty people is a lot of data for
- * somebody's prepaid load.
+ * somebody's prepaid load. The circle stays as it is for whoever has very big
+ * letters, so the size of the initials is in px.
  */
 export function PersonAvatar({
   name,

@@ -73,6 +73,9 @@ export function startApp({ skip = [] as string[], mail = false } = {}): TestApp 
   return app
 }
 
+/** The six digits in the last letter. */
+export const codeInTheLast = (app: Pick<TestApp, "letters">) => app.letters().at(-1)!.text.match(/^\d{6}$/m)![0]
+
 let address = 0
 /** A request from a new address each time, unless one is given. */
 export function request(method: string, body?: unknown, { url = "/", ip }: { url?: string; ip?: string } = {}) {

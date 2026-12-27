@@ -57,6 +57,21 @@ describe("searching the Bible", () => {
     expect(whole(first)).toBe("In the beginning was the Word, and the Word was with God, and the Word was God.")
   })
 
+  it("knows what they meant when a word has a slip in it, and says so", async () => {
+    for (const [typed, right] of [["forgivness", "forgiveness"], ["beleive", "believe"], ["strenght", "strength"], ["rejoyce always", "rejoice always"], ["love your nieghbor", "love your neighbor"]]) {
+      const { instead, verses } = await searchBible(typed)
+      expect([typed, instead]).toEqual([typed, right])
+      expect(verses.length).toBeGreaterThan(0)
+    }
+    expect(names((await searchBible("the lord is my sheperd")).verses)[0]).toBe("Psalm 23:1")
+    // Without one, there's nothing to say. Nor when they've only begun a word.
+    for (const typed of ["forgiveness", "forgiv", "neighbour"]) expect((await searchBible(typed)).instead, typed).toBeUndefined()
+  })
+
+  it("doesn't make another word of one that just isn't in the Bible", async () => {
+    for (const typed of ["wifi", "depression", "facebook", "suicide", "boyfriend", "stress", "bullying"]) expect((await searchBible(typed)).instead, typed).toBeUndefined()
+  })
+
   it("finds nothing when there is nothing", async () => {
     for (const typed of ["", " ,. ", "wifi", "the wifi", "asdf qwer"]) {
       expect(await searchBible(typed), typed).toEqual({ verses: [], total: { old: 0, new: 0 }, close: [] })

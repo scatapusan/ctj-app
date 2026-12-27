@@ -19,14 +19,14 @@ export function websOf(data: DisciplesResponse, me: string): { webs: Web[]; free
   const webs = all.filter(({ around }) => around.length > 0).sort((a, b) => meFirst(a.hub, b.hub))
   return {
     webs,
-    free: all.flatMap(({ hub, around }) => (hub.core && around.length === 0 ? [hub] : [])).sort(meFirst),
+    free: all.flatMap(({ hub, around }) => (hub.leader && around.length === 0 ? [hub] : [])).sort(meFirst),
     // Also somebody who disciples others already.
-    waiting: data.people.filter((person) => !person.core && !disciplerOf(data, person.memberId)),
+    waiting: data.people.filter((person) => !person.leader && !disciplerOf(data, person.memberId)),
   }
 }
 
 /** 'You', 'Josh', or 'Josh M.' when there's more than one Josh. */
-export function namesOf(people: DisciplePerson[], me: string): (person: DisciplePerson) => string {
+export function namesOf(people: DisciplePerson[], me: string): (person: Pick<DisciplePerson, "memberId" | "firstName" | "lastName" | "nickname">) => string {
   const often = new Map<string, number>()
   for (const person of people) often.set(callName(person), (often.get(callName(person)) ?? 0) + 1)
   return (person) => {
@@ -34,6 +34,13 @@ export function namesOf(people: DisciplePerson[], me: string): (person: Disciple
     if (person.memberId === me) return "You"
     return often.get(name)! > 1 && person.lastName ? `${name} ${person.lastName[0]}.` : name
   }
+}
+
+/** For a question or a message, where there's room: 'Josh', or 'Joshua Magno' when there's more than one Josh. */
+export function fullNamesOf(people: DisciplePerson[]): (person: Pick<DisciplePerson, "memberId" | "firstName" | "lastName" | "nickname">) => string {
+  const often = new Map<string, number>()
+  for (const person of people) often.set(callName(person), (often.get(callName(person)) ?? 0) + 1)
+  return (person) => ((often.get(callName(person)) ?? 0) > 1 ? `${person.firstName} ${person.lastName}`.trim() : callName(person))
 }
 
 /** The box a web is drawn in, in its own units. It's stretched to the width there is. */

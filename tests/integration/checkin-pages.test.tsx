@@ -14,9 +14,10 @@ vi.mock("next/navigation", () => ({
   },
 }))
 
-import { clearCookies, cookieValue, jar, startApp } from "./app"
+import { clearCookies, cookieValue, jar, request, startApp } from "./app"
 import { addDays, manilaDay } from "@/lib/manila"
 import { rememberPeople } from "@/lib/people-cookie"
+import { POST as going } from "@/app/api/attend/going/route"
 import AttendPage from "@/app/attend/page"
 import Home from "@/app/page"
 
@@ -178,6 +179,67 @@ describe("a link to one event", () => {
     await openAttend({ event: past })
     expect(heading()).toBe("We couldn't load the event.")
     expect(screen.getByText("Try again")).toHaveAttribute("href", "")
+  })
+})
+
+describe("hours before it starts", () => {
+  const at = (clock: string) => vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${today}T${clock}:00+08:00`) })
+  const atThree = async () => {
+    await hide(app.todayEventId)
+    const id = await addEvent("Afternoon Fellowship", today)
+    await app.sql("update events set start_time = '15:00' where id = $1", [id])
+    return id
+  }
+
+  it("asks if they're coming, because whoever opens last week's link is still at home", async () => {
+    const id = await atThree()
+    at("09:00")
+    await openAttend({ event: id })
+    expect(heading()).toBe("It's today at 3 PM.")
+    expect(screen.getByRole("button", { name: "I'm coming" })).toBeInTheDocument()
+    expect(screen.queryByRole("textbox")).toBeNull()
+    // Whoever sets up the chairs is there already.
+    expect(screen.getByRole("link", { name: "I'm here already" })).toHaveAttribute("href", `/attend?event=${id}&here=1`)
+    cleanup()
+    await openAttend({ event: id, here: "1" })
+    expect(heading()).toBe("Who's checking in?")
+    cleanup()
+    // The same from the front page, and from the poster at the door.
+    await openHome()
+    expect(screen.getByRole("link", { name: "I'm coming" })).toHaveAttribute("href", `/attend?event=${id}&going=1`)
+    expect(screen.queryByRole("link", { name: "I'm here" })).toBeNull()
+    cleanup()
+    await openAttend()
+    expect(heading()).toBe("It's today at 3 PM.")
+  })
+
+  it("is the check-in from an hour before, also on a page that was open since the morning", async () => {
+    const id = await atThree()
+    at("09:00")
+    await openAttend({ event: id })
+    at("13:59")
+    act(() => void fireEvent(document, new Event("visibilitychange")))
+    expect(refresh).not.toHaveBeenCalled()
+    at("14:00")
+    act(() => void fireEvent(document, new Event("visibilitychange")))
+    expect(refresh).toHaveBeenCalledTimes(1)
+    cleanup()
+    await openAttend({ event: id })
+    expect(heading()).toBe("Who's checking in?")
+    cleanup()
+    await openHome()
+    expect(screen.getByRole("link", { name: "I'm here" })).toBeInTheDocument()
+  })
+
+  it("lets them say so, and that isn't having come", async () => {
+    const id = await atThree()
+    const bea = await idOf("bea.santiago@example.com")
+    const say = () => going(request("POST", { eventId: id, memberIds: [bea], going: true }))
+    at("09:00")
+    expect((await say()).status).toBe(200)
+    expect(await app.sql("select status from attendance where event_id = $1", [id])).toEqual([{ status: "registered" }])
+    at("14:30")
+    expect((await say()).status).toBe(409)
   })
 })
 

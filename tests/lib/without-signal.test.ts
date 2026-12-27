@@ -341,6 +341,31 @@ describe("on Wi-Fi with no internet behind it", () => {
     expect(shown).toBe("/offline")
   })
 
+  it("opens a page in a full hall, where everything takes seven seconds", async () => {
+    const worker = await ready()
+    worker.now((path) => new Promise((resolve) => setTimeout(() => resolve(site(path, {}) as Response), 7_000)))
+    let shown: string | undefined
+    void worker.open("/attend").then(async (response) => (shown = await words(response)))
+    await vi.advanceTimersByTimeAsync(7_500)
+    expect(shown).toBe("/attend")
+  })
+
+  it("gives the next page its time once an answer has come too late, and says that it came", async () => {
+    const worker = await ready()
+    worker.now((path) => new Promise((resolve) => setTimeout(() => resolve(site(path, {}) as Response), 14_000)))
+    let shown: string | undefined
+    void worker.open("/attend").then(async (response) => (shown = await words(response)))
+    await vi.advanceTimersByTimeAsync(10_500)
+    expect(shown).toBe("/offline")
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(worker.heard).toEqual([{ answered: false }, { answered: true }])
+
+    shown = undefined
+    void worker.open("/attend").then(async (response) => (shown = await words(response)))
+    await vi.advanceTimersByTimeAsync(14_500)
+    expect(shown).toBe("/attend")
+  })
+
   it("tells the pages that are open, so that a tap on what isn't here can say so at once", async () => {
     const worker = await ready()
     await worker.opened("/study")

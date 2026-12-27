@@ -7,9 +7,11 @@ vi.mock("next/headers", async () => {
   return { cookies: async () => jar }
 })
 
-import { clearCookies, request, startApp } from "./app"
+import { clearCookies, cookieValue, jar, reply, request, startApp } from "./app"
+import { SESSION_COOKIE } from "@/lib/admin-session"
 import { __resetRateLimit } from "@/lib/rate-limit"
 import { POST as login } from "@/app/api/admin/login/route"
+import { POST as bigScreen } from "@/app/api/admin/screen/route"
 
 startApp()
 
@@ -70,6 +72,8 @@ const NAMES_ONLY = new Set([
   "POST admin/confirm-pin/route.ts",
   "POST admin/confirm-pin/code/route.ts",
   "PUT admin/confirm-pin/code/route.ts",
+  // Closes everything else in that browser.
+  "POST admin/screen/route.ts",
   "GET admin/disciples/route.ts",
   "POST admin/disciples/route.ts",
   "DELETE admin/disciples/route.ts",
@@ -88,6 +92,17 @@ const NAMES_ONLY = new Set([
   "GET admin/studies/[id]/route.ts",
   "PATCH admin/studies/[id]/route.ts",
   "DELETE admin/studies/[id]/route.ts",
+])
+
+/** All that's left in a browser that shows the big screen, in front of everybody: what's on it, and a way to give a PIN. */
+const ON_THE_SCREEN = new Set([
+  "GET admin/events/route.ts",
+  "GET admin/checkin/route.ts",
+  "POST admin/checkin/route.ts",
+  "POST admin/screen/route.ts",
+  "POST admin/confirm-pin/route.ts",
+  "POST admin/confirm-pin/code/route.ts",
+  "PUT admin/confirm-pin/code/route.ts",
 ])
 
 type Handler = (request: Request, context: { params: Promise<{ id: string }> }) => Promise<Response>
@@ -136,13 +151,27 @@ describe("every leader route", () => {
     try {
       await login(request("POST", { email: "admin@example.com", pin: "2468" }))
       vi.setSystemTime(Date.now() + 13 * 60 * 60 * 1000)
+      const session = cookieValue(SESSION_COOKIE)!
       for (const { name, call } of await handlers()) {
+        jar.set(SESSION_COOKIE, session)
         const { status } = await call()
         if (NAMES_ONLY.has(name)) expect(status, name).not.toBe(401)
         else expect(status, name).toBe(401)
       }
     } finally {
       vi.useRealTimers()
+    }
+  })
+
+  it("wants the PIN again in the browser that shows the big screen, however fresh the last one is", async () => {
+    await login(request("POST", { email: "admin@example.com", pin: "2468" }))
+    expect((await bigScreen()).status).toBe(200)
+    const session = cookieValue(SESSION_COOKIE)!
+    for (const { name, call } of await handlers()) {
+      jar.set(SESSION_COOKIE, session)
+      const answer = await reply(await call())
+      if (ON_THE_SCREEN.has(name)) expect(answer.body?.code, name).not.toBe("PIN_NEEDED")
+      else expect([answer.status, answer.body?.code], name).toEqual([401, "PIN_NEEDED"])
     }
   })
 })

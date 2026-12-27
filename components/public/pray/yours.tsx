@@ -19,6 +19,8 @@ import { toast } from "@/lib/toast"
 /** How the ones written here stand now. */
 function useMine(written: Written[]) {
   const [prayers, setPrayers] = useState<MyPrayer[] | null>(null)
+  /** The wall may have been open since yesterday. */
+  const [today, setToday] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const ids = written.map((one) => one.id).join()
 
@@ -31,6 +33,7 @@ function useMine(written: Written[]) {
       const answer = await withoutName<MyPrayersResponse>("mine", { keys })
       // What a leader wants them to hear comes first.
       setPrayers(answer.prayers.sort((a, b) => Number(b.reason === "help") - Number(a.reason === "help")))
+      setToday(answer.today)
       for (const one of written.filter(({ arrived }) => !arrived)) {
         if (answer.prayers.some(({ id }) => id === one.id)) remember({ ...one, arrived: true })
         else forget(one.id)
@@ -49,7 +52,7 @@ function useMine(written: Written[]) {
     return () => document.removeEventListener("visibilitychange", back)
   }, [load])
 
-  return { prayers, error, load, setPrayers }
+  return { prayers, today, error, load, setPrayers }
 }
 
 /**
@@ -58,9 +61,10 @@ function useMine(written: Written[]) {
  * than "Pray through them", so that a phone that goes round isn't handed over
  * with this under everyone's eyes.
  */
-export function Yours({ today, onGone }: { today: string; /** Taken down, so it's off the wall too. */ onGone: (id: string) => void }) {
+export function Yours({ today: whenItLoaded, onGone }: { today: string; /** Taken down, so it's off the wall too. */ onGone: (id: string) => void }) {
   const written = useWritten()
-  const { prayers, error, load, setPrayers } = useMine(written)
+  const { prayers, today: now, error, load, setPrayers } = useMine(written)
+  const today = now ?? whenItLoaded
   const [open, setOpen] = useState(false)
   /** What was new when they opened it. */
   const [fresh, setFresh] = useState<string[]>([])

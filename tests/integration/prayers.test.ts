@@ -38,6 +38,14 @@ const today = manilaDay()
 const asCore = () => login(request("POST", { email: "core@example.com", pin: "1357" }))
 const asAdmin = () => login(request("POST", { email: "admin@example.com", pin: "2468" }))
 
+/** An answer, without the letters that only hide how long it is. */
+async function whatItSays(answer: Response) {
+  const { status, body } = await reply(answer)
+  const { pad, ...said } = body
+  expect(pad).toMatch(/^[0-9a-f]+$/)
+  return { status, body: said }
+}
+
 /** Somebody writes one on their phone, and the phone keeps the key. */
 async function writes(words: string, more: Record<string, unknown> = {}): Promise<PrayerKey> {
   const form = { id: newId(), key: newId(), phone: newId(), kind: "ask", audience: "everyone", words, ...more }
@@ -47,7 +55,7 @@ async function writes(words: string, more: Record<string, unknown> = {}): Promis
 }
 async function adds({ id, key }: PrayerKey, words: string, more: Record<string, unknown> = {}) {
   const form = { id: newId(), prayerId: id, key, phone: newId(), words, ...more }
-  return { id: form.id, ...(await reply(await addUpdate(request("POST", form)))) }
+  return { id: form.id, ...(await whatItSays(await addUpdate(request("POST", form)))) }
 }
 const onTheWall = async () => ((await reply(await wall())).body as WallResponse).prayers
 const onThePhone = async (...keys: PrayerKey[]) => ((await reply(await mine(request("POST", { keys })))).body as MyPrayersResponse).prayers
@@ -158,6 +166,16 @@ describe("a prayer without a name", () => {
     expect([...seen]).toEqual([expect.stringMatching(/^POST http\S+\/rest\/v1\/rpc\/praying 4096$/)])
   })
 
+  it("looks the same as reading in our host's log too, there and back", async () => {
+    const back = async (what: string, body: object) => (await (await does(what)(request("POST", body))).text()).length
+    const form = { id: newId(), key: newId(), phone: newId(), kind: "ask", audience: "everyone", words: "Something nobody else knows. ".repeat(12) }
+    const looked = await Promise.all(Array.from({ length: 6 }, () => back("mine", { keys: [] })))
+    const others = [await back("write", form), await back("prayed", { id: form.id }), await back("take down", form), await back("write", {})]
+    for (const size of [...looked, ...others]) expect(size >= 8192 && size < 8192 + 1024 + 1, String(size)).toBe(true)
+    // Not even two answers with the same in them.
+    expect(new Set(looked).size).toBeGreaterThan(3)
+  })
+
   it("never gets into a log, not even when the database refuses it", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {})
     await app.sql("alter table prayers add constraint no_secrets check (words not like '%secret%')")
@@ -194,7 +212,7 @@ describe("a prayer without a name", () => {
     const guess = { id: key.id, key: newId() }
     const nothing = { id: newId(), key: newId() }
     expect(await onThePhone(guess, nothing)).toEqual([])
-    expect(await reply(await takeDown(request("DELETE", guess)))).toEqual(await reply(await takeDown(request("DELETE", nothing))))
+    expect(await whatItSays(await takeDown(request("DELETE", guess)))).toEqual(await whatItSays(await takeDown(request("DELETE", nothing))))
     const [added, addedToNothing] = [await adds(guess, "Hacked"), await adds(nothing, "Hacked")]
     expect([added.status, added.body]).toEqual([addedToNothing.status, addedToNothing.body])
     expect((await write(request("POST", { ...guess, phone: newId(), kind: "ask", audience: "everyone", words: "Hacked" }))).status).toBe(200)
@@ -254,21 +272,41 @@ describe("rough limits", () => {
     expect(await status({ phone, words: "I want to die" }, "10.9.9.9")).toBe(200)
   })
 
-  it("stop one address in the end, and all of them when too many wait to be read", async () => {
-    await app.sql("insert into prayers (words, key_hash, written_on, last_day) select 'junk', 'x', $1, $2 from generate_series(1, 199)", [today, addDays(today, 30)])
+  it("stop all of them when too many wait to be read, though never someone who needs help", async () => {
+    await app.sql("insert into prayers (words, key_hash, written_on, last_day) select 'junk', 'x', $1, $2 from generate_series(1, 499)", [today, addDays(today, 30)])
     expect(await status({}, "10.8.8.8")).toBe(200)
     expect(await status({}, "10.8.8.8")).toBe(429)
-    // Never someone who needs help, however much junk there is.
-    await app.sql("insert into prayers (words, key_hash, written_on, last_day) select 'junk', 'x', $1, $2 from generate_series(1, 400)", [today, addDays(today, 30)])
     expect(await status({ words: "Binubugbog po ako" }, "10.8.8.8")).toBe(200)
-
-    await app.sql("delete from prayers")
-    for (const i of times(97)) expect(await status({}, "10.8.8.8"), `${i}`).toBe(200)
-    expect(await status({}, "10.8.8.8")).toBe(429)
-    // Saying so doesn't make room for a script.
-    expect(await status({ words: "Binubugbog po ako" }, "10.8.8.8")).toBe(429)
-    expect(await status({}, "10.8.8.7")).toBe(200)
   })
+
+  /** Most of these count in memory before anything is saved, so one that can't be saved counts as well. */
+  const count = async (n: number, words: string, ip: string) => {
+    for (const i of times(n)) if ((await status({ words }, ip)) !== 200) return i
+    return n
+  }
+  it("have room for a prayer night on one Wi-Fi, where someone who needs help is heard whatever the others sent", async () => {
+    const hall = "10.7.7.7"
+    // Fifty-five people, two each.
+    expect(await count(110, "For my exams", hall)).toBe(110)
+    expect(await status({ words: "Gusto ko na pong mamatay" }, hall)).toBe(200)
+  }, 60_000)
+
+  it("stop a script at one address in the end, and don't tell somebody in danger to come back tomorrow", async () => {
+    const script = "10.6.6.6"
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    await app.sql("alter function public.praying(jsonb) rename to away")
+    // Nothing can be saved right now, and it counts all the same.
+    for (const words of [...times(400).map(() => "For my exams"), ...times(100).map(() => "Gusto ko na pong mamatay")]) expect(await status({ words }, script)).not.toBe(429)
+    await app.sql("alter function public.away(jsonb) rename to praying")
+    const refused = async (words: string) => {
+      const form = { id: newId(), key: newId(), phone: newId(), kind: "ask", audience: "leaders", words }
+      const { status, body } = await reply(await write(request("POST", form, { ip: script })))
+      return [status, body.error]
+    }
+    expect(await refused("For my exams")).toEqual([429, "That's a lot of prayers for one day. Please send the rest tomorrow, or tell one of our leaders."])
+    expect(await refused("Gusto ko na pong mamatay")).toEqual([429, "This didn't get through to our leaders."])
+    expect(await status({}, "10.8.8.7")).toBe(200)
+  }, 60_000)
 })
 
 describe("updates", () => {
@@ -335,6 +373,22 @@ describe("for leaders", () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  // A child in danger who wants to be called. Nobody else ever reads it, and it can't go on the wall.
+  it("get the number that someone in danger left, and nobody else does", async () => {
+    const words = `Sinasaktan po ako ni papa. Please call me po 0917 555 0470. ${"Natatakot po ako. ".repeat(60)}`.trim()
+    const to = (audience: string, said = words) => write(request("POST", { id: newId(), key: newId(), phone: newId(), kind: "ask", audience, words: said }))
+    expect((await reply(await to("everyone"))).status).toBe(400)
+    // Only when it's serious. Otherwise a number is safer left out, also here.
+    expect((await reply(await to("leaders", "For my exam tomorrow. Text me po 0917 555 0470"))).status).toBe(400)
+    const { id } = await writes(words, { audience: "leaders" })
+    expect((await onTheWall()).some((one) => one.words.includes("0470"))).toBe(false)
+    await asCore()
+    const seen = await asLeadersSee(id)
+    expect(seen).toMatchObject({ words, serious: true, audience: "leaders" })
+    const { status, body } = await reply(await put(request("PATCH", decision(seen, "wall"))))
+    expect([status, body.error]).toEqual([400, expect.stringMatching(/can't go on the wall/)])
   })
 
   it("can take out a name, keep it among themselves, or put it back to be read", async () => {

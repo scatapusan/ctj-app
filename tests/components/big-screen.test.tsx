@@ -14,7 +14,8 @@ vi.mock("next/navigation", async () => {
   }
 })
 
-import LivePage from "@/app/admin/live/page"
+import { BigScreen } from "@/components/admin/live/big-screen"
+import { CloseTheRest } from "@/components/admin/live/close-the-rest"
 import { asLeader, aServer, tap, trackAddress } from "../helpers/console-page"
 import { anEvent, aPerson, FakeDoor } from "../helpers/fake-door"
 
@@ -28,7 +29,7 @@ const at = (minute: number) => `2026-12-25T07:${String(minute).padStart(2, "0")}
 const wall = () => screen.getByRole("main").textContent!
 async function show(address = `/admin/live?event=${CHRISTMAS}`) {
   window.history.replaceState(null, "", address)
-  asLeader(<LivePage />)
+  asLeader(<BigScreen origin="https://ctj.example" />)
   await screen.findByText("here")
 }
 
@@ -111,4 +112,36 @@ describe("the big screen", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Christmas Fellowship")
     expect(screen.queryByRole("button", { name: /is today/ })).toBeNull()
   })
+})
+
+describe("before it opens", () => {
+  it("everything else in this browser closes, and only then is the page loaded afresh", async () => {
+    const reload = vi.fn()
+    vi.stubGlobal("location", { ...window.location, reload })
+    let answer = () => new Response(JSON.stringify({ error: "The app isn't working right now." }), { status: 503 })
+    const fetch = vi.fn(async (url: string) => (url === "/api/admin/screen" ? answer() : new Response(JSON.stringify({ authenticated: true }))))
+    vi.stubGlobal("fetch", fetch)
+    asLeader(<CloseTheRest />)
+    expect(await screen.findByText("The app isn't working right now.")).toBeInTheDocument()
+    expect(reload).not.toHaveBeenCalled()
+    answer = () => new Response(JSON.stringify({ ok: true }))
+    tap(screen.getByRole("button", { name: "Try again" }))
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+    expect(fetch).toHaveBeenCalledWith("/api/admin/screen", expect.objectContaining({ method: "POST" }))
+  })
+})
+
+it("a tab that was open already loads itself again, and the screen itself doesn't", () => {
+  const reload = vi.fn()
+  for (const [pathname, times] of [["/admin/members/kyla", 1], ["/admin/live", 0]] as const) {
+    vi.stubGlobal("location", { ...window.location, pathname, reload })
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ authenticated: true }))))
+    asLeader(<p>Kyla&apos;s address</p>)
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "something-else", newValue: "1" })))
+    expect(reload).not.toHaveBeenCalled()
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "ctj-big-screen", newValue: "1" })))
+    expect(reload).toHaveBeenCalledTimes(times)
+    reload.mockClear()
+    cleanup()
+  }
 })

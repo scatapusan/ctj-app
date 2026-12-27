@@ -12,6 +12,7 @@ import { Toaster } from "@/components/ui/toaster"
 import { bookByCode } from "@/lib/bible/books"
 import { wholeChapter } from "@/lib/bible/refs"
 import { readChapter } from "@/lib/bible/text"
+import { planBriefs } from "@/lib/studies/plans"
 
 const john3 = wholeChapter(bookByCode("JHN"), 3)
 const text = (await readChapter(bookByCode("JHN"), 3))!
@@ -194,12 +195,25 @@ describe("a link to a verse", () => {
 
 describe("what this phone keeps", () => {
   it("is where they were reading, for the Bible's own page", async () => {
-    const { rerender } = render(<CarryOn />)
+    const { rerender } = render(<CarryOn plans={planBriefs} />)
     expect(screen.getByRole("link", { name: /New to the Bible\?/ })).toHaveAttribute("href", "/study/plans/start-here")
     localStorage.setItem("ctj-bible", "Psalm 23")
     act(() => void window.dispatchEvent(new Event("storage")))
-    rerender(<CarryOn />)
+    rerender(<CarryOn plans={planBriefs} />)
     expect(screen.getByRole("link", { name: /Carry on with Psalm 23/ })).toHaveAttribute("href", "/bible/psalms/23")
+  })
+
+  it("goes on with a plan that someone has begun, and has another one after the first", () => {
+    const link = () => screen.getByRole("link")
+    window.localStorage.setItem("ctj-plans", JSON.stringify({ "start-here": [1, 2] }))
+    render(<CarryOn plans={planBriefs} />)
+    expect(link()).toHaveAttribute("href", "/study/plans/start-here/3")
+    expect(link()).toHaveTextContent(/Carry on with Start here.*Day 3 is next\./)
+    cleanup()
+    window.localStorage.setItem("ctj-plans", JSON.stringify({ "start-here": [1, 2, 3, 4, 5, 6, 7] }))
+    render(<CarryOn plans={planBriefs} />)
+    expect(link()).toHaveAttribute("href", "/study/plans/mark")
+    expect(link()).not.toHaveTextContent("New to the Bible?")
   })
 
   it("is how big they like the words, four steps and no further", async () => {
@@ -230,7 +244,7 @@ describe("what this phone keeps", () => {
       <>
         <TextSize />
         <Chapter here={john3} text={text} />
-        <CarryOn />
+        <CarryOn plans={planBriefs} />
       </>,
     )
     await user.click(screen.getByRole("button", { name: "Bigger text" }))

@@ -1,16 +1,9 @@
-"use client"
-
-import { useEffect, useState } from "react"
 import { QrCode } from "@/components/admin/qr-code"
 import type { ConsoleEvent } from "@/lib/api-types"
 import { cn } from "@/lib/utils"
 
 /** The code people point their phones at, on a solid plate so any camera can read it. */
-export function ScanToCheckIn({ event, open, large }: { event: ConsoleEvent; open: boolean; large: boolean }) {
-  // Known only once it's on a screen: the server can't tell which address the room will use.
-  const [origin, setOrigin] = useState<string | null>(null)
-  useEffect(() => setOrigin(window.location.origin), [])
-
+export function ScanToCheckIn({ event, open, large, origin }: { event: ConsoleEvent; open: boolean; large: boolean; origin: string }) {
   // A retreat's list comes from its sign-up form, so nobody can scan themselves in.
   if (!open) {
     if (event.mode !== "retreat" || event.phase === "past") return null
@@ -29,7 +22,7 @@ export function ScanToCheckIn({ event, open, large }: { event: ConsoleEvent; ope
       )}
     >
       <div className="aspect-square w-full">
-        {origin && <QrCode text={`${origin}/attend?event=${event.id}`} label="QR code for checking in" />}
+        <QrCode text={`${origin}/attend?event=${event.id}`} label="QR code for checking in" />
       </div>
       <p className="mt-[0.7em] text-balance text-center text-xl font-black leading-tight tracking-[-0.02em] lg:text-[length:min(3.6vh,1.85vw)]">
         Scan to check in

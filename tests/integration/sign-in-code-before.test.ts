@@ -5,7 +5,7 @@ vi.mock("next/headers", async () => {
   return { cookies: async () => jar }
 })
 
-import { clearCookies, cookieValue, jar, request, startApp } from "./app"
+import { clearCookies, codeInTheLast, cookieValue, jar, request, startApp } from "./app"
 import { __resetRateLimit } from "@/lib/rate-limit"
 import { CODE_COOKIE } from "@/lib/sign-in-code"
 import { POST as login } from "@/app/api/admin/login/route"
@@ -21,7 +21,7 @@ async function codeFor(email: string) {
   const before = app.letters().length
   expect((await ask(request("POST", { email }))).status).toBe(200)
   await vi.waitFor(() => expect(app.letters().length).toBe(before + 1))
-  return app.letters().at(-1)!.subject.slice(0, 6)
+  return codeInTheLast(app)
 }
 const typeIn = async (code: string) => (await type(request("PUT", { code }))).status
 

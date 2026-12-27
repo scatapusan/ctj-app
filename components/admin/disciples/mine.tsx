@@ -12,11 +12,11 @@ import { PickPersonSheet } from "@/components/admin/disciples/pick-person"
 import { useFocusAfter } from "@/components/admin/disciples/use-focus-after"
 import type { useLifelines } from "@/components/admin/disciples/use-lifelines"
 import type { useLinks } from "@/components/admin/disciples/use-links"
-import type { SayTalked } from "@/components/admin/disciples/use-talked"
 import type { useWeMet } from "@/components/admin/disciples/use-we-met"
 import { byName } from "@/components/admin/disciples/words"
 import { personHref } from "@/components/admin/people/person-href"
 import { callName, lastHere, PersonLine } from "@/components/admin/person-line"
+import type { Say } from "@/components/admin/talking"
 import { replaceInAddress } from "@/components/admin/use-opened"
 import { EventPrint } from "@/components/brand/event-print"
 import { Button } from "@/components/ui/button"
@@ -32,7 +32,7 @@ export function Mine({
   changeLifeline,
   change,
   weMet,
-  sayTalked,
+  say,
 }: {
   data: DisciplesResponse
   origin: string
@@ -40,7 +40,7 @@ export function Mine({
   changeLifeline: ReturnType<typeof useLifelines>
   change: (apply: Change) => void
   weMet: ReturnType<typeof useWeMet>["open"]
-  sayTalked: SayTalked
+  say: Say
 }) {
   const { memberId } = useConsole()
   const [adding, setAdding] = useState<DiscipleLink["kind"] | null>(null)
@@ -110,7 +110,7 @@ export function Mine({
                     person={person}
                     data={data}
                     me={memberId}
-                    onTalked={() => void sayTalked(person)}
+                    onTalked={() => void say(person)}
                     // Nothing else on the screen is more pressing than somebody who has waited a while.
                     first={i === 0 && laceOf(person.talked, today) !== "tight" && !lifelines.some((lifeline) => meetsOn(lifeline, today))}
                     onWeMet={() => weMet({ personId: person.memberId })}
@@ -175,7 +175,7 @@ export function Mine({
         person={messaging && { memberId: messaging.memberId, name: callName(messaging) }}
         about="meet"
         onClose={() => setMessaging(null)}
-        onReached={(how) => messaging && void sayTalked(messaging, how)}
+        onReached={(how) => messaging && void say(messaging, how)}
       />
     </div>
   )

@@ -26,6 +26,8 @@ const nextConfig = {
   // Lets two servers run from one checkout (the demo beside your own `next dev`).
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
+  // For lib/our-address.ts, on phones too. Vercel sets it when it builds.
+  env: { PRODUCTION_HOST: process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "" },
   // A page's title, manifest and icons belong in its <head>. Next would rather send
   // them later, in the body, to everyone but a few bots. Phones don't look there, so
   // whoever came straight to /install, from the poster, found no app to install.
@@ -39,6 +41,8 @@ const nextConfig = {
     "/verse": ["./app/fonts/*.ttf"],
     "/install/launch": ["./app/fonts/*.ttf"],
     "/admin/guide": ["./docs/leaders-guide.md"],
+    "/guide": ["./docs/leaders-guide.md"],
+    "/admin/studies/ready/all": ["./docs/for-the-pastor.md"],
   },
   async headers() {
     return [

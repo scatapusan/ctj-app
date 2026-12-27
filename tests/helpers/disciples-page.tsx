@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { ConsoleProvider } from "@/components/admin/console"
 import { rememberDisciples } from "@/components/admin/disciples/use-disciples"
+import { TalkHost } from "@/components/admin/talking"
 import type { DisciplesResponse } from "@/lib/api-types"
 import { aLifeline, aMeeting, aPerson, everything } from "./disciples"
 
@@ -31,7 +32,7 @@ export function aServer(reads: Record<string, unknown>) {
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const request: Request = { method: init?.method ?? "GET", url: String(input), body: typeof init?.body === "string" ? JSON.parse(init.body) : null }
       if (request.method !== "GET") server.saved.push(request)
-      const usual = request.method !== "GET" ? { ok: true } : request.url === "/api/admin/me" ? { authenticated: true } : reads[request.url.split("?")[0]]
+      const usual = request.method !== "GET" ? { ok: true, id: request.body?.id, day: request.body?.day } : request.url === "/api/admin/me" ? { authenticated: true } : reads[request.url.split("?")[0]]
       const reply = (await server.instead(request)) ?? { json: usual }
       if (reply === "no signal") throw new TypeError("Failed to fetch")
       return new Response(JSON.stringify(reply.json ?? { ok: true }), { status: reply.status ?? 200 })
@@ -43,7 +44,12 @@ export function aServer(reads: Record<string, unknown>) {
 export function asLeader(children: React.ReactNode, { memberId = "paolo", role = "core" as "core" | "admin" } = {}) {
   // What the last test left behind.
   rememberDisciples("nobody", everything())
-  return render(<ConsoleProvider leader={{ memberId, email: "leader@example.com", role }}>{children}</ConsoleProvider>)
+  return render(
+    <ConsoleProvider leader={{ memberId, email: "leader@example.com", role }}>
+      {children}
+      <TalkHost />
+    </ConsoleProvider>,
+  )
 }
 
 /** What a request says, without its id. */

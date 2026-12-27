@@ -1,7 +1,7 @@
 import { bookByCode } from "@/lib/bible/books"
 import type { Ref } from "@/lib/bible/refs"
 import { asQuote, readChapter } from "@/lib/bible/text"
-import { runTogether, understand } from "@/lib/bible/understand"
+import { runTogether, understand, withoutItsNumber } from "@/lib/bible/understand"
 
 /** One of the places somebody typed. */
 export interface Place {
@@ -27,7 +27,8 @@ async function placeOf(ref: Ref): Promise<Place> {
 export async function lookUp(typed: string): Promise<Place[] | null> {
   const refs = understand(typed)
   if (refs) return Promise.all(refs.map(placeOf))
-  // Of what 'john 316' could be, only what's in the Bible.
-  const places = (await Promise.all(runTogether(typed).map(placeOf))).filter(({ begins }) => begins !== null)
+  // Of what 'Corinthians 13' and 'john 316' could be, only what's in the Bible.
+  const could = [...withoutItsNumber(typed), ...runTogether(typed)]
+  const places = (await Promise.all(could.map(placeOf))).filter(({ begins }) => begins !== null)
   return places.length > 0 ? places : null
 }

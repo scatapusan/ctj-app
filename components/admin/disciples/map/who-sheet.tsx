@@ -4,10 +4,10 @@ import Link from "next/link"
 import { disciplerOf, walkingWith } from "@/components/admin/disciples/changes"
 import { LastTimes } from "@/components/admin/disciples/last-times"
 import { TalkedWhen } from "@/components/public/me/talked-when"
-import type { SayTalked } from "@/components/admin/disciples/use-talked"
 import { theNames } from "@/components/admin/disciples/words"
 import { personHref } from "@/components/admin/people/person-href"
 import { callName } from "@/components/admin/person-line"
+import type { Say } from "@/components/admin/talking"
 import { PersonAvatar } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Sheet } from "@/components/ui/sheet"
@@ -18,7 +18,7 @@ export function WhoSheet({
   person,
   data,
   me,
-  sayTalked,
+  say,
   onWeMet,
   onMessage,
   onMove,
@@ -27,7 +27,7 @@ export function WhoSheet({
   person: DisciplePerson
   data: DisciplesResponse
   me: string
-  sayTalked: SayTalked
+  say: Say
   onWeMet: () => void
   onMessage: () => void
   onMove: () => void
@@ -43,7 +43,7 @@ export function WhoSheet({
     <Sheet open onClose={onClose} title={isMe ? "You" : `${person.firstName} ${person.lastName}`} size="sm">
       <div className="space-y-5">
         <div className="flex items-center gap-3.5">
-          <PersonAvatar name={`${name} ${person.lastName}`} photoUrl={person.photoUrl} seed={person.memberId} className="size-14 text-lg" />
+          <PersonAvatar name={`${name} ${person.lastName}`} photoUrl={person.photoUrl} seed={person.memberId} className="size-14 text-[18px]" />
           <div className="min-w-0 flex-1 leading-snug">
             <p className="text-[17px] font-bold">
               {discipler ? `${mine ? "You disciple" : `${callName(discipler)} disciples`} ${isMe ? "you" : "them"}` : "No discipler yet"}
@@ -61,7 +61,7 @@ export function WhoSheet({
             today={data.today}
             onDay={(day) => {
               onClose()
-              void sayTalked(person, "talked", day)
+              void say(person, "talked", day)
             }}
           />
         )}

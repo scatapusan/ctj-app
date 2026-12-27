@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Sheet } from "@/components/ui/sheet"
 import type { Study } from "@/lib/api-types"
 import { theirWeMet } from "@/lib/left-the-console"
+import { ourAddress } from "@/lib/our-address"
 import { shareText } from "@/lib/share"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
@@ -231,7 +232,7 @@ function Tips() {
 
 function Done({ heading, lesson: { slug, title, passage }, verse }: { heading: Heading; lesson: Study; verse: { verse: string; text: string } | null }) {
   async function share() {
-    const link = `${window.location.origin}/study/${slug}`
+    const link = `${ourAddress()}/study/${slug}`
     const about = verse ? `Here's our lesson, "${title}". The verse to learn is ${verse.verse}` : `Here's our lesson, "${title}", ${passage}`
     const result = await shareText(`${about}: ${link}`, title)
     if (result === "copied") toast.success("Copied!", { description: "Paste it in your group chat." })

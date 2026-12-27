@@ -191,6 +191,7 @@ export const asPerson = ({ id, first_name, last_name }: Newcomer): DisciplePerso
   photoUrl: null,
   group: null,
   core: false,
+  leader: false,
   minor: true,
   guest: true,
   lastSeen: null,

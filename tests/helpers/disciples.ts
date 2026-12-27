@@ -10,6 +10,7 @@ export const aPerson = (firstName: string, lastName: string, more: Partial<Disci
   photoUrl: null,
   group: "ya",
   core: false,
+  leader: more.core === true,
   minor: false,
   guest: false,
   lastSeen: null,

@@ -56,10 +56,10 @@ export interface PrayerRecord extends PrayerRow {
 /** What the server keeps of a phone's key. The key is random and long, so nothing more is needed. */
 export const fingerprint = (key: string) => crypto.createHash("sha256").update(key).digest("hex")
 
-/** What someone sent, the way it's kept, and what's wrong with it if anything is. */
-export function readWords(sent: unknown): { words: string; problem: string | null } {
+/** What someone sent, the way it's kept, and what's wrong with it if anything is. `toLeaders`: nobody else will see it. */
+export function readWords(sent: unknown, { toLeaders = false } = {}): { words: string; problem: string | null } {
   const words = tidy(typeof sent === "string" ? sent : "")
-  return { words, problem: problemWith(words) }
+  return { words, problem: problemWith(words, { toLeaders: toLeaders && soundsSerious(words) }) }
 }
 
 /** Only the code: the database's own words can hold what someone wrote. */
@@ -196,10 +196,13 @@ export function countWaiting(prayers: PrayerRecord[]): PrayersWaiting {
 
 // ---- Rough limits --------------------------------------------------------------------
 
-/** So that one bored kid can't bury the leaders. A whole hall shares one address. */
+/** So that one bored kid can't bury the leaders. */
 const FROM_ONE_PHONE = 15
-const FROM_ONE_ADDRESS = 100
-const MOST_WAITING = 200
+/** A whole hall shares one address, and on a prayer night each of them may write two or three. */
+const FROM_ONE_ADDRESS = 400
+/** Counted by themselves: nobody who needs help is turned away because of a hall full of others. */
+const SERIOUS_FROM_ONE_ADDRESS = 100
+const MOST_WAITING = 500
 
 /** Someone who needs help is never turned away because of what others sent. */
 export const mostWaiting = (words: string) => (soundsSerious(words) ? Number.MAX_SAFE_INTEGER : MOST_WAITING)
@@ -207,14 +210,13 @@ export const mostWaiting = (words: string) => (soundsSerious(words) ? Number.MAX
 /**
  * Whether this phone, or this address, has sent too many today. It's only
  * counted in this server's memory and written down nowhere: next to the
- * check-ins, even a number could say who was writing. From one phone, someone
- * who needs help gets twice the room. From one address nobody does, or a script
- * would only have to say so.
+ * check-ins, even a number could say who was writing.
  */
 export function tooManyToday(request: Request, phone: string, words: string): boolean {
   const untilMidnight = manilaDayStart(addDays(manilaDay(), 1)).getTime() - Date.now()
-  return [
-    { from: `phone:${phone}`, limit: soundsSerious(words) ? 2 * FROM_ONE_PHONE : FROM_ONE_PHONE },
-    { from: `address:${getClientIp(request)}`, limit: FROM_ONE_ADDRESS },
-  ].some(({ from, limit }) => !rateLimit(`prayers-${from}`, limit, Math.max(1000, untilMidnight)).ok)
+  const address = getClientIp(request)
+  const limits = soundsSerious(words)
+    ? [{ from: `phone:${phone}`, limit: 2 * FROM_ONE_PHONE }, { from: `serious:${address}`, limit: SERIOUS_FROM_ONE_ADDRESS }]
+    : [{ from: `phone:${phone}`, limit: FROM_ONE_PHONE }, { from: `address:${address}`, limit: FROM_ONE_ADDRESS }]
+  return limits.some(({ from, limit }) => !rateLimit(`prayers-${from}`, limit, Math.max(1000, untilMidnight)).ok)
 }

@@ -151,6 +151,25 @@ describe("finding something in the Bible", () => {
     expect(screen.getByRole("link", { name: "hope" })).toHaveAttribute("href", "/bible?q=hope")
   })
 
+  it("has the numbers first for somebody who types what hurts, and nothing awful in sight", async () => {
+    for (const q of ["suicide", "gusto ko na mamatay", "i want to die", "rape", "abuse", "sinasaktan ako ni papa"]) {
+      await search({ q })
+      expect(screen.getByRole("heading", { name: "Is this about you?" }), q).toBeInTheDocument()
+      expect(screen.getAllByRole("link", { name: "911" }).length, q).toBeGreaterThan(0)
+      expect(screen.getByRole("link", { name: "Tell our leaders, without your name" })).toHaveAttribute("href", "/pray")
+      expect(screen.getByRole("link", { name: "Psalms for hard days" })).toHaveAttribute("href", "/study/plans/psalms-for-hard-days")
+      expect(document.body, q).not.toHaveTextContent(/Check the spelling|These come close/)
+      // Whoever only looks for the word can open what there is.
+      for (const verses of document.querySelectorAll("details")) expect(verses.open).toBe(false)
+      cleanup()
+    }
+    for (const q of ["do not be afraid", "thou shalt not kill", "love", "death", "Job 3"]) {
+      await search({ q }).catch(() => {})
+      expect(screen.queryByRole("heading", { name: "Is this about you?" }), q).toBeNull()
+      cleanup()
+    }
+  })
+
   it("can't be broken by what's in the address", async () => {
     for (const q of ["<script>alert(1)</script>", "%", "((((", "a".repeat(5000), ["love", "hope"]]) {
       await search({ q })

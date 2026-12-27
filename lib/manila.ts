@@ -32,6 +32,12 @@ export function manilaDay(at: Date | string | number = new Date()): string {
 }
 
 /** Read a day as UTC midnight, which makes day arithmetic exact. Null if it isn't one. */
+/** What day it is, for a page that's been open since `day`. A phone's clock can be behind, so the later one counts. */
+export function dayNow(day: string): string {
+  const now = manilaDay()
+  return now > day ? now : day
+}
+
 export function parseDay(day: string | null | undefined): Date | null {
   const match = day?.match(YMD)
   if (!match) return null

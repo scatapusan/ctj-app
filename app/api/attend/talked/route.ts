@@ -5,7 +5,7 @@ import { isMissing } from "@/lib/migrated"
 import { circleOf, loadEverything } from "@/lib/my-circle"
 import { pinGate } from "@/lib/pin-gate"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
-import { readTalk } from "@/lib/talks"
+import { readTalk, saveTalk } from "@/lib/talks"
 import { throttle, tooMany } from "@/lib/throttle"
 import { isUuid } from "@/lib/validate"
 
@@ -14,10 +14,11 @@ import { isUuid } from "@/lib/validate"
  * their own PIN. They needn't be a core leader, so it's only about their own
  * disciples. It keeps the day, and nothing they said.
  *
- * POST   { memberId, pin, id, personId, day } -> { circle }
+ * POST   { memberId, pin, id, personId, day } -> { id, day, circle }. { now: true } is today
  * DELETE { memberId, pin, id }                -> { circle }
  *
  * Both can be sent again after a lost reply, and leave things as one would have.
+ * It's one talk a day, so the id that comes back can be an earlier one.
  */
 
 const refuse = (error: string, status: number) => NextResponse.json({ error }, { status })
@@ -45,12 +46,12 @@ export async function POST(request: Request) {
     const enough = await throttle(supabase, { scope: "talked", id: memberId, limit: A_DAY, windowSeconds: 24 * 60 * 60 })
     if (!enough.ok) return tooMany(enough, "talks")
 
-    const row = { id: talk.id, member_id: talk.personId, leader_id: memberId, talked_on: talk.day, how: talk.how }
-    const { error } = await supabase.from("talks").upsert(row, { onConflict: "id", ignoreDuplicates: true })
+    const { id, error } = await saveTalk(supabase, memberId, talk)
     if (isMissing(error)) return refuse(NEEDS_UPDATE, 409)
     if (error) throw new Error(error.message)
+    const row = { id, member_id: talk.personId, leader_id: memberId, talked_on: talk.day, how: talk.how }
     const talks = [row, ...everything.talks.filter((one) => one.id !== row.id)].sort((a, b) => b.talked_on.localeCompare(a.talked_on))
-    return NextResponse.json({ ok: true, circle: circleOf(memberId, { ...everything, talks }) })
+    return NextResponse.json({ ok: true, id, day: talk.day, circle: circleOf(memberId, { ...everything, talks }) })
   } catch (error) {
     console.error("my talk error:", error)
     return refuse("Couldn't save that. Please try again.", 500)

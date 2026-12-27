@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { fingerprint, hasPin, isCodeFresh, nowSeconds, seal, unseal, type AdminSession } from "@/lib/admin-session"
 import { afterResponse } from "@/lib/after-response"
 import { SENT_COOKIE, SENT_PATH, sentTo } from "@/lib/code-sent"
+import { knownAs } from "@/lib/known-browser"
 import { leaderWithEmail, type Leader } from "@/lib/leader-check"
 import { canSendMail, checkMail, MailFailure, sendMail } from "@/lib/mail"
 import { getClientIp } from "@/lib/rate-limit"
@@ -65,8 +66,8 @@ const unavailable = () => NextResponse.json({ error: "The app isn't working righ
 
 const markOf = (nonce: string, leader: Leader | null, code: string) => fingerprint(`code:${nonce}:${leader?.id ?? "nobody"}:${code}`)
 
-/** Email a code to the leader with this address, if there is one. The answer never says. */
-export async function sendCode(request: Request, email: string): Promise<NextResponse> {
+/** Email a code to the leader with this address, if there is one. The answer never says. `noPin` is only known about somebody who's signed in. */
+export async function sendCode(request: Request, email: string, { noPin = false } = {}): Promise<NextResponse> {
   if (!isEmail(email)) return NextResponse.json({ error: "Check the email address." }, { status: 400 })
   if (!canSendMail()) return NextResponse.json({ error: "Codes by email aren't set up here. Use your PIN." }, { status: 409 })
   const supabase = createRouteHandlerClient()
@@ -78,7 +79,8 @@ export async function sendCode(request: Request, email: string): Promise<NextRes
     ;[leader] = await Promise.all([leaderWithEmail(supabase, email), checkMail()])
   } catch (error) {
     if (error instanceof MailFailure) {
-      return NextResponse.json({ error: "We can't send emails right now. Use your PIN, or ask an admin." }, { status: 503 })
+      const instead = noPin ? "An admin can give you a PIN." : "Use your PIN, or ask an admin."
+      return NextResponse.json({ error: `We can't send emails right now. ${instead}` }, { status: 503 })
     }
     console.error("sign-in code lookup error:", error)
     return unavailable()
@@ -101,12 +103,16 @@ export async function sendCode(request: Request, email: string): Promise<NextRes
 
 /** An inbox can only be bothered so often. The address comes first: one that's shut mustn't use up anybody's own. */
 async function tooManySent(supabase: SupabaseClient, request: Request, email: string): Promise<NextResponse | null> {
-  for (const rule of [
-    // A hall full of leaders shares one.
-    { scope: "code-ip", id: getClientIp(request), limit: 40, windowSeconds: 30 * 60 },
-    { scope: "code", id: email, limit: 5, windowSeconds: 30 * 60 },
-    { scope: "code-day", id: email, limit: 15, windowSeconds: 24 * 60 * 60 },
-  ]) {
+  const known = await knownAs(email)
+  const inbox = (scope: string, id: string) => [
+    { scope, id, limit: 5, windowSeconds: 30 * 60 },
+    { scope: `${scope}-day`, id, limit: 15, windowSeconds: 24 * 60 * 60 },
+  ]
+  for (const rule of known
+    ? // Where they've signed in before, nobody else can have used these up.
+      inbox("code-known", known)
+    : // A hall full of leaders shares one address.
+      [{ scope: "code-ip", id: getClientIp(request), limit: 40, windowSeconds: 30 * 60 }, ...inbox("code", email)]) {
     const allowed = await throttle(supabase, rule)
     // Somebody else may have used up their PIN's tries as well, and with an admin's new one those start over.
     if (!allowed.ok) return tooMany(allowed, "codes", "ask an admin for a new PIN")
@@ -130,7 +136,7 @@ export async function checkCode(request: Request, typed: unknown): Promise<Leade
   // One allowance for guessing codes and PINs, as in the sign-in with a PIN.
   const address = { scope: "login-ip", id: getClientIp(request), limit: 40, windowSeconds: 15 * 60 }
   const tries = { scope: "code-try", id: asked.nonce, limit: TRIES, windowSeconds: COUNTED_FOR_SECONDS }
-  const room = await peekThrottle(supabase, address)
+  const room = (await knownAs(asked.email)) ? { ok: true, retryAfter: 0 } : await peekThrottle(supabase, address)
   if (!room.ok) return tooMany(room)
   if (!(await throttle(supabase, tries)).ok) return askAgain("That was the last try. Ask for a new code.")
 
@@ -162,21 +168,24 @@ export async function forgetCode(): Promise<void> {
   store.set(SENT_COOKIE, "", { path: SENT_PATH, maxAge: 0 })
 }
 
-const LINES = [
-  "It works for 10 minutes, in the browser where you asked for it.",
-  "If you didn't ask for this, you can ignore it. Never give this code to anyone, not even a leader.",
-]
+const BEFORE = "Here's the code to sign in to the leaders' side of our app. It works for 10 minutes, and only in the browser where you asked for it. Never give it to anyone, not even to another leader."
+const AFTER = "If you didn't ask for this, you can ignore it."
 
-/** The code comes first in the subject, so that it can be read off the notification. */
+/**
+ * The code isn't in the subject, and not at the start. A phone shows those on its
+ * lock screen, so whoever sat next to it could ask for a code, read it there, and
+ * come in as that leader.
+ */
 function codeEmail(code: string) {
   return {
-    subject: `${code} is your CTJ Marikina code`,
-    text: [code, ...LINES].join("\n\n"),
+    subject: "Your CTJ Marikina code",
+    text: [BEFORE, code, AFTER].join("\n\n"),
     // Without the meta tag, an iPhone may take the code for a phone number.
     html: `<!doctype html><html lang="en"><head><meta name="format-detection" content="telephone=no"></head>
 <body style="margin:0;padding:24px 20px;font:17px/1.5 'Helvetica Neue',Arial,sans-serif;color:#1F2B4D;background:#FFFDF6">
+<p style="margin:0 0 20px;max-width:26em">${BEFORE}</p>
 <p style="margin:0 0 20px"><span style="display:inline-block;padding:14px 22px;border:2px solid #1F2B4D;border-radius:14px;background:#FFC53D;font-size:40px;line-height:1.1;font-weight:bold;letter-spacing:6px">${code}</span></p>
-${LINES.map((line) => `<p style="margin:0 0 12px;max-width:26em">${line}</p>`).join("\n")}
+<p style="margin:0;max-width:26em">${AFTER}</p>
 </body></html>`,
   }
 }

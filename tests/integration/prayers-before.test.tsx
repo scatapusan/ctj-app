@@ -29,7 +29,9 @@ it("there's a psalm to pray before the update has run, and nowhere to write", as
   const page = renderToStaticMarkup(await PrayPage())
   expect(page).toContain("Soon we can pray for each other here")
   expect(page).toContain("lift up my eyes to the hills")
-  expect(page).not.toMatch(/<button|<textarea/)
+  expect(page).not.toMatch(/<textarea|<form/)
+  // Whoever came here because they need help still finds who to call.
+  expect(page).toContain("Is someone hurting you, or do you want to hurt yourself?")
 })
 
 it("nobody writes into nothing before the update has run", async () => {

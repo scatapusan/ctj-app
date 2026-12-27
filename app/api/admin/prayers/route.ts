@@ -172,9 +172,6 @@ export async function PATCH(request: Request) {
   }
 }
 
-/** As many ids as fit in one address. */
-const AT_A_TIME = 100
-
 /**
  * Delete some for good: { prayers: [ids], updates: [ids], was }. Only what's still
  * where this leader saw it. `left` says how many another leader had read by then.
@@ -185,23 +182,12 @@ export async function DELETE(request: Request) {
 
   const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>
   const idsIn = (list: unknown) => (Array.isArray(list) ? list.filter(isUuid) : [])
-  const wanted = [["prayers", idsIn(body.prayers)], ["prayer_updates", idsIn(body.updates)]] as const
-  if (!isPlace(body.was) || wanted.every(([, ids]) => ids.length === 0)) return wrong()
+  const [prayers, updates] = [idsIn(body.prayers), idsIn(body.updates)]
+  if (!isPlace(body.was) || prayers.length + updates.length === 0) return wrong()
 
-  const supabase = createRouteHandlerClient()
-  let deleted = 0
-  let left = 0
-  for (const [table, ids] of wanted) {
-    for (let from = 0; from < ids.length; from += AT_A_TIME) {
-      const some = ids.slice(from, from + AT_A_TIME)
-      const { data, error } = await supabase.from(table).delete().in("id", some).eq("place", body.was).select("id")
-      if (error) return notSaved("delete prayers", error)
-      deleted += data.length
-      if (data.length === some.length) continue
-      const { count } = await supabase.from(table).select("id", { count: "exact", head: true }).in("id", some)
-      left += count ?? 0
-    }
-  }
+  const { data, error } = await createRouteHandlerClient().rpc("delete_prayers", { p_prayers: prayers, p_updates: updates, p_was: body.was })
+  if (error) return notSaved("delete prayers", error)
+  const { deleted, left } = data as { deleted: number; left: number }
   if (deleted > 0) await logAction(guard.session, deleted === 1 ? "delete_prayer" : "delete_prayers")
   return NextResponse.json({ ok: true, left })
 }

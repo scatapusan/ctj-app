@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
 import { Passage } from "@/components/public/bible/passage"
+import { HelpRow } from "@/components/public/pray/help-row"
 import { Pray } from "@/components/public/pray/pray"
 import { PublicShell } from "@/components/public/shell"
 import { asQuote } from "@/lib/bible/quote"
@@ -63,6 +64,9 @@ function NotYet({ psalm }: { psalm: ChapterText[] }) {
       </p>
       <h2 className="title-lg mb-3 mt-8">Psalm 121</h2>
       <Passage parts={psalm} />
+      <div className="mt-8">
+        <HelpRow />
+      </div>
     </PublicShell>
   )
 }

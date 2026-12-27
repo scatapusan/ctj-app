@@ -15,6 +15,17 @@ export type RoleGuard = { ok: true; session: AdminSession } | { ok: false; respo
  * real route from one they simply can't use.
  */
 export async function requireRole(...allowed: AdminRole[]): Promise<RoleGuard> {
+  const guard = await signedIn(...allowed)
+  return guard.ok && guard.session.screen ? pinFirst() : guard
+}
+
+/**
+ * For the few things the big screen needs. It stands in front of everybody,
+ * often with nobody beside it, so on that browser requireRole asks for the PIN.
+ */
+export const requireRoleOrScreen = () => signedIn("admin", "core")
+
+async function signedIn(...allowed: AdminRole[]): Promise<RoleGuard> {
   const cookie = await readSession()
   if (!cookie) return forbidden()
 
@@ -42,12 +53,13 @@ export const PIN_NEEDED = "PIN_NEEDED"
  */
 export async function requireFreshPin(...allowed: AdminRole[]): Promise<RoleGuard> {
   const guard = await requireRole(...allowed)
-  if (!guard.ok || isPinFresh(guard.session)) return guard
-  return {
-    ok: false,
-    response: NextResponse.json({ error: "Enter your PIN to open this.", code: PIN_NEEDED }, { status: 401 }),
-  }
+  return !guard.ok || isPinFresh(guard.session) ? guard : pinFirst()
 }
+
+const pinFirst = (): RoleGuard => ({
+  ok: false,
+  response: NextResponse.json({ error: "Enter your PIN to open this.", code: PIN_NEEDED }, { status: 401 }),
+})
 
 function forbidden(): RoleGuard {
   return { ok: false, response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) }

@@ -10,9 +10,10 @@ const number = (n: number) => n.toLocaleString("en-PH")
 const searchHref = (q: string, part?: Book["part"]) => `/bible?${new URLSearchParams({ q, ...(part && { in: part }) })}`
 
 /** What a search found. */
-export function SearchResults({ q, part, results: { verses, total, close } }: { q: string; part?: Book["part"]; results: Results }) {
+export function SearchResults({ q: typed, part, results: { verses, total, close, instead } }: { q: string; part?: Book["part"]; results: Results }) {
+  const q = instead ?? typed
   const all = total.old + total.new
-  if (all === 0 && close.length === 0) return <NothingFound q={q} />
+  if (all === 0 && close.length === 0) return <NothingFound q={typed} />
   const parts = [
     { name: "All", part: undefined, count: all },
     { name: "New Testament", part: "new", count: total.new },
@@ -26,6 +27,7 @@ export function SearchResults({ q, part, results: { verses, total, close } }: { 
           <h2 className="title-lg break-words">
             {number(all)} {all === 1 ? "verse" : "verses"} with “{q}”
           </h2>
+          {instead && <p className="mt-1 break-words text-[15px] text-muted-foreground">Nothing has “{typed}”.</p>}
           {all > 50 && total.old > 0 && total.new > 0 && (
             <nav aria-label="Where to look" className="scrollbar-none -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-1">
               {parts.map(({ name, part: one, count }) => (
