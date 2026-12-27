@@ -68,6 +68,25 @@ function open(props: Partial<CheckInProps> = {}) {
 }
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name })
+
+describe("a slip at home, before the doors open", () => {
+  const early = { ...event, doorsOpen: Date.now() + 60 * 60_000 }
+
+  it("goes away with the pass that said PRESENT, for that one person only", async () => {
+    const goTo = vi.fn()
+    vi.stubGlobal("location", { ...window.location, replace: goTo })
+    const kyla: KnownPerson = { ...bea, id: "kyla", firstName: "Kyla", state: "attended" }
+    open({ event: early, remembered: [{ ...bea, state: "attended" }, kyla], passes: [passFor(bea, { mine: true }), passFor(kyla)] })
+    // Kyla was tapped in by a leader. That takes a leader to undo.
+    expect(screen.queryByRole("button", { name: /Kyla isn't there/ })).toBeNull()
+    call.mockResolvedValue({ ok: true })
+    await userEvent.click(button("Bea isn't there yet"))
+    expect(call).toHaveBeenCalledWith("/api/attend/check-in", { method: "DELETE", body: { eventId: event.id, memberIds: ["bea"] } })
+    // A page that's all new: a part of the old one could go on saying PRESENT.
+    await waitFor(() => expect(goTo).toHaveBeenCalledWith(`/attend?event=${event.id}`))
+    vi.unstubAllGlobals()
+  })
+})
 const sent = (url: string) => call.mock.calls.filter(([to]) => to === url)
 const bodyOf = (url: string, nth = 0) => sent(url)[nth][1]!.body as Record<string, unknown>
 

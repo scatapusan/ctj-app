@@ -1,7 +1,7 @@
 import type { ConsoleEvent } from "@/lib/api-types"
 import type { EventRow, Roster } from "@/lib/roster"
 import { came, isListComplete, onRecord } from "@/lib/insights"
-import { momentOf, onNow } from "@/lib/on-now"
+import { isToCome, momentOf, onNow } from "@/lib/on-now"
 
 /** Attended and signed-up counts per event. Never added together: signing up isn't coming. */
 export function countByEvent(attendance: { event_id: string; status?: string | null }[]) {
@@ -52,6 +52,8 @@ export function consoleEvents(roster: Pick<Roster, "events" | "attendance" | "to
 export const byStart = (a: ConsoleEvent, b: ConsoleEvent) =>
   a.day.localeCompare(b.day) || (a.startTime ?? "").localeCompare(b.startTime ?? "") || b.id.localeCompare(a.id)
 
+const timed = <T extends ConsoleEvent>(event: T) => ({ ...event, closed: event.doorClosedAt !== null })
+
 /**
  * What's on now, also when it began last night. One whose door a leader has closed
  * makes way for the next. Home, the door and Records all ask here: a leader who
@@ -62,12 +64,24 @@ export function todaysEvent(events: ConsoleEvent[], now: Date = new Date()): Con
   const shown = events.filter((event) => event.visible)
   const today = shown.filter((event) => event.phase === "today").sort(byStart)
   // By this laptop's clock, and if that one is wrong, by the day the server has.
-  const byClock = onNow(shown.filter((event) => !event.doorClosedAt), now)[0]
+  const [byClock] = onNow(shown.filter((event) => !event.doorClosedAt), now)
   return byClock ?? today.find((event) => !event.doorClosedAt) ?? today.at(-1) ?? null
 }
 
-/** For a page that's about an event of another day: the one that's on now. */
+/** Whether people are arriving at it, or in the middle of it. */
+export const isOnNow = (event: ConsoleEvent, now: Date = new Date()) => momentOf(timed(event), now) === "on"
+
+/** Whether nobody can be on their way to it anymore. */
+export const isOverNow = (event: ConsoleEvent, now: Date = new Date()) => !isToCome(timed(event), now)
+
+/** For a page that was left open at an event that's over, or is about another day: the one people are at now, or later today. */
 export function anotherIsOn(event: ConsoleEvent, events: ConsoleEvent[], now: Date = new Date()): ConsoleEvent | null {
-  if (event.phase === "today" || momentOf(event, now) === "on") return null
-  return todaysEvent(events.filter((one) => one.id !== event.id), now)
+  const other = todaysEvent(events.filter((one) => one.id !== event.id), now)
+  // This one isn't over, but people may be coming for the later one by now.
+  if (!isOverNow(event, now)) return other && isOnNow(event, now) && isOnNow(other, now) && byStart(event, other) < 0 ? other : null
+  // From one that's over to another that's over is no help. By the day alone, when this laptop's clock is wrong.
+  return other && (isToCome(timed(other), now) || (event.phase !== "today" && other.phase === "today" && !other.doorClosedAt)) ? other : null
 }
+
+/** 'Evening Worship is on right now.' */
+export const whenIsIt = (event: ConsoleEvent, now: Date = new Date()) => (isOnNow(event, now) ? "on right now" : event.phase === "today" ? "today" : "tonight")

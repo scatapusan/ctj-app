@@ -103,10 +103,10 @@ function change(request: Change) {
 
 /** 'Members'!A5, 'Members'!C:C, 'Members'!A:AE */
 const placeOf = (range: string) => {
-  const [, title, column, row] = range.match(/^'(.+)'!([A-Z]+)(\d*)(?::[A-Z]+)?$/)!
+  const [, title, column, row, last = column] = range.match(/^'(.+)'!([A-Z]+)(\d*)(?::([A-Z]+))?$/)!
   const tab = tabs.get(title)
   if (!tab) throw new Error(`Unable to parse range: '${title}'`)
-  return { tab, column: columnOf(column), row: Number(row) - 1 }
+  return { tab, column: columnOf(column), last: columnOf(last), row: Number(row) - 1 }
 }
 function write(tab: FakeTab, from: number, column: number, rows: string[][]) {
   rows.forEach((values, i) => values.forEach((value, j) => void (cellAt(tab, from + i, column + j).value = value)))
@@ -148,10 +148,11 @@ export class GoogleAuth {
     }
 
     const [, range, verb] = path.match(/^\/values\/([^?]+?)(:append)?(?:\?.*)?$/)!
-    const { tab, column, row } = placeOf(range)
+    const { tab, column, last, row } = placeOf(range)
     if (method === "GET") {
-      const cells = tab.cells.map((one) => (one[column]?.value ? [one[column].value] : []))
-      return { data: { values: cells } }
+      const cells = tab.cells.map((one) => Array.from(one.slice(column, last + 1), (cell) => cell?.value ?? ""))
+      // Without the empty end of each row, as Google does it.
+      return { data: { values: cells.map((values) => values.slice(0, values.findLastIndex((value) => value !== "") + 1)) } }
     }
     const filled = tab.cells.findLastIndex((one) => one.some((cell) => cell.value))
     write(tab, verb ? filled + 1 : row, column, data!.values!)

@@ -160,6 +160,16 @@ export async function syncAttendanceToSheet(memberName: string, email: string, e
   await sheet().append("'Attendance'!A:D", [attendanceToRow(memberName, email, eventName, checkedInAt)])
 }
 
+/** Take their last line about this event out of the Attendance tab again. */
+export async function removeAttendanceFromSheet(email: string, eventName: string) {
+  const tab = (await appTabs()).find(({ title }) => title === "Attendance")
+  if (!tab) return
+  const rows = await sheet().read("'Attendance'!B:C")
+  const at = rows.findLastIndex(([who, event], row) => row > 0 && tidy(who) === tidy(email) && event === eventName)
+  if (at < 0) return
+  await sheet().change([{ deleteDimension: { range: { sheetId: tab.id, dimension: "ROWS", startIndex: at, endIndex: at + 1 } } }])
+}
+
 /**
  * Take someone out of both tabs. Their rows go, rather than being emptied, so
  * that whatever a leader typed beside them or pinned to a cell goes too.

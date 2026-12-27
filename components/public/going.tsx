@@ -1,11 +1,13 @@
 "use client"
 
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { Pass } from "@/components/brand/pass"
 import { HereAlready, JustComeNote } from "@/components/public/check-in/event-actions"
 import { Forget } from "@/components/public/check-in/forget"
+import { NotThereYet } from "@/components/public/check-in/not-there-yet"
 import { TimeToRead } from "@/components/public/check-in/time-to-read"
 import { FindMe } from "@/components/public/find-me"
 import { EventReading } from "@/components/public/study/event-reading"
@@ -14,9 +16,10 @@ import { CheckRow } from "@/components/ui/checkbox"
 import { FormError } from "@/components/ui/field"
 import { Sheet } from "@/components/ui/sheet"
 import { api, ApiFailure, messageOf } from "@/lib/api-client"
-import type { KnownPerson } from "@/lib/api-types"
+import type { KnownPerson, PassInfo } from "@/lib/api-types"
+import { eventPath } from "@/lib/event-path"
 import { weAreIn, whenNext, whenShort } from "@/lib/event-texts"
-import { daysBetween } from "@/lib/manila"
+import { clockTime, daysBetween } from "@/lib/manila"
 import type { PublicEvent } from "@/lib/public-events"
 import { toast } from "@/lib/toast"
 
@@ -36,6 +39,7 @@ export function Going({
   poster,
   howMany,
   remembered,
+  passes = [],
   leaderPhone,
   ask = false,
 }: {
@@ -45,8 +49,10 @@ export function Going({
   poster: React.ReactNode
   /** How many have said so, once it's enough to mention. */
   howMany: number | null
-  /** The people this phone remembers, and whether they've said so already. */
+  /** The people this phone remembers who aren't in yet, and whether they've said that they're coming. */
   remembered: KnownPerson[]
+  /** Those of them who are in already: they're setting up the chairs. */
+  passes?: PassInfo[]
   /** A leader is signed in here, so this isn't one person's own phone. */
   leaderPhone: boolean
   /** They tapped "I'm coming" on the front page, so go straight to who they are. */
@@ -76,6 +82,8 @@ export function Going({
     }).catch((failure) => {
       // The day has come since this page was opened. Asked for again, it's the check-in form.
       if (failure instanceof ApiFailure && failure.code === "NOT_UPCOMING") router.refresh()
+      // Somebody has checked them in since. Then "Coming" isn't true anymore, wherever it stands on this page.
+      if (failure instanceof ApiFailure && failure.code === "HERE") window.location.replace(eventPath(event))
       throw failure
     })
     const now: KnownPerson = { ...person, state: yes ? "registered" : "none" }
@@ -157,6 +165,27 @@ export function Going({
                   I can&apos;t make it after all
                 </Button>
               </TimeToRead>
+            </li>
+          ))}
+        </ul>
+      )}
+      {passes.length > 0 && (
+        <ul className="space-y-2.5">
+          {passes.map((pass) => (
+            <li key={pass.memberId}>
+              <Link
+                href={`${eventPath(event)}&here=1`}
+                className="flex min-h-14 items-center justify-between gap-3 rounded-xl border-2 border-foreground bg-leaf px-3.5 py-2"
+              >
+                <span className="min-w-0">
+                  <span className="block break-words text-lg font-extrabold leading-tight">
+                    {pass.firstName} {pass.lastInitial}
+                  </span>
+                  <span className="block text-sm font-bold">Here{pass.attendedAt && ` since ${clockTime(pass.attendedAt)}`}</span>
+                </span>
+                <span className="shrink-0 text-sm font-bold underline underline-offset-4">Pass</span>
+              </Link>
+              {pass.mine && <NotThereYet event={event} memberId={pass.memberId} name={pass.firstName} />}
             </li>
           ))}
         </ul>

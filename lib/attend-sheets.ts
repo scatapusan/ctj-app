@@ -1,5 +1,5 @@
 import type { SheetCopy } from "@/lib/api-types"
-import { isSheetsConfigured, removeFromSheet, syncAttendanceToSheet, syncMembersToSheet, syncMemberToSheet } from "@/lib/google-sheets"
+import { isSheetsConfigured, removeAttendanceFromSheet, removeFromSheet, syncAttendanceToSheet, syncMembersToSheet, syncMemberToSheet } from "@/lib/google-sheets"
 import { loadWalks } from "@/lib/sheet-walks"
 import { MEMBER_COLUMNS } from "@/lib/supabase"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
@@ -43,6 +43,16 @@ export const pushAttendanceToSheets = (
   bestEffort("check-in", async () => {
     const name = await eventName(supabase, eventId)
     await syncAttendanceToSheet(`${member.first_name} ${member.last_name}`, member.email, name, at)
+  })
+
+/** A check-in that was taken back: the wrong person was tapped, or they weren't there yet. */
+export const takeBackInSheets = (supabase: SupabaseClient, memberId: string, eventId: string) =>
+  bestEffort("check-in taken back", async () => {
+    const [name, { data: member }] = await Promise.all([
+      eventName(supabase, eventId),
+      supabase.from("members").select("email").eq("id", memberId).maybeSingle(),
+    ])
+    if (member) await removeAttendanceFromSheet(member.email, name)
   })
 
 /** Someone put on file a moment ago. Nobody can have connected them to anyone yet, so there's nothing to look up. */

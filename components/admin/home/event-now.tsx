@@ -8,6 +8,7 @@ import { EventPrint } from "@/components/brand/event-print"
 import { whereAndWhen } from "@/components/public/event-hero"
 import { Button } from "@/components/ui/button"
 import type { ConsoleEvent, DoorMark, HomeResponse } from "@/lib/api-types"
+import { isOnNow } from "@/lib/console-events"
 import { relativeDay, shortDay } from "@/lib/manila"
 
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
@@ -51,7 +52,7 @@ export function EventNow({ focus: { event, why, noTime }, today }: { focus: NonN
     why === "unclosed"
       ? `The door is still open from ${shortDay(event.day, today)}`
       : // At ten past midnight the watch night isn't "Yesterday".
-        why === "today" && event.phase !== "today"
+        why === "today" && event.phase !== "today" && isOnNow(event)
         ? "On right now"
         : capital(relativeDay(event.day, today))
   const details = whereAndWhen(event)

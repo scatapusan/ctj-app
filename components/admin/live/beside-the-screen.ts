@@ -44,6 +44,8 @@ export function useKeepsTheRestClosed() {
       try {
         const { screen } = await api<{ screen?: boolean }>("/api/admin/me?look")
         if (screen === false) await closeTheRest()
+        // Closed already. But a leader's own My page may have been opened beside it since.
+        else if (inView && screen) tellOtherTabs("closed")
       } catch {
         // No signal. Then nothing else opens either, and it looks again soon.
       } finally {

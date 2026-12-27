@@ -23,9 +23,9 @@ Open the event in **Events**. Under **Tell people** are the link, a picture, and
 
 People can tap **I'm coming** on the event's page. You'll see how many did, so you know how much food to get, and on the day they're at the top of the door list. It only means that they plan to come. They still get tapped in at the door, and if they don't make it, nobody sees it afterwards and there's nothing to ask them.
 
-**Give the event a start time.** Until an hour before it, its link asks who's coming. From then on it checks people in. Without a time it does that from midnight on, also for someone who taps it at home. Here early, to set up the chairs? Tap **I'm here already**. Did you tap that at home? **I'm not there yet** takes it back, until the doors open.
+**Give the event a start time.** Until an hour before it, its link asks who's coming. From then on it checks people in. Without a time it does that from midnight on, also for someone who taps it at home. Here early, to set up the chairs? Tap **I'm here already**. Did you tap that at home? **I'm not there yet** takes it back on that same phone, until the doors open.
 
-**Two events on one day, or one that runs past midnight?** The front page, the poster and the door go by the start times. An event is on from an hour before it starts until six hours after, or until you close its door. When two are on at once, people are asked which one they're at.
+**Two events on one day, or one that runs past midnight?** The front page, the poster and the door go by the start times. An event is on from an hour before it starts until six hours after, or until you close its door. When two are on at once, people are asked which one they're at. A big screen that's still on the first one goes on to the next by itself, once the first is over.
 
 Know what you'll be reading? Say so in the event's form. Whoever checks in can then open the lesson or the passage with one tap, also someone who has never owned a Bible.
 

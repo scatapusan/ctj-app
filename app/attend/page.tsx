@@ -78,6 +78,11 @@ const whoWeKnow = cache(async (event: PublicEvent): Promise<{ remembered: KnownP
   }
 })
 
+async function areAllIn(event: PublicEvent): Promise<boolean> {
+  const { remembered, passes } = await whoWeKnow(event)
+  return remembered.length > 0 && remembered.length === passes.length
+}
+
 /** Who invited someone can only be saved once its column exists. */
 async function canSaveInviter(): Promise<boolean> {
   const { error } = await createRouteHandlerClient().from("members").select("invited_by").limit(1)
@@ -104,8 +109,8 @@ export default async function AttendPage({ searchParams }: Props) {
   const chosen = id ? await eventById(id) : picking ? null : (open[0] ?? null)
   if (chosen?.mode === "retreat") redirect(`/retreat?event=${chosen.id}`)
 
-  // Earlier that day most of them are still at home. Whoever isn't says so, or is on the list already.
-  const early = Boolean(chosen?.doorsOpen) && !isNew && !here && (await whoWeKnow(chosen!)).passes.length === 0
+  // Earlier that day most of them are still at home. Whoever isn't says so, or is on the list already: all of them that this phone knows.
+  const early = Boolean(chosen?.doorsOpen) && !isNew && !here && !(await areAllIn(chosen!))
   if (chosen?.window === "open" && !early) {
     const [{ remembered, passes }, session, askInviter] = await Promise.all([
       whoWeKnow(chosen),
@@ -124,13 +129,16 @@ export default async function AttendPage({ searchParams }: Props) {
         isNew={isNew}
         askInviter={askInviter}
         others={around.some((event) => event.id !== chosen.id)}
+        // The code on the wall leads to whatever is on, so a tab that stays open has to move on. A link is about its own event.
+        now={now.getTime()}
+        until={id ? null : nextChange(events ?? [], now)}
       />
     )
   }
 
   if (picking) {
     return (
-      <Page today={today} until={nextChange(events!, now)}>
+      <Page today={today} now={now} until={nextChange(events!, now)}>
         <PickEvent events={one(params.pick) === "1" ? around : open} today={today} isNew={isNew} here={here} />
       </Page>
     )
@@ -138,9 +146,9 @@ export default async function AttendPage({ searchParams }: Props) {
 
   const current = open.find((event) => event.id !== chosen?.id) ?? null
   if (chosen && (chosen.window === "upcoming" || early)) {
-    const [{ remembered }, session, howMany] = await Promise.all([whoWeKnow(chosen), readSession(), howManyGoing(chosen.id)])
+    const [{ remembered, passes }, session, howMany] = await Promise.all([whoWeKnow(chosen), readSession(), howManyGoing(chosen.id)])
     return (
-      <Page today={today} until={chosen.doorsOpen}>
+      <Page today={today} now={now} until={chosen.doorsOpen}>
         <SteadyTaps>
           <div className="space-y-5">
             <Going
@@ -149,7 +157,8 @@ export default async function AttendPage({ searchParams }: Props) {
               today={today}
               poster={<EventHero event={chosen} today={today} heading="h2" />}
               howMany={howMany}
-              remembered={remembered}
+              remembered={remembered.filter((person) => person.state !== "attended")}
+              passes={passes}
               leaderPhone={session !== null}
               ask={one(params.going) === "1"}
             />
@@ -173,7 +182,7 @@ export default async function AttendPage({ searchParams }: Props) {
   else reason = { why: id ? "unknown" : "nothing-today" }
 
   return (
-    <Page today={today}>
+    <Page today={today} now={now}>
       <NoCheckIn reason={reason} today={today} current={current} next={next} />
       <div className="mt-6">
         <ForgetHere ids={await rememberedIds()} />
@@ -185,12 +194,12 @@ export default async function AttendPage({ searchParams }: Props) {
 /**
  * Every page here except the check-in form. A tab left open since last night
  * would still say "See you tomorrow!" at the door, so these ask for the new day
- * by themselves. The form doesn't: someone may be typing at midnight.
+ * by themselves, unless somebody is typing.
  */
-function Page({ today, until, children }: { today: string; until?: number | null; children: React.ReactNode }) {
+function Page({ today, now, until, children }: { today: string; now: Date; until?: number | null; children: React.ReactNode }) {
   return (
     <PublicShell action={null}>
-      <FreshDay day={today} until={until} />
+      <FreshDay day={today} now={now.getTime()} until={until} />
       {children}
     </PublicShell>
   )

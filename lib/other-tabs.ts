@@ -8,6 +8,8 @@ const KEYS = {
   closed: "ctj-big-screen",
   /** Somebody typed their PIN, and everything is open again. */
   opened: "ctj-console-open",
+  /** Somebody signed in, maybe another leader. */
+  signedIn: "ctj-signed-in",
 }
 type News = keyof typeof KEYS
 

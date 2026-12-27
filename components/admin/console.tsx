@@ -72,18 +72,19 @@ export function ConsoleProvider({
 }) {
   const [proof, setProof] = useState(atFirst)
   const proved = useCallback((now: Partial<Proof>) => setProof((before) => ({ ...before, ...now })), [])
-  const [asking, setAsking] = useState(false)
+  /** Why it asks: the big screen closed everything else here, or it's about people's details. */
+  const [asking, setAsking] = useState<"screen" | "details" | null>(null)
   const [ended, setEnded] = useState(false)
   // Several calls can hit the PIN wall at once; they all wait on one dialog.
   const waiting = useRef<((ok: boolean) => void)[]>([])
 
-  const askPin = useCallback(() => {
-    setAsking(true)
+  const askPin = useCallback((why: "screen" | "details") => {
+    setAsking(why)
     return new Promise<boolean>((resolve) => waiting.current.push(resolve))
   }, [])
 
   const settle = useCallback((ok: boolean) => {
-    setAsking(false)
+    setAsking(null)
     const resolvers = waiting.current
     waiting.current = []
     resolvers.forEach((resolve) => resolve(ok))
@@ -91,6 +92,8 @@ export function ConsoleProvider({
 
   // A laptop's own screen beside the projector: typed in one window, it's open in both.
   useEffect(() => whenOtherTabsSay("opened", () => waiting.current.length > 0 && settle(true)), [settle])
+  // It may be another leader by now. And a big screen that said "Your sign-in has ended" goes on by itself.
+  useEffect(() => whenOtherTabsSay("signedIn", () => window.location.reload()), [])
   function typed() {
     tellOtherTabs("opened")
     settle(true)
@@ -109,7 +112,7 @@ export function ConsoleProvider({
       } catch (error) {
         if (!(error instanceof ApiFailure)) throw error
         if (error.code === "PIN_NEEDED") {
-          if (!(await askPin())) throw new PinDeclined()
+          if (!(await askPin(error.body?.screen ? "screen" : "details"))) throw new PinDeclined()
           return await api<T>(url, options)
         }
         if (error.status === 403 && error.message === "Forbidden") setEnded(true)
@@ -147,7 +150,7 @@ export function ConsoleProvider({
     <ConsoleContext.Provider value={value}>
       {children}
       <StillLoading />
-      <PinDialog open={asking} onDone={typed} onCancel={() => settle(false)} />
+      <PinDialog why={asking} onDone={typed} onCancel={() => settle(false)} />
       <Sheet
         open={ended}
         onClose={() => setEnded(false)}

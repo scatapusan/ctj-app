@@ -366,6 +366,26 @@ describe("we talked", () => {
     await once(() => expect(card(/Zeke/)).toHaveTextContent(/Talked: Nov 26, Hannah messaged/))
   })
 
+  it("is on file when it's noted again while the Undo is still on its way", async () => {
+    await open("mine")
+    await tap("We talked: Zeke")
+    await once(() => expect(toasts).toHaveLength(1))
+    let through = () => {}
+    server.instead = async ({ method }) => {
+      if (method === "DELETE") await new Promise<void>((resolve) => (through = resolve))
+      return null
+    }
+    act(() => toasts[0].action!.onClick())
+    // They did talk after all.
+    await tap("We talked: Zeke")
+    expect(toasts).toHaveLength(1)
+    expect(server.saved.map(({ method }) => method)).toEqual(["POST", "DELETE"])
+    await act(async () => through())
+    await once(() => expect(toasts).toHaveLength(2))
+    expect(server.saved.map(({ method }) => method)).toEqual(["POST", "DELETE", "POST"])
+    expect(server.saved[2].body!.id).not.toBe(server.saved[0].body!.id)
+  })
+
   it("takes nothing away that was on file already, and can add yesterday's to it", async () => {
     await open("mine")
     server.instead = ({ method, body }) => (method === "POST" ? { json: { ok: true, id: body!.now ? "this-morning" : body!.id, day: body!.day } } : null)

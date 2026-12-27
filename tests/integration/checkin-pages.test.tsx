@@ -252,6 +252,30 @@ describe("more than one", () => {
     expect(imHere()).toBe(`/attend?event=${newYear}`)
   })
 
+  it("goes on to the next one when a leader has closed the door of the first", async () => {
+    await hide(app.todayEventId)
+    const training = await addEvent("Morning Training", today, { starts: "10:00" })
+    const fellowship = await addEvent("Afternoon Fellowship", today, { starts: "15:00" })
+    await app.sql("update events set door_closed_at = now() where id = $1", [training])
+    at("12:30")
+    await openHome()
+    expect(heading()).toBe("Afternoon Fellowship")
+    expect(screen.getByRole("link", { name: "I'm coming" })).toHaveAttribute("href", `/attend?event=${fellowship}&going=1`)
+    cleanup()
+    at("14:10")
+    await openAttend({ here: "1" })
+    expect(heading()).toBe("Who's checking in?")
+    expect(screen.getByText("Afternoon Fellowship")).toBeInTheDocument()
+    cleanup()
+    // Whoever still needs it has its own link. And by itself it stays the one of that day.
+    await openAttend({ event: training })
+    expect(heading()).toBe("Who's checking in?")
+    cleanup()
+    await hide(fellowship)
+    await openHome()
+    expect(heading()).toBe("Morning Training")
+  })
+
   it("asks for a page that knows what's on, the moment that changes", async () => {
     await hide(app.todayEventId)
     await addEvent("Morning Training", today, { starts: "10:00" })
@@ -327,6 +351,11 @@ describe("\"I'm here already\", tapped at home", () => {
     expect(await send("DELETE", id, bea)).toBe(200)
     expect(await rowsOf(id)).toEqual([{ status: "registered", attended_at: null }])
 
+    // "I'm coming" on a page that was open since before doesn't say Coming either.
+    await send("POST", id, bea)
+    expect(await reply(await going(request("POST", { eventId: id, memberIds: [bea], going: true })))).toMatchObject({ status: 409, body: { code: "HERE" } })
+    expect(await send("DELETE", id, bea)).toBe(200)
+
     // With the doors open it's up to a leader, or anyone could take their friends off the list.
     await send("POST", id, bea)
     at("14:00")
@@ -335,6 +364,59 @@ describe("\"I'm here already\", tapped at home", () => {
     expect(screen.queryByRole("button", { name: "I'm not there yet" })).toBeNull()
     expect(await send("DELETE", id, bea)).toBe(409)
     expect(await rowsOf(id)).toMatchObject([{ status: "attended" }])
+  })
+})
+
+describe("\"I'm not there yet\"", () => {
+  const asked = async (id: string, person: string) => reply(await takeBack(request("DELETE", { eventId: id, memberIds: [person] })))
+  const here = (id: string) => app.sql<{ first_name: string }>("select first_name from attendance a join members m on m.id = a.member_id where a.event_id = $1 and a.status = 'attended' order by 1", [id])
+
+  it("works only where they checked in, and not for what a leader tapped", async () => {
+    await hide(app.todayEventId)
+    const id = await addEvent("Afternoon Fellowship", today, { starts: "15:00" })
+    const bea = await idOf("bea.santiago@example.com")
+    const own = () => checkIn(request("POST", { eventId: id, memberIds: [bea] }))
+    at("12:30")
+    expect((await reply(await own())).body.passes).toMatchObject([{ mine: true }])
+    // A friend at home, who knows Bea's email.
+    const marks = cookieValue("ctj_marks")!
+    clearCookies()
+    expect(await asked(id, bea)).toMatchObject({ status: 409, body: { error: "Tell a leader, and they'll take you off the list." } })
+    await rememberPeople([bea])
+    await openAttend({ event: id })
+    expect(heading()).toBe("You're in, Bea!")
+    expect(screen.queryByRole("button", { name: /not there yet/ })).toBeNull()
+    cleanup()
+    expect(await here(id)).toEqual([{ first_name: "Bea" }])
+    // A leader takes her off, and taps her in when she's really there. That's not the mark she made at home.
+    await app.sql("delete from attendance where event_id = $1", [id])
+    await app.sql("insert into attendance (event_id, member_id, checked_in_at, attended_at) values ($1, $2, now(), now())", [id, bea])
+    jar.set("ctj_marks", marks)
+    expect((await asked(id, bea)).status).toBe(409)
+    expect(await here(id)).toEqual([{ first_name: "Bea" }])
+  })
+
+  it("keeps asking the others on a family's phone if they're coming", async () => {
+    await hide(app.todayEventId)
+    const id = await addEvent("Afternoon Fellowship", today, { starts: "15:00" })
+    const [bea, marco] = [await idOf("bea.santiago@example.com"), await idOf("marco.salonga@example.com")]
+    await rememberPeople([bea, marco])
+    at("09:00")
+    await checkIn(request("POST", { eventId: id, memberIds: [bea] }))
+    await openAttend({ event: id, going: "1" })
+    expect(heading()).toBe("It's today at 3 PM.")
+    expect(screen.getByRole("link", { name: /Bea S\.\s*Here since 9:00 AM/ })).toHaveAttribute("href", `/attend?event=${id}&here=1`)
+    expect(screen.getByRole("button", { name: "Bea isn't there yet" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Are you coming, Marco?" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "I'm coming" })).toBeInTheDocument()
+    cleanup()
+    // Both of them there: then it's their passes, and each has their own way back.
+    await checkIn(request("POST", { eventId: id, memberIds: [marco] }))
+    await openAttend({ event: id })
+    expect(heading()).toBe("You're all checked in!")
+    expect(screen.getByRole("button", { name: "Marco isn't there yet" })).toBeInTheDocument()
+    expect((await asked(id, marco)).status).toBe(200)
+    expect(await here(id)).toEqual([{ first_name: "Bea" }])
   })
 })
 
@@ -457,8 +539,19 @@ describe("a tab left open since last night", () => {
     }
   })
 
-  it("leaves the check-in form alone, because someone may be typing at midnight", async () => {
+  it("waits while somebody is typing, and leaves the form of a link alone", async () => {
     await openAttend()
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "bea@exam" } })
+    tomorrow()
+    expect(refresh).not.toHaveBeenCalled()
+    // The code on the wall leads to whatever is on. By now that's something else.
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "" } })
+    act(() => void fireEvent(document, new Event("visibilitychange")))
+    expect(refresh).toHaveBeenCalledTimes(1)
+    cleanup()
+    vi.useRealTimers()
+    refresh.mockReset()
+    await openAttend({ event: app.todayEventId })
     tomorrow()
     expect(refresh).not.toHaveBeenCalled()
   })

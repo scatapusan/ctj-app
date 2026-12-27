@@ -5,7 +5,7 @@ import { act, cleanup, screen } from "@testing-library/react"
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }))
 
 import { likelyEvent, useChosenEvent } from "@/components/admin/event-switcher"
-import { anotherIsOn, todaysEvent } from "@/lib/console-events"
+import { anotherIsOn, isOverNow, todaysEvent, whenIsIt } from "@/lib/console-events"
 import { manilaDay } from "@/lib/manila"
 import { asLeader, aServer } from "../helpers/console-page"
 import { anEvent, FakeDoor } from "../helpers/fake-door"
@@ -54,6 +54,31 @@ describe("by the clock", () => {
     expect(anotherIsOn(watchNight, [newYear, watchNight], at("2027-01-01 00:10"))).toBeNull()
     expect(anotherIsOn(watchNight, [newYear, watchNight], at("2027-01-01 08:10"))!.id).toBe("newyear")
     expect(anotherIsOn(newYear, [newYear, watchNight], at("2027-01-01 00:10"))).toBeNull()
+  })
+
+  it("tells a page that was left open at the morning's event, once that one is over", () => {
+    const [training, worship] = [anEvent("training", "Training", { day: "2026-12-25", startTime: "10:00:00" }), anEvent("worship", "Worship", { day: "2026-12-25", startTime: "18:00:00" })]
+    const seen = (clock: string, event = training) => anotherIsOn(event, [worship, event], at(`2026-12-25 ${clock}`))
+    expect(seen("12:00")).toBeNull()
+    expect(seen("16:00")!.id).toBe("worship")
+    expect(whenIsIt(worship, at("2026-12-25 16:30"))).toBe("today")
+    expect(whenIsIt(worship, at("2026-12-25 17:10"))).toBe("on right now")
+    // Both are on. It says so, and leaves it to whoever is there.
+    const fellowship = { ...training, startTime: "15:00:00" }
+    expect(seen("16:30", fellowship)).toBeNull()
+    expect(seen("17:10", fellowship)!.id).toBe("worship")
+    expect(isOverNow(fellowship, at("2026-12-25 17:10"))).toBe(false)
+    expect(anotherIsOn(worship, [worship, fellowship], at("2026-12-25 17:10"))).toBeNull()
+    // They've counted the room, so it needn't wait for the six hours.
+    expect(seen("12:30", { ...training, ...closed })!.id).toBe("worship")
+    // From one that's over to another that's over is no help.
+    expect(anotherIsOn(training, [training, { ...worship, startTime: "09:00:00" }], at("2026-12-25 20:00"))).toBeNull()
+  })
+
+  it("isn't on right now before its doors are open, also when they open before midnight", () => {
+    const countdown = anEvent("countdown", "New Year Countdown", { day: "2027-01-01", startTime: "00:30:00", phase: "upcoming" })
+    expect(whenIsIt(countdown, at("2026-12-31 08:00"))).toBe("tonight")
+    expect(whenIsIt(countdown, at("2026-12-31 23:40"))).toBe("on right now")
   })
 
   it("is tonight's, for something at 12:30 AM", () => {

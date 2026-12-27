@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs"
 import { useState } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { ChangePinSheet } from "@/components/admin/change-pin-sheet"
 import { ConsoleProvider, useConsole } from "@/components/admin/console"
@@ -88,6 +88,39 @@ describe("\"Your PIN first\"", () => {
     act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "ctj-console-open", newValue: "1" })))
     expect(await screen.findByRole("button", { name: "Hannah" })).toBeInTheDocument()
     expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("offers a PIN to whoever has none, because there are only so many codes in half an hour", async () => {
+    inConsole({ hasPin: false }, <Details />)
+    await tap("closed")
+    await tap("Email me a code")
+    await userEvent.type(box(), "482913")
+    const sheet = await screen.findByRole("dialog", { name: "Choose a PIN" })
+    // What they were opening waits until they've chosen one, or don't want to.
+    expect(screen.queryByRole("button", { name: "Hannah" })).toBeNull()
+    await userEvent.click(within(sheet).getByRole("button", { name: "Close" }))
+    expect(await screen.findByRole("button", { name: "Hannah" })).toBeInTheDocument()
+  })
+
+  it("says that the big screen is why it asks again, and doesn't promise twelve hours then", async () => {
+    inConsole({}, <Details />)
+    await tap("closed")
+    expect(await screen.findByRole("dialog")).toHaveTextContent("You won't be asked again for 12 hours.")
+    cleanup()
+    const answers = answer
+    answer = (request) => (request.url.includes("/members/") && !proven ? { status: 401, body: { error: "Enter your PIN to open this.", code: "PIN_NEEDED", screen: true } } : answers(request))
+    inConsole({}, <Details />)
+    await tap("closed")
+    expect(await screen.findByRole("dialog")).toHaveTextContent("The big screen is open on this device, so everything else asks who you are.")
+    expect(screen.getByRole("dialog")).not.toHaveTextContent("12 hours")
+  })
+
+  it("starts all over in every tab when somebody signs in, because it may be another leader", async () => {
+    const reload = vi.fn()
+    vi.stubGlobal("location", { ...window.location, reload })
+    inConsole({}, <Details />)
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "ctj-signed-in", newValue: "1" })))
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 
   it("says whose PIN, without the whole address, and lets anybody else sign in", async () => {

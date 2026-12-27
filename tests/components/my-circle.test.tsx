@@ -59,6 +59,8 @@ let found: { id: string; firstName: string }
 let realPin: string
 /** What the next save runs into, if anything. */
 let trouble: (() => Promise<void> | void) | null
+/** Hannah's last talk with Kyla, as the server has it. */
+let lastTalk: { id: string; day: string } | null
 
 type Call = [string, { method: string; body: Record<string, unknown> }]
 const sent = (method: string) =>
@@ -80,7 +82,10 @@ async function server(...[url, { method, body }]: Call) {
   if (url === "/api/attend/talked") {
     await trouble?.()
     const day = body.now ? TODAY : (body.day as string)
-    const talked = method === "POST" ? { id: body.id as string, day } : null
+    // Taking one back leaves the others.
+    if (method === "POST") lastTalk = { id: body.id as string, day }
+    else if (lastTalk?.id === body.id || !lastTalk) lastTalk = null
+    const talked = lastTalk
     return { ok: true, id: body.id, day, circle: hannahs({ disciples: hannahs().disciples.map((one) => (one.memberId === KYLA ? { ...one, talked } : one)) }) }
   }
   if (url !== "/api/attend/met") throw new Error(`unexpected ${url}`)
@@ -125,6 +130,7 @@ const sheetGone = () => waitFor(() => expect(screen.queryByRole("dialog")).not.t
 
 beforeEach(() => {
   circle = hannahs()
+  lastTalk = null
   circleFailed = undefined
   openedOn = undefined
   found = { id: HANNAH, firstName: "Hannah" }
@@ -480,6 +486,25 @@ describe("we talked", () => {
     expect(screen.getByText("Talked today")).toBeInTheDocument()
     const [first, second] = talks() as [string, Record<string, unknown>][]
     expect(second[1].id).toBe(first[1].id)
+  })
+
+  it("is the day they tapped last, also when an earlier one got through without an answer", async () => {
+    await openMyPage()
+    trouble = () => {
+      throw new ApiFailure("No signal. Try again in a moment.", 0)
+    }
+    const sheet = await weTalked()
+    await userEvent.click(sheet.getByRole("button", { name: "Today" }))
+    await sheet.findByRole("alert")
+    trouble = null
+    await userEvent.click(sheet.getByRole("button", { name: "Yesterday" }))
+    await sheetGone()
+    const [today, yesterday, takenBack] = talks() as [string, Record<string, unknown>][]
+    expect([today[0], yesterday[0], takenBack[0]]).toEqual(["POST", "POST", "DELETE"])
+    // Two talks, not one that has changed its day: the server would have kept the first.
+    expect(yesterday[1].id).not.toBe(today[1].id)
+    expect(takenBack[1].id).toBe(today[1].id)
+    expect(screen.getByText("Talked yesterday")).toBeInTheDocument()
   })
 
   it("stays open while it's being saved, so nobody taps it a second time to be sure", async () => {

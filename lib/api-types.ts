@@ -36,6 +36,8 @@ export interface PassInfo {
   group: AgeGroup | null
   /** This check-in is what put them on file. Nobody else is told "your first time": the old lists missed people. */
   firstTime: boolean
+  /** Made in this browser, and the doors aren't open yet: it can still be taken back here. */
+  mine?: boolean
 }
 
 /**

@@ -3,7 +3,7 @@ import { afterResponse } from "@/lib/after-response"
 import type { DoorPerson, DoorRefresh, DoorResponse } from "@/lib/api-types"
 import { requireRole, requireRoleOrScreen } from "@/lib/admin-auth"
 import { arrive, ArrivalFailed, takeBack } from "@/lib/arrive"
-import { pushAttendanceToSheets } from "@/lib/attend-sheets"
+import { pushAttendanceToSheets, takeBackInSheets } from "@/lib/attend-sheets"
 import { countByEvent, toConsoleEvent } from "@/lib/console-events"
 import { APP_OPENED } from "@/lib/imported"
 import { ageGroup, came, onRecord } from "@/lib/insights"
@@ -225,7 +225,7 @@ export async function DELETE(request: Request) {
   const supabase = createRouteHandlerClient()
   const { data: row, error } = await supabase
     .from("attendance")
-    .select("id, event_id, status, checked_in_at, attended_at")
+    .select("id, event_id, member_id, status, checked_in_at, attended_at")
     .eq("id", attendanceId)
     .maybeSingle()
   if (error) {
@@ -255,6 +255,7 @@ export async function DELETE(request: Request) {
 
   try {
     const stillSignedUp = await takeBack(supabase, row, { retreat: event.registration_mode === "retreat" })
+    afterResponse(() => takeBackInSheets(supabase, row.member_id, row.event_id))
     return NextResponse.json({ ok: true, state: stillSignedUp ? signedUp : "none" })
   } catch (failure) {
     console.error("undo error:", failure)

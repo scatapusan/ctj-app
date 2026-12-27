@@ -250,7 +250,8 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
           <li>
             <strong>For everyone else:</strong> one cookie remembers you on this phone. Next time you check in with one tap, and My page only
             asks for your PIN. It&apos;s only there if you said yes, and it can&apos;t open your page without your PIN. To undo it, tap
-            &ldquo;Forget me on this phone&rdquo; on the check-in page or on My page, or clear your browser&apos;s cookies.
+            &ldquo;Forget me on this phone&rdquo; on the check-in page or on My page, or clear your browser&apos;s cookies. If you check in hours
+            before an event starts, another one remembers that for a day, so that only this phone can take it back.
           </li>
           <li>
             <strong>Half-finished forms:</strong> what you typed stays in that browser tab, so you don&apos;t lose it on a weak signal. It goes

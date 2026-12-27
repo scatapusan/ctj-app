@@ -11,6 +11,7 @@ import { treatAsMinor } from "@/lib/insights"
 import { isMissing } from "@/lib/migrated"
 import { numberKeys, shareNumber } from "@/lib/mobile"
 import { saveInvitedBy } from "@/lib/new-person"
+import { noteOwnMarks } from "@/lib/own-marks"
 import { rememberPeople } from "@/lib/people-cookie"
 import { newPinProblem } from "@/lib/pin"
 import { toUploadedPhotoPath } from "@/lib/photos"
@@ -121,6 +122,7 @@ async function signIn(supabase: SupabaseClient, event: PublicEvent, card: Card, 
     }: { known?: boolean; findBy?: FindBy; firstTime?: boolean; onSheet?: boolean },
   ): Promise<NextResponse> {
     const { at, already } = await arrive(supabase, { eventId: event.id, memberId: member.id, at: new Date().toISOString() })
+    if (!already && event.doorsOpen) await noteOwnMarks(event.id, [{ memberId: member.id, at }])
     if (!onSheet && !already) afterResponse(() => pushAttendanceToSheets(supabase, member, event.id))
     if (body.remember === true) await rememberPeople([member.id])
     // Someone this card has only just added isn't "in already", whichever try it was.

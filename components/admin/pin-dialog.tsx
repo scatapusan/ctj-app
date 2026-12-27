@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useConsole } from "@/components/admin/console"
+import { ChangePinSheet } from "@/components/admin/change-pin-sheet"
 import { CodeBox } from "@/components/admin/login/code-box"
 import { useMyCode } from "@/components/admin/login/use-my-code"
 import { Button } from "@/components/ui/button"
@@ -10,20 +11,27 @@ import { PinField } from "@/components/ui/pin-field"
 import { Sheet } from "@/components/ui/sheet"
 import { api, messageOf } from "@/lib/api-client"
 
+const BESIDE_THE_SCREEN = "The big screen is open on this device, so everything else asks who you are."
+
 /**
  * "Your PIN first." Opens personal details for the next twelve hours. A code
  * sent to their own email does the same, for someone who forgot their PIN or
  * never chose one.
  */
-export function PinDialog({ open, onDone, onCancel }: { open: boolean; onDone: () => void; onCancel: () => void }) {
+export function PinDialog({ why, onDone, onCancel }: { /** Null when nobody is asked. */ why: "screen" | "details" | null; onDone: () => void; onCancel: () => void }) {
   const { proof } = useConsole()
+  const open = why !== null
   const code = useMyCode(open)
   /** They have a code to type, and would rather type their PIN. */
   const [usePin, setUsePin] = useState(false)
+  /** They've just proved themselves without a PIN. With one they wouldn't need an email each time, and there are only so many of those. */
+  const [mayChoose, setMayChoose] = useState(false)
   useEffect(() => {
     if (open) setUsePin(false)
+    setMayChoose(false)
   }, [open])
 
+  if (mayChoose) return <ChangePinSheet open={open} onClose={onDone} />
   if (code.sent && !usePin) {
     return (
       <Sheet open={open} onClose={onCancel} title="Check your email" size="sm">
@@ -34,7 +42,8 @@ export function PinDialog({ open, onDone, onCancel }: { open: boolean; onDone: (
           onSend={code.send}
           onCheck={async (typed) => {
             await code.check(typed)
-            onDone()
+            if (proof.hasPin) onDone()
+            else setMayChoose(true)
           }}
         >
           {proof.hasPin && (
@@ -53,7 +62,7 @@ export function PinDialog({ open, onDone, onCancel }: { open: boolean; onDone: (
         open={open}
         onClose={onCancel}
         title="First, a code"
-        description="This opens people's personal details, so we'll email you a code to be sure it's you. You won't be asked again for 12 hours."
+        description={why === "screen" ? `${BESIDE_THE_SCREEN} We'll email you a code to be sure it's you.` : "This opens people's personal details, so we'll email you a code to be sure it's you. You won't be asked again for 12 hours."}
         size="sm"
       >
         <div className="space-y-4">
@@ -71,7 +80,7 @@ export function PinDialog({ open, onDone, onCancel }: { open: boolean; onDone: (
       open={open}
       onClose={onCancel}
       title="Your PIN first"
-      description="This opens people's personal details, so type your PIN. You won't be asked again for 12 hours."
+      description={why === "screen" ? BESIDE_THE_SCREEN : "This opens people's personal details, so type your PIN. You won't be asked again for 12 hours."}
       size="sm"
     >
       <TypePin onDone={onDone} />

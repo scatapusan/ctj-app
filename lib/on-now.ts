@@ -8,14 +8,16 @@ import { addDays, manilaClock, manilaDay } from "@/lib/manila"
  *
  * Nobody writes down when an event ends. With a time on file it's on from an
  * hour before that, which for something at 12:30 AM is the evening before, until
- * six hours after. Without one, all we know is the day, and that a night can run
- * late.
+ * six hours after, or until a leader closes its door. Without one, all we know is
+ * the day, and that a night can run late.
  */
 export interface Timed {
   day: string
   /** 'HH:MM' or 'HH:MM:SS'. */
   startTime: string | null
   mode: "checkin" | "retreat"
+  /** A leader has counted the room and closed its door. */
+  closed?: boolean
 }
 
 const HOUR_MS = 60 * 60_000
@@ -46,7 +48,7 @@ export type Moment =
   | "today"
   /** The doors open later today. */
   | "later"
-  /** It began hours ago. */
+  /** It began hours ago, or its door is closed. */
   | "done"
   | "past"
   | "ahead"
@@ -54,6 +56,7 @@ export type Moment =
 export function momentOf(event: Timed, now: Date = new Date()): Moment {
   const today = manilaDay(now)
   const day = event.day.slice(0, 10)
+  if (event.closed && day <= today) return day === today ? "done" : "past"
   const start = startOf(event)
   if (start === null) {
     if (day === today || (day === addDays(today, -1) && manilaClock(now) < NIGHT_ENDS)) return "today"
@@ -87,6 +90,9 @@ export function lastNights<T extends Timed>(events: T[], now: Date = new Date())
   const yesterday = addDays(manilaDay(now), -1)
   return events.filter(({ day, startTime }) => day.slice(0, 10) === yesterday && (!startTime || startTime >= "17:00")).sort(inOrder("last to start"))
 }
+
+/** Whether anyone could still be on their way to it. */
+export const isToCome = (event: Timed, now: Date = new Date()) => ["on", "today", "later"].includes(momentOf(event, now))
 
 /** When any of this changes next, for a page that stays open. */
 export function nextChange(events: Timed[], now: Date = new Date()): number | null {

@@ -59,6 +59,8 @@ interface Known {
   sending?: Promise<boolean>
   /** We heard back: when, and how to say so again. */
   saved?: { at: number; tell: () => void }
+  /** It's being taken back. A tap in the meantime waits for that, and is a new one. */
+  leaving?: Promise<void>
 }
 /** What this leader noted since they opened the app, by whom, when and how. */
 const known = new Map<string, Known>()
@@ -88,6 +90,7 @@ function note(leader: Leader, person: Whom, how: HowTalked, chosen?: string, mor
   const key = keyOf(leader, person, how, chosen ?? manilaDay())
   const earlier = known.get(key)
   if (earlier?.sending) return earlier.sending
+  if (earlier?.leaving) return earlier.leaving.then(() => note(leader, person, how, chosen, more))
   if (earlier?.saved && Date.now() - earlier.saved.at < STILL_UP_MS) {
     earlier.saved.tell()
     return Promise.resolve(true)
@@ -147,9 +150,12 @@ async function save(leader: Leader, person: Whom, how: HowTalked, chosen: string
     return false
   }
 
-  async function undo() {
+  function undo() {
     hide()
-    await remove()
+    leave(remove)
+  }
+  function leave(work: () => Promise<void>) {
+    one.leaving = work().finally(() => (one.leaving = undefined))
   }
   async function remove() {
     try {
@@ -159,11 +165,12 @@ async function save(leader: Leader, person: Whom, how: HowTalked, chosen: string
       void reload()
     } catch (failure) {
       show()
-      toast.error("Couldn't undo that", { description: messageOf(failure), action: { label: "Try again", onClick: () => void undo() } })
+      toast.error("Couldn't undo that", { description: messageOf(failure), action: { label: "Try again", onClick: undo } })
     }
   }
   /** First the right day, and only then does this one go. Whatever the signal does in between, they did talk. */
-  async function moveTo(instead: string) {
+  const moveTo = (instead: string) => leave(() => move(instead))
+  async function move(instead: string) {
     hide()
     const onFailed = (why: string) => {
       show()
@@ -171,7 +178,7 @@ async function save(leader: Leader, person: Whom, how: HowTalked, chosen: string
       toast.error(`Not saved for ${callName(person)}`, {
         id: one.id,
         description: `${why} It still says today.`,
-        action: { label: "Try again", onClick: () => void moveTo(instead) },
+        action: { label: "Try again", onClick: () => moveTo(instead) },
       })
     }
     if (await note(leader, person, how, instead, { today: day, onFailed })) await remove()
@@ -188,8 +195,8 @@ async function save(leader: Leader, person: Whom, how: HowTalked, chosen: string
     else
       toast.success(message, {
         id: one.id,
-        action: { label: "Undo", onClick: () => void undo() },
-        other: asks && askWhen ? { label: "Not today", onClick: ask((other) => void moveTo(other)) } : undefined,
+        action: { label: "Undo", onClick: undo },
+        other: asks && askWhen ? { label: "Not today", onClick: ask(moveTo) } : undefined,
       })
   }
   one.saved = { at: Date.now(), tell }

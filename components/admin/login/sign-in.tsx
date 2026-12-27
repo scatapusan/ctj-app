@@ -8,6 +8,7 @@ import { Field, FormError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { api, messageOf } from "@/lib/api-client"
 import { forgetCodeSent, justSent, type CodeSent } from "@/lib/code-sent"
+import { tellOtherTabs } from "@/lib/other-tabs"
 import { useSteps } from "@/lib/use-steps"
 import { isEmail } from "@/lib/validate"
 
@@ -36,7 +37,10 @@ export function SignIn({
   const [sent, setSent] = useState(waiting)
 
   // A full load: the console starts clean, and phones offer to save the PIN.
-  const enter = () => window.location.replace(next)
+  function enter() {
+    tellOtherTabs("signedIn")
+    window.location.replace(next)
+  }
 
   if (step === "code") {
     return (

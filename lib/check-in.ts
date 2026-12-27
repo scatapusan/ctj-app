@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import type { AttendanceState, KnownPerson, PassInfo } from "@/lib/api-types"
 import { ageGroup, came } from "@/lib/insights"
 import { shortDay, weekday } from "@/lib/manila"
+import { isOwnMark } from "@/lib/own-marks"
 import { getPublicEvent, type PublicEvent } from "@/lib/public-events"
 
 /**
@@ -97,7 +98,7 @@ async function arrivalOf(supabase: SupabaseClient, eventId: string, attendedAt: 
 export async function passFor(
   supabase: SupabaseClient,
   member: MemberRow,
-  event: Pick<PublicEvent, "id" | "day">,
+  event: Pick<PublicEvent, "id" | "day" | "doorsOpen">,
   { at, already, firstTime = false }: { at: string; already: boolean; firstTime?: boolean },
 ): Promise<PassInfo> {
   return {
@@ -109,5 +110,6 @@ export async function passFor(
     arrival: await arrivalOf(supabase, event.id, at),
     group: ageGroup(member.birthdate, event.day),
     firstTime,
+    mine: Boolean(event.doorsOpen) && (await isOwnMark(event.id, member.id, at)),
   }
 }

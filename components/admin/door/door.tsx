@@ -25,10 +25,9 @@ import { LoadError } from "@/components/ui/load-error"
 import { SearchField } from "@/components/ui/search-field"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { ConsoleEvent, DoorPerson } from "@/lib/api-types"
-import { anotherIsOn } from "@/lib/console-events"
+import { anotherIsOn, isOnNow, whenIsIt } from "@/lib/console-events"
 import { clockTime, manilaDay, momentLabel, shortDay } from "@/lib/manila"
 import { searchPeople } from "@/lib/search"
-import { momentOf } from "@/lib/on-now"
 import { useWakeLock } from "@/lib/use-wake-lock"
 import { cn } from "@/lib/utils"
 
@@ -361,7 +360,7 @@ function EventDoor({
               </div>
               {event && event.phase !== "today" && (
                 <p className="mt-1.5 text-sm font-bold">
-                  {event.phase === "upcoming" ? "This is on" : momentOf(event) === "on" ? "This began on" : "This was on"} {shortDay(event.day)}. Marks are saved
+                  {event.phase === "upcoming" ? "This is on" : isOnNow(event) ? "This began on" : "This was on"} {shortDay(event.day)}. Marks are saved
                   under that day.
                 </p>
               )}
@@ -371,7 +370,7 @@ function EventDoor({
           {today && !typing && (
             <div className="flex items-center justify-between gap-3 border-b-2 border-foreground bg-primary px-4 py-2 lg:rounded-xl lg:border-2">
               <p role="status" className="min-w-0 break-words font-extrabold leading-snug">
-                {today.name} is {today.phase === "today" ? "today" : "on right now"}.
+                {today.name} is {whenIsIt(today)}.
               </p>
               <Button variant="outline" size="sm" className="shrink-0" onClick={() => onChoose(today.id)}>
                 Go to its door

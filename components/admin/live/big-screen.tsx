@@ -17,7 +17,7 @@ import { LoadError } from "@/components/ui/load-error"
 import { ApiFailure } from "@/lib/api-client"
 import { isOver } from "@/lib/check-in-window"
 import type { ConsoleEvent } from "@/lib/api-types"
-import { anotherIsOn } from "@/lib/console-events"
+import { anotherIsOn, isOnNow, isOverNow, whenIsIt } from "@/lib/console-events"
 import { clockTime } from "@/lib/manila"
 import { useWakeLock } from "@/lib/use-wake-lock"
 import { cn } from "@/lib/utils"
@@ -27,11 +27,18 @@ const BEFORE_THEM = 3
 
 export function BigScreen({ origin }: { /** Where the code on it leads. */ origin: string }) {
   const { events, event, choose, error, loading, reload } = useChosenEvent()
+  const now = useMinutes()
+  const another = event && anotherIsOn(event, events, now)
+  // Nobody stands beside it, and people scan what's on it. In the evening that mustn't be the morning's event anymore.
+  const goTo = another && isOnNow(another, now) && isOverNow(event, now) ? another.id : null
+  useEffect(() => {
+    if (goTo) choose(goTo)
+  }, [goTo, choose])
   useWakeLock()
   useSendLeftovers()
   useKeepsTheRestClosed()
 
-  if (event) return <Room key={event.id} chosen={event} today={anotherIsOn(event, events)} onChoose={choose} origin={origin} />
+  if (event) return <Room key={event.id} chosen={event} another={another} onChoose={choose} origin={origin} />
   return (
     <main className="mx-auto max-w-lg px-4 py-12">
       <h1 className="title-xl mb-5">Big screen</h1>
@@ -55,6 +62,16 @@ export function BigScreen({ origin }: { /** Where the code on it leads. */ origi
   )
 }
 
+/** The time, looked at again every half a minute. */
+function useMinutes(): Date {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30_000)
+    return () => clearInterval(timer)
+  }, [])
+  return now
+}
+
 /**
  * What the whole room sees. First names and an initial, only for people who are
  * already in the room, and nothing else about anyone.
@@ -62,7 +79,7 @@ export function BigScreen({ origin }: { /** Where the code on it leads. */ origi
  * New faces are welcomed, but not by name. Anyone who scans the code can type
  * whatever they like as theirs, and this would put it on the wall in seconds.
  */
-function Room({ chosen, today, onChoose, origin }: { chosen: ConsoleEvent; today: ConsoleEvent | null; onChoose: (id: string) => void; origin: string }) {
+function Room({ chosen, another, onChoose, origin }: { chosen: ConsoleEvent; another: ConsoleEvent | null; onChoose: (id: string) => void; origin: string }) {
   const { door, state } = useDoor(chosen.id, { refreshMs: REFRESH_MS })
   const event = state.event ?? chosen
   const { people, marks } = state
@@ -135,9 +152,9 @@ function Room({ chosen, today, onChoose, origin }: { chosen: ConsoleEvent; today
             </button>
           )}
           <FullScreenButton />
-          {today && (
-            <button type="button" onClick={() => onChoose(today.id)} className="min-h-11 rounded-lg px-2 text-left hover:bg-muted hover:text-foreground">
-              {today.name} is {today.phase === "today" ? "today" : "on right now"}. Show that one.
+          {another && (
+            <button type="button" onClick={() => onChoose(another.id)} className="min-h-11 rounded-lg px-2 text-left hover:bg-muted hover:text-foreground">
+              {another.name} is {whenIsIt(another)}. Show that one.
             </button>
           )}
           {state.error && people && (

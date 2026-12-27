@@ -113,6 +113,12 @@ describe("the laptop with the big screen, in front of everybody", () => {
     await app.sql("delete from attendance where member_id = $1 and event_id = $2", [memberId, app.todayEventId])
   })
 
+  it("says that it's the big screen that asks, so that the box can say so too", async () => {
+    await signIn()
+    await screenOpens()
+    expect((await reply(await people())).body).toMatchObject({ code: "PIN_NEEDED", screen: true })
+  })
+
   it("isn't where anybody can lock its leader out of their own phone", async () => {
     await signIn()
     await screenOpens()

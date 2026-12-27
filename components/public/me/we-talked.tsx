@@ -36,8 +36,8 @@ export function WeTalked({
   /** The last one never happened. */
   onRemove: (talk: { id: string; day: string }) => void
 }) {
-  // Made once, so a second try after a lost reply is the same talk.
-  const [id] = useState(newId)
+  /** What was sent for each day and got no answer. A second try for that day is the same talk. */
+  const tried = useRef(new Map<string, string>())
   const [saving, setSaving] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   /** What to save once they've typed their new PIN. */
@@ -53,14 +53,24 @@ export function WeTalked({
   async function save(chosen: string | undefined, withPin = pin) {
     if (saving) return
     const now = chosen === undefined
-    setSaving(chosen ?? today)
+    const day = chosen ?? today
+    setSaving(day)
     setError(null)
+    const id = tried.current.get(day) ?? newId()
+    tried.current.set(day, id)
     try {
       const talk = await api<{ id: string; day: string; circle: MyCircle }>("/api/attend/talked", {
         method: "POST",
         body: { memberId, pin: withPin, id, personId: disciple.memberId, day: chosen, now },
       })
-      onSaved({ id: talk.id, when: now ? "today" : whenWas(talk.day, dayNow(today)) }, talk.circle)
+      tried.current.delete(day)
+      // "Not saved. No signal." may have been saved after all, and it was the other day.
+      let { circle } = talk
+      for (const other of tried.current.values()) {
+        const without = await api<{ circle: MyCircle }>("/api/attend/talked", { method: "DELETE", body: { memberId, pin: withPin, id: other } }).catch(() => null)
+        if (without) circle = without.circle
+      }
+      onSaved({ id: talk.id, when: now ? "today" : whenWas(talk.day, dayNow(today)) }, circle)
     } catch (failure) {
       if (!here.current) toast.error(`Your talk with ${name} wasn't saved`, { description: messageOf(failure) })
       else if (wantsPin(failure)) setPinChanged({ day: chosen })

@@ -137,6 +137,7 @@ describe("a quick second tap", () => {
 
 describe("a door that's open on another day's event", () => {
   it("points to today's, in one tap", async () => {
+    christmas.event.startTime = null
     await openDoor(`/admin/checkin?event=${NOVEMBER}`)
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("November Fellowship")
     expect(await screen.findByText("Christmas Fellowship is today.")).toBeInTheDocument()

@@ -26,6 +26,8 @@ export interface PublicEvent {
   window: CheckInWindow
   /** The window is open, but people are only at the door from this moment on. Until then, whoever looks may still be at home. */
   doorsOpen?: number | null
+  /** A leader has closed the door. Its own link still checks people in. */
+  closed?: boolean
   study: EventStudy | null
 }
 
@@ -80,6 +82,7 @@ function toPublicEvent(row: EventRow, now: Date, lessons: Lessons): PublicEvent 
     mode: row.registration_mode === "retreat" ? "retreat" : "checkin",
     window,
     doorsOpen: window === "open" && doors && doors > now ? doors.getTime() : null,
+    closed: Boolean(row.door_closed_at),
     study: studyOf(row, lessons),
   }
 }

@@ -17,6 +17,7 @@ vi.mock("next/navigation", async () => {
 import { BigScreen } from "@/components/admin/live/big-screen"
 import { CloseTheRest } from "@/components/admin/live/close-the-rest"
 import { asLeader, aServer, tap, trackAddress } from "../helpers/console-page"
+import { manilaDay } from "@/lib/manila"
 import { anEvent, aPerson, FakeDoor } from "../helpers/fake-door"
 
 /** What the whole room sees, parents and pastor included. */
@@ -106,11 +107,34 @@ describe("the big screen", () => {
   it("left on last month's event, can be moved to today's", async () => {
     const november = new FakeDoor(anEvent(NOVEMBER, "November Fellowship", { day: "2026-11-22", phase: "past" }), [aPerson("aly", "Alyssa", "Concepcion")])
     november.putIn("aly", "2026-11-22T07:00:00.000Z")
+    // No time on file, so it can't know whether people are there yet.
+    door.event.startTime = null
     aServer(door, november)
     await show(`/admin/live?event=${NOVEMBER}`)
     tap(screen.getByRole("button", { name: "Christmas Fellowship is today. Show that one." }))
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Christmas Fellowship")
     expect(screen.queryByRole("button", { name: /is today/ })).toBeNull()
+  })
+})
+
+describe("left alone since the morning", () => {
+  it("goes on to the evening's event once its doors are open, because people scan what's on it", async () => {
+    const clock = (time: string) => new Date(`${manilaDay()}T${time}+08:00`)
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"], now: clock("16:30:00") })
+    const training = new FakeDoor(anEvent(NOVEMBER, "Morning Training", { startTime: "10:00:00" }), [aPerson("aly", "Alyssa", "Concepcion")])
+    training.putIn("aly", clock("10:05:00").toISOString())
+    Object.assign(door.event, { name: "Evening Worship", startTime: "18:00:00" })
+    aServer(door, training)
+    await show(`/admin/live?event=${NOVEMBER}`)
+    const heading = () => screen.getByRole("heading", { level: 1 }).textContent
+    expect(heading()).toBe("Morning Training")
+    expect(screen.getByRole("button", { name: "Evening Worship is today. Show that one." })).toBeInTheDocument()
+    vi.setSystemTime(clock("16:59:00"))
+    await act(() => vi.advanceTimersByTimeAsync(31_000))
+    expect(heading()).toBe("Morning Training")
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(heading()).toBe("Evening Worship")
+    expect(window.location.search).toBe(`?event=${CHRISTMAS}`)
   })
 })
 
@@ -178,6 +202,14 @@ describe("beside the rest of the console", () => {
     window.localStorage.setItem("ctj-console-used", String(Date.now() - 6 * 60_000))
     await act(() => vi.advanceTimersByTimeAsync(31_000))
     expect(asked).toHaveBeenCalledTimes(1)
+  })
+
+  it("tells the others also when it's closed already, because My page may have been opened since", async () => {
+    await show()
+    window.localStorage.removeItem("ctj-big-screen")
+    await comesIntoView()
+    await waitFor(() => expect(window.localStorage.getItem("ctj-big-screen")).toMatch(/^\d+$/))
+    expect(asked).not.toHaveBeenCalled()
   })
 
   it("closes it before Close leads anywhere", async () => {

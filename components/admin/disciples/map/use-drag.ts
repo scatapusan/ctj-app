@@ -33,8 +33,14 @@ interface Point {
 export const giveTo = (memberId: string) => ({ "data-give-to": memberId })
 const whoIsAt = ({ x, y }: Point) => document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-give-to]")?.dataset.giveTo ?? null
 
-/** Under the mouse, or a little above the finger so it doesn't hide them. */
-export const heldAt = ({ x, y }: Point, touch: boolean) => `translate(${x}px, ${y}px) translate(-50%, ${touch ? "-112%" : "-50%"})`
+/** Half of the card at its widest, and a little room beside it. */
+const HALF_PX = 75 + 8
+
+/** Under the mouse, or a little above the finger so it doesn't hide them. Never over the edge: the name on it may be all that tells two people apart. */
+export function heldAt({ x, y }: Point, touch: boolean): string {
+  const inside = Math.min(Math.max(x, HALF_PX), window.innerWidth - HALF_PX)
+  return `translate(${inside}px, ${y}px) translate(-50%, ${touch ? "-112%" : "-50%"})`
+}
 
 /**
  * Picking someone up and putting them down with somebody else: hold and move with

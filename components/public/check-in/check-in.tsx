@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { LaceProgress } from "@/components/brand/lace"
 import { Arrived } from "@/components/public/check-in/arrived"
+import { FreshDay } from "@/components/public/check-in/fresh-day"
 import { FirstTimer, dropDraft, keepDraftOnlyFor } from "@/components/public/check-in/first-timer"
 import { Remembered } from "@/components/public/check-in/remembered"
 import { SendError } from "@/components/public/check-in/send-error"
@@ -65,9 +66,12 @@ export interface CheckInProps {
   askInviter: boolean
   /** There's another event today, so this may not be the one they're at. */
   others?: boolean
+  /** The server's clock, and when something else will be on, for a page that isn't about this event only. */
+  now?: number
+  until?: number | null
 }
 
-export function CheckIn({ event, today, remembered, passes, next, leaderPhone, isNew, askInviter, others = false }: CheckInProps) {
+export function CheckIn({ event, today, remembered, passes, next, leaderPhone, isNew, askInviter, others = false, now, until }: CheckInProps) {
   const [first] = useState<Stage>(() => {
     if (isNew) return { at: "new", typed: NOTHING_TYPED }
     if (remembered.length === 0) return { at: "find" }
@@ -162,6 +166,7 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
 
   return (
     <SteadyTaps>
+      {now !== undefined && until && !moved && <FreshDay day={today} now={now} until={until} />}
       <PublicShell back={step === root ? undefined : <BackButton onClick={steps.back} disabled={busy} />} action={null}>
         {step.at === "pass" ? (
           <Arrived

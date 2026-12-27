@@ -2,9 +2,10 @@ import { NextResponse } from "next/server"
 import { afterResponse } from "@/lib/after-response"
 import type { PassInfo } from "@/lib/api-types"
 import { arrive, takeBack } from "@/lib/arrive"
-import { pushAttendanceToSheets } from "@/lib/attend-sheets"
+import { pushAttendanceToSheets, takeBackInSheets } from "@/lib/attend-sheets"
 import { openForCheckIn, passFor } from "@/lib/check-in"
 import { moreThanARoom } from "@/lib/full-room"
+import { isOwnMark, noteOwnMarks } from "@/lib/own-marks"
 import { rememberPeople } from "@/lib/people-cookie"
 import { getPublicEvent } from "@/lib/public-events"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
@@ -63,7 +64,10 @@ export async function POST(request: Request) {
   try {
     for (const member of ids.map((id) => members.find((m) => m.id === id)).filter((m) => m !== undefined)) {
       const { at, already } = await arrive(supabase, { eventId: event.id, memberId: member.id, at: new Date().toISOString() })
-      if (!already) afterResponse(() => pushAttendanceToSheets(supabase, member, event.id))
+      if (!already) {
+        if (event.doorsOpen) await noteOwnMarks(event.id, [{ memberId: member.id, at }])
+        afterResponse(() => pushAttendanceToSheets(supabase, member, event.id))
+      }
       passes.push(await passFor(supabase, member, event, { at, already }))
     }
   } catch (error) {
@@ -78,7 +82,8 @@ export async function POST(request: Request) {
 /**
  * "I'm not there yet." Only until the doors open: "I'm here already" is one tap
  * away for somebody at home, and the door's list and the big screen would say
- * that they've come. From then on a leader takes it back, at the door.
+ * that they've come. And only in the browser that said so. For the rest, and from
+ * then on, it takes a leader.
  *
  * DELETE { eventId, memberIds } -> { ok }
  */
@@ -90,19 +95,25 @@ export async function DELETE(request: Request) {
   const notNow = (error: string, status: number) => NextResponse.json({ error }, { status })
   const event = await getPublicEvent(eventId)
   if (event === undefined) return notNow("That didn't go through. Please tap again.", 503)
-  if (!event?.doorsOpen || event.mode === "retreat") return notNow("Tell a leader, and they'll take you off the list.", 409)
+  const askALeader = () => notNow("Tell a leader, and they'll take you off the list.", 409)
+  if (!event?.doorsOpen || event.mode === "retreat") return askALeader()
 
   const supabase = createRouteHandlerClient()
   try {
     const { data: rows, error } = await supabase
       .from("attendance")
-      .select("id, checked_in_at, attended_at")
+      .select("id, member_id, checked_in_at, attended_at")
       .eq("event_id", event.id)
       .eq("status", "attended")
       .in("member_id", ids)
-      .returns<{ id: string; checked_in_at: string; attended_at: string | null }[]>()
+      .returns<{ id: string; member_id: string; checked_in_at: string; attended_at: string | null }[]>()
     if (error) throw new Error(error.message)
-    for (const row of rows) await takeBack(supabase, row)
+    const own = await Promise.all(rows.map((row) => isOwnMark(event.id, row.member_id, row.attended_at ?? row.checked_in_at)))
+    if (own.includes(false)) return askALeader()
+    for (const row of rows) {
+      await takeBack(supabase, row)
+      afterResponse(() => takeBackInSheets(supabase, row.member_id, event.id))
+    }
   } catch (error) {
     console.error("check-in undo error:", error)
     return notNow("That didn't go through. Please tap again.", 500)

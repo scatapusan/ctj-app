@@ -56,7 +56,7 @@ export default async function Home() {
 
   return (
     <PublicShell tab="home" wide>
-      <FreshDay day={today} until={events && nextChange(events, now)} />
+      <FreshDay day={today} now={now.getTime()} until={events && nextChange(events, now)} />
       <div
         className={cn(
           "grid grid-cols-[minmax(0,1fr)] gap-6 lg:items-start lg:pt-4",

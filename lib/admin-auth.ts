@@ -16,7 +16,7 @@ export type RoleGuard = { ok: true; session: AdminSession } | { ok: false; respo
  */
 export async function requireRole(...allowed: AdminRole[]): Promise<RoleGuard> {
   const guard = await signedIn(...allowed)
-  return guard.ok && guard.session.screen ? pinFirst() : guard
+  return guard.ok && guard.session.screen ? pinFirst({ screen: true }) : guard
 }
 
 /**
@@ -56,9 +56,10 @@ export async function requireFreshPin(...allowed: AdminRole[]): Promise<RoleGuar
   return !guard.ok || isPinFresh(guard.session) ? guard : pinFirst()
 }
 
-const pinFirst = (): RoleGuard => ({
+/** `screen` is when the big screen is what closed it, so that the box can say why it asks again. */
+const pinFirst = (why: { screen?: true } = {}): RoleGuard => ({
   ok: false,
-  response: NextResponse.json({ error: "Enter your PIN to open this.", code: PIN_NEEDED }, { status: 401 }),
+  response: NextResponse.json({ error: "Enter your PIN to open this.", code: PIN_NEEDED, ...why }, { status: 401 }),
 })
 
 function forbidden(): RoleGuard {

@@ -1,9 +1,18 @@
 import { NextResponse } from "next/server"
+import type { SupabaseClient } from "@supabase/supabase-js"
 import { moreThanARoom } from "@/lib/full-room"
 import { rememberPeople } from "@/lib/people-cookie"
 import { getPublicEvent } from "@/lib/public-events"
 import { createRouteHandlerClient } from "@/lib/supabase-server"
 import { isUuid } from "@/lib/validate"
+
+/** Somebody who's in is neither coming nor not coming. The page they're on is older than that. */
+const HERE = () => NextResponse.json({ error: "You're checked in already.", code: "HERE" }, { status: 409 })
+
+async function anyIsHere(supabase: SupabaseClient, eventId: string, ids: string[]): Promise<boolean> {
+  const { data } = await supabase.from("attendance").select("id").eq("event_id", eventId).eq("status", "attended").in("member_id", ids).limit(1)
+  return Boolean(data?.length)
+}
 
 /**
  * "I'm coming." Lets leaders know how many chairs and how much food, and puts
@@ -42,12 +51,13 @@ export async function POST(request: Request) {
       const { error } = await supabase
         .from("attendance")
         .insert({ member_id: memberId, event_id: event.id, status: "registered" })
-      // 23505: they've said so already.
+      // 23505: they've said so already, or they're in.
       if (error && error.code !== "23505") {
         console.error("going insert error:", error.message)
         return NextResponse.json({ error: "That didn't go through. Please tap again." }, { status: 500 })
       }
     }
+    if (await anyIsHere(supabase, event.id, ids)) return HERE()
     if (body.remember === true) await rememberPeople(ids)
   } else {
     const { error } = await supabase
@@ -56,13 +66,11 @@ export async function POST(request: Request) {
       .eq("event_id", event.id)
       .in("member_id", ids)
       .eq("status", "registered")
-    // Somebody who's in isn't "not coming" because the app says so.
-    const { data: here, error: readError } = await supabase.from("attendance").select("id").eq("event_id", event.id).in("member_id", ids).limit(1)
-    if (error ?? readError) {
-      console.error("going delete error:", (error ?? readError)!.message)
+    if (error) {
+      console.error("going delete error:", error.message)
       return NextResponse.json({ error: "That didn't go through. Please tap again." }, { status: 500 })
     }
-    if (here!.length > 0) return NextResponse.json({ error: "You're checked in already.", code: "HERE" }, { status: 409 })
+    if (await anyIsHere(supabase, event.id, ids)) return HERE()
   }
   return NextResponse.json({ ok: true })
 }

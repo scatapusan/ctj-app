@@ -11,6 +11,7 @@ vi.mock("google-auth-library", () => ({ GoogleAuth }))
 import { clearCookies, reply, request, startApp, withId } from "./app"
 import { __resetRateLimit } from "@/lib/rate-limit"
 import { POST as login } from "@/app/api/admin/login/route"
+import { DELETE as unmark, POST as mark } from "@/app/api/admin/checkin/route"
 import { POST as newFace } from "@/app/api/admin/checkin/new/route"
 import { DELETE as deletePerson, GET as person, PATCH as changePerson } from "@/app/api/admin/members/[id]/route"
 import { POST as copyEverything } from "@/app/api/sheets/export/route"
@@ -44,6 +45,21 @@ describe("copying everything", () => {
     expect(signedUpOnly.length).toBeGreaterThan(1)
     for (const { email, event } of signedUpOnly) expect(google.see("Attendance").some((row) => row.includes(`${email}|${event}`))).toBe(false)
     expect(google.see("Attendance")).toHaveLength(1 + rows.length - signedUpOnly.length)
+  })
+})
+
+describe("a tap that was taken back", () => {
+  it("doesn't stay in the sheet, and nobody else's line goes with it", async () => {
+    const before = google.see("Attendance")
+    const eventId = app.todayEventId
+    const [bea, marco] = [await id("bea.santiago@example.com"), await id("marco.salonga@example.com")]
+    const tap = async (memberId: string) => (await reply(await mark(request("POST", { eventId, memberId })))).body
+    const [wrong, right] = [await tap(bea), await tap(marco)]
+    await vi.waitFor(() => expect(google.see("Attendance")).toHaveLength(before.length + 2))
+    expect((await unmark(request("DELETE", undefined, { url: `/?attendanceId=${wrong.attendanceId}` }))).status).toBe(200)
+    await vi.waitFor(() => expect(google.see("Attendance")).toEqual([...before, expect.stringMatching(/^Marco Salonga\|/)]))
+    await unmark(request("DELETE", undefined, { url: `/?attendanceId=${right.attendanceId}` }))
+    await vi.waitFor(() => expect(google.see("Attendance")).toEqual(before))
   })
 })
 
