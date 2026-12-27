@@ -317,14 +317,12 @@ describe("somebody who types what hurts into the Bible's search", () => {
       crisis line
       emergency number
       1383
-      bantay bata`
-    expect(await all(cries)).toEqual(each(cries, "first"))
-    const between = `
+      bantay bata
       god why did you let him touch me
       locked in my room since yesterday
       patawarin nyo ko pag nawala ako
       tinutukan ni papa si mama`
-    expect(await all(between)).toEqual(each(between, "beside"))
+    expect(await all(cries)).toEqual(each(cries, "first"))
   })
 
   it("has only the story for whoever looks for one", async () => {

@@ -69,7 +69,7 @@ describe("what somebody looks for in the Bible", () => {
   it("stays out of it on the way to half of the Bible, too", async () => {
     render(
       <>
-        <SearchLink q="i am weary" part="new" replace>New Testament</SearchLink>
+        <SearchLink q="pagod na pagod na ako" part="new" replace>New Testament</SearchLink>
         <SearchLink q="love" part="old">Old Testament</SearchLink>
       </>,
     )
@@ -78,7 +78,7 @@ describe("what somebody looks for in the Bible", () => {
     const address = router.replace.mock.calls[0][0] as string
     expect(address).toMatch(WITHOUT_WORDS)
     expect(address).toMatch(/&in=new$/)
-    expect(wordsAt(address)).toBe("i am weary")
+    expect(wordsAt(address)).toBe("pagod na pagod na ako")
     fireEvent.click(screen.getByRole("link", { name: "Old Testament" }))
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/bible?q=love&in=old"))
   })

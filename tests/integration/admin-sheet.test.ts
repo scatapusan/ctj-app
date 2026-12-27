@@ -16,6 +16,9 @@ import { POST as newFace } from "@/app/api/admin/checkin/new/route"
 import { DELETE as deletePerson, GET as person, PATCH as changePerson } from "@/app/api/admin/members/[id]/route"
 import { POST as copyEverything } from "@/app/api/sheets/export/route"
 
+/** On a busy computer the pretend Google takes longer than the usual second. */
+const soon = (check: () => void) => vi.waitFor(check, { timeout: 5_000 })
+
 /** The routes that write to the ministry's Google Sheet, with a sheet that lives in memory. */
 const app = startApp()
 const id = async (email: string) => (await app.sql<{ id: string }>("select id from members where email = $1", [email]))[0].id
@@ -55,11 +58,11 @@ describe("a tap that was taken back", () => {
     const [bea, marco] = [await id("bea.santiago@example.com"), await id("marco.salonga@example.com")]
     const tap = async (memberId: string) => (await reply(await mark(request("POST", { eventId, memberId })))).body
     const [wrong, right] = [await tap(bea), await tap(marco)]
-    await vi.waitFor(() => expect(google.see("Attendance")).toHaveLength(before.length + 2))
+    await soon(() => expect(google.see("Attendance")).toHaveLength(before.length + 2))
     expect((await unmark(request("DELETE", undefined, { url: `/?attendanceId=${wrong.attendanceId}` }))).status).toBe(200)
-    await vi.waitFor(() => expect(google.see("Attendance")).toEqual([...before, expect.stringMatching(/^Marco Salonga\|/)]))
+    await soon(() => expect(google.see("Attendance")).toEqual([...before, expect.stringMatching(/^Marco Salonga\|/)]))
     await unmark(request("DELETE", undefined, { url: `/?attendanceId=${right.attendanceId}` }))
-    await vi.waitFor(() => expect(google.see("Attendance")).toEqual(before))
+    await soon(() => expect(google.see("Attendance")).toEqual(before))
   })
 
   describe("on a day when Google is busy", () => {
@@ -78,7 +81,7 @@ describe("a tap that was taken back", () => {
       vi.spyOn(console, "error").mockImplementation(() => {})
       google.refuseWhen(isAppend)
       await undo(await tapIn(bea))
-      await vi.waitFor(() => expect(google.sent.filter((call) => call.includes("'Attendance'!B:D"))).not.toEqual([]))
+      await soon(() => expect(google.sent.filter((call) => call.includes("'Attendance'!B:D"))).not.toEqual([]))
       expect(google.see("Attendance")).toEqual(before)
       await app.sql("delete from events where id = $1", [lastMonth])
     })
@@ -87,7 +90,7 @@ describe("a tap that was taken back", () => {
       const before = google.see("Attendance")
       google.takesFor((call) => (isAppend(call) ? 150 : 0))
       await undo(await tapIn(await id("bea.santiago@example.com")))
-      await vi.waitFor(() => expect(google.sent.some((call) => call.includes("deleteDimension"))).toBe(true))
+      await soon(() => expect(google.sent.some((call) => call.includes("deleteDimension"))).toBe(true))
       expect(google.sent.some(isAppend)).toBe(true)
       expect(google.see("Attendance")).toEqual(before)
     })
@@ -96,10 +99,10 @@ describe("a tap that was taken back", () => {
       const bea = await id("bea.santiago@example.com")
       const before = google.see("Attendance")
       const first = await tapIn(bea)
-      await vi.waitFor(() => expect(google.see("Attendance")).toHaveLength(before.length + 1))
+      await soon(() => expect(google.see("Attendance")).toHaveLength(before.length + 1))
       // An older turn is still in the way.
       const marco = await tapIn(await id("marco.salonga@example.com"))
-      await vi.waitFor(() => expect(google.see("Attendance")).toHaveLength(before.length + 2))
+      await soon(() => expect(google.see("Attendance")).toHaveLength(before.length + 2))
       google.takesFor(() => 60)
       await undo(marco)
       await undo(first)
@@ -119,19 +122,19 @@ describe("a tap that was taken back", () => {
       const bea = await id("bea.santiago@example.com")
       const before = google.see("Attendance")
       const first = await tapIn(bea)
-      await vi.waitFor(() => expect(google.see("Attendance")).toHaveLength(before.length + 1))
+      await soon(() => expect(google.see("Attendance")).toHaveLength(before.length + 1))
       google.takesFor(() => 80)
       await undo(first)
       await new Promise((resolve) => setTimeout(resolve, 40))
       const again = await tapIn(bea)
       // The first line stayed, because she was back already, and hers came after it.
-      await vi.waitFor(() => expect(google.sent.filter(isAppend)).toHaveLength(2), 2000)
-      await vi.waitFor(() => expect(google.see("Attendance")).toHaveLength(before.length + 1), 2000)
+      await soon(() => expect(google.sent.filter(isAppend)).toHaveLength(2))
+      await soon(() => expect(google.see("Attendance")).toHaveLength(before.length + 1))
       await new Promise((resolve) => setTimeout(resolve, 400))
       expect(google.see("Attendance")).toHaveLength(before.length + 1)
       google.takesFor(() => 0)
       await undo(again)
-      await vi.waitFor(() => expect(google.see("Attendance")).toEqual(before))
+      await soon(() => expect(google.see("Attendance")).toEqual(before))
     })
 
     it("takes the right two out when two leaders undo at once", async () => {
@@ -139,17 +142,17 @@ describe("a tap that was taken back", () => {
       const tapped: string[] = []
       for (const email of ["bea.santiago@example.com", "marco.salonga@example.com", "princess.abad@example.com"]) {
         tapped.push(await tapIn(await id(email)))
-        await vi.waitFor(() => expect(google.see("Attendance")).toHaveLength(before.length + tapped.length))
+        await soon(() => expect(google.see("Attendance")).toHaveLength(before.length + tapped.length))
       }
       google.takesFor(() => 20)
       const princess = google.see("Attendance").at(-1)
       await Promise.all(tapped.slice(0, 2).map(undo))
-      await vi.waitFor(() => expect(google.see("Attendance")).toHaveLength(before.length + 1))
+      await soon(() => expect(google.see("Attendance")).toHaveLength(before.length + 1))
       await new Promise((resolve) => setTimeout(resolve, 100))
       expect(google.see("Attendance")).toEqual([...before, princess])
       google.takesFor(() => 0)
       await undo(tapped[2])
-      await vi.waitFor(() => expect(google.see("Attendance")).toEqual(before))
+      await soon(() => expect(google.see("Attendance")).toEqual(before))
     })
   })
 })
@@ -197,7 +200,7 @@ describe("someone whose email changes", () => {
     const cameTo = inAttendance("timothy.garciauy").length
     expect(cameTo).toBeGreaterThan(0)
     await changePerson(request("PATCH", { action: "updateDetails", fields: { email: "tim.uy@example.com" } }), withId(memberId))
-    await vi.waitFor(() => expect(inMembers("tim.uy@example.com")).toHaveLength(1))
+    await soon(() => expect(inMembers("tim.uy@example.com")).toHaveLength(1))
     expect(inAttendance("tim.uy@example.com")).toHaveLength(cameTo)
     expect([...inMembers("timothy.garciauy"), ...inAttendance("timothy.garciauy")]).toEqual([])
 
@@ -208,9 +211,9 @@ describe("someone whose email changes", () => {
   it("because they were a guest and are a member now, keeps one row too", async () => {
     const face = { eventId: app.todayEventId, clientId: randomUUID(), member: { first_name: "Totoy", last_name: "Bagong" } }
     const { memberId } = (await reply(await newFace(request("POST", face)))).body
-    await vi.waitFor(() => expect(inAttendance("Totoy")).toHaveLength(1))
+    await soon(() => expect(inAttendance("Totoy")).toHaveLength(1))
     await changePerson(request("PATCH", { action: "makeMember", email: "totoy@example.com" }), withId(memberId))
-    await vi.waitFor(() => expect(inMembers("totoy@example.com")).toHaveLength(1))
+    await soon(() => expect(inMembers("totoy@example.com")).toHaveLength(1))
     expect(inMembers("Totoy")).toHaveLength(1)
     expect(inAttendance("Totoy Bagong|totoy@example.com")).toHaveLength(1)
   })

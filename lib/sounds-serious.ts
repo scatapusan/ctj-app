@@ -2,7 +2,7 @@ import { LEARNED } from "@/lib/learned-likeness"
 import { bucketsOf, Likeness } from "@/lib/likeness"
 import { Phrases } from "@/lib/phrases"
 import { END, plainly, pulledTogether, single, SMALL } from "@/lib/plain-words"
-import { AND_THEN, BACK_THEN, CLOSE, FAR_AWAY, FINE, HURT_BY_SOMEONE, HURTING_THEMSELVES, IN_A_HOSPITAL, IN_DANGER, NOT_YET, SAFE_NOW, SICK_OR_HURT } from "@/lib/serious-phrases"
+import { AND_THEN, BACK_THEN, CLOSE, FAR_AWAY, FINE, HURT_BY_SOMEONE, HURTING_THEMSELVES, IN_A_HOSPITAL, IN_DANGER, LONG_AGO, NOT_YET, SAFE_NOW, SICK_OR_HURT } from "@/lib/serious-phrases"
 
 /**
  * Whether a prayer sounds as if someone needs help today. They see where to get
@@ -27,6 +27,7 @@ const readLists = () => ({
   inAHospital: readPhrases(IN_A_HOSPITAL),
   safeNow: readPhrases(SAFE_NOW),
   farAway: readPhrases(FAR_AWAY),
+  longAgo: readPhrases(LONG_AGO),
   themselves: readPhrases(HURTING_THEMSELVES),
   bySomeone: readPhrases(HURT_BY_SOMEONE),
   fine: new Phrases(asHeard(FINE), WITHIN_A_SENTENCE, END),
@@ -77,6 +78,7 @@ function isRightNow({ words, isNothing }: Heard): boolean {
   const has = (these: Set<string>, from: number, to: number) => words.slice(Math.max(from, 0), Math.max(to, 0)).some((word) => these.has(word))
   const safe = places(lists.safeNow)
   const inAHospital = places(lists.inAHospital).filter(({ to }) => !has(backThen, to + 1, to + 3))
+  const longAgo = places(lists.longAgo)
   const far = has(close, 0, words.length) ? [] : places(lists.farAway)
   /** What the danger names, and what makes it all right. */
   const isOver = (named: number[], { hospital }: { hospital: boolean }) => {
@@ -85,6 +87,7 @@ function isRightNow({ words, isNothing }: Heard): boolean {
     return (
       safe.some((one) => isNear(one) && one.from > last && !has(notYet, Math.max(one.from - 3, last + 1), one.from)) ||
       (hospital && inAHospital.some((one) => isNear(one) && !has(andThen, one.to + 1, first))) ||
+      longAgo.some((one) => isNear(one) && !has(andThen, one.to + 1, first)) ||
       far.some(isNear)
     )
   }
