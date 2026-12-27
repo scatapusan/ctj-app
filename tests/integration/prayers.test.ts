@@ -392,6 +392,18 @@ describe("for leaders", () => {
     expect([status, body.error]).toEqual([400, expect.stringMatching(/can't go on the wall/)])
   })
 
+  it("get a number in what's added to a prayer that only they see, and not in one for the wall", async () => {
+    const words = `Nakausap ko na po si Tita. Text me po 0917 555 0470. ${"Salamat po sa dasal. ".repeat(40)}`.trim()
+    const add = async ({ id, key }: PrayerKey, toLeaders: boolean) =>
+      (await reply(await addUpdate(request("POST", { id: newId(), prayerId: id, key, phone: newId(), words, answered: false, toLeaders })))).status
+    const theirs = await writes("Please pray for something at home", { audience: "leaders" })
+    expect(await add(theirs, true)).toBe(200)
+    expect(await onThePhone(theirs)).toMatchObject([{ updates: [{ words }] }])
+    // Whatever the phone says, it's the prayer that counts.
+    expect(await add(await writes("For my exam"), true)).toBe(400)
+    expect(await add(theirs, false)).toBe(400)
+  })
+
   it("can take out a name, keep it among themselves, or put it back to be read", async () => {
     await asCore()
     const key = await writes("For Kyla's exam")

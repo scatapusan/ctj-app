@@ -64,7 +64,7 @@ export function UpdateSheet({
   async function send(words: string, serious: boolean) {
     const onTheWall = !serious || (draft.everyoneAnyway && !forLeaders)
     if (onTheWall) {
-      const body = { prayerId: prayer.id, key: prayer.key, phone: numberFor(manilaDay()), words, answered }
+      const body = { prayerId: prayer.id, key: prayer.key, phone: numberFor(manilaDay()), words, answered, toLeaders: forLeaders }
       await sendOnce(
         { id: draft.id, key: prayer.key },
         ({ id }) => withoutName("update", { ...body, id }),
@@ -112,6 +112,7 @@ export function UpdateSheet({
         onSend={send}
         beforeSerious={<SeriousChoices value={draft} onChange={change} wall={forLeaders ? null : "update"} />}
         seriousOnWall={!forLeaders && draft.everyoneAnyway}
+        onlyLeaders={forLeaders}
         after={<p className="text-center text-[0.9375rem] text-muted-foreground">Whoever uses this phone can find it under “Yours”.</p>}
       />
     </Sheet>

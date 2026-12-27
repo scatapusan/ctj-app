@@ -29,7 +29,8 @@ export async function noteOwnMarks(eventId: string, marks: { memberId: string; a
   const store = await cookies()
   store.set(COOKIE, seal({ marks: all }), {
     httpOnly: true,
-    sameSite: "strict",
+    // Not "strict": from a link in the group chat, the page would come without "I'm not there yet".
+    sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: 24 * 60 * 60,

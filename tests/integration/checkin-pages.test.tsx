@@ -239,7 +239,7 @@ describe("more than one", () => {
     await openAttend({ pick: "1", here: "1" })
     expect(heading()).toBe("Which one are you at?")
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(
-      expect.arrayContaining([`/attend?event=${training}&here=1&sure=1`, `/attend?event=${worship}&here=1&sure=1`]),
+      expect.arrayContaining([`/attend?event=${training}&here=1&sure=${today}`, `/attend?event=${worship}&here=1&sure=${today}`]),
     )
   })
 
@@ -301,9 +301,9 @@ describe("more than one", () => {
     at("14:10")
     await openAttend({ event: training })
     expect(heading()).toBe("Which one are you at?")
-    expect(screen.getByRole("link", { name: /Morning Training/ })).toHaveAttribute("href", `/attend?event=${training}&sure=1`)
+    expect(screen.getByRole("link", { name: /Morning Training/ })).toHaveAttribute("href", `/attend?event=${training}&sure=${today}`)
     cleanup()
-    await openAttend({ event: training, sure: "1" })
+    await openAttend({ event: training, sure: today })
     expect(heading()).toBe("Who's checking in?")
     cleanup()
     await hide(fellowship)
@@ -434,13 +434,10 @@ describe("\"I'm not there yet\"", () => {
     at("09:09")
     expect((await reply(await own({ firstTriedMs: 9 * 60_000 }))).body.passes).toMatchObject([{ already: true, mine: true }])
     clearCookies()
-    // Somebody else's mark, or one from before they first tried, stays what it is.
-    for (const firstTriedMs of [undefined, 0, -5, "600000", 60_000]) {
+    // From before they first tried, or minutes after: somebody at home typed her email without signal, and then she really came.
+    for (const firstTriedMs of [undefined, 0, -5, "540000", 60_000, 12 * 60_000]) {
       expect((await reply(await own({ firstTriedMs }))).body.passes, String(firstTriedMs)).toMatchObject([{ already: true, mine: false }])
     }
-    // And nobody goes on trying for hours.
-    at("11:00")
-    expect((await reply(await own({ firstTriedMs: 3 * 60 * 60_000 }))).body.passes).toMatchObject([{ mine: false }])
   })
 
   const asked = async (id: string, person: string) => reply(await takeBack(request("DELETE", { eventId: id, memberIds: [person] })))
@@ -700,12 +697,17 @@ describe("a tab left open since last night", () => {
     await openAttend({ event: watchNight, here: "1" })
     expect(heading()).toBe("Which one are you at?")
     const links = screen.getAllByRole("listitem").map((one) => within(one).getByRole("link"))
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([`/attend?event=${newYear}&here=1&sure=1`, `/attend?event=${watchNight}&here=1&sure=1`])
+    const sure = addDays(today, 1)
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([`/attend?event=${newYear}&here=1&sure=${sure}`, `/attend?event=${watchNight}&here=1&sure=${sure}`])
     expect(links[1]).toHaveTextContent(/Watch Night.*Yesterday/)
     cleanup()
     // They forgot to check in last night.
-    await openAttend({ event: watchNight, here: "1", sure: "1" })
+    await openAttend({ event: watchNight, here: "1", sure })
     expect(heading()).toBe("Who's checking in?")
+    cleanup()
+    // Whoever said it last night, when two were on, was sure about that night.
+    await openAttend({ event: watchNight, here: "1", sure: today })
+    expect(heading()).toBe("Which one are you at?")
     cleanup()
     // At half past midnight that's still where everybody is.
     at("00:30", addDays(today, 1))

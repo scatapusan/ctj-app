@@ -6,8 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 /** What the browser does when the page is loaded again. */
 let reload: () => void
+const router = vi.hoisted(() => ({ refresh: vi.fn() }))
+vi.mock("next/navigation", () => ({ useRouter: () => router }))
 import { FreshDay } from "@/components/public/check-in/fresh-day"
 import { manilaDay } from "@/lib/manila"
+import { noteSaid } from "@/lib/said-here"
 
 /**
  * A page that stays open, on a phone whose clock may be off. The server's is
@@ -164,6 +167,90 @@ describe("somebody who is in the middle of something", () => {
   it("isn't waited for all day, or what they typed in the morning goes on the morning's list in the evening", async () => {
     open(0, <input defaultValue="elijah.quia" />)
     await pass(61 + 11)
+    goOn()
+  })
+
+  it("keeps the page while they tap on it, because what they tapped may be on its way", async () => {
+    open(0, <><button type="button">I&apos;m here already</button><p>Some words</p></>)
+    const tap = (on: Element) => act(() => void on.dispatchEvent(new Event("pointerdown", { bubbles: true })))
+    await pass(59.9)
+    tap(screen.getByRole("button"))
+    await pass(0.3)
+    expect(pages()).toBe(0)
+    await pass(0.4)
+    goOn()
+    cleanup()
+    // Somebody who only scrolls doesn't have to wait as long.
+    asked = []
+    window.sessionStorage.clear()
+    open(0, <p>Some words</p>)
+    await pass(59.99)
+    tap(screen.getByText("Some words"))
+    await pass(0.6)
+    goOn()
+  })
+
+  it("lets a tap go first even when the new page is already on its way", async () => {
+    const stop = vi.spyOn(window, "stop").mockImplementation(() => {})
+    open(0, <button type="button">I&apos;m here already</button>)
+    let loading = 0
+    reload = () => void loading++
+    await pass(60.2)
+    expect(loading).toBe(1)
+    act(() => void screen.getByRole("button").dispatchEvent(new Event("pointerdown", { bubbles: true })))
+    expect(stop).toHaveBeenCalledTimes(1)
+    act(() => void screen.getByRole("button").dispatchEvent(new Event("pointerdown", { bubbles: true })))
+    expect(stop).toHaveBeenCalledTimes(1)
+  })
+
+  it("isn't asked again if they're coming: their pass is only on this page", async () => {
+    const page = "e1 1"
+    noteSaid(page, [{ id: "bea", state: "registered" }])
+    open(0)
+    cleanup()
+    asked = []
+    reload = () => note("page")
+    render(<FreshDay day="2026-12-26" now={at("2026-12-26 20:00")} page={page} />)
+    await pass(0.1)
+    expect(pages()).toBe(0)
+    expect(router.refresh).toHaveBeenCalledTimes(1)
+    noteSaid(page, undefined)
+  })
+
+  it("waits while somebody's own pass is on the screen, and moves on once the phone waits for the next one", async () => {
+    off = 0
+    reload = () => note("page")
+    vi.setSystemTime(at("2026-12-27 08:00"))
+    const props = make()
+    const { rerender } = render(<FreshDay {...props} hold />)
+    await pass(20 * 60)
+    expect(asked).toEqual([])
+    rerender(<FreshDay {...props} hold={false} />)
+    await pass(0.6)
+    expect(pages()).toBe(1)
+  })
+
+  it("isn't disturbed while they tick who of the family is here", async () => {
+    const family = (
+      <>
+        <button type="button" role="checkbox" aria-checked="true">Bea S.</button>
+        <p>Some words</p>
+      </>
+    )
+    const tap = (on: Element) => act(() => void on.dispatchEvent(new Event("pointerdown", { bubbles: true })))
+    open(0, family)
+    await pass(55)
+    tap(screen.getByRole("checkbox"))
+    await pass(8)
+    expect(pages()).toBe(0)
+    cleanup()
+    // It was ticked from the start, and they only scrolled.
+    window.sessionStorage.clear()
+    asked = []
+    open(0, family)
+    await pass(55)
+    tap(screen.getByText("Some words"))
+    await pass(6)
     goOn()
   })
 })

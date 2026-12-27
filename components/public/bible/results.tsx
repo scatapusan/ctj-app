@@ -2,17 +2,18 @@ import Link from "next/link"
 import { OnTheWay } from "@/components/public/bible/on-the-way"
 import { ChapterNumbers } from "@/components/public/bible/books"
 import { ChapterLink } from "@/components/public/bible/my-bible"
+import { SearchLink } from "@/components/public/bible/search-for"
 import { Button } from "@/components/ui/button"
 import { bookByCode, type Book } from "@/lib/bible/books"
 import type { Place } from "@/lib/bible/look-up"
 import { formatRef, lookUpHref, refHref, wholeChapter } from "@/lib/bible/refs"
 import type { Found, Results } from "@/lib/bible/search"
+import { searchHref } from "@/lib/bible/typed"
 import { inVersion, versionById, type OurVersion } from "@/lib/bible/versions"
 import type { InOtherWords as InOtherWordsFound } from "@/lib/bible/word-for-word"
 import { cn } from "@/lib/utils"
 
 const number = (n: number) => n.toLocaleString("en-PH")
-const searchHref = (q: string, part?: Book["part"]) => `/bible?${new URLSearchParams({ q, ...(part && { in: part }) })}`
 
 /** What a search found. */
 export function SearchResults({ q: typed, part, results: { verses, total, byHeart, close, instead, offer, about, topic } }: { q: string; part?: Book["part"]; results: Results }) {
@@ -43,10 +44,10 @@ export function SearchResults({ q: typed, part, results: { verses, total, byHear
           {all > 50 && total.old > 0 && total.new > 0 && (
             <nav aria-label="Where to look" className="scrollbar-none -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-1">
               {parts.map(({ name, part: one, count }) => (
-                <Link
+                <SearchLink
                   key={name}
-                  href={searchHref(q, one)}
-                  prefetch={false}
+                  q={q}
+                  part={one}
                   replace
                   aria-current={one === part ? "page" : undefined}
                   className={cn(
@@ -56,7 +57,7 @@ export function SearchResults({ q: typed, part, results: { verses, total, byHear
                 >
                   {name}
                   <span className={cn("tabular-nums", one === part ? "text-on-chosen" : "text-muted-foreground")}>{number(count)}</span>
-                </Link>
+                </SearchLink>
               ))}
             </nav>
           )}
@@ -151,11 +152,11 @@ export function Places({ places }: { places: Place[] }) {
 /** Another word that's nearly the same. It may be a slip, and it may not: 'texting' isn't 'testing'. */
 const DidYouMean = ({ q }: { q: string }) => (
   <p className="break-words">
-    <Link href={searchHref(q)} prefetch={false} className="inline-flex min-h-11 max-w-full items-center">
+    <SearchLink q={q} className="inline-flex min-h-11 max-w-full items-center">
       <span className="min-w-0">
         Did you mean <span className="link">“{q}”</span>?
       </span>
-    </Link>
+    </SearchLink>
   </p>
 )
 
@@ -171,7 +172,7 @@ function NothingFound({ q, offer }: { q: string; offer?: string }) {
       <ul aria-label="Words to try" className="mt-4 flex flex-wrap gap-2">
         {["hope", "forgive", "afraid", "friend"].map((word) => (
           <li key={word}>
-            <Link href={searchHref(word)} prefetch={false} className="inline-flex min-h-11 items-center rounded-full border-2 border-edge bg-card px-4 font-extrabold hover:bg-secondary active:bg-secondary">
+            <Link href={searchHref({ q: word })} prefetch={false} className="inline-flex min-h-11 items-center rounded-full border-2 border-edge bg-card px-4 font-extrabold hover:bg-secondary active:bg-secondary">
               {word}
             </Link>
           </li>
@@ -201,7 +202,7 @@ export function SameNamed({ books }: { books: Book[] }) {
       <div className="mt-3 flex flex-wrap gap-2.5">
         {books.map(({ code, name }) => (
           <Button key={code} variant="outline" asChild>
-            <Link href={searchHref(name)} prefetch={false}>
+            <Link href={searchHref({ q: name })} prefetch={false}>
               {name}
             </Link>
           </Button>

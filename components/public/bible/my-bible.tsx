@@ -1,16 +1,21 @@
 "use client"
 
 import Link from "next/link"
+import { createContext, useContext } from "react"
 import { WhichBible } from "@/components/public/bible/which-bible"
 import { Button } from "@/components/ui/button"
 import { keep, useKept } from "@/lib/bible/on-this-phone"
 import { parseRef, refHref, type Ref } from "@/lib/bible/refs"
 import { FIRST, inVersion, isOurs, onYouVersion, versionById, VERSIONS, type OurVersion, type PublishedVersion, type VersionId } from "@/lib/bible/versions"
 
+/** 'Psalms KJV': whatever that finds opens in the one they named, this once. */
+const Named = createContext<VersionId | null>(null)
+export const InTheNamedOne = ({ id, children }: { id: VersionId | null; children: React.ReactNode }) => <Named value={id}>{children}</Named>
+
 /** The Bible this phone reads in: the one chosen last. The first one until the page is awake. */
 export function useMyBible(): VersionId {
   const kept = useKept("ctj-bible-in")
-  return VERSIONS.find(({ id }) => id === kept)?.id ?? FIRST
+  return useContext(Named) ?? VERSIONS.find(({ id }) => id === kept)?.id ?? FIRST
 }
 
 /** The one of ours that this phone could keep. For whoever reads in a publisher's, that's the first one. */

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { useState } from "react"
 import { renderToString } from "react-dom/server"
 import { CheckIn } from "@/components/public/check-in/check-in"
+import { PickEvent } from "@/components/public/check-in/pick-event"
 import { Going } from "@/components/public/going"
 import { SteadyTaps } from "@/components/ui/steady-taps"
 import { api } from "@/lib/api-client"
@@ -56,6 +58,32 @@ afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+})
+
+describe("a second tap on \"Not this one?\"", () => {
+  it("doesn't choose the event that's under it by then", () => {
+    const events = [event, { ...event, id: "e2", name: "Worship Night" }]
+    function Page() {
+      const [isList, setIsList] = useState(false)
+      return isList ? <PickEvent events={events} today={event.day} isNew={false} here /> : <button onClick={() => setIsList(true)}>Not this one?</button>
+    }
+    const went: string[] = []
+    const follow = (click: MouseEvent) => {
+      if (!click.defaultPrevented) went.push((click.target as Element).closest("a")!.getAttribute("href")!)
+      click.preventDefault()
+    }
+    render(<Page />)
+    tap(button("Not this one?"))
+    window.addEventListener("click", follow)
+    const [first] = screen.getAllByRole("link")
+    wait(300)
+    tap(first)
+    expect(went).toEqual([])
+    wait(300)
+    tap(first)
+    expect(went).toEqual(["/attend?event=e1&here=1&sure=2026-12-25"])
+    window.removeEventListener("click", follow)
+  })
 })
 
 describe("quick taps in different places", () => {

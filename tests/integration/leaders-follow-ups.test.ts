@@ -201,6 +201,21 @@ describe("two events on one day", () => {
     expect((await homePage()).next!.name).toBe("Breakfast")
     await app.sql("delete from events where id = any($1)", [[prayer, late, early]])
   })
+
+  it("both have their door on Home, also when nobody has said when one begins", async () => {
+    await asCore()
+    at("15:30")
+    const band = await addEvent("Band Practice", today, { start: null })
+    expect(await homePage()).toMatchObject({ focus: { event: { name: "Christmas Fellowship" } }, alsoOn: [{ id: band, name: "Band Practice", when: "today" }] })
+    // The one that has a time isn't on yet, so whoever comes now is at the other one.
+    at("08:00")
+    expect(await homePage()).toMatchObject({ focus: { event: { name: "Band Practice" } }, alsoOn: [] })
+    await app.sql("update events set start_time = null where id = $1", [app.todayEventId])
+    const { focus, alsoOn } = await homePage()
+    expect([focus!.event.name, ...alsoOn!.map(({ name }) => name)]).toEqual(["Band Practice", "Christmas Fellowship"])
+    await app.sql("update events set start_time = '15:00' where id = $1", [app.todayEventId])
+    await app.sql("delete from events where id = $1", [band])
+  })
 })
 
 describe("someone whose first event was a retreat", () => {

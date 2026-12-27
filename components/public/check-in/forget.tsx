@@ -8,7 +8,7 @@ import { api, messageOf } from "@/lib/api-client"
 import { toast } from "@/lib/toast"
 
 /** "Forget me on this phone", wherever it shows that it knows someone. */
-export function Forget({ ids, disabled, onForgotten }: { ids: string[]; disabled?: boolean; onForgotten: () => void }) {
+export function Forget({ ids, disabled, onForgotten }: { ids: string[]; disabled?: boolean; onForgotten: (ids: string[]) => void }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
 
@@ -16,7 +16,7 @@ export function Forget({ ids, disabled, onForgotten }: { ids: string[]; disabled
     setBusy(true)
     try {
       await api(`/api/attend/remember?${new URLSearchParams(ids.map((id) => ["memberId", id]))}`, { method: "DELETE" })
-      onForgotten()
+      onForgotten(ids)
       // So that coming Back to this page doesn't greet them by name again.
       router.refresh()
     } catch (error) {
@@ -39,7 +39,7 @@ export function Forget({ ids, disabled, onForgotten }: { ids: string[]; disabled
 }
 
 /** The same, at the foot of a page that otherwise stays as it is. Nothing at all when the phone knows nobody. */
-export function ForgetHere({ ids, onForgotten }: { ids: string[]; onForgotten?: () => void }) {
+export function ForgetHere({ ids, onForgotten }: { ids: string[]; onForgotten?: (ids: string[]) => void }) {
   const [forgotten, setForgotten] = useState(false)
   if (forgotten) return <Answer>Done. This phone has forgotten you.</Answer>
   if (ids.length === 0) return null
@@ -48,7 +48,7 @@ export function ForgetHere({ ids, onForgotten }: { ids: string[]; onForgotten?: 
       ids={ids}
       onForgotten={() => {
         setForgotten(true)
-        onForgotten?.()
+        onForgotten?.(ids)
       }}
     />
   )

@@ -1,12 +1,13 @@
 "use client"
 
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { OnTheWay } from "@/components/public/bible/on-the-way"
 import { useEffect, useRef, useState } from "react"
 import { LaceProgress } from "@/components/brand/lace"
 import { Arrived } from "@/components/public/check-in/arrived"
 import { CantMakeIt } from "@/components/public/check-in/cant-make-it"
-import { FreshDay } from "@/components/public/check-in/fresh-day"
+import { FreshDay, isFromBefore } from "@/components/public/check-in/fresh-day"
 import { FirstTimer, dropDraft, keepDraftOnlyFor } from "@/components/public/check-in/first-timer"
 import { Remembered } from "@/components/public/check-in/remembered"
 import { SendError } from "@/components/public/check-in/send-error"
@@ -17,6 +18,7 @@ import { BackButton, PublicShell } from "@/components/public/shell"
 import { Step } from "@/components/public/step"
 import { Button } from "@/components/ui/button"
 import { SteadyTaps } from "@/components/ui/steady-taps"
+import { lastSaid } from "@/lib/other-tabs"
 import { noteSaid, saidOn } from "@/lib/said-here"
 import { api, ApiFailure } from "@/lib/api-client"
 import type { FindBy, KnownPerson, PassInfo } from "@/lib/api-types"
@@ -77,12 +79,37 @@ export interface CheckInProps {
   until?: number | null
 }
 
-export function CheckIn({ event, today, remembered, passes, next, leaderPhone, isNew, show, askInviter, others = false, now, until }: CheckInProps) {
+/** What they had on this page, for when they come Back to it. */
+interface Had {
+  pass: Stage
+  ownPhone: boolean
+  at: number
+  /** When somebody last said that they aren't there yet, by then. */
+  takenBack: number
+}
+/** Long enough to look at My page, and show the pass to a leader. */
+const STILL_TRUE_MS = 15 * 60_000
+
+export function CheckIn({ event, today, next, leaderPhone, isNew, show, askInviter, others = false, now, until, ...known }: CheckInProps) {
   /** Which page this is. Whoever comes Back to it finds what they had: the pass, and not the question. */
   const page = now === undefined ? undefined : `${event.id} ${now}`
+  /** And not the ones that this phone has been told to forget. On weak signal the page with their names on it is still the one that Next has. */
+  const forgottenHere = page && `${page}, forgotten`
+  const [gone, setGone] = useState(() => saidOn<string[]>(forgottenHere) ?? [])
+  const remembered = known.remembered.filter(({ id }) => !gone.includes(id))
+  const passes = known.passes.filter(({ memberId }) => !gone.includes(memberId))
+  function forget(ids: string[]) {
+    noteSaid(forgottenHere, [...gone, ...ids])
+    noteSaid(page, undefined)
+    setGone([...gone, ...ids])
+  }
+  const [had] = useState(() => {
+    const had = saidOn<Had>(page)
+    // Later, or once somebody has said that they aren't there yet, only the server knows if it's still true.
+    return had && Date.now() - had.at < STILL_TRUE_MS && had.takenBack === lastSaid("takenBack") ? had : null
+  })
   const [first] = useState<Stage>(() => {
-    const pass = saidOn<Stage>(page)
-    if (pass) return pass
+    if (had) return had.pass
     if (isNew) return { at: "new", typed: NOTHING_TYPED }
     const shown = passes.filter((pass) => pass.memberId === show)
     if (shown.length > 0) return { at: "pass", passes: shown }
@@ -94,11 +121,11 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
   const { step } = steps
   /** The step Back can't go behind. */
   const [root, setRoot] = useState(first)
-  const [moved, setMoved] = useState(() => saidOn(page) !== undefined)
+  const [moved, setMoved] = useState(had !== null)
   /** The step whose check-in is on its way. */
   const [sending, setSending] = useState<Stage | null>(null)
   /** Whether this may well be their own phone, so it's worth asking if it should remember them. */
-  const [ownPhone, setOwnPhone] = useState(!leaderPhone)
+  const [ownPhone, setOwnPhone] = useState(had?.ownPhone ?? !leaderPhone)
   /** Bumped to throw a first-timer's card away and start with an empty one. */
   const [cardNumber, setCardNumber] = useState(0)
 
@@ -115,7 +142,9 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
     setMoved(true)
     setRoot(to)
     steps.finish(to)
-    noteSaid(page, to.at === "pass" ? to : undefined)
+    // Without the number they typed. By the time somebody comes Back, the phone may be in other hands.
+    const kept = to.at === "pass" && { pass: { ...to, foundWith: undefined }, ownPhone, at: Date.now(), takenBack: lastSaid("takenBack") }
+    noteSaid(page, kept ? (kept satisfies Had) : undefined)
   }
 
   const inFlight = useRef<Stage | null>(null)
@@ -154,6 +183,19 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
     }
   }
 
+  // They came Back to a pass, and a leader may have taken them off meanwhile. On a phone that knows them, the server can say so.
+  const router = useRouter()
+  useEffect(() => {
+    if (had) router.refresh()
+  }, [had, router])
+  const [madeAt] = useState(now)
+  const isNotTrue = now !== madeAt && step === had?.pass && step.at === "pass" && step.passes.some(({ memberId }) => remembered.some(({ id, state }) => id === memberId && state !== "attended"))
+  useEffect(() => {
+    if (isNotTrue) finish({ at: "remembered" })
+    // Only once it's known. What it does is the same every time.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isNotTrue])
+
   function startCard(typed: Typed) {
     keepDraftOnlyFor(event.id, typed)
     go({ at: "new", typed })
@@ -169,13 +211,21 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
     finish({ at: "pass", passes: [passOf(person)], foundWith: typed })
   }
 
+  /** How far this phone's clock is behind the server's. */
+  const behind = useRef(0)
+  useEffect(() => {
+    if (now !== undefined) behind.current = now - Date.now()
+  }, [now])
   function nextPerson() {
     dropDraft(event.id)
+    // The last one's pass has been on this phone since yesterday, or since the event before this one.
+    if (now !== undefined && isFromBefore({ day: today, until }, Date.now() + behind.current)) return window.location.assign("/attend?here=1")
     setOwnPhone(false)
     go({ at: "find", companion: true })
   }
 
-  function forgotten() {
+  function forgotten(ids: string[]) {
+    forget(ids)
     toast.success("Done. This phone has forgotten you.")
     finish({ at: "find" })
   }
@@ -185,7 +235,8 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
 
   return (
     <SteadyTaps>
-      {now !== undefined && !moved && <FreshDay day={today} now={now} until={until} />}
+      {/* Also on a phone that goes around at the door, while it waits for the next one. */}
+      {now !== undefined && <FreshDay day={today} now={now} until={until} hold={moved && step.at !== "find"} />}
       <PublicShell back={step === root ? undefined : <BackButton onClick={steps.back} disabled={busy} />} action={null}>
         {step.at === "pass" ? (
           <Arrived
@@ -196,7 +247,11 @@ export function CheckIn({ event, today, remembered, passes, next, leaderPhone, i
             announce={moved}
             remembered={step.passes.map((pass) => pass.memberId).filter(isRemembered)}
             ownPhone={ownPhone}
-            onForgotten={() => setOwnPhone(false)}
+            onForgotten={(ids) => {
+              setOwnPhone(false)
+              forget(ids)
+            }}
+            onNotRemembered={forget}
             // The number can be the family's. The email is the other one's.
             onNotMe={step.foundWith && (() => startCard({ email: "", mobile: step.foundWith!.mobile }))}
             onNextPerson={nextPerson}

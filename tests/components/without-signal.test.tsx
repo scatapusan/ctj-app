@@ -213,6 +213,17 @@ describe("searching the Bible without signal", () => {
     await waitFor(() => expect(went).toEqual(["/bible/john/15?v=5"]))
     expect(screen.queryByText("You can search when it's back.")).toBeNull()
   })
+
+  it("opens it in the Bible they name, and not in the one the phone reads in", async () => {
+    window.localStorage.setItem("ctj-bible-in", "bsb")
+    phone.opens = ["/bible/john/3?v=16", "/bible/john/3/kjv?v=16", "/bible/john/3/niv?v=16"]
+    await look("John 3:16 KJV")
+    await waitFor(() => expect(went).toEqual(["/bible/john/3/kjv?v=16"]))
+    cleanup()
+    // That page says that the NIV needs signal, and has the chapter in ours.
+    await look("John 3:16 niv")
+    await waitFor(() => expect(went.at(-1)).toBe("/bible/john/3/niv?v=16"))
+  })
 })
 
 describe("the page in place of one that isn't here", () => {
@@ -398,6 +409,20 @@ describe("a chapter from the phone itself", () => {
     // Theirs is never kept.
     open("/bible/john/3/niv")
     expect(await screen.findByText("The NIV needs signal, so this is the BSB.")).toBeInTheDocument()
+  })
+
+  it("doesn't leave a verse that only the King James has at a link that does nothing", async () => {
+    await keepBook("MAT")
+    render(<Toaster />)
+    open("/bible/matthew/17/kjv?v=21")
+    const link = await screen.findByRole("link", { name: "Read it in the King James" })
+    expect(link).toHaveAttribute("href", "/bible/matthew/17/kjv?v=21")
+    await userEvent.click(link)
+    expect(await screen.findByText("The KJV opens when it's back.")).toBeInTheDocument()
+    expect(went).toEqual([])
+    online = true
+    await userEvent.click(link)
+    await waitFor(() => expect(went).toEqual(["again"]))
   })
 
   it("goes to the page they've read in another Bible, when that's what is here", async () => {

@@ -200,6 +200,19 @@ describe("writing", () => {
     expect(body).toMatchObject({ kind: "ask", audience: "leaders", words: "For my exams" })
   })
 
+  it("doesn't go on asking for the number to come out once it's only for the leaders", async () => {
+    open()
+    await write("For my exam. Text me po 0917 555 0470")
+    expect(await screen.findByText(/take out the phone number/)).toBeInTheDocument()
+    expect(screen.getByRole("textbox")).toHaveAttribute("aria-invalid", "true")
+    await userEvent.click(screen.getByRole("radio", { name: /^Only the leaders/ }))
+    expect(screen.queryByText(/take out the phone number/)).toBeNull()
+    expect(screen.getByRole("textbox")).not.toHaveAttribute("aria-invalid")
+    await press("Send")
+    expect(await screen.findByText(/You left a way to reach you, so one of them can\./)).toBeInTheDocument()
+    expect(sent("write")).toMatchObject([{ audience: "leaders", words: "For my exam. Text me po 0917 555 0470" }])
+  })
+
   it("gives the counter a new number every day, so it can't tie anything together", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-26T04:00:00Z") })
     try {
@@ -590,6 +603,16 @@ describe("yours", () => {
     await press(/Yours/)
     // They wrote it themselves a second ago.
     expect(screen.queryByText("News")).toBeNull()
+  })
+
+  it("lets them leave a number for the leaders in an update, too", async () => {
+    const id = await written({ place: "leaders", audience: "leaders" })
+    await userEvent.click(await screen.findByRole("button", { name: /Yours/ }))
+    await press("Add an update")
+    await userEvent.type(within(await screen.findByRole("dialog")).getByRole("textbox"), "Text me po 0917 555 0470")
+    await press("Send", within(screen.getByRole("dialog")))
+    await waitFor(() => expect(sent("update")).toMatchObject([{ prayerId: id, words: "Text me po 0917 555 0470", toLeaders: true }]))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
   })
 
   it("keeps the numbers up after an update that sounds serious", async () => {

@@ -54,6 +54,7 @@ export function Arrived({
   remembered,
   ownPhone,
   onForgotten,
+  onNotRemembered,
   onNotMe,
   onNextPerson,
 }: {
@@ -67,7 +68,9 @@ export function Arrived({
   remembered: string[]
   /** This may well be their own phone, so ask if it should remember them. */
   ownPhone: boolean
-  onForgotten: () => void
+  onForgotten: (ids: string[]) => void
+  /** They said yes to being remembered, and then changed their mind. */
+  onNotRemembered: (ids: string[]) => void
   /** For someone who got here by looking up a number that may be the whole family's. */
   onNotMe?: () => void
   onNextPerson: () => void
@@ -114,7 +117,7 @@ export function Arrived({
       <TimeToRead>
         {event.study && <EventReading study={event.study} when="Today we're in" className="mt-4" />}
         <div className={cn("grid gap-2.5", event.study ? "mt-3" : "mt-5")}>
-          {ownPhone && remembered.length === 0 && <RememberMe memberIds={passes.map((pass) => pass.memberId)} />}
+          {ownPhone && remembered.length === 0 && <RememberMe memberIds={passes.map((pass) => pass.memberId)} onForgotten={onNotRemembered} />}
           {onNotMe && (
             <Button size="lg" variant="outline" onClick={onNotMe}>
               That&apos;s not me
@@ -153,7 +156,7 @@ export function Arrived({
 }
 
 /** Asked once, after a check-in. Nothing is kept unless they say yes. */
-function RememberMe({ memberIds }: { memberIds: string[] }) {
+function RememberMe({ memberIds, onForgotten }: { memberIds: string[]; onForgotten: (ids: string[]) => void }) {
   const [answer, setAnswer] = useState<"yes" | "no" | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -175,7 +178,13 @@ function RememberMe({ memberIds }: { memberIds: string[] }) {
       {answer === "yes" && (
         <>
           <Answer>Done. Next time it&apos;s just one tap.</Answer>
-          <Forget ids={memberIds} onForgotten={() => setAnswer("no")} />
+          <Forget
+            ids={memberIds}
+            onForgotten={(ids) => {
+              setAnswer("no")
+              onForgotten(ids)
+            }}
+          />
         </>
       )}
       {answer === "no" && <Answer>Okay, this phone won&apos;t remember you.</Answer>}

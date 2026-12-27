@@ -15,6 +15,10 @@ vi.mock("next/navigation", () => ({
   },
 }))
 
+/** The one cookie that the search reads, as Next has read it. */
+const jar = vi.hoisted(() => ({ typed: undefined as string | undefined }))
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => (name === "ctj_typed" && jar.typed ? { value: jar.typed } : undefined) }) }))
+
 import BiblePage, { generateMetadata as bibleMetadata } from "@/app/bible/page"
 import ChapterPage, { generateMetadata as chapterMetadata } from "@/app/bible/[book]/[chapter]/page"
 import VersionPage, { generateMetadata as versionMetadata } from "@/app/bible/[book]/[chapter]/[version]/page"
@@ -174,6 +178,38 @@ describe("finding something in the Bible", () => {
     }
   })
 
+  it("leaves what hurts out of the title and the address: whoever has the phone next can read those", async () => {
+    const title = async (query: Record<string, string>) => (await bibleMetadata({ searchParams: Promise.resolve(query) })).title
+    expect(await title({ q: "love" })).toBe("“love” in the Bible")
+    expect(await title({ q: "gusto ko na mamatay" })).toBe("Bible")
+    jar.typed = "k3f9.gusto ko na mamatay"
+    expect(await title({ q: "", own: "k3f9" })).toBe("Bible")
+    await search({ q: "", own: "k3f9" })
+    expect(screen.getByRole("heading", { name: "Is this about you?" })).toBeInTheDocument()
+    expect(screen.getByRole("searchbox")).toHaveValue("gusto ko na mamatay")
+    cleanup()
+    // Later, out of the phone's history, it's only the Bible.
+    for (const typed of [undefined, "k3fa.love"]) {
+      jar.typed = typed
+      await search({ q: "", own: "k3f9" })
+      expect(screen.getByRole("heading", { level: 1 }), typed).toHaveTextContent("Bible")
+      expect(screen.queryByText("Is this about you?"), typed).toBeNull()
+      cleanup()
+    }
+    jar.typed = undefined
+    // From an old link. The second one is only known once it has been looked up.
+    for (const q of ["gusto ko na mamatay", "dipressed"]) {
+      window.history.replaceState(null, "", `/bible?q=${encodeURIComponent(q)}`)
+      await search({ q })
+      expect(window.location.search, q).toMatch(/^\?q=&own=[a-z0-9]+$/)
+      cleanup()
+    }
+    window.history.replaceState(null, "", "/bible?q=love")
+    await search({ q: "love" })
+    expect(window.location.search).toBe("?q=love")
+    window.history.replaceState(null, "", "/")
+  })
+
   it("shows what comforts under the numbers, and not the story with that word in it", async () => {
     for (const q of ["depression", "rape", "what does the bible say about rape", "pregnant", "suicide"]) {
       await search({ q })
@@ -247,7 +283,7 @@ describe("finding something in the Bible", () => {
     expect(names.indexOf("Matthew")).toBeLessThan(names.indexOf("Genesis"))
     expect(new Set(names).size).toBe(66)
     const form = screen.getByRole("search")
-    expect(form).toHaveAttribute("action", "/bible")
+    expect(form).toHaveAttribute("action", "/bible/find")
     expect(within(form).getByRole("searchbox")).toHaveAttribute("name", "q")
     expect((await bibleMetadata({ searchParams: Promise.resolve({}) })).title).toBe("Bible")
   })
@@ -311,6 +347,24 @@ describe("a chapter", () => {
     await expect(search({ q: "John 3:16", bible: "something" })).rejects.toThrow("redirected to /bible/john/3?v=16")
   })
 
+  it("stays in the one they named when there's one more tap to make", async () => {
+    const links = () => within(screen.getByRole("main")).getAllByRole("link").map((link) => link.getAttribute("href")!).filter((href) => /^\/bible\/./.test(href))
+    for (const [q, first] of [
+      ["psalms kjv", "/bible/psalms/1/kjv"],
+      ["corinthians 13 kjv", "/bible/1-corinthians/13/kjv?v=all"],
+      ["john 3:99 kjv", "/bible/john/3/kjv?v=all"],
+      ["faith kjv", "/bible/hebrews/11/kjv?v=1"],
+    ]) {
+      await search({ q })
+      expect(links()[0], q).toBe(first)
+      expect(links().filter((href) => !/\/kjv(\?|$)/.test(href)), q).toEqual([])
+      cleanup()
+    }
+    // Only this once. The phone still reads in its own.
+    await search({ q: "psalms" })
+    expect(links()[0]).toBe("/bible/psalms/1")
+  })
+
   it("says where it opens in a Bible that isn't here, and has it in ours as well", async () => {
     for (const [q, name, href] of [
       ["john 3:16 niv", "Open the NIV", "https://www.bible.com/bible/111/JHN.3.16.NIV"],
@@ -328,6 +382,9 @@ describe("a chapter", () => {
     await search({ q: "niv" })
     expect(screen.getByRole("heading", { name: "New International Version" })).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Open the NIV" })).toHaveAttribute("href", "https://www.bible.com/bible/111/JHN.1.NIV")
+    cleanup()
+    await search({ q: "bible tagalog" })
+    expect(screen.getByRole("heading", { name: "Magandang Balita Biblia" })).toBeInTheDocument()
     cleanup()
     await search({ q: "king james version" })
     fireEvent.click(screen.getByRole("link", { name: "Read the KJV" }))
@@ -389,7 +446,7 @@ describe("a chapter", () => {
     expect(document.querySelector("main mark")).toHaveTextContent(/^Charity suffereth long$/)
     cleanup()
     // Asked the way people ask Google.
-    for (const [asked, verse] of [["charity suffereth long bible verse", "1 Corinthians 13:4"], ["what is propitiation", "Romans 3:25"], ["bible verse about the holy ghost", "Matthew 1:18"]]) {
+    for (const [asked, verse] of [["charity suffereth long bible verse", "1 Corinthians 13:4"], ["what is propitiation", "Romans 3:25"], ["what is propitiation in the bible", "Romans 3:25"], ["What is the meaning of propitiation in the Bible?", "Romans 3:25"], ["bible verse about the holy ghost", "Matthew 1:18"]]) {
       await search({ q: asked })
       const found = within(screen.getByRole("heading", { name: "In the King James Version" }).closest("section")!)
       expect(found.getAllByRole("link")[0], asked).toHaveTextContent(new RegExp(`^${verse}`))

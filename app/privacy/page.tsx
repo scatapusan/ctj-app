@@ -199,7 +199,8 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
           </li>
           <li>
             <strong>Vercel</strong> runs the app, so what you send passes through it. Like the host of any website, it can note for a short time that a
-            phone opened a page, and what somebody looked for in the Bible. What you wrote on the Pray page isn&apos;t in those notes. Every phone that opens it sends us something now and then, also
+            phone opened a page, and what somebody looked for in the Bible. What you wrote on the Pray page isn&apos;t in those notes, and neither is
+            something you type in the Bible&apos;s search that sounds like it&apos;s about you. Every phone that opens it sends us something now and then, also
             when nobody writes, so that the notes don&apos;t show who did.
           </li>
         </ul>
@@ -262,6 +263,10 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
             <strong>When you read:</strong> the days you ticked in a reading plan, the last chapter you opened, which Bible you read in, how big
             you like the letters, and copies of the pages you read, so that they open without signal. If you ask for it, the whole Bible too. They stay in this browser until
             you clear its data, and nobody else sees them. Your own page and the leaders&apos; pages are never kept like that.
+          </li>
+          <li>
+            <strong>When you look for something in the Bible:</strong> the words are in your browser&apos;s history, like on any website. If they
+            sound like they&apos;re about you, we leave them out of it. A cookie has them for five minutes, so that the page can open.
           </li>
           <li>
             <strong>How it looks:</strong> if you picked a look, or light or dark, a cookie remembers that for a little over a year.

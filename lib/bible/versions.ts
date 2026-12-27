@@ -62,3 +62,7 @@ export function onYouVersion({ book, chapter, verse, toChapter, toVerse }: Ref, 
   const verses = verse === null || toChapter > chapter ? "" : `.${verse}${toVerse !== verse ? `-${toVerse}` : ""}`
   return `https://www.bible.com/bible/${number}/${book}.${chapter}${verses}.${name}`
 }
+
+/** For when there's no signal, and the phone has this chapter only in another one. */
+export const whyInstead = (wanted: VersionId, shown: VersionId) =>
+  `The ${versionById(wanted).short} ${isOurs(wanted) ? "isn't on this phone" : "needs signal"}, so this is the ${versionById(shown).short}.`

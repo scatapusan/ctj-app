@@ -118,10 +118,10 @@ export function EventNow({ focus: { event, why, noTime }, alsoOn = [], today }: 
           )}
         </div>
         {/* Whoever is tapped in at the wrong door is on the wrong list. */}
-        {alsoOn.map(({ id, name }) => (
+        {alsoOn.map(({ id, name, when }) => (
           <p key={id} className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t-2 border-muted pt-3">
             <span className="min-w-0 flex-1 basis-48 break-words">
-              <strong className="font-extrabold">{name}</strong> is on right now too.
+              <strong className="font-extrabold">{name}</strong> is {when} too.
             </span>
             <Link href={`/admin/checkin?event=${id}`} className="link inline-flex min-h-11 items-center font-bold">
               Open that door

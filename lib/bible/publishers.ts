@@ -110,8 +110,13 @@ function remember(name: string, lent: Lent) {
   }
 }
 
+/**
+ * Next keeps no answer that nobody told it to keep. Don't say `cache: "no-store"`
+ * as well: our own chapters are made once and kept, with a menu that says which
+ * of these open, and Next breaks off a page like that when it's told so.
+ */
 async function ask<T>(url: string, headers: Record<string, string>, waitMs = TOO_LONG_MS): Promise<T> {
-  const answer = await fetch(url, { headers: { Accept: "application/json", ...headers }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(waitMs) })
+  const answer = await fetch(url, { headers: { Accept: "application/json", ...headers }, redirect: "error", signal: AbortSignal.timeout(waitMs) })
   if (!answer.ok) throw new ([401, 403, 404].includes(answer.status) ? Refused : Error)(`${new URL(url).host} said ${answer.status}`)
   return answer.json() as Promise<T>
 }

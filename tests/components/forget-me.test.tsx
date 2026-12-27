@@ -92,6 +92,31 @@ describe("on the day", () => {
     expect(forgetting().at(-1)).toBe("/api/attend/remember?memberId=bea&memberId=kyla")
   })
 
+  it("stay forgotten when somebody comes Back, though Next still has the page with their name on it", async () => {
+    const names = () => ["Bea", "Kyla"].filter((name) => screen.queryAllByText(new RegExp(name)).length > 0)
+    // By their pass, and by the question. It was on weak signal, so the page never came anew.
+    for (const [now, list] of [[1, [here("Bea")]], [2, [known("Bea")]]] as const) {
+      const page = () => flow({ now, remembered: [...list], passes: list.filter(({ state }) => state === "attended").map(passOf) })
+      render(page())
+      expect(names()).toEqual(["Bea"])
+      await userEvent.click(button("Forget me on this phone"))
+      cleanup()
+      render(page())
+      expect(names(), String(now)).toEqual([])
+      expect(screen.getByRole("heading", { level: 1, name: "Who's checking in?" })).toBeInTheDocument()
+      cleanup()
+    }
+    // The phone still knows her sister.
+    const sisters = [here("Bea"), known("Kyla")]
+    const page = () => flow({ now: 3, remembered: sisters, passes: [passOf(sisters[0])] })
+    render(page())
+    await userEvent.click(button(/^Bea S\./))
+    await userEvent.click(button("Forget me on this phone"))
+    cleanup()
+    render(page())
+    expect(names()).toEqual(["Kyla"])
+  })
+
   it("a yes on a friend's phone can be taken back at once", async () => {
     render(flow({ remembered: [] }))
     call.mockResolvedValueOnce({ people: [{ ...known("Bea"), core: false }], registration: null })

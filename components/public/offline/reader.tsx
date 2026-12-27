@@ -10,14 +10,18 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { bookBySlug } from "@/lib/bible/books"
 import type { ChapterText } from "@/lib/bible/chapter"
 import { formatRef, wholeChapter, type Ref } from "@/lib/bible/refs"
-import { FIRST, isOurs, versionById, VERSIONS, type OurVersion, type VersionId } from "@/lib/bible/versions"
+import { goInstead } from "@/lib/bible/go-on-from"
+import { FIRST, isOurs, VERSIONS, whyInstead, type OurVersion, type VersionId } from "@/lib/bible/versions"
 import { heardBack } from "@/lib/signal"
+
+const CHAPTER = /^\/bible\/([a-z0-9-]+)\/(\d+)(?:\/([a-z]+))?$/
+const askedFor = (): VersionId => VERSIONS.find(({ id }) => id === CHAPTER.exec(window.location.pathname)?.[3])?.id ?? FIRST
 
 /** The chapter that the address asks for, out of the whole Bible on this phone. */
 async function look(): Promise<{ here: Ref; text: ChapterText; version: OurVersion; asked: VersionId } | null> {
-  const [, slug, number, name] = /^\/bible\/([a-z0-9-]+)\/(\d+)(?:\/([a-z]+))?$/.exec(window.location.pathname) ?? []
+  const [, slug, number] = CHAPTER.exec(window.location.pathname) ?? []
   const book = bookBySlug(slug)
-  const asked = VERSIONS.find(({ id }) => id === name)?.id ?? FIRST
+  const asked = askedFor()
   const found = book && (await readKept(book, Number(number), isOurs(asked) ? asked : FIRST))
   return found ? { here: wholeChapter(book, found.text.number), ...found, asked } : null
 }
@@ -27,7 +31,7 @@ async function open() {
   const found = await look()
   const read = found ? null : await readInAnother(window.location.pathname)
   if (!read) return found
-  window.location.replace(read + window.location.search)
+  goInstead(read + window.location.search, askedFor())
 }
 
 /** What public/sw.js shows for a chapter when there's no signal. The address stays, and it looks the way it always does. */
@@ -44,7 +48,7 @@ export function Reader({ notHere }: { notHere: React.ReactNode }) {
   if (found === null) return notHere
   if (found) {
     const { asked, version, ...chapter } = found
-    const note = asked !== version && `The ${versionById(asked).short} ${isOurs(asked) ? "isn't on this phone" : "needs signal"}, so this is the ${versionById(version).short}.`
+    const note = asked !== version && whyInstead(asked, version)
     return <ChapterPage {...chapter} version={version} readsIn={asked} note={note} />
   }
   return (
@@ -52,8 +56,8 @@ export function Reader({ notHere }: { notHere: React.ReactNode }) {
       <div role="status" className="space-y-3 pt-3">
         <span className="sr-only">Opening the chapter</span>
         <Skeleton className="mb-8 h-8 w-40" />
-        {["w-full", "w-11/12", "w-full", "w-3/4"].map((width) => (
-          <Skeleton key={width} className={`h-5 ${width}`} />
+        {["w-full", "w-11/12", "w-full", "w-3/4"].map((width, i) => (
+          <Skeleton key={i} className={`h-5 ${width}`} />
         ))}
       </div>
     </PublicShell>

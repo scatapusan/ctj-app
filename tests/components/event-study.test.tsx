@@ -177,6 +177,7 @@ describe("what people see", () => {
         remembered={[]}
         ownPhone
         onForgotten={() => {}}
+        onNotRemembered={() => {}}
         onNextPerson={() => {}}
       />
     )

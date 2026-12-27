@@ -2,13 +2,12 @@
 
 import Link, { useLinkStatus } from "next/link"
 import { useState } from "react"
+import { loadIn } from "@/components/public/bible/load-in"
 import { Sheet } from "@/components/ui/sheet"
 import { goOnFromHere } from "@/lib/bible/go-on-from"
 import { keep } from "@/lib/bible/on-this-phone"
 import { refHref, type Ref } from "@/lib/bible/refs"
 import { inVersion, isOurs, onYouVersion, versionById, VERSIONS, type PublishedVersion, type VersionId } from "@/lib/bible/versions"
-import { isBack } from "@/lib/signal"
-import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 
 const LANGUAGES = ["English", "Tagalog"] as const
@@ -125,12 +124,10 @@ function Here({ here, id, isNow, onClose }: { here: Ref; id: VersionId; isNow: b
   const path = inVersion(refHref(here), id)
   const [isLooking, setIsLooking] = useState(false)
 
-  /** This is that one's address already, and there was no signal, so the page shows another. To the router there's nowhere to go. */
   async function lookAgain() {
     setIsLooking(true)
-    if (await isBack()) return window.location.reload()
+    await loadIn(id)
     setIsLooking(false)
-    toast.info("No signal", { description: `The ${versionById(id).short} opens when it's back.` })
   }
 
   return (
@@ -143,7 +140,7 @@ function Here({ here, id, isNow, onClose }: { here: Ref; id: VersionId; isNow: b
       aria-current={isNow ? "true" : undefined}
       onClick={(event) => {
         keep("ctj-bible-in", id)
-        if (!isNow) goOnFromHere(path)
+        if (!isNow) goOnFromHere(path + marks)
         if (!isNow && path !== window.location.pathname) return
         event.preventDefault()
         if (isNow) onClose()

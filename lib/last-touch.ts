@@ -25,7 +25,7 @@ export function useNotesTouches(active = true) {
     let noted = 0
     const touched = () => {
       // The big screen itself doesn't count. Anyone can walk up to that one.
-      if (Date.now() - noted < 10_000 || window.location.pathname === "/admin/live") return
+      if (timeSince(noted) < 10_000 || window.location.pathname === "/admin/live") return
       noted = Date.now()
       try {
         window.localStorage.setItem(KEY, String(noted))

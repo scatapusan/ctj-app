@@ -61,7 +61,8 @@ const timed = <T extends ConsoleEvent>(event: T) => ({ ...event, closed: event.d
  * event.
  */
 export function todaysEvent(events: ConsoleEvent[], now: Date = new Date()): ConsoleEvent | null {
-  const shown = events.filter((event) => event.visible)
+  // By their names first, so that Home and the Door choose the same one of two that begin together.
+  const shown = events.filter((event) => event.visible).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
   const today = shown.filter((event) => event.phase === "today").sort(byStart)
   // By this laptop's clock, and if that one is wrong, by the day the server has.
   const [byClock] = onNow(shown.filter((event) => !event.doorClosedAt), now)
@@ -71,8 +72,8 @@ export function todaysEvent(events: ConsoleEvent[], now: Date = new Date()): Con
 /** Whether people are arriving at it, or in the middle of it. */
 export const isOnNow = (event: ConsoleEvent, now: Date = new Date()) => momentOf(timed(event), now) === "on"
 
-/** It's today and has no time, so people could be coming in right now. */
-const mayBeOn = (event: ConsoleEvent, now: Date) => event.phase === "today" && !event.startTime && !isOverNow(event, now)
+/** Or could be: it's that day, or the night after it, and nobody has said when it begins. */
+export const couldBeOnNow = (event: ConsoleEvent, now: Date = new Date()) => ["on", "today"].includes(momentOf(timed(event), now))
 
 /** Whether nobody can be on their way to it anymore. */
 export const isOverNow = (event: ConsoleEvent, now: Date = new Date()) => !isToCome(timed(event), now)
@@ -89,7 +90,7 @@ export function anotherIsOn(event: ConsoleEvent, events: ConsoleEvent[], now: Da
   const other = todaysEvent(events.filter((one) => one.id !== event.id), now)
   if (!isOverNow(event, now)) {
     if (!other) return null
-    if (anyThatIsOn) return isOnNow(other, now) || mayBeOn(other, now) ? other : null
+    if (anyThatIsOn) return couldBeOnNow(other, now) ? other : null
     return isOnNow(other, now) && isOnNow(event, now) && byStart(event, other) < 0 ? other : null
   }
   // From one that's over to another that's over is no help. By the day alone, when this laptop's clock is wrong.

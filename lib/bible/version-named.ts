@@ -15,7 +15,7 @@ const CALLED: [id: VersionId, names: string][] = [
 const AND_SO_ON = "(?:\\s+(?:bible|version|biblia|translation))*"
 const patterns = CALLED.map(([id, names]) => ({
   id,
-  alone: new RegExp(`^(?:the\\s+)?(?:${names})${AND_SO_ON}$`, "i"),
+  alone: new RegExp(`^(?:the\\s+)?(?:holy\\s+)?(?:(?:bible|biblia)\\s+(?:in\\s+|na\\s+)?)?(?:${names})${AND_SO_ON}$`, "i"),
   behind: new RegExp(`^(.*?\\S)[\\s,]+\\(?(?:(?:in|sa)\\s+)?(?:the\\s+|ang\\s+)?(?:${names})${AND_SO_ON}\\)?$`, "i"),
   before: new RegExp(`^(?:${names})${AND_SO_ON}[\\s:,]+(.+)$`, "i"),
 }))

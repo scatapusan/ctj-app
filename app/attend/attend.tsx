@@ -85,7 +85,7 @@ export async function Attend({ params }: { params: Asked }) {
 
   const linked = id ? await eventById(id) : null
   // The group chat's link to last night's, or a page that's been open since, at the next one's door. Unless they've said that it's this one.
-  const isBefore = linked?.window === "open" && !isToCome(linked, now) && on.some((event) => isToCome(event, now) && !event.doorsOpen) && one(params.sure) !== "1"
+  const isBefore = linked?.window === "open" && !isToCome(linked, now) && on.some((event) => isToCome(event, now) && !event.doorsOpen) && one(params.sure) !== today
   const picking = isBefore || (!id && (open.length > 1 || (one(params.pick) === "1" && around.length > 1)))
   const chosen = picking ? null : id ? linked : (open[0] ?? null)
   if (chosen?.mode === "retreat") redirect(`/retreat?event=${chosen.id}`)
@@ -128,8 +128,9 @@ export async function Attend({ params }: { params: Asked }) {
   const current = open.find((event) => event.id !== chosen?.id) ?? null
   if (chosen && (chosen.window === "upcoming" || early)) {
     const [{ remembered, passes }, session, howMany] = await Promise.all([whoWeKnow(chosen), readSession(), howManyGoing(chosen.id)])
+    const page = `${chosen.id} ${now.getTime()}`
     return (
-      <Page today={today} now={now} until={chosen.doorsOpen}>
+      <Page today={today} now={now} until={chosen.doorsOpen} page={page}>
         <SteadyTaps>
           <div className="space-y-5">
             <Going
@@ -142,7 +143,7 @@ export async function Attend({ params }: { params: Asked }) {
               passes={passes}
               leaderPhone={session !== null}
               ask={isComing}
-              page={`${chosen.id} ${now.getTime()}`}
+              page={page}
             />
             <ShareAndSave event={chosen} />
             {current && (
@@ -178,10 +179,10 @@ export async function Attend({ params }: { params: Asked }) {
  * would still say "See you tomorrow!" at the door, so these ask for the new day
  * by themselves, unless somebody is typing.
  */
-function Page({ today, now, until, children }: { today: string; now: Date; until?: number | null; children: React.ReactNode }) {
+function Page({ today, now, until, page, children }: { today: string; now: Date; until?: number | null; page?: string; children: React.ReactNode }) {
   return (
     <PublicShell action={null}>
-      <FreshDay day={today} now={now.getTime()} until={until} />
+      <FreshDay day={today} now={now.getTime()} until={until} page={page} />
       {children}
     </PublicShell>
   )

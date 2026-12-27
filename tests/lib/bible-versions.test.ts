@@ -151,6 +151,7 @@ describe("a Bible that somebody names in the search box", () => {
   it.each([
     ["niv", "niv", ""], ["NIV Bible", "niv", ""], ["new international version", "niv", ""], ["King James", "kjv", ""], ["the king james version", "kjv", ""], ["new king james version", "nkjv", ""],
     ["tagalog", "mbb", ""], ["tagalog bible", "mbb", ""], ["amplified", "amp", ""],
+    ["bible tagalog", "mbb", ""], ["Bible in Tagalog", "mbb", ""], ["bible niv", "niv", ""], ["holy bible kjv", "kjv", ""], ["the holy bible new king james version", "nkjv", ""], ["bible verses about love niv", "niv", "bible verses about love"],
     ["John 3:16 NIV", "niv", "John 3:16"], ["john 3:16 (kjv)", "kjv", "john 3:16"], ["Juan 3:16 sa Tagalog", "mbb", "Juan 3:16"], ["kjv john 3:16", "kjv", "john 3:16"], ["psalm 23 king james", "kjv", "psalm 23"],
     ["holy ghost kjv", "kjv", "holy ghost"], ["love is patient in the NLT", "nlt", "love is patient"],
     ["James 1", null, "James 1"], ["king", null, "king"], ["new", null, "new"], ["The Bereans", null, "The Bereans"], ["lamp", null, "lamp"], ["", null, ""],
@@ -199,6 +200,18 @@ describe("borrowing from a publisher", () => {
       return Response.json({})
     }
     expect(await lentHere()).toEqual(["niv", "esv", "nasb"])
+  })
+
+  it("asks without a word about keeping the answer. Next broke off every chapter of our own when it was told not to", async () => {
+    vi.stubEnv("YOUVERSION_APP_KEY", "church-key")
+    vi.stubEnv("ESV_API_KEY", "church-key")
+    // Whether they open is known for an hour, and it was asked just now.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-29T10:00:00Z") })
+    await lentHere()
+    await borrow("esv", bookBySlug("ruth")!, 3)
+    const told = vi.mocked(fetch).mock.calls.map(([, how]) => Object.keys(how!))
+    expect(told).toHaveLength(5)
+    for (const how of told) expect(how).not.toEqual(expect.arrayContaining([expect.stringMatching(/^(cache|next)$/)]))
   })
 
   it("never writes the key to the log, whatever goes wrong, and forgives how it was pasted", async () => {

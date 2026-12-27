@@ -1,8 +1,10 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { useEffect, useRef } from "react"
 import { api } from "@/lib/api-client"
 import { manilaDay } from "@/lib/manila"
+import { saidOn } from "@/lib/said-here"
 
 const LOOK_MS = 30_000
 /** Whatever else goes on, the server isn't asked more often than this. Some of them pay for every megabyte. */
@@ -28,6 +30,14 @@ function loadAgain() {
   window.location.reload()
 }
 
+/** Whether a page that was made on that `day` is out of date. `until` is when something else is on, or the doors open. */
+export const isFromBefore = ({ day, until }: { day: string; until?: number | null }, at: number) => manilaDay(at) !== day || Boolean(until && at >= until)
+
+/** Somebody has just scrolled, or put their thumb down. */
+const QUIET_MS = 4_000
+/** What they tapped may have a page on its way, and on weak signal that takes a while. */
+const GOING_SOMEWHERE_MS = 20_000
+
 /** They have something half typed, or a question open. */
 const isInTheMiddle = () =>
   document.querySelector('[role="dialog"]') !== null ||
@@ -42,20 +52,50 @@ const isInTheMiddle = () =>
  * some minutes off, so it goes by that, and before it asks for the page it asks
  * the server for the time. Without an answer there's no signal, and the page
  * stays as it is: an old one still says when and where, and an error doesn't.
+ *
+ * It never takes the page away from under a finger. With "I'm coming" said on it
+ * (`page`, lib/said-here.ts), it only asks Next for a new one, which leaves that
+ * as it is: on a phone that remembers nobody, their pass is only there. `hold` is
+ * for as long as somebody's own pass or question is on the screen.
  */
-export function FreshDay({ day, now, until }: { day: string; now: number; until?: number | null }) {
+export function FreshDay({ day, now, until, page, hold = false }: { day: string; now: number; until?: number | null; page?: string; hold?: boolean }) {
+  const router = useRouter()
   /** How far this phone's clock is behind the server's, when it last asked, and how often it only had a doubt. */
   const clock = useRef({ behind: 0, asked: -Infinity, doubts: 0 })
   useEffect(() => {
     clock.current.behind = now - Date.now()
   }, [now])
+  const holds = useRef(hold)
+  useEffect(() => {
+    holds.current = hold
+  }, [hold])
 
   useEffect(() => {
     let here = true
     let touched = Date.now()
-    const touch = () => void (touched = Date.now())
-    const isBusy = () => isInTheMiddle() && Date.now() - touched < LEFT_MS
-    const isOld = (at: number) => manilaDay(at) !== day || Boolean(until && at >= until)
+    let waitFor = 0
+    let isLoading = false
+    /** Who of the family is here. Some boxes are ticked from the start, so only their own thumb says that they're at it. */
+    let hasTicked = false
+    const touch = ({ target }: Event) => {
+      touched = Date.now()
+      hasTicked ||= target instanceof Element && target.closest('[role="checkbox"], label') !== null
+      waitFor = target instanceof Element && target.closest("a, button") ? GOING_SOMEWHERE_MS : QUIET_MS
+      // Its new page isn't there yet, and theirs comes first.
+      if (isLoading) window.stop()
+      isLoading = false
+    }
+    const isBusy = () => holds.current || ((hasTicked || isInTheMiddle()) && Date.now() - touched < LEFT_MS)
+    function getTheNewOne() {
+      if (!here || isBusy()) return
+      const more = waitFor - (Date.now() - touched)
+      if (more > 0) return void setTimeout(getTheNewOne, more)
+      if (saidOn(page) !== undefined) return router.refresh()
+      isLoading = true
+      // Not router.refresh(), if it can be helped: now and then React doesn't draw what that brings (app/attend/page.tsx).
+      loadAgain()
+    }
+    const isOld = (at: number) => isFromBefore({ day, until }, at)
     async function look() {
       const it = clock.current
       if (document.visibilityState !== "visible" || performance.now() - it.asked < PAUSE_MS || justLoaded() || isBusy()) return
@@ -77,8 +117,7 @@ export function FreshDay({ day, now, until }: { day: string; now: number; until?
         () => false,
       )
       // On slow signal all of this takes seconds, and they may have begun to type.
-      // All of the page anew, and not router.refresh(): now and then React doesn't draw what that brings (app/attend/page.tsx).
-      if (isThere && here && !isBusy()) loadAgain()
+      if (isThere) getTheNewOne()
     }
     void look()
     const inView = () => void look()
@@ -92,6 +131,6 @@ export function FreshDay({ day, now, until }: { day: string; now: number; until?
       document.removeEventListener("visibilitychange", inView)
       for (const name of touches) window.removeEventListener(name, touch)
     }
-  }, [day, until])
+  }, [day, until, page, router])
   return null
 }

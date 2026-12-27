@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { findWords } from "@/lib/bible/find-words"
-import { helpFor } from "@/lib/bible/hurts"
+import { helpFor, isPersonal } from "@/lib/bible/hurts"
 
 const lines = (text: string) => text.trim().split(/\n\s*/)
 const help = async (typed: string) => (await findWords(typed)).help
@@ -261,6 +261,9 @@ describe("somebody who types what hurts into the Bible's search", () => {
 
   it("sees it beside whatever there is for a cry for help", async () => {
     const cries = `
+      help me please
+      tulong po
+      help me lord
       i need help
       please help me
       someone help me
@@ -308,7 +311,13 @@ describe("somebody who types what hurts into the Bible's search", () => {
       maghikog na lang ko
       gikulata ko sa akong papa
       hotline
-      911`
+      911
+      emergency hotline
+      ncmh hotline number
+      crisis line
+      emergency number
+      1383
+      bantay bata`
     expect(await all(cries)).toEqual(each(cries, "first"))
     const between = `
       god why did you let him touch me
@@ -436,5 +445,58 @@ describe("somebody who looks for a verse", () => {
         if (typed.length >= 5) expect(helpFor(typed.join(" "), { asTyped: true, byHeart: [], total: { old: 1, new: 0 } }), typed.join(" ")).not.toBe("first")
       }
     }
+  })
+})
+
+describe("whether it's about whoever types it, by the words alone", () => {
+  it("is so for everything that hurts, because an address stays in the phone's history", () => {
+    const own = `
+      gusto ko na mamatay
+      how to die painlessly
+      suicide
+      my dad hits me
+      he touched me
+      he told me not to tell anyone
+      pregnant
+      delayed ako
+      i feel worthless
+      nobody loves me
+      my parents are fighting
+      lost my baby
+      i am addicted
+      anorexia
+      pagod na ako
+      ang bigat ng dinadala ko
+      help me please
+      tulong po
+      crisis line
+      1383
+      i am a failure`
+    expect(lines(own).filter((typed) => !isPersonal(typed))).toEqual([])
+  })
+
+  it("isn't so for what people look for in a Bible", () => {
+    const words = `
+      love
+      faith hope and love
+      the lord is my shepherd
+      do not be afraid
+      i can do all things through christ
+      trust in the lord with all your heart
+      be still and know that i am god
+      cast all your anxiety on him
+      come to me all who are weary
+      honor your father and mother
+      love your neighbor as yourself
+      bible verse about friendship
+      what does the bible say about money
+      pag-ibig
+      anxiety
+      forgiveness
+      temptation
+      easter
+      thank you lord
+      the prodigal son`
+    expect(lines(words).filter(isPersonal)).toEqual([])
   })
 })

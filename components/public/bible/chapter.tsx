@@ -2,14 +2,15 @@
 
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
+import { loadIn } from "@/components/public/bible/load-in"
 import { TappablePassage } from "@/components/public/bible/tappable"
 import { useReady } from "@/components/public/check-in/use-ready"
 import { numbersOf } from "@/lib/bible/chapter"
-import { verseToGoOnFrom } from "@/lib/bible/go-on-from"
+import { isInsteadOf, verseToGoOnFrom } from "@/lib/bible/go-on-from"
 import { keep, kept } from "@/lib/bible/on-this-phone"
 import { chapterBeside, formatRef, isMarked, refHref, type Ref } from "@/lib/bible/refs"
 import type { ChapterText, Verse } from "@/lib/bible/text"
-import { FIRST, inVersion, versionById, type VersionId } from "@/lib/bible/versions"
+import { FIRST, inVersion, versionById, whyInstead, type VersionId } from "@/lib/bible/versions"
 
 /**
  * The bar at the top lies over the words. A long name, a narrow phone or big
@@ -56,7 +57,16 @@ function NoSuchVerse({ here, text, version, verse }: { here: Ref; text: ChapterT
       ) : (
         <>
           There&apos;s no verse {verse} in the {versionById(version).short}. The oldest copies of the Bible don&apos;t have it.{" "}
-          <Link href={inVersion(refHref({ ...here, verse, toVerse: verse }), "kjv")} prefetch={false} className="link">
+          <Link
+            href={inVersion(refHref({ ...here, verse, toVerse: verse }), "kjv")}
+            prefetch={false}
+            onClick={(event) => {
+              if (event.currentTarget.pathname !== window.location.pathname) return
+              event.preventDefault()
+              void loadIn("kjv")
+            }}
+            className="link"
+          >
             Read it in the King James
           </Link>
         </>
@@ -71,6 +81,9 @@ function NoSuchVerse({ here, text, version, verse }: { here: Ref; text: ChapterT
  */
 export function Chapter({ here, text, version = FIRST }: { here: Ref; text: ChapterText; version?: VersionId }) {
   const [marked, setMarked] = useState("")
+  /** Without signal, the one they asked for wasn't here. */
+  const [wantedIn, setWantedIn] = useState<VersionId | null>(null)
+  useEffect(() => setWantedIn((now) => now ?? isInsteadOf()), [])
   const arrived = useReady()
   const end = useRef<HTMLDivElement>(null)
 
@@ -109,6 +122,11 @@ export function Chapter({ here, text, version = FIRST }: { here: Ref; text: Chap
   const isMissing = wanted > 0 && !text.verses.some((verse) => isAnyMarked(marked, verse))
   return (
     <>
+      {wantedIn && wantedIn !== version && (
+        <p role="status" className="mb-5 rounded-xl border-2 border-dashed border-edge bg-secondary px-4 py-3 font-bold leading-snug">
+          {whyInstead(wantedIn, version)}
+        </p>
+      )}
       {isMissing && <NoSuchVerse here={here} text={text} version={version} verse={wanted} />}
       <TappablePassage book={here.book} parts={[text]} version={version} isMarked={(verse) => isAnyMarked(marked, verse)} />
       <div ref={end} />

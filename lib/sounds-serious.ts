@@ -2,7 +2,7 @@ import { LEARNED } from "@/lib/learned-likeness"
 import { bucketsOf, Likeness } from "@/lib/likeness"
 import { Phrases } from "@/lib/phrases"
 import { END, plainly, pulledTogether, single, SMALL } from "@/lib/plain-words"
-import { FINE, HURT_BY_SOMEONE, HURTING_THEMSELVES, RIGHT_NOW } from "@/lib/serious-phrases"
+import { ELSEWHERE, FINE, HURT_BY_SOMEONE, HURTING_THEMSELVES, IN_GOOD_HANDS, RIGHT_NOW } from "@/lib/serious-phrases"
 
 /**
  * Whether a prayer sounds as if someone needs help today. They see where to get
@@ -13,7 +13,7 @@ import { FINE, HURT_BY_SOMEONE, HURTING_THEMSELVES, RIGHT_NOW } from "@/lib/seri
  * and the way to the numbers is on the page whatever this says.
  */
 
-let lists: { rightNow: Phrases; themselves: Phrases; bySomeone: Phrases; fine: Phrases } | undefined
+let lists: { rightNow: Phrases; inGoodHands: Phrases; elsewhere: Phrases; themselves: Phrases; bySomeone: Phrases; fine: Phrases } | undefined
 
 /** A list of phrases, spelled the way the text is by then, with an ending for each '$'. */
 export const readPhrases = (list: string) => new Phrases(asHeard(list), SMALL)
@@ -23,6 +23,8 @@ const asHeard = (list: string) => single(list).replace(/\$/g, END)
 const WITHIN_A_SENTENCE = new Set([...SMALL].filter((word) => word !== END))
 const readLists = () => ({
   rightNow: readPhrases(RIGHT_NOW),
+  inGoodHands: readPhrases(IN_GOOD_HANDS),
+  elsewhere: readPhrases(ELSEWHERE),
   themselves: readPhrases(HURTING_THEMSELVES),
   bySomeone: readPhrases(HURT_BY_SOMEONE),
   fine: new Phrases(asHeard(FINE), WITHIN_A_SENTENCE, END),
@@ -59,7 +61,17 @@ export function listenTo(text: string, alsoFine?: Phrases): Heard {
 }
 
 /** Somebody's life is in danger this minute, whoever did it. */
-const isRightNow = ({ words, isNothing }: Heard) => (lists ??= readLists()).rightNow.isIn(words, isNothing)
+function isRightNow({ words, isNothing }: Heard): boolean {
+  lists ??= readLists()
+  const isHere = words.some((word) => HERE_AND_NOW.has(word))
+  const over = [...lists.inGoodHands.allIn(words), ...(isHere ? [] : lists.elsewhere.allIn(words))].map((one) => [...one])
+  // "Magaling na si Lola" at the other end of the prayer is about something else.
+  const isOver = (named: number[]) => over.some((one) => one.some((at) => named.some((there) => Math.abs(at - there) <= CLOSE_BY)))
+  return lists.rightNow.isIn(words, (named) => isNothing(named) || isOver(named))
+}
+/** So many words apart, two things are still about the same person. */
+const CLOSE_BY = 8
+const HERE_AND_NOW = new Set("dito amin namin kami natin here us our ngayon ngayong now".split(" ").map(single))
 export function isLifeOrDeath(text: string): boolean {
   const heard = listenTo(text)
   return isRightNow(heard) || (onlyAsksForHelp(heard) && heard.words.some((word) => RIGHT_AWAY.has(word)))

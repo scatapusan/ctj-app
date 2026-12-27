@@ -248,7 +248,8 @@ create table if not exists public.prayer_updates (
   prayer_id uuid not null references public.prayers (id) on delete cascade,
   -- Whether it's this prayer's first, second or third. Two on one day would be in any order otherwise.
   nth int not null default 1,
-  words text not null check (char_length(words) between 1 and 600),
+  -- As many as the prayer itself may have.
+  words text not null check (char_length(words) between 1 and 2000),
   -- "God answered."
   answered boolean not null default false,
   place text not null default 'waiting' constraint prayer_updates_place_check check (place in ('waiting', 'wall', 'leaders')),
@@ -261,6 +262,8 @@ create index if not exists prayer_updates_prayer_idx on public.prayer_updates (p
 alter table public.prayer_updates add column if not exists nth int not null default 1;
 alter table public.prayers drop constraint if exists prayers_words_check;
 alter table public.prayers add constraint prayers_words_check check (char_length(words) between 1 and 2000);
+alter table public.prayer_updates drop constraint if exists prayer_updates_words_check;
+alter table public.prayer_updates add constraint prayer_updates_words_check check (char_length(words) between 1 and 2000);
 drop function if exists public.pray_for(uuid, boolean);
 drop function if exists public.set_discipler(uuid, uuid, uuid);
 

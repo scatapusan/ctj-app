@@ -70,7 +70,10 @@ const FOR_THE_YEAR = new RegExp(`^(?:(?:${SOME}|our|my|theme|bible)\\s+)*(?:${VE
 export function whatAbout(typed: string): string {
   const asked = typed.trim().replace(/\?+$/, "").trim()
   if (FOR_THE_YEAR.test(asked)) return "new year"
-  const about = FRONT.reduce((left, front) => left.replace(front, ""), asked.replace(WHAT_IT_MEANS, "$1")).replace(END, "")
+  const fromTheFront = (words: string) => FRONT.reduce((left, front) => left.replace(front, ""), words)
+  const straight = fromTheFront(asked.replace(WHAT_IT_MEANS, "$1"))
+  // 'What is grace in the Bible' is only a short question once that's gone.
+  const about = fromTheFront(straight.replace(END, ""))
   if (about === asked) return asked
   if (itself(plain(about))[0] && !NOTHING_ELSE.test(about)) return about
   return /\bverses?\b/i.test(asked) ? "bible verse" : asked

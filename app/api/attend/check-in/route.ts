@@ -19,10 +19,8 @@ interface MemberRow {
   birthdate: string | null
 }
 
-/** Nobody goes on trying for longer than this. */
-const MOST_TRYING_MS = 10 * 60_000
-/** And a request takes a moment itself. */
-const ON_ITS_WAY_MS = 5_000
+/** A page waits 15 seconds for an answer (lib/api-client.ts), so whatever it sent has arrived by then, or it never will. */
+const ON_ITS_WAY_MS = 20_000
 
 async function whoAndWhere(request: Request) {
   const refused = moreThanARoom(request, "check-in")
@@ -42,8 +40,8 @@ async function whoAndWhere(request: Request) {
  * said beforehand that they're coming is marked as arrived.
  *
  * `firstTriedMs` is how long ago this page sent the same thing and got no answer.
- * A mark that has been made since then is most likely its own, so it can take
- * that back too.
+ * A mark from that very moment is its own, so it can take that back too. One from
+ * later isn't: it's somebody's who really came.
  *
  * POST { eventId, memberIds, remember?, firstTriedMs? } -> { event, passes }
  */
@@ -69,12 +67,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "We couldn't find you. Try your email or cellphone number." }, { status: 404 })
   }
 
-  const tried = typeof body.firstTriedMs === "number" && body.firstTriedMs > 0 ? Math.min(body.firstTriedMs, MOST_TRYING_MS) + ON_ITS_WAY_MS : 0
+  const tried = typeof body.firstTriedMs === "number" && body.firstTriedMs > 0 ? Date.now() - body.firstTriedMs : null
+  const isFromThen = (at: string) => tried !== null && Math.abs(Date.parse(at) - tried) < ON_ITS_WAY_MS
   const passes: PassInfo[] = []
   try {
     for (const member of ids.map((id) => members.find((m) => m.id === id)).filter((m) => m !== undefined)) {
       const { at, already } = await arrive(supabase, { eventId: event.id, memberId: member.id, at: new Date().toISOString() })
-      if (event.doorsOpen && (!already || Date.now() - Date.parse(at) < tried)) await noteOwnMarks(event.id, [{ memberId: member.id, at }])
+      if (event.doorsOpen && (!already || isFromThen(at))) await noteOwnMarks(event.id, [{ memberId: member.id, at }])
       if (!already) afterResponse(() => pushAttendanceToSheets(supabase, member, event.id))
       passes.push(await passFor(supabase, member, event, { at, already }))
     }

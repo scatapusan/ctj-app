@@ -39,7 +39,7 @@ export function Remembered({
   onSend: SendCheckIn
   onSeePass: (memberId: string) => void
   onSomeoneElse: () => void
-  onForgotten: () => void
+  onForgotten: (ids: string[]) => void
 }) {
   const ready = useReady()
   const alone = people.length === 1 ? people[0] : null

@@ -3,6 +3,7 @@ import { Suspense } from "react"
 import { Attend, eventById, one, type Asked } from "./attend"
 import { Looking } from "./looking"
 import { whereAndWhen } from "@/components/public/event-hero"
+import { SteadyTaps } from "@/components/ui/steady-taps"
 import { whenShort } from "@/lib/event-texts"
 
 interface Props {
@@ -37,8 +38,11 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 export default async function AttendPage({ searchParams }: Props) {
   const params = await searchParams
   return (
-    <Suspense key={JSON.stringify(params)} fallback={<Looking />}>
-      <Attend params={params} />
-    </Suspense>
+    // The second tap on "Not this one?" is on the first event of the list by then.
+    <SteadyTaps>
+      <Suspense key={JSON.stringify(params)} fallback={<Looking />}>
+        <Attend params={params} />
+      </Suspense>
+    </SteadyTaps>
   )
 }

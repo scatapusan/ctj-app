@@ -55,7 +55,9 @@ export function WordsForm({
   const id = useId()
   const helpHeading = useRef<HTMLHeadingElement>(null)
   const [helping, setHelping] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
+  /** What's in the way, and for whom it was meant by then. The leaders may have more, so once it's only for them that isn't true anymore. */
+  const [found, setFound] = useState<{ problem: string; onlyLeaders: boolean } | null>(null)
+  const problem = found?.onlyLeaders === onlyLeaders ? found.problem : null
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // Only looked at when it matters: near the end.
@@ -103,7 +105,7 @@ export function WordsForm({
     // Where to get help comes first, whatever else is in it.
     if (soundsSerious(words)) return help()
     const wrong = problemWith(tidy(words), { toLeaders: onlyLeaders })
-    setProblem(wrong)
+    setFound(wrong ? { problem: wrong, onlyLeaders } : null)
     if (wrong) document.getElementById(id)?.focus()
     else void send()
   }
@@ -156,7 +158,7 @@ export function WordsForm({
           value={words}
           onChange={(event) => {
             onWords(event.target.value)
-            setProblem(null)
+            setFound(null)
           }}
           placeholder={placeholder}
           aria-invalid={problem ? true : undefined}

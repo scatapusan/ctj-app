@@ -1,49 +1,53 @@
 import type { Metadata } from "next"
+import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { BackLink } from "@/components/public/bible/back-link"
 import { Bookshelf } from "@/components/public/bible/bookshelf"
 import { CarryOn } from "@/components/public/bible/carry-on"
 import { Find } from "@/components/public/bible/find"
-import { MyBible, ThisBible } from "@/components/public/bible/my-bible"
+import { InTheNamedOne, MyBible, ThisBible } from "@/components/public/bible/my-bible"
 import { OpensElsewhere } from "@/components/public/bible/opens-elsewhere"
 import { BookFound, InOtherWords, Places, SameNamed, SearchResults } from "@/components/public/bible/results"
+import { OutOfTheAddress } from "@/components/public/bible/search-for"
 import { IsItYou, WhatHurts } from "@/components/public/bible/what-hurts"
 import { WholeBibleCard } from "@/components/public/offline/whole-bible-card"
 import { PublicShell } from "@/components/public/shell"
 import { findBook, nearestBook, sameNamed, type Book } from "@/lib/bible/books"
 import { findWords } from "@/lib/bible/find-words"
+import { isPersonal } from "@/lib/bible/hurts"
 import { lookUp } from "@/lib/bible/look-up"
 import { lentHere } from "@/lib/bible/publishers"
 import { isOnePage, lookUpHref } from "@/lib/bible/refs"
 import { isSomeone } from "@/lib/bible/search"
+import { LONGEST, TYPED_COOKIE, wordsFor } from "@/lib/bible/typed"
 import { versionNamedIn } from "@/lib/bible/version-named"
 import { FIRST, inVersion, isOurs, VERSIONS, type PublishedVersion, type VersionId } from "@/lib/bible/versions"
 import { planBriefs } from "@/lib/studies/plans"
 
 interface Props {
   /** `bible` is the one they read in, for when they type a place: John 3:16. */
-  searchParams: Promise<{ q?: string | string[]; in?: string | string[]; bible?: string | string[] }>
+  searchParams: Promise<{ q?: string | string[]; own?: string | string[]; in?: string | string[]; bible?: string | string[] }>
 }
 
-/** Nobody remembers a longer verse than this. */
-const LONGEST = 200
-
 async function asked({ searchParams }: Props) {
-  const { q, in: part, bible } = await searchParams
+  const { q, own, in: part, bible } = await searchParams
+  const typed = own ? wordsFor(String(own), (await cookies()).get(TYPED_COOKIE)?.value) : String(q ?? "")
   return {
-    q: String(q ?? "").slice(0, LONGEST).trim(),
+    q: typed.slice(0, LONGEST).trim(),
+    isOwn: Boolean(own),
     part: part === "new" || part === "old" ? part : undefined,
     bible: VERSIONS.find(({ id }) => id === bible)?.id ?? FIRST,
   } as const
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const { q } = await asked(props)
-  return { title: q ? `“${q}” in the Bible` : "Bible", description: "Read the Bible, or find a verse by a word you remember." }
+  const { q, isOwn } = await asked(props)
+  // The title is in the phone's history as well.
+  return { title: q && !isOwn && !isPersonal(q) ? `“${q}” in the Bible` : "Bible", description: "Read the Bible, or find a verse by a word you remember." }
 }
 
 export default async function BiblePage(props: Props) {
-  const { q, part, bible } = await asked(props)
+  const { q, isOwn, part, bible } = await asked(props)
   if (!q) {
     return (
       <PublicShell tab="bible" wide>
@@ -78,15 +82,16 @@ export default async function BiblePage(props: Props) {
     <PublicShell tab="bible" wide back={<BackLink href="/bible">All the books</BackLink>}>
       <h1 className="sr-only">Find a verse</h1>
       <div className="space-y-7 lg:max-w-2xl">
-        <Find key={q} q={q} longest={LONGEST} />
+        {/* What's found below it has the words for a key, too. With two the same, both would stay on the page after the next search. */}
+        <Find key={`find ${q}`} q={q} longest={LONGEST} />
         {!rest ? (
-          <ThisBible key={wanted} id={wanted!} opensHere={opensHere} />
+          <ThisBible key={`bible ${wanted}`} id={wanted!} opensHere={opensHere} />
         ) : onOnePage ? (
           <OpensElsewhere refs={refs} id={wanted as PublishedVersion} instead={bible} />
-        ) : places ? (
-          <Places places={places} />
         ) : (
-          await WhatItFinds({ q: rest, part, named, readsIn })
+          <InTheNamedOne key={`found ${q}`} id={opensHere ? wanted : null}>
+            <div className="space-y-7">{places ? <Places places={places} /> : await WhatItFinds({ q: rest, inAddress: isOwn ? null : q, part, named, readsIn })}</div>
+          </InTheNamedOne>
         )}
       </div>
     </PublicShell>
@@ -94,10 +99,18 @@ export default async function BiblePage(props: Props) {
 }
 
 /** Not a place in the Bible, so it's a book, or words to look for. */
-async function WhatItFinds({ q, part, named, readsIn }: { q: string; part: Book["part"] | undefined; named: Book | null; readsIn: VersionId }) {
+async function WhatItFinds({ q, inAddress, part, named, readsIn }: { q: string; inAddress: string | null; part: Book["part"] | undefined; named: Book | null; readsIn: VersionId }) {
   // Somebody types what hurts into the first box they see. A search would say "check the spelling", or show the worst story with that word in it.
   const { results, inOthers, othersFirst, help } = await findWords(q, { part, isABook: named !== null, readsIn })
-  if (help === "first") return <WhatHurts q={q} part={part} results={results} inOthers={inOthers} />
+  const leavesNoTrace = inAddress !== null && (help !== null || isPersonal(inAddress)) && <OutOfTheAddress q={inAddress} part={part} />
+  if (help === "first") {
+    return (
+      <>
+        {leavesNoTrace}
+        <WhatHurts q={q} part={part} results={results} inOthers={inOthers} />
+      </>
+    )
+  }
   // They want a chapter that the book doesn't have.
   const beyond = named || inOthers.length > 0 || isSomeone(q) ? null : nearestBook(q.replace(/[\d\s:.,;–-]+$/, ""))
   if (beyond && /\d/.test(q)) return <BookFound book={beyond} beyond />
@@ -109,6 +122,7 @@ async function WhatItFinds({ q, part, named, readsIn }: { q: string; part: Book[
   const others = inOthers.map((other) => <InOtherWords key={`${q} ${other.version}`} {...other} />)
   return (
     <>
+      {leavesNoTrace}
       {help === "beside" && <IsItYou q={q} />}
       {book ? <BookFound book={book} /> : <SameNamed books={sameNamed(q)} />}
       {othersFirst && others}

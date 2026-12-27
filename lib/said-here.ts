@@ -19,15 +19,13 @@ export function noteSaid(page: string | undefined, value: unknown): void {
   else said.set(page, value)
 }
 
-/** Like useState, and it's still that way when they come Back. */
-export function useSaid<T>(page: string | undefined, first: T) {
-  const state = useState<T>(() => saidOn<T>(page) ?? first)
+/** Like useState, and it's still that way when they come Back, or when the server has sent this page anew under it. */
+export function useSaid<T>(page: string | undefined, fromTheServer: T) {
+  const state = useState<T>(() => saidOn<T>(page) ?? fromTheServer)
   const [value] = state
-  const shown = useRef(value)
+  const given = useRef(fromTheServer)
   useEffect(() => {
-    if (value === shown.current) return
-    shown.current = value
-    noteSaid(page, value)
+    if (value !== given.current) noteSaid(page, value)
   }, [page, value])
   return state
 }

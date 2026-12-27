@@ -62,6 +62,12 @@ export function readWords(sent: unknown, { toLeaders = false } = {}): { words: s
   return { words, problem: problemWith(words, { toLeaders }) }
 }
 
+/** Whether whoever wrote it chose that only the leaders see it. Then what they add may say how to reach them, too. */
+export async function isForLeaders(supabase: SupabaseClient, id: string): Promise<boolean> {
+  const { data } = await supabase.from("prayers").select("audience").eq("id", id).maybeSingle<{ audience: Audience }>()
+  return data?.audience === "leaders"
+}
+
 /** Only the code: the database's own words can hold what someone wrote. */
 export function logProblem(what: string, error: unknown) {
   console.error(`prayers: couldn't ${what}:`, (error as { code?: string } | null)?.code ?? "no code")

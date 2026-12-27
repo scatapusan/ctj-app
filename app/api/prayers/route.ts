@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import type { MyPrayersResponse, PrayerKey, WallResponse } from "@/lib/prayer-types"
-import { fingerprint, lastDayFrom, loadPrayers, logProblem, mostWaiting, notSaved, NOT_YET, openedBy, praying, readWords, tooManyToday, wallOf } from "@/lib/prayers"
+import { fingerprint, isForLeaders, lastDayFrom, loadPrayers, logProblem, mostWaiting, notSaved, NOT_YET, openedBy, praying, readWords, tooManyToday, wallOf } from "@/lib/prayers"
 import { manilaDay } from "@/lib/manila"
 import { getClientIp, rateLimit } from "@/lib/rate-limit"
 import { filledUpAtRandom } from "@/lib/same-size"
@@ -93,13 +93,13 @@ const write: Answer = async (supabase, body, request) => {
 
 /**
  * An update from the phone that wrote the prayer: { id, prayerId, key, phone,
- * words, answered }. A leader reads it first, like the prayer. It keeps the
- * prayer here for another 30 days.
+ * words, answered, toLeaders }. A leader reads it first, like the prayer. It
+ * keeps the prayer here for another 30 days.
  */
 const update: Answer = async (supabase, body, request) => {
   const { id, prayerId, key, phone } = body
   if (!isUuid(id) || !isUuid(prayerId) || !isUuid(key) || !isUuid(phone)) return refuse(START_AGAIN, 400)
-  const { words, problem } = readWords(body.words)
+  const { words, problem } = readWords(body.words, { toLeaders: body.toLeaders === true && (await isForLeaders(supabase, prayerId)) })
   if (problem) return refuse(problem, 400)
   if (tooManyToday(request, phone, words)) return refuse(soundsSerious(words) ? DIDNT_GET_THROUGH : NOT_NOW, 429)
   const theirs = { words, last_day: lastDayFrom(manilaDay()), most: mostWaiting(words) }

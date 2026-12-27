@@ -236,8 +236,8 @@ export interface HomeResponse {
   /** Today's event, or the next one, or one whose door was never closed. */
   focus: { event: ConsoleEvent; why: "today" | "unclosed" | "next"; /** It has no start time, and could have one. */ noTime?: boolean } | null
   next: (ConsoleEvent & { noTime?: boolean }) | null
-  /** On right now as well. Each has a door of its own, and a list. */
-  alsoOn?: { id: string; name: string }[]
+  /** On right now as well, or today at a time that nobody has written down. Each has a door of its own, and a list. */
+  alsoOn?: { id: string; name: string; when: "on right now" | "today" | "tonight" }[]
   last: { event: ConsoleEvent; firstTimers: number; returning: number } | null
   year: YearPoint[]
   followUps: { waiting: number; people: CarePerson[] }

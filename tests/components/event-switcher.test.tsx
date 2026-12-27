@@ -5,7 +5,7 @@ import { act, cleanup, screen } from "@testing-library/react"
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }))
 
 import { likelyEvent, useChosenEvent } from "@/components/admin/event-switcher"
-import { anotherIsOn, isOverNow, todaysEvent, whenIsIt } from "@/lib/console-events"
+import { anotherIsOn, couldBeOnNow, isOverNow, todaysEvent, whenIsIt } from "@/lib/console-events"
 import { manilaDay } from "@/lib/manila"
 import { asLeader, aServer } from "../helpers/console-page"
 import { anEvent, FakeDoor } from "../helpers/fake-door"
@@ -92,6 +92,21 @@ describe("by the clock", () => {
     const both = [evening, morning].map((event) => ({ ...event, day: "2026-12-25" }))
     expect(todaysEvent(both, at("2026-12-25 12:00"))!.id).toBe("morning")
     expect(todaysEvent(both, at("2026-12-25 16:30"))!.id).toBe("evening")
+  })
+
+  it("is the same one everywhere when two begin together, or nobody has said when they do. Home and the door have them in another order", () => {
+    for (const startTime of [null, "17:00:00"]) {
+      const both = [evening, morning].map((event) => ({ ...event, day: "2026-12-25", startTime }))
+      const now = at("2026-12-25 17:30")
+      expect(todaysEvent([...both].reverse(), now)!.id).toBe(todaysEvent(both, now)!.id)
+    }
+  })
+
+  it("could be on for as long as nobody has said when it begins, that day and the night after it", () => {
+    const band = { ...evening, day: "2026-12-25", startTime: null }
+    expect(["2026-12-24 23:00", "2026-12-25 08:00", "2026-12-26 01:00", "2026-12-26 06:00"].map((when) => couldBeOnNow(band, at(when)))).toEqual([false, true, true, false])
+    expect(couldBeOnNow({ ...band, ...closed }, at("2026-12-25 08:00"))).toBe(false)
+    expect(couldBeOnNow({ ...band, startTime: "17:00:00" }, at("2026-12-25 08:00"))).toBe(false)
   })
 })
 

@@ -85,6 +85,8 @@ beforeEach(() => {
       asked++
       return json(answer)
     }
+    // The door counts who's in while Home is open.
+    if (url.startsWith("/api/admin/checkin")) return json({ marks: [] })
     if (url.startsWith("/api/admin/follow-ups/contact")) {
       return json({ who: "self", name: "Bibi", number: "0917 555 0100", missingGuardian: false, message: "Hi Bibi!" })
     }
@@ -185,11 +187,13 @@ it("asks for a start time when the event has none, and only then", async () => {
 })
 
 it("names the other one that's on, or somebody ends up on the wrong list", async () => {
-  answer = homeWith({ focus: { event: event({ name: "Young Adults Night", phase: "today" }), why: "today" }, alsoOn: [{ id: "youth", name: "Youth Night" }] })
+  answer = homeWith({ focus: { event: event({ name: "Young Adults Night", phase: "today" }), why: "today" }, alsoOn: [{ id: "youth", name: "Youth Night", when: "on right now" }, { id: "band", name: "Band Practice", when: "today" }] })
   show()
   expect(await screen.findByText("Youth Night")).toBeInTheDocument()
-  expect(screen.getByText(/is on right now too\./)).toBeInTheDocument()
-  expect(screen.getByRole("link", { name: "Open that door" })).toHaveAttribute("href", "/admin/checkin?event=youth")
+  expect(screen.getByText("Youth Night").parentElement).toHaveTextContent("Youth Night is on right now too.")
+  // Nobody has said when that one begins.
+  expect(screen.getByText("Band Practice").parentElement).toHaveTextContent("Band Practice is today too.")
+  expect(screen.getAllByRole("link", { name: "Open that door" }).map((link) => link.getAttribute("href"))).toEqual(["/admin/checkin?event=youth", "/admin/checkin?event=band"])
   expect(screen.getByRole("link", { name: "Open the door" })).toHaveAttribute("href", "/admin/checkin?event=e1")
 })
 

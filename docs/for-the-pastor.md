@@ -11,7 +11,7 @@ These are the things that only you can decide.
 ## Names and numbers
 
 - **Who does a leader call at nine in the evening?** Under every lesson it says, "Tell your pastor right away." Give every leader one name and number, and a second person in case it's about the first one. One of the two should be a woman.
-- **Call every number once**, from a prepaid Globe phone and a prepaid Smart phone: 911, 1383 (Makabata), 163 (Bantay Bata), 0917 899 8727 and 1553 (National Center for Mental Health). They were looked up in December 2026, and nobody has dialed them.
+- **Call these numbers once**, from a prepaid Globe phone and a prepaid Smart phone: 1383 (Makabata), 163 (Bantay Bata), 0917 899 8727 and 1553 (National Center for Mental Health). They were looked up in December 2026, and nobody has dialed them. Say that your church gives young people their number. Don't try out 911: that line is for emergencies.
 - **Where can a family without money see a doctor** about sadness or worry that doesn't stop? Name one place to the leaders.
 
 ## Keeping young people safe

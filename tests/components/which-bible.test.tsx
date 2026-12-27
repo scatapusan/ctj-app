@@ -24,6 +24,7 @@ let scrolledTo: (string | undefined)[]
 let went: string[]
 /** Verse 1 is this far down, and each of them is 100 high. */
 let top = 200
+let high = 100
 /** How high the bar with the chapter's name is. */
 let bar = 56
 const followed = (event: MouseEvent) => {
@@ -33,7 +34,7 @@ const followed = (event: MouseEvent) => {
 }
 
 beforeEach(() => {
-  ;[scrolledTo, went, top, bar] = [[], [], 200, 56]
+  ;[scrolledTo, went, top, high, bar] = [[], [], 200, 100, 56]
   vi.stubGlobal("IntersectionObserver", class {
     observe() {}
     disconnect() {}
@@ -42,9 +43,14 @@ beforeEach(() => {
     scrolledTo.push(this.dataset.verse)
   }
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-    const at = top + 100 * (Number(this.dataset.verse ?? 1) - 1)
-    return { top: at, bottom: at + 100 } as DOMRect
+    const at = top + high * (Number(this.dataset.verse ?? 1) - 1)
+    return { top: at, bottom: at + high } as DOMRect
   })
+  // What app/globals.css says about a verse: as high as the bar, and 40 px more.
+  const computed = window.getComputedStyle.bind(window)
+  vi.spyOn(window, "getComputedStyle").mockImplementation((element, part) =>
+    element.hasAttribute("data-verse") ? ({ scrollMarginTop: `${bar + 40}px` } as CSSStyleDeclaration) : computed(element, part),
+  )
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
     return this.hasAttribute("data-top-bar") ? bar : 0
   })
@@ -62,8 +68,8 @@ afterEach(() => {
 describe("choosing another Bible", () => {
   it("goes on at the verse they're at, and keeps the choice", async () => {
     await open("bsb")
-    // Verse 47 is the first one that isn't under the bar.
-    top = 120 - 46 * 100
+    // Verse 47 is where a verse is put when somebody goes to one: 40 px under the bar.
+    top = 96 - 46 * 100
     vi.stubGlobal("scrollY", 4600)
     await userEvent.click((await menu()).getByRole("link", { name: /^KJV/ }))
     expect(window.localStorage.getItem("ctj-bible-in")).toBe("kjv")
@@ -88,14 +94,43 @@ describe("choosing another Bible", () => {
     bar = 116
     window.dispatchEvent(new Event("resize"))
     expect(stopsAt()).toBe("116px")
-    // Verse 47 is under it now, but for the end of its last line.
-    top = 170 - 47 * 100
+    // Verse 48 is there by now.
+    top = 156 - 47 * 100
     vi.stubGlobal("scrollY", 4600)
     goOnFromHere("/bible/john/6/kjv")
     cleanup()
     expect(stopsAt()).toBe("")
     await open("kjv")
     expect(scrolledTo).toEqual(["48"])
+  })
+
+  it("stays at a verse of one line, however often they go back and forth", async () => {
+    high = 24
+    vi.stubGlobal("scrollY", 1000)
+    for (const [from, to] of [["bsb", "kjv"], ["kjv", "bsb"], ["bsb", "kjv"]] as const) {
+      await open(from)
+      // Verse 35 is where it was put: 40 px under the bar.
+      top = 56 + 40 - 34 * 24
+      goOnFromHere(to === "bsb" ? "/bible/john/6" : "/bible/john/6/kjv")
+      cleanup()
+      scrolledTo = []
+      await open(to)
+      expect(scrolledTo).toEqual(["35"])
+      cleanup()
+    }
+  })
+
+  it("goes where a link says, and not where an old choice that came to nothing was", async () => {
+    await open("bsb")
+    top = 96 - 46 * 100
+    vi.stubGlobal("scrollY", 4600)
+    goOnFromHere("/bible/john/6/kjv")
+    cleanup()
+    vi.stubGlobal("scrollY", 0)
+    // Later, from the search.
+    window.history.replaceState(null, "", "/bible/john/6/kjv?v=30")
+    render(<ChapterPage here={wholeChapter(john, 6)} text={(await readChapter(john, 6, "kjv"))!} version="kjv" />)
+    expect(scrolledTo).toEqual(["30"])
   })
 
   it("begins at the top when they were there, and in any other chapter", async () => {

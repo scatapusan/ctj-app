@@ -51,21 +51,8 @@ const passFor = (person: Pick<KnownPerson, "id" | "firstName" | "lastInitial">, 
   ...more,
 })
 
-function open(props: Partial<CheckInProps> = {}) {
-  return render(
-    <CheckIn
-      event={event}
-      today={today}
-      remembered={[]}
-      passes={[]}
-      next={null}
-      leaderPhone={false}
-      isNew={false}
-      askInviter
-      {...props}
-    />,
-  )
-}
+const asOpened = (props: Partial<CheckInProps>): CheckInProps => ({ event, today, remembered: [], passes: [], next: null, leaderPhone: false, isNew: false, askInviter: true, ...props })
+const open = (props: Partial<CheckInProps> = {}) => render(<CheckIn {...asOpened(props)} />)
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name })
 
@@ -208,9 +195,37 @@ describe("someone this phone remembers", () => {
     open({ now })
     expect(screen.getByRole("heading", { level: 1, name: "You're in, Bea!" })).toBeInTheDocument()
     cleanup()
+    cleanup()
+    // Unless the server says that a leader has taken them off since.
+    const { rerender } = open({ now, remembered: [bea] })
+    expect(screen.getByRole("heading", { level: 1, name: "You're in, Bea!" })).toBeInTheDocument()
+    rerender(<CheckIn {...asOpened({ now: now + 60_000, remembered: [bea] })} />)
+    expect(screen.getByRole("heading", { level: 1, name: "Hi, Bea!" })).toBeInTheDocument()
+    cleanup()
+    // Not once somebody has said that they aren't there yet, in another tab.
+    window.localStorage.setItem("ctj-taken-back", "1")
+    open({ now })
+    expect(screen.getByRole("heading", { level: 1, name: "Who's checking in?" })).toBeInTheDocument()
+    window.localStorage.clear()
+    cleanup()
     // Whoever scans the code after that gets a page of their own.
     open({ now: now + 1 })
     expect(screen.getByRole("heading", { level: 1, name: "Who's checking in?" })).toBeInTheDocument()
+  })
+
+  it("doesn't ask to remember a friend after Back, on the phone of whoever checked them in", async () => {
+    vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} })
+    const now = Date.now() + 5000
+    open({ now })
+    await findAndCheckIn(bea, "bea@example.com")
+    expect(screen.getByText(/Should this phone remember you/)).toBeInTheDocument()
+    await userEvent.click(button("Check in someone else"))
+    await findAndCheckIn({ ...bea, id: "hannah", firstName: "Hannah" }, "hannah@example.com")
+    expect(screen.queryByText(/Should this phone remember you/)).toBeNull()
+    cleanup()
+    open({ now })
+    expect(screen.getByRole("heading", { level: 1, name: "You're in, Hannah!" })).toBeInTheDocument()
+    expect(screen.queryByText(/Should this phone remember you/)).toBeNull()
   })
 
   it("offers today's event when this page was left open since another day", async () => {
@@ -220,6 +235,36 @@ describe("someone this phone remembers", () => {
     const alert = await screen.findByRole("alert")
     expect(alert).toHaveTextContent("Christmas Fellowship was on")
     expect(within(alert).getByRole("link", { name: "See what's on today" })).toHaveAttribute("href", "/attend")
+  })
+
+  it("goes to what's on now for the next person, when the last one's pass was on this phone since the event before", async () => {
+    const goTo = vi.fn()
+    vi.stubGlobal("location", { ...window.location, assign: goTo })
+    const now = Date.now()
+    open({ leaderPhone: true, now, until: now + 6 * 60 * 60_000 })
+    await findAndCheckIn(bea, "bea@example.com")
+    await userEvent.click(button("Check in someone else"))
+    expect(screen.getByRole("heading", { level: 1, name: "Who's with you?" })).toBeInTheDocument()
+    await findAndCheckIn({ ...bea, id: "hannah", firstName: "Hannah" }, "hannah@example.com")
+    vi.spyOn(Date, "now").mockReturnValue(now + 7 * 60 * 60_000)
+    await userEvent.click(button("Check in someone else"))
+    expect(goTo).toHaveBeenCalledWith("/attend?here=1")
+    expect(screen.queryByRole("heading", { name: "Who's with you?" })).toBeNull()
+    vi.mocked(Date.now).mockRestore()
+    vi.unstubAllGlobals()
+  })
+
+  it("has nobody's number left when a pass comes back with Back, for whoever holds the phone by then", async () => {
+    const now = Date.now() + 9000
+    open({ now, leaderPhone: true })
+    call.mockResolvedValueOnce({ people: [{ ...bea, state: "attended", attendedAt: `${today}T07:12:00.000Z`, core: false }], registration: null })
+    await userEvent.type(screen.getByLabelText("Email or cellphone number"), "0918 777 1234")
+    await userEvent.click(button("Find me"))
+    expect(await screen.findByRole("button", { name: "That's not me" })).toBeInTheDocument()
+    cleanup()
+    open({ now, leaderPhone: true })
+    expect(screen.getByRole("heading", { level: 1, name: "You're in, Bea!" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "That's not me" })).toBeNull()
   })
 
   it("checks in only the siblings who are picked", async () => {

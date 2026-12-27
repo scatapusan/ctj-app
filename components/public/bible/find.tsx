@@ -1,22 +1,22 @@
 "use client"
 
-import { useRouter } from "next/navigation"
-import { useState, useTransition } from "react"
+import { useState } from "react"
 import { useMyBible } from "@/components/public/bible/my-bible"
+import { loadPhrases, useSearch } from "@/components/public/bible/search-for"
 import { opensWithoutSignal } from "@/components/public/offline/worker"
 import { HelpRow } from "@/components/public/pray/help-row"
 import { fieldClass } from "@/components/ui/input"
 import { lookUpHref } from "@/lib/bible/refs"
 import { understand } from "@/lib/bible/understand"
-import { FIRST, inVersion } from "@/lib/bible/versions"
+import { versionNamedIn } from "@/lib/bible/version-named"
+import { inVersion } from "@/lib/bible/versions"
 import { isBack, noSignal } from "@/lib/signal"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 
-/** A plain form that works before our code arrives. After that it stays on the page, and says that it's looking. */
+/** A plain form that works before our code arrives (app/bible/find). After that it stays on the page, and says that it's looking. */
 export function Find({ q, longest }: { q: string; longest: number }) {
-  const router = useRouter()
-  const [looking, startLooking] = useTransition()
+  const { look, looking } = useSearch()
   const [noAnswer, setNoAnswer] = useState(false)
   const mine = useMyBible()
 
@@ -28,7 +28,7 @@ export function Find({ q, longest }: { q: string; longest: number }) {
     if (noSignal()) {
       // Only the server can search, but a passage may be on this phone.
       const refs = understand(field.value)
-      const there = refs && inVersion(lookUpHref(refs), mine)
+      const there = refs && inVersion(lookUpHref(refs), versionNamedIn(field.value).id ?? mine)
       if (there && (await opensWithoutSignal(there))) return window.location.assign(there)
       if (!(await isBack())) {
         // Whoever typed what hurts would have seen who to call. That needs no signal.
@@ -37,16 +37,17 @@ export function Find({ q, longest }: { q: string; longest: number }) {
       }
     }
     setNoAnswer(false)
-    startLooking(() => router.push(`/bible?${new URLSearchParams({ q: field.value, ...(mine !== FIRST && { bible: mine }) })}`))
+    void look(field.value)
   }
 
   return (
     <>
-      <form action="/bible" role="search" onSubmit={find} className="relative">
+      <form action="/bible/find" method="post" role="search" onSubmit={find} className="relative">
         <input
           type="search"
           name="q"
           defaultValue={q}
+          onFocus={() => void loadPhrases().catch(() => {})}
           required
           maxLength={longest}
           aria-label="Find a verse"

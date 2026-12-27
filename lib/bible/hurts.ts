@@ -1,9 +1,8 @@
 import { PEOPLE, STORIES } from "@/lib/bible/people"
 import type { Results } from "@/lib/bible/search"
-import type { Phrases } from "@/lib/phrases"
 import { single } from "@/lib/plain-words"
 import { FAMILY, PLEASE_HELP } from "@/lib/serious-phrases"
-import { inPhrases, likeSerious, listenTo, readPhrases, whatIsSerious } from "@/lib/sounds-serious"
+import { inPhrases, likeSerious, listenTo, onlyAsksForHelp, readPhrases, whatIsSerious } from "@/lib/sounds-serious"
 
 /**
  * Somebody types what hurts into the first box they see, and that may be the
@@ -266,23 +265,41 @@ const A_LITTLE = -0.5
 /** It's all they type. The rest of a sentence would say more. */
 const ONE_WORD: Record<string, Help> = {
   help: "beside", tulong: "beside", saklolo: "beside", buntis: "first", hikog: "first",
-  // They want a number, and there's nothing like it in the Bible.
-  hotline: "first", hotlines: "first", "suicide hotline": "first", "crisis hotline": "first", "911": "first", emergency: "first", ncmh: "first", sos: "first",
+  emergency: "first", sos: "first",
 }
+/** They want a number to call, and there's nothing like it in the Bible. */
+const A_NUMBER = /\b(?:hot ?lines?|help ?lines?|ncmh|911|1383|1553|bantay bata|makabata|(?:crisis|emergency|suicide) (?:lines?|numbers?))\b/i
 
-let lists: { me: Phrases; here: Phrases; bible: Phrases; lookedUp: Phrases; low: Phrases } | undefined
+const readLists = () => ({ me: readPhrases(ABOUT_ME), here: readPhrases(ONLY_IN_A_SEARCH), bible: readPhrases(IN_THE_BIBLE_TOO + PLEASE_HELP), lookedUp: readPhrases(IN_THE_BIBLE_TOO + PLEASE_HELP + TO_READ_UP_ON), low: readPhrases([CRIES_FOR_HELP, A_LOW_DAY, AT_HOME_AND_WITH_GOD, ILLNESS_AND_HABITS, IN_TAGALOG].join("\n")) })
+let lists: ReturnType<typeof readLists> | undefined
 
 type Searched = Pick<Results, "asTyped" | "about" | "instead" | "nearly" | "topic" | "byHeart" | "total">
 
 /** Where the help goes. A search has found by then whether the Bible has it, and what they meant when there's a slip in it: 'dipressed'. */
 export const helpFor = (typed: string, results: Searched): Help => helpWith(typed, results) ?? (results.instead ? helpWith(results.instead, results) : null)
 
+/**
+ * Whether it sounds like it's about whoever types it. The phone asks that before
+ * it looks for the words, so it can't know what the Bible has. It says yes more
+ * often than there's help: all that changes is what's in the address.
+ */
+export function isPersonal(typed: string): boolean {
+  lists ??= readLists()
+  const bare = typed.trim().replace(/\s*\?+$/, "")
+  if (ONE_WORD[bare.toLowerCase()] || A_NUMBER.test(bare)) return true
+  const heard = listenTo(typed)
+  if (onlyAsksForHelp(heard) || inPhrases(heard) || [lists.me, lists.here, lists.low].some((list) => list.isIn(heard.words, heard.isNothing))) return true
+  return whatIsSerious(typed) !== null || (heard.words.some((word) => ABOUT_THEMSELVES.has(word)) && likeSerious(heard.rest) > A_LITTLE)
+}
+
 function helpWith(typed: string, { asTyped: verse, about = typed, nearly, topic, byHeart, total }: Searched): Help {
-  lists ??= { me: readPhrases(ABOUT_ME), here: readPhrases(ONLY_IN_A_SEARCH), bible: readPhrases(IN_THE_BIBLE_TOO + PLEASE_HELP), lookedUp: readPhrases(IN_THE_BIBLE_TOO + PLEASE_HELP + TO_READ_UP_ON), low: readPhrases([CRIES_FOR_HELP, A_LOW_DAY, AT_HOME_AND_WITH_GOD, ILLNESS_AND_HABITS, IN_TAGALOG].join("\n")) }
+  lists ??= readLists()
   const bare = typed.trim().replace(/\s*\?+$/, "")
   const alone = ONE_WORD[bare.toLowerCase()]
   if (alone) return alone
+  if (A_NUMBER.test(bare)) return "first"
   const heard = listenTo(typed)
+  if (onlyAsksForHelp(heard)) return "beside"
   const { words } = heard
   // Of a question, only what it's about can be a verse.
   const length = about.split(/\s+/).length
