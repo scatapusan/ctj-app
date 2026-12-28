@@ -20,6 +20,7 @@ interface About {
 export const OURS = [
   { id: "bsb", short: "BSB", name: "Berean Standard Bible", language: "English", about: "The English of today, close to the original." },
   { id: "kjv", short: "KJV", name: "King James Version", language: "English", about: "The old words that many know by heart." },
+  { id: "asnd", short: "ASND", name: "Ang Salita ng Diyos", language: "Tagalog", about: "The Tagalog of today, easy to follow." },
 ] as const satisfies readonly ({ id: string } & About)[]
 export type OurVersion = (typeof OURS)[number]["id"]
 
@@ -46,8 +47,13 @@ export const versionById = (id: VersionId) => VERSIONS.find((version) => version
 export const FIRST: OurVersion = "bsb"
 export const isOurs = (id: string): id is OurVersion => OURS.some((version) => version.id === id)
 
+/** Where Tagalog words are looked for. */
+export const TAGALOG: OurVersion = "asnd"
+/** For whoever has the phone read to them, so that Tagalog doesn't sound like English. The page itself is in English. */
+export const langOf = (id: VersionId): string | undefined => (versionById(id).language === "Tagalog" ? "fil" : undefined)
+
 /** For a line of links under a passage, where all of them would be too many. */
-export const BEST_KNOWN = ["kjv", "niv", "nlt", "esv", "mbb"] as const satisfies readonly VersionId[]
+export const BEST_KNOWN = ["kjv", "niv", "nlt", "esv", "asnd"] as const satisfies readonly VersionId[]
 
 /** The same chapter in another one: '/bible/john/3?v=16' is '/bible/john/3/kjv?v=16' in the King James. */
 export function inVersion(href: string, id: VersionId): string {

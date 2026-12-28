@@ -53,7 +53,7 @@ export function chapterOf(file: BookFile, number: number): ChapterText | null {
 }
 
 /** A number goes up whenever that one's words change. Phones that keep the whole of it then get it again. public/sw.js knows them by what's before the dash. */
-export const FILES: Record<OurVersion, string> = { bsb: "bsb-1", kjv: "kjv-2" }
+export const FILES: Record<OurVersion, string> = { bsb: "bsb-1", kjv: "kjv-2", asnd: "asnd-1" }
 
 /** Where a phone gets one book. */
 export const bookFile = ({ slug }: Book, version: OurVersion = FIRST) => `/bible/data/${FILES[version]}/${slug}`

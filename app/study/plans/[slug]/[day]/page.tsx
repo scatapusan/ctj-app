@@ -3,12 +3,14 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { BackLink } from "@/components/public/bible/back-link"
 import { Elsewhere } from "@/components/public/bible/elsewhere"
+import { InEither } from "@/components/public/bible/in-either"
 import { TappablePassage } from "@/components/public/bible/tappable"
 import { TextSize } from "@/components/public/bible/text-size"
 import { PublicShell } from "@/components/public/shell"
 import { PlanDayRead } from "@/components/public/study/plan-day-read"
 import { lentHere } from "@/lib/bible/publishers"
 import { readPassages } from "@/lib/bible/text"
+import { TAGALOG } from "@/lib/bible/versions"
 import { linkPreview } from "@/lib/link-preview"
 import { briefly, planBySlug } from "@/lib/studies/plans"
 
@@ -36,7 +38,8 @@ export default async function PlanDayPage({ params }: Props) {
   const found = await find(params)
   if (!found) notFound()
   const { plan, day, reading } = found
-  const passages = (await readPassages(reading.passage))!
+  const [passages, tagalog, lent] = await Promise.all([readPassages(reading.passage).then((read) => read!), readPassages(reading.passage, TAGALOG), lentHere()])
+  const refs = passages.map(({ ref }) => ref)
   return (
     <PublicShell
       tab="study"
@@ -49,7 +52,10 @@ export default async function PlanDayPage({ params }: Props) {
         Day {day} of {plan.days.length}
       </p>
       <h1 className="title-xl mb-5 mt-1">{reading.passage}</h1>
-      <TappablePassage book={passages[0].ref.book} parts={passages.flatMap(({ parts }) => parts)} />
+      <InEither
+        english={<TappablePassage book={refs[0].book} parts={passages.flatMap(({ parts }) => parts)} />}
+        tagalog={tagalog && <TappablePassage book={refs[0].book} parts={tagalog.flatMap(({ parts }) => parts)} version={TAGALOG} />}
+      />
       {reading.note && (
         <section className="mt-8 rounded-2xl border-2 border-edge bg-card px-4 py-4">
           <h2 className="font-extrabold">Good to know</h2>
@@ -72,7 +78,7 @@ export default async function PlanDayPage({ params }: Props) {
         </p>
       )}
       <div className="mt-8">
-        <Elsewhere refs={passages.map(({ ref }) => ref)} lent={await lentHere()} />
+        <InEither follows english={<Elsewhere refs={refs} lent={lent} />} tagalog={tagalog && <Elsewhere refs={refs} lent={lent} inTagalog />} />
       </div>
     </PublicShell>
   )

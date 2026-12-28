@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { Elsewhere } from "@/components/public/bible/elsewhere"
+import { InEither } from "@/components/public/bible/in-either"
 import { LeadIt } from "@/components/public/study/lead-it"
 import { LeaderNotes, LessonPassage } from "@/components/public/study/lesson-parts"
 import { LessonNotLoaded } from "@/components/public/study/not-loaded"
@@ -25,13 +26,14 @@ export default async function LeadPage({ params }: Props) {
 
   const { lesson } = found
   const reading = await readLesson(lesson)
+  const other = { refs: reading.passages.map(({ ref }) => ref), lent: await lentHere() }
   return (
     <LeadIt
       lesson={lesson}
       verse={reading.memoryVerse}
       scripture={<LessonPassage reading={reading} />}
       scriptureBig={<LessonPassage reading={reading} textClass="text-[1.375rem] leading-[1.6] lg:text-[1.75rem]" />}
-      elsewhere={<Elsewhere refs={reading.passages.map(({ ref }) => ref)} lent={await lentHere()} />}
+      elsewhere={<InEither follows english={<Elsewhere {...other} />} tagalog={reading.inTagalog && <Elsewhere {...other} inTagalog />} />}
       notes={lesson.leaderNotes && <LeaderNotes notes={lesson.leaderNotes} />}
     />
   )

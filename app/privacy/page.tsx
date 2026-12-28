@@ -205,8 +205,8 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
           </li>
         </ul>
         <p>
-          These companies have their own privacy policies. So does <strong>YouVersion</strong>: tap a Bible with an arrow, like the NIV or a
-          Tagalog one, and it opens on their website. When one of those opens inside the app, it&apos;s our server that asks its publisher for the
+          These companies have their own privacy policies. So does <strong>YouVersion</strong>: tap a Bible with an arrow, like the NIV or the
+          Magandang Balita, and it opens on their website. When one of those opens inside the app, it&apos;s our server that asks its publisher for the
           chapter. They see which chapter, and not who&apos;s reading it.
         </p>
         <p>
@@ -260,7 +260,7 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
             when you send the form or close the tab.
           </li>
           <li>
-            <strong>When you read:</strong> the days you ticked in a reading plan, the last chapter you opened, which Bible you read in, how big
+            <strong>When you read:</strong> the days you ticked in a reading plan, the last chapter you opened, which Bible you read in, whether your lessons are in Tagalog, how big
             you like the letters, and copies of the pages you read, so that they open without signal. If you ask for it, the whole Bible too. They stay in this browser until
             you clear its data, and nobody else sees them. Your own page and the leaders&apos; pages are never kept like that.
           </li>

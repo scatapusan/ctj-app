@@ -9,7 +9,7 @@ import type { Place } from "@/lib/bible/look-up"
 import { formatRef, lookUpHref, refHref, wholeChapter } from "@/lib/bible/refs"
 import type { Found, Results } from "@/lib/bible/search"
 import { searchHref } from "@/lib/bible/typed"
-import { inVersion, versionById, type OurVersion } from "@/lib/bible/versions"
+import { inVersion, langOf, TAGALOG, versionById } from "@/lib/bible/versions"
 import type { InOtherWords as InOtherWordsFound } from "@/lib/bible/word-for-word"
 import { cn } from "@/lib/utils"
 
@@ -27,8 +27,14 @@ export function SearchResults({ q: typed, part, results: { verses, total, byHear
     { name: "Old Testament", part: "old", count: total.old },
   ] as const
   const shown = part ? total[part] : all
+  const inTagalog = [...byHeart, ...verses, ...close].every(({ version }) => version === TAGALOG)
   return (
     <div className="space-y-8">
+      {inTagalog && (
+        <p className="-mb-4 text-[0.9375rem] text-muted-foreground">
+          In Tagalog, from <span lang="fil">{versionById(TAGALOG).name}</span>.
+        </p>
+      )}
       {byHeart.length > 0 && (
         <section>
           <h2 className="title-lg break-words">{topic ? `About “${q}”` : byHeart.length === 1 ? "Is it this one?" : "Is it one of these?"}</h2>
@@ -79,32 +85,38 @@ export function SearchResults({ q: typed, part, results: { verses, total, byHear
   )
 }
 
-/** They open in the Bible they were found in, or else in the one this phone reads in. */
-function VerseList({ found, version }: { found: Found[]; version?: OurVersion }) {
-  const Open = version ? Link : ChapterLink
+/** They open in the Bible that has these words, or else in the one this phone reads in. */
+function VerseList({ found }: { found: Found[] }) {
   return (
     <ul className="mt-2 divide-y-2 divide-dashed divide-border">
-      {found.map(({ ref, pieces }) => (
-        <li key={formatRef(ref)}>
-          <Open href={version ? inVersion(refHref(ref), version) : refHref(ref)} prefetch={false} className="block py-3.5 active:bg-secondary">
-            <span className="flex items-center gap-2 font-extrabold text-accent">
-              <OnTheWay>{formatRef(ref)}</OnTheWay>
-            </span>
-            <span className="mt-0.5 block text-[1.0625rem] leading-relaxed">
-              {pieces.map(({ text, marked }, i) =>
-                marked ? (
-                  <mark key={i} className="rounded-sm bg-primary text-primary-foreground">
-                    {text}
-                  </mark>
-                ) : (
-                  text
-                ),
-              )}
-            </span>
-          </Open>
+      {found.map((one) => (
+        <li key={formatRef(one.ref)}>
+          <OneVerse found={one} />
         </li>
       ))}
     </ul>
+  )
+}
+
+function OneVerse({ found: { ref: at, pieces, version } }: { found: Found }) {
+  const Open = version ? Link : ChapterLink
+  return (
+    <Open href={version ? inVersion(refHref(at), version) : refHref(at)} prefetch={false} className="block py-3.5 active:bg-secondary">
+      <span className="flex items-center gap-2 font-extrabold text-accent">
+        <OnTheWay>{formatRef(at)}</OnTheWay>
+      </span>
+      <span lang={version && langOf(version)} className="mt-0.5 block text-[1.0625rem] leading-relaxed">
+        {pieces.map(({ text, marked }, i) =>
+          marked ? (
+            <mark key={i} className="rounded-sm bg-primary text-primary-foreground">
+              {text}
+            </mark>
+          ) : (
+            text
+          ),
+        )}
+      </span>
+    </Open>
   )
 }
 
@@ -114,13 +126,13 @@ const MOST_IN_ANOTHER = 10
 export function InOtherWords({ version, verses }: InOtherWordsFound) {
   return (
     <section>
-      <h2 className="title-lg">In the {versionById(version).name}</h2>
+      <h2 className="title-lg">{version === TAGALOG ? "In Tagalog" : `In the ${versionById(version).name}`}</h2>
       {verses.length > MOST_IN_ANOTHER && (
         <p className="mt-1 text-[0.9375rem] text-muted-foreground">
           Here are the first {MOST_IN_ANOTHER} of {number(verses.length)}. Add a word to find fewer.
         </p>
       )}
-      <VerseList found={verses.slice(0, MOST_IN_ANOTHER)} version={version} />
+      <VerseList found={verses.slice(0, MOST_IN_ANOTHER)} />
     </section>
   )
 }
@@ -166,8 +178,8 @@ function NothingFound({ q, offer }: { q: string; offer?: string }) {
       <h2 className="title-lg break-words">Nothing with “{q}”</h2>
       {offer && <DidYouMean q={offer} />}
       <p className="mt-2 text-muted-foreground">
-        This finds the Bible&apos;s English words, and the best-known verses in Tagalog too. Check the spelling, or try one or two you&apos;re sure of. If you
-        know where it is, type that: John 15, or Juan 15.
+        This finds the Bible&apos;s own words, in English and in Tagalog. Check the spelling, or try one or two you&apos;re sure of. If you know where it is,
+        type that: John 15, or Juan 15.
       </p>
       <ul aria-label="Words to try" className="mt-4 flex flex-wrap gap-2">
         {["hope", "forgive", "afraid", "friend"].map((word) => (

@@ -6,14 +6,15 @@ import { LINE, TRACK, measureWith } from "@/app/verse/set-type"
 import { asQuote, MOST_ON_A_PICTURE } from "@/lib/bible/quote"
 import { formatVerses } from "@/lib/bible/refs"
 import { readPassages } from "@/lib/bible/text"
-import { FIRST, isOurs, versionById } from "@/lib/bible/versions"
+import { FIRST, isOurs, TAGALOG, versionById } from "@/lib/bible/versions"
 
 /**
  * A verse as a picture, for a story or a post:
  * /verse?ref=John+3:16&shape=story&look=2
  *
- * &in=kjv is for another of our Bibles. Only their words can ever be on it. The
- * address says which verse, and nothing in it is drawn, or anyone could put
+ * &in=kjv is for another of our Bibles. Only their words can ever be on it. A
+ * picture goes places without us, so for the Tagalog one it says whose words those
+ * are, and that anyone may share them under the same license. The address says which verse, and nothing in it is drawn, or anyone could put
  * their own words under the church's name.
  */
 export const runtime = "nodejs"
@@ -41,7 +42,8 @@ export async function GET(request: Request) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${height}">${behind}</svg>`
   // An opening quote mark hangs in the margin, as far as there's room, so the letters line up.
   const hang = /^[“‘]/.test(quote) ? Math.min(measure(quote[0]) * words.size, words.margin - 30) : 0
-  const referenceSize = Math.min(foot.stacked ? 60 : 54, (foot.width - (foot.stacked ? 0 : 260)) / measure(reference))
+  const rights = version === TAGALOG && "© Biblica, CC BY-SA 4.0"
+  const referenceSize = Math.min(foot.stacked ? 60 : 54, (foot.width - (foot.stacked ? 0 : rights ? 330 : 260)) / measure(reference))
 
   return new ImageResponse(
     (
@@ -83,7 +85,10 @@ export async function GET(request: Request) {
           }}
         >
           <div style={{ display: "flex", color: foot.color, fontSize: referenceSize, fontWeight: 900, letterSpacing: `${TRACK}em` }}>{reference}</div>
-          <div style={{ display: "flex", color: foot.small, fontSize: 30, fontWeight: 700 }}>CTJCC Marikina</div>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: foot.stacked ? "flex-start" : "flex-end", color: foot.small, fontSize: 30, fontWeight: 700 }}>
+            <div style={{ display: "flex" }}>CTJCC Marikina</div>
+            {rights && <div style={{ display: "flex", fontSize: 24 }}>{rights}</div>}
+          </div>
         </div>
       </div>
     ),

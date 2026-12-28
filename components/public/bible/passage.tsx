@@ -29,16 +29,19 @@ export function Passage({
   parts,
   isMarked,
   choosing,
+  lang,
   className,
 }: {
   parts: ChapterText[]
   /** The verses that a link was about. */
   isMarked?: (verse: Verse) => boolean
   choosing?: Choosing
+  /** When it isn't English. */
+  lang?: string
   className?: string
 }) {
   return (
-    <div className={cn("space-y-6 break-words text-[length:var(--reading,1.1875rem)] leading-[1.7]", className)}>
+    <div lang={lang} className={cn("space-y-6 break-words text-[length:var(--reading,1.1875rem)] leading-[1.7]", className)}>
       {parts.map((chapter, i) => (
         <div key={i} className={chapter.poem ? "space-y-1.5" : "space-y-4"}>
           {heading(parts, i) && <p className="text-[0.9375rem] font-extrabold text-muted-foreground">{heading(parts, i)}</p>}

@@ -6,7 +6,7 @@ import { Passage } from "@/components/public/bible/passage"
 import { bookByCode } from "@/lib/bible/books"
 import { wholeChapter } from "@/lib/bible/refs"
 import type { ChapterText, Verse } from "@/lib/bible/text"
-import { FIRST, isOurs, type VersionId } from "@/lib/bible/versions"
+import { FIRST, isOurs, langOf, type VersionId } from "@/lib/bible/versions"
 
 /** Bible text whose verses can be tapped, to copy them, share them or make a picture. From one part at a time. */
 export function TappablePassage({
@@ -34,6 +34,7 @@ export function TappablePassage({
       <p className="mb-3 text-sm text-muted-foreground print:hidden">{isOurs(version) ? "Tap a verse to copy it, share it, or make a picture." : "Tap a verse to copy it or share it."}</p>
       <Passage
         parts={parts}
+        lang={langOf(version)}
         isMarked={isMarked}
         choosing={{ isChosen: (part, verse) => chosen?.part === part && chosen.verses.includes(verse), onTap: tap }}
       />

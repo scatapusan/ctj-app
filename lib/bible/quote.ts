@@ -31,6 +31,8 @@ export function asQuote(parts: ChapterText[]): string {
     return goesOn ? "" : mark
   })
   let quote = `${start}${marked}${speaking ? "”" : ""}`
+  // The Tagalog Bible has [brackets] that open in one verse and close in another. Half of a pair says nothing.
+  quote = quote.replace(/^([^[]*)\]/, "$1").replace(/\[([^\]]*)$/, "$1")
   // ’ is also the apostrophe, so only a closing one at the very end can be told apart.
   if (!quote.includes("‘")) quote = quote.replace(/([.!?,;])’(”?)$/, "$1$2")
   return quote.replace(/^“([^“”]*)”$/, "$1").replace(/^‘([^‘]*)’$/, "$1")

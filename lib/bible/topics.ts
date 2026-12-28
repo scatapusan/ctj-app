@@ -26,7 +26,7 @@ export const TOPICS: [asked: string, ...refs: string[]][] = [
   ["faith, pananampalataya", "Hebrews 11:1", "2 Corinthians 5:7", "Ephesians 2:8", "Romans 10:17"],
   ["believe, maniwala, naniniwala, doubt, doubts, pagdududa", "John 3:16", "Mark 9:24", "John 20:29"],
   ["hope, pag asa, pagasa", "Romans 15:13", "Jeremiah 29:11", "Hebrews 10:23"],
-  ["grace, biyaya, amazing grace", "Ephesians 2:8", "2 Corinthians 12:9", "Hebrews 4:16"],
+  ["grace, biyaya, grasya, amazing grace", "Ephesians 2:8", "2 Corinthians 12:9", "Hebrews 4:16"],
   ["mercy, awa, habag", "Lamentations 3:22", "Ephesians 2:4", "Hebrews 4:16", "Matthew 5:7"],
   ["salvation, saved, how to be saved, kaligtasan, maligtas, maliligtas", "Romans 10:9", "Ephesians 2:8", "John 3:16", "Acts 16:31"],
   ["assurance of salvation, can i lose my salvation, how do i know if im saved", "1 John 5:13", "John 10:28", "Romans 8:39", "Philippians 1:6"],

@@ -1,5 +1,6 @@
 import { EventPrint } from "@/components/brand/event-print"
 import { Elsewhere } from "@/components/public/bible/elsewhere"
+import { InEither } from "@/components/public/bible/in-either"
 import { Passage } from "@/components/public/bible/passage"
 import { MemoryVerse } from "@/components/public/study/memory-verse"
 import { PassageAgain } from "@/components/public/study/passage-again"
@@ -7,8 +8,8 @@ import { PassageName } from "@/components/public/study/passage-name"
 import { PassagePlate } from "@/components/public/study/passage-plate"
 import type { StudyText } from "@/lib/api-types"
 import { formatRef } from "@/lib/bible/refs"
-import type { PublishedVersion } from "@/lib/bible/versions"
-import type { Reading } from "@/lib/studies/reading"
+import { langOf, TAGALOG, type PublishedVersion } from "@/lib/bible/versions"
+import type { InOneBible, Reading } from "@/lib/studies/reading"
 
 /*
  * The parts of a lesson, in the order a group goes through them. The Study page
@@ -93,11 +94,12 @@ export function LessonParts({ lesson, reading, lent }: { lesson: StudyText; read
             reading={reading}
             className="mt-3 print:columns-2 print:gap-8"
             textClass="print:text-[10.5pt] print:leading-normal"
+            below={(inTagalog) => (
+              <div className="mt-5 border-t-2 border-muted pt-3 print:mt-2 print:border-0 print:pt-0 print:text-xs">
+                <Elsewhere refs={reading.passages.map(({ ref }) => ref)} lent={lent} inTagalog={inTagalog} />
+              </div>
+            )}
           />
-          <div className="mt-5 border-t-2 border-muted pt-3 print:hidden">
-            <Elsewhere refs={reading.passages.map(({ ref }) => ref)} lent={lent} />
-          </div>
-          <p className="mt-2 hidden text-xs text-muted-foreground print:block">Berean Bible (BSB)</p>
         </section>
       )}
 
@@ -156,20 +158,47 @@ export function LessonParts({ lesson, reading, lent }: { lesson: StudyText; read
           </section>
         )}
 
-        {reading.memoryVerse && <MemoryVerse {...reading.memoryVerse} />}
+        {reading.memoryVerse && <MemoryVerse {...reading.memoryVerse} tagalog={reading.inTagalog?.memoryVerse?.text} />}
       </div>
     </div>
   )
 }
 
-/** The words themselves. Several stretches each get their name. */
-export function LessonPassage({ reading, className, textClass }: { reading: Pick<Reading, "passages">; className?: string; textClass?: string }) {
+interface PassageLook {
+  className?: string
+  textClass?: string
+}
+
+/** The words themselves, in English or in Tagalog. `below` comes under either. */
+export function LessonPassage({ reading, below, ...look }: { reading: Pick<Reading, "passages" | "inTagalog">; below?: (inTagalog: boolean) => React.ReactNode } & PassageLook) {
+  return (
+    <InEither
+      english={
+        <>
+          <Stretches passages={reading.passages} {...look} />
+          {below?.(false)}
+        </>
+      }
+      tagalog={
+        reading.inTagalog && (
+          <>
+            <Stretches passages={reading.inTagalog.passages} lang={langOf(TAGALOG)} {...look} />
+            {below?.(true)}
+          </>
+        )
+      }
+    />
+  )
+}
+
+/** Several stretches each get their name. */
+function Stretches({ passages, lang, className, textClass }: { passages: InOneBible["passages"]; lang?: string } & PassageLook) {
   return (
     <div className={className}>
-      {reading.passages.map(({ ref, parts }, i) => (
+      {passages.map(({ ref, parts }, i) => (
         <div key={formatRef(ref)} className={i > 0 ? "mt-6" : undefined}>
-          {reading.passages.length > 1 && <h3 className="mb-1.5 text-[0.9375rem] font-extrabold text-accent">{formatRef(ref)}</h3>}
-          <Passage parts={parts} className={textClass} />
+          {passages.length > 1 && <h3 className="mb-1.5 text-[0.9375rem] font-extrabold text-accent">{formatRef(ref)}</h3>}
+          <Passage parts={parts} lang={lang} className={textClass} />
         </div>
       ))}
     </div>

@@ -1,16 +1,14 @@
 "use client"
 
 import Link, { useLinkStatus } from "next/link"
-import { useState } from "react"
+import { useId, useState } from "react"
 import { loadIn } from "@/components/public/bible/load-in"
 import { Sheet } from "@/components/ui/sheet"
 import { goOnFromHere } from "@/lib/bible/go-on-from"
 import { keep } from "@/lib/bible/on-this-phone"
 import { refHref, type Ref } from "@/lib/bible/refs"
-import { inVersion, isOurs, onYouVersion, versionById, VERSIONS, type PublishedVersion, type VersionId } from "@/lib/bible/versions"
+import { inVersion, isOurs, langOf, onYouVersion, PUBLISHED, versionById, VERSIONS, type PublishedVersion, type VersionId } from "@/lib/bible/versions"
 import { cn } from "@/lib/utils"
-
-const LANGUAGES = ["English", "Tagalog"] as const
 
 /**
  * The name of the Bible somebody is reading, and the way to the same chapter in
@@ -54,37 +52,47 @@ export function WhichBible({
           </>
         )}
       </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Which Bible?" description={!VERSIONS.every(opensHere) && "The ones with an arrow open on YouVersion."}>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Which Bible?">
         <div className="space-y-6">
-          {LANGUAGES.map((language) => {
-            const those = VERSIONS.filter((one) => one.language === language)
-            return (
-              <section key={language} aria-labelledby={`bibles-${language}`}>
-                <h3 id={`bibles-${language}`} className="mb-2 text-[0.9375rem] font-bold text-muted-foreground">
-                  {language}
-                </h3>
-                <ul className="space-y-2">
-                  {[...those.filter(opensHere), ...those.filter((one) => !opensHere(one))].map((one) => (
-                    <li key={one.id}>
-                      {!opensHere(one) ? (
-                        <Elsewhere here={here} id={one.id as PublishedVersion} />
-                      ) : onThePage ? (
-                        <Here here={here} id={one.id} isNow={one.id === version} onClose={() => setOpen(false)} />
-                      ) : (
-                        <button type="button" aria-pressed={one.id === version} onClick={() => (keep("ctj-bible-in", one.id), setOpen(false))} className={cn(row, "w-full text-left", rowNow(one.id === version))}>
-                          <Dot isNow={one.id === version} />
-                          <Name id={one.id} />
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )
-          })}
+          <Bibles title="In the app">
+            {VERSIONS.filter(opensHere).map(({ id }) =>
+              onThePage ? (
+                <Here key={id} here={here} id={id} isNow={id === version} onClose={() => setOpen(false)} />
+              ) : (
+                <button key={id} type="button" aria-pressed={id === version} onClick={() => (keep("ctj-bible-in", id), setOpen(false))} className={cn(row, "w-full text-left", rowNow(id === version))}>
+                  <Dot isNow={id === version} />
+                  <Name id={id} />
+                </button>
+              ),
+            )}
+          </Bibles>
+          {!VERSIONS.every(opensHere) && (
+            <Bibles title="On YouVersion">
+              {PUBLISHED.filter((one) => !opensHere(one)).map(({ id }) => (
+                <Elsewhere key={id} here={here} id={id} />
+              ))}
+            </Bibles>
+          )}
         </div>
       </Sheet>
     </>
+  )
+}
+
+/** Ours are first, so the Tagalog one is on the screen without scrolling past all the English ones. */
+function Bibles({ title, children }: { title: string; children: React.ReactNode[] }) {
+  const id = useId()
+  return (
+    <section aria-labelledby={id}>
+      <h3 id={id} className="mb-2 text-[0.9375rem] font-bold text-muted-foreground">
+        {title}
+      </h3>
+      <ul className="space-y-2">
+        {children.map((one, i) => (
+          <li key={i}>{one}</li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -95,7 +103,7 @@ function Name({ id }: { id: VersionId }) {
   return (
     <span className="min-w-0 flex-1">
       <span className="block break-words font-bold leading-tight">
-        <span className="font-black">{short}</span> {name}
+        <span className="font-black">{short}</span> <span lang={langOf(id)}>{name}</span>
       </span>
       <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{about}</span>
     </span>

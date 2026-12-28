@@ -9,7 +9,9 @@ const CALLED: [id: VersionId, names: string][] = [
   ["kjv", "kjv|king james"],
   ["nasb", "nasb|new american standard"],
   ["amp", "amp|amplified"],
-  ["mbb", "mbb(?:tag|05)?|magandang balita|tagalog"],
+  ["mbb", "mbb(?:tag|05)?|magandang balita"],
+  // 'Ang salita ng Diyos ay buhay' is a verse, so its whole name isn't here.
+  ["asnd", "asnd|tagalog|filipino(?=\\s+(?:bible|version))"],
   ["bsb", "bsb|berean standard|berean(?= bible)"],
 ]
 const AND_SO_ON = "(?:\\s+(?:bible|version|biblia|translation))*"

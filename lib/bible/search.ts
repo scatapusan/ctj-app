@@ -1,9 +1,11 @@
 import { BOOKS, type Book } from "@/lib/bible/books"
 import { byHeart } from "@/lib/bible/by-heart"
+import { nearest } from "@/lib/bible/nearest"
 import { saysNothing, whatAbout } from "@/lib/bible/question"
 import type { Ref } from "@/lib/bible/refs"
 import { readChapter } from "@/lib/bible/text"
 import { aboutTopic, isRight, TOPIC_WORDS } from "@/lib/bible/topics"
+import type { OurVersion } from "@/lib/bible/versions"
 import { single } from "@/lib/plain-words"
 import { slips } from "@/lib/slips"
 
@@ -14,6 +16,8 @@ import { slips } from "@/lib/slips"
 
 export interface Found {
   ref: Ref
+  /** Which Bible these words are from, when it isn't the first one. It opens there as well. */
+  version?: OurVersion
   /** The verse, cut up so that the words they typed can be marked. */
   pieces: { text: string; marked: boolean }[]
 }
@@ -60,14 +64,11 @@ interface Bible {
   vocabulary: Map<string, number>
 }
 
-const MOST = 50
+export const MOST = 50
 /** With fewer than this, and none that says it word for word, they may remember it from another Bible. */
-const HARDLY_ANY = 4
-const MOST_CLOSE = 6
-/** How much of it a verse needs. Less than this, and 'love my wifi' finds something for everyone. */
-const ENOUGH = 0.3
-/** And with this much of it, that's the verse. So it is when it has every word of so many. */
-const MOST_OF_IT = 0.6
+export const HARDLY_ANY = 4
+export const MOST_CLOSE = 6
+/** Every word of so many, and that's the verse. */
 const HALF_A_VERSE = 5
 
 /**
@@ -222,37 +223,21 @@ function toFound({ book, chapter, n, text }: Line, isTyped: (word: string) => bo
   return { ref: { book: book.code, chapter, verse: n, toChapter: chapter, toVerse: n }, pieces }
 }
 
-/**
- * The verses that have the most of it: its words, and its words side by side.
- * 'greater is' says far more about which verse they mean than 'is' does, so
- * whatever is rare in the Bible counts for more. 'I feel' is rare too, but it
- * says nothing about what they feel.
- */
-function closest({ lines, places }: Pick<Bible, "lines" | "places">, query: string, found: Line[]): { verses: Found[]; nearly: boolean } {
+/** The verses that come closest to it, of those that aren't found yet. */
+function closest({ lines, places }: Bible, query: string, found: Line[]): { verses: Found[]; nearly: boolean } {
   const words = plain(query).split(" ")
   const stems = words.map(stem)
-  const telling = words.filter((word) => !saysNothing(word)).map((word) => ` ${stem(word)} `)
-  const scores = new Map<number, number>()
-  let most = 0
-  const count = (having: number[]) => {
-    const weight = Math.log(lines.length / (having.length || 1))
-    for (const i of having) scores.set(i, (scores.get(i) ?? 0) + weight)
-    most += weight
-  }
-  const at = (one: string) => places.get(one) ?? []
-  for (const one of new Set(stems)) count(at(one))
-  for (const pair of new Set(stems.slice(1).map((one, i) => `${stems[i]} ${one}`))) {
-    const [first, second] = pair.split(" ").map(at)
-    count((first.length < second.length ? first : second).filter((i) => lines[i].stems.includes(` ${pair} `)))
-  }
-  const near = [...scores]
-    .filter(([i, score]) => score > most * ENOUGH && !found.includes(lines[i]) && (telling.length === 0 || telling.some((one) => lines[i].stems.includes(one))))
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, MOST_CLOSE)
-  return {
-    verses: gentleFirst(near.map(([i]) => lines[i])).map((line) => toFound(line, (word) => stems.includes(stem(word)))),
-    nearly: near.length > 0 && near[0][1] > most * MOST_OF_IT,
-  }
+  const telling = words.filter((word) => !saysNothing(word)).map(stem)
+  const all = lines.map((line) => line.stems)
+  const { at, nearly } = nearest(all, (word) => places.get(word) ?? [], { words: stems, telling, most: MOST_CLOSE, found: (i) => found.includes(lines[i]) })
+  return { verses: gentleFirst(at.map((i) => lines[i])).map((line) => toFound(line, (word) => stems.includes(stem(word)))), nearly }
+}
+
+/** In how many of its verses each of these words is. */
+export async function howOftenInEnglish(words: string[]): Promise<number[]> {
+  bible ??= readAll()
+  const { vocabulary } = await bible
+  return words.map((word) => Math.min(...plain(word).split(" ").map((one) => vocabulary.get(one) ?? 0)))
 }
 
 const isAt = ({ book, chapter, n }: Line, ref: Ref) => book.code === ref.book && chapter === ref.chapter && n === ref.verse
@@ -261,7 +246,7 @@ const isAt = ({ book, chapter, n }: Line, ref: Ref) => book.code === ref.book &&
 export async function searchBible(asked: string, part?: Book["part"]): Promise<Results> {
   if (!plain(asked)) return { verses: [], total: { old: 0, new: 0 }, byHeart: [], close: [], asTyped: false }
   bible ??= readAll()
-  const { lines, places, vocabulary } = await bible
+  const { lines, vocabulary } = await bible
   const isVerse = (words: string) => {
     const phrase = needle(words)
     return words.includes(" ") && lines.some((line) => line.words.includes(phrase))
@@ -301,7 +286,7 @@ export async function searchBible(asked: string, part?: Book["part"]): Promise<R
   const hardlyAny = wordForWord.length === 0 && found.length < HARDLY_ANY
   const inOtherWords = known.sure || hardlyAny ? known.refs.flatMap((ref) => lines.find((line) => isAt(line, ref)) ?? []).filter((line) => !verses.includes(line)) : []
   // Once it's found like that, what else has a word or two in common only gets in the way.
-  const near = hardlyAny && inOtherWords.length === 0 ? closest({ lines, places }, query, found) : { verses: [], nearly: false }
+  const near = hardlyAny && inOtherWords.length === 0 ? closest(await bible, query, found) : { verses: [], nearly: false }
   const offer = right.map(({ word, or }) => or ?? word).join(" ")
   const nothing = found.length + inOtherWords.length === 0
   return {

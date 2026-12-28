@@ -306,6 +306,10 @@ describe("a chapter", () => {
     expect(sheet.getByRole("link", { name: /^KJV King James Version/ })).toHaveAttribute("href", "/bible/john/3/kjv")
     expect(sheet.getByRole("link", { name: /^NIV New International Version/ })).toHaveAttribute("href", "https://www.bible.com/bible/111/JHN.3.NIV")
     expect(sheet.getByRole("link", { name: /^MBB Magandang Balita Biblia/ })).toHaveAttribute("href", "https://www.bible.com/bible/144/JHN.3.MBB05")
+    // Whoever looks for the Tagalog one needn't scroll past all the English ones.
+    const names = (title: string) => within(sheet.getByRole("region", { name: title })).getAllByRole("link").map((link) => link.textContent!.slice(0, 4).trim())
+    expect(names("In the app")).toEqual(["BSB", "KJV", "ASND"])
+    expect(names("On YouVersion")).toEqual(expect.arrayContaining(["NIV", "NLT", "ESV", "MBB"]))
     expect(screen.queryByText(/There's no verse/)).toBeNull()
   })
 
@@ -319,6 +323,31 @@ describe("a chapter", () => {
     expect((await versionMetadata(inThe("kjv"))).title).toBe("John 3 (KJV)")
     await expect(VersionPage(inThe("bsb"))).rejects.toThrow("redirected to /bible/john/3")
     for (const odd of ["niv", "nope", "../x"]) await expect(VersionPage(inThe(odd)), odd).rejects.toThrow("not found")
+  })
+
+  it("is there in Tagalog, with the notice that Biblica asks for", async () => {
+    const inTagalog = (book: string, chapter: string) => ({ params: Promise.resolve({ book, chapter, version: "asnd" }) })
+    render(await VersionPage(inTagalog("john", "3")))
+    const words = screen.getByText(/kamahal ng Diyos ang sanlibutan/).closest("[lang]")!
+    // The phone reads it out as Tagalog, and the page around it as English.
+    expect(words).toHaveAttribute("lang", "fil")
+    expect(words).not.toHaveTextContent("Tap a verse")
+    expect(screen.getByText(/^Ang Salita ng Diyos \(ASND\)\. Free for everyone\./)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "CC BY-SA 4.0" })).toHaveAttribute("href", "https://creativecommons.org/licenses/by-sa/4.0")
+    const about = screen.getByText("About this text").closest("details")!
+    for (const words of [
+      "Biblica® Open Ang Salita ng Diyos™Karapatang-sipi © 2009, 2011, 2014, 2025 ng Biblica, Inc.",
+      "Biblica® Open Tagalog Contemporary Bible™Copyright © 2009, 2011, 2014, 2025 by Biblica, Inc.",
+      "“Biblica” is a trademark registered in the United States Patent and Trademark Office by Biblica, Inc. Used with permission.",
+      "Ang “Biblica” ay ang tatak-pangkalakal na nakarehistro sa Biblica, Inc. sa United States Patent at Trademark Office. Ginamit nang may pahintulot.",
+      "The original work by Biblica, Inc. is available for free at www.biblica.com and open.bible.",
+    ]) expect(about).toHaveTextContent(words)
+    expect(screen.getByRole("link", { name: "Next: John 4" })).toHaveAttribute("href", "/bible/john/4/asnd")
+    expect((await versionMetadata(inTagalog("john", "3"))).title).toBe("John 3 (ASND)")
+    expect(screen.queryByText(/\[brackets\]/)).toBeNull()
+    cleanup()
+    render(await VersionPage(inTagalog("matthew", "17")))
+    expect(screen.getByText("The words in [brackets] aren't in every old copy of the Bible.")).toBeInTheDocument()
   })
 
   it("opens on YouVersion when it's a publisher's and the church has no key, and never gets into a search engine", async () => {
@@ -348,6 +377,7 @@ describe("a chapter", () => {
   it("is in the Bible somebody names, or the one they read in", async () => {
     await expect(search({ q: "John 3:16 KJV" })).rejects.toThrow("redirected to /bible/john/3/kjv?v=16")
     await expect(search({ q: "John 3:16", bible: "kjv" })).rejects.toThrow("redirected to /bible/john/3/kjv?v=16")
+    await expect(search({ q: "Juan 3:16 sa Tagalog" })).rejects.toThrow("redirected to /bible/john/3/asnd?v=16")
     await expect(search({ q: "John 3:16", bible: "something" })).rejects.toThrow("redirected to /bible/john/3?v=16")
   })
 
@@ -372,7 +402,7 @@ describe("a chapter", () => {
   it("says where it opens in a Bible that isn't here, and has it in ours as well", async () => {
     for (const [q, name, href] of [
       ["john 3:16 niv", "Open the NIV", "https://www.bible.com/bible/111/JHN.3.16.NIV"],
-      ["Juan 3:16 sa Tagalog", "Open the MBB", "https://www.bible.com/bible/144/JHN.3.16.MBB05"],
+      ["Juan 3:16 Magandang Balita", "Open the MBB", "https://www.bible.com/bible/144/JHN.3.16.MBB05"],
     ]) {
       await search({ q, bible: "kjv" })
       expect(screen.getByRole("link", { name })).toHaveAttribute("href", href)
@@ -387,13 +417,36 @@ describe("a chapter", () => {
     expect(screen.getByRole("heading", { name: "New International Version" })).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Open the NIV" })).toHaveAttribute("href", "https://www.bible.com/bible/111/JHN.1.NIV")
     cleanup()
-    await search({ q: "bible tagalog" })
+    await search({ q: "magandang balita biblia" })
     expect(screen.getByRole("heading", { name: "Magandang Balita Biblia" })).toBeInTheDocument()
+    cleanup()
+    await search({ q: "bible tagalog" })
+    expect(screen.getByRole("heading", { name: "Ang Salita ng Diyos" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("link", { name: "Read the ASND" }))
+    expect(window.localStorage.getItem("ctj-bible-in")).toBe("asnd")
+    window.localStorage.clear()
     cleanup()
     await search({ q: "king james version" })
     fireEvent.click(screen.getByRole("link", { name: "Read the KJV" }))
     expect(window.localStorage.getItem("ctj-bible-in")).toBe("kjv")
     window.localStorage.clear()
+  })
+
+  it("is found in Tagalog when that's how they type, and opens in the Tagalog Bible", async () => {
+    await search({ q: "wag kang matakot" })
+    expect(screen.getByText(/^In Tagalog, from/)).toHaveTextContent("In Tagalog, from Ang Salita ng Diyos.")
+    expect(under(/^Is it one of these/)).toEqual(["Joshua 1:9", "Isaiah 41:10"])
+    const [first] = screen.getAllByRole("link", { name: /^Joshua 1:9/ })
+    expect(first).toHaveAttribute("href", "/bible/joshua/1/asnd?v=9")
+    expect(first.querySelector("[lang=fil] mark")).toHaveTextContent("Huwag kang matakot")
+    cleanup()
+    // In English nothing says so.
+    await search({ q: "do not be afraid" })
+    expect(screen.queryByText(/^In Tagalog/)).toBeNull()
+    cleanup()
+    // Whoever reads in Tagalog, and types what both have.
+    await search({ q: "Abraham", bible: "asnd" })
+    expect(screen.getAllByRole("heading", { level: 2 })[0]).toHaveTextContent(/^In Tagalog$/)
   })
 
   it("is found in the King James when the Berean Bible has the word, too, but somewhere else", async () => {

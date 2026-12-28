@@ -17,13 +17,28 @@ describe("the Bibles that are in the app", () => {
     for (const book of BOOKS) {
       const { chapters } = await openBook(book, id)
       expect(chapters, book.name).toHaveLength(book.chapters)
-      for (const [i, { v }] of chapters.entries()) {
-        expect(v.length, `${book.name} ${i + 1}`).toBe((await openBook(book)).chapters[i].v.length)
-        for (const words of v) expect(words, `${book.name} ${i + 1}`).not.toMatch(/[[\]#<>]|\s\s|^\s|\s$/)
-        verses += v.filter(Boolean).length
+      for (const [i, { v, w = {} }] of chapters.entries()) {
+        const at = `${book.name} ${i + 1}`
+        // The Tagalog one says 3 John 14 in two verses, begins Revelation 13 one verse sooner, and has 2 Corinthians 13:12 and 13 in one.
+        const another = id === "asnd" ? { "3 John 1": 1, "Revelation 12": 1, "2 Corinthians 13": -1 }[at] : undefined
+        expect(v.length, at).toBe((await openBook(book)).chapters[i].v.length + (another ?? 0))
+        for (const words of v) expect(words, at).not.toMatch(/[#<>\\ʼ]|\s\s|^\s|\s$|\s[,.;:!?”)\]]|[“‘([]\s/)
+        verses += v.filter(Boolean).length + Object.entries(w).reduce((sum, [from, to]) => sum + to - Number(from), 0)
       }
     }
     expect(verses).toBeGreaterThan(31_000)
+  })
+
+  it("tell a verse that isn't in every old copy in [brackets], in Tagalog", async () => {
+    const words = async (slug: string, chapter: number) => (await readChapter(bookBySlug(slug)!, chapter, "asnd"))!.verses
+    const matthew = await words("matthew", 17)
+    expect(matthew.find(({ n }) => n === 20)!.text).toMatch(/magagawa\.$/)
+    expect(matthew.find(({ n }) => n === 21)!.text).toMatch(/^\[Ngunit ang ganoong uri ng demonyo .*\]”$/)
+    let open = 0
+    for (const book of BOOKS) {
+      for (const { v } of (await openBook(book, "asnd")).chapters) for (const mark of v.join(" ").match(/[[\]]/g) ?? []) expect((open += mark === "[" ? 1 : -1), book.name).toBeOneOf([0, 1])
+    }
+    expect(open).toBe(0)
   })
 
   it("say what people know them by", async () => {
@@ -34,6 +49,12 @@ describe("the Bibles that are in the app", () => {
     // In the oldest copies it isn't there, and the King James has it.
     expect((await readChapter(bookBySlug("matthew")!, 17))!.verses.some(({ n }) => n === 21)).toBe(false)
     expect(await verse("kjv", "matthew", 17, 21)).toContain("prayer and fasting")
+
+    expect(await verse("asnd", "john", 3, 16)).toBe("“Ganito kamahal ng Diyos ang sanlibutan: Ibinigay niya ang kanyang kaisa-isang Anak, upang ang sinumang sumasampalataya sa kanya ay hindi mapahamak, kundi magkaroon ng buhay na walang hanggan.")
+    // His name is in capitals, the way the English ones have it.
+    expect(await verse("asnd", "psalms", 23, 1)).toBe("Ang PANGINOON ang aking pastol, hindi ako magkukulang ng anuman.")
+    expect(await verse("asnd", "psalms", 110, 1)).toContain("Sinabi ng PANGINOON sa aking Panginoon")
+    expect((await readChapter(bookBySlug("psalms")!, 23, "asnd"))!.title).toBe("Awit na isinulat ni David.")
   })
 
   it("are found by the words somebody remembers", async () => {
@@ -150,9 +171,9 @@ describe("a publisher's words", () => {
 describe("a Bible that somebody names in the search box", () => {
   it.each([
     ["niv", "niv", ""], ["NIV Bible", "niv", ""], ["new international version", "niv", ""], ["King James", "kjv", ""], ["the king james version", "kjv", ""], ["new king james version", "nkjv", ""],
-    ["tagalog", "mbb", ""], ["tagalog bible", "mbb", ""], ["amplified", "amp", ""],
-    ["bible tagalog", "mbb", ""], ["Bible in Tagalog", "mbb", ""], ["bible niv", "niv", ""], ["holy bible kjv", "kjv", ""], ["the holy bible new king james version", "nkjv", ""], ["bible verses about love niv", "niv", "bible verses about love"],
-    ["John 3:16 NIV", "niv", "John 3:16"], ["john 3:16 (kjv)", "kjv", "john 3:16"], ["Juan 3:16 sa Tagalog", "mbb", "Juan 3:16"], ["kjv john 3:16", "kjv", "john 3:16"], ["psalm 23 king james", "kjv", "psalm 23"],
+    ["tagalog", "asnd", ""], ["tagalog bible", "asnd", ""], ["filipino bible", "asnd", ""], ["Magandang Balita", "mbb", ""], ["Magandang Balita Biblia", "mbb", ""], ["ASND", "asnd", ""], ["amplified", "amp", ""],
+    ["bible tagalog", "asnd", ""], ["Bible in Tagalog", "asnd", ""], ["bible niv", "niv", ""], ["holy bible kjv", "kjv", ""], ["the holy bible new king james version", "nkjv", ""], ["bible verses about love niv", "niv", "bible verses about love"],
+    ["John 3:16 NIV", "niv", "John 3:16"], ["john 3:16 (kjv)", "kjv", "john 3:16"], ["Juan 3:16 sa Tagalog", "asnd", "Juan 3:16"], ["kjv john 3:16", "kjv", "john 3:16"], ["psalm 23 king james", "kjv", "psalm 23"],
     ["holy ghost kjv", "kjv", "holy ghost"], ["love is patient in the NLT", "nlt", "love is patient"],
     ["James 1", null, "James 1"], ["king", null, "king"], ["new", null, "new"], ["The Bereans", null, "The Bereans"], ["lamp", null, "lamp"], ["", null, ""],
   ] as const)("%s", (typed, id, rest) => expect(versionNamedIn(typed)).toEqual({ id, rest }))

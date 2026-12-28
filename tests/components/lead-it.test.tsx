@@ -189,6 +189,49 @@ describe("the memory verse", () => {
   })
 })
 
+describe("a lesson in Tagalog", () => {
+  const show = async (over: Parameters<typeof lesson>[0] = {}) => render(<LessonParts lesson={lesson(over)} reading={await readLesson(lesson(over))} />)
+  const passage = () => screen.getByRole("region", { name: /^Read/ })
+  afterEach(() => window.localStorage.clear())
+
+  it("is one tap away, with its memory verse, and the next lesson remembers it", async () => {
+    await show()
+    expect(passage()).toHaveTextContent("I am the true vine")
+    expect(passage()).toHaveTextContent("These words are from the Berean Bible (BSB).")
+    await userEvent.click(within(passage()).getByRole("button", { name: "Tagalog" }))
+    expect(passage()).toHaveTextContent("Ako ang tunay na puno ng ubas")
+    expect(passage()).not.toHaveTextContent("I am the true vine")
+    expect(passage()).toHaveTextContent("These words are from Ang Salita ng Diyos (ASND).")
+    expect(within(passage()).getByRole("link", { name: "CC BY-SA 4.0" })).toBeInTheDocument()
+    expect(screen.getByRole("region", { name: "Memory verse" })).toHaveTextContent(/Ako ang puno ng ubas, at kayo ang aking mga sanga.*John 15:5 \(ASND\)/)
+    // The same in the sheet that the questions open.
+    await userEvent.click(screen.getByRole("button", { name: "See the passage" }))
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Ako ang tunay na puno ng ubas")
+    cleanup()
+    await show({ passage: "Psalm 23", memoryVerse: "Psalm 23:1" })
+    expect(passage()).toHaveTextContent("Ang PANGINOON ang aking pastol")
+    await userEvent.click(within(passage()).getByRole("button", { name: "English" }))
+    expect(passage()).toHaveTextContent("The LORD is my shepherd")
+    expect(screen.getByRole("region", { name: "Memory verse" })).toHaveTextContent("The LORD is my shepherd")
+  })
+
+  it("begins in Tagalog for whoever reads the Bible in Tagalog, until they choose English here", async () => {
+    window.localStorage.setItem("ctj-bible-in", "asnd")
+    await show()
+    expect(passage()).toHaveTextContent("Ako ang tunay na puno ng ubas")
+    await userEvent.click(within(passage()).getByRole("button", { name: "English" }))
+    expect(passage()).toHaveTextContent("I am the true vine")
+    // The reader is still in the one they chose there.
+    expect(window.localStorage.getItem("ctj-bible-in")).toBe("asnd")
+  })
+
+  it("isn't offered when that Bible counts the verses another way", async () => {
+    await show({ passage: "2 Corinthians 13:14", memoryVerse: null })
+    expect(passage()).toHaveTextContent("The grace of the Lord Jesus Christ")
+    expect(within(passage()).queryByRole("button", { name: "Tagalog" })).toBeNull()
+  })
+})
+
 describe("a lesson with only a title and a passage", () => {
   it("shows the passage and no empty headings", async () => {
     const bare = lesson({ opener: null, questions: [], liveIt: null, prayer: null, memoryVerse: null, bigIdea: null })

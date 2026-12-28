@@ -2,7 +2,7 @@ import { BOOKS } from "@/lib/bible/books"
 import type { Ref } from "@/lib/bible/refs"
 import { hardOnesLast, type Found } from "@/lib/bible/search"
 import { readChapter } from "@/lib/bible/text"
-import { FIRST, OURS, type OurVersion } from "@/lib/bible/versions"
+import { FIRST, OURS, TAGALOG, type OurVersion } from "@/lib/bible/versions"
 
 /** Verses that have somebody's words in another Bible than the first one. */
 export interface InOtherWords {
@@ -55,20 +55,23 @@ function inPieces(text: string, phrase: string): Found["pieces"] {
 const OLD = /\b(thy|thine|thou|thee|ye|unto|hath|doth|shalt)\b/i
 export const soundsOld = (typed: string) => OLD.test(typed)
 
+export const OTHER_ENGLISH: OurVersion[] = OURS.map(({ id }) => id).filter((id) => id !== FIRST && id !== TAGALOG)
+
 /**
  * "Charity suffereth long" is nowhere in our first Bible, and word for word in
- * the King James. For when somebody remembers it from there.
+ * the King James. For when somebody remembers it from there. Tagalog words are
+ * looked for in a way of their own (lib/bible/in-tagalog.ts), so the Tagalog
+ * Bible is only among them for somebody who reads in it: 'David', 'Israel'.
  */
-export async function wordForWord(typed: string): Promise<InOtherWords[]> {
+export async function wordForWord(typed: string, among: OurVersion[] = OTHER_ENGLISH): Promise<InOtherWords[]> {
   const phrase = plain(typed)
   // A word like 'the' would be half of the Bible.
   if (phrase.trim().length < 5) return []
-  const others = OURS.map(({ id }) => id).filter((id) => id !== FIRST)
   const found = await Promise.all(
-    others.map(async (version) => {
+    among.map(async (version) => {
       if (!all.has(version)) all.set(version, linesOf(version))
       const lines = (await all.get(version)!).filter(({ words }) => words.includes(phrase))
-      return { version, verses: hardOnesLast(lines, ({ ref }) => [ref.book, ref.chapter, ref.verse!]).map(({ ref, text }) => ({ ref, pieces: inPieces(text, phrase) })) }
+      return { version, verses: hardOnesLast(lines, ({ ref }) => [ref.book, ref.chapter, ref.verse!]).map(({ ref, text }) => ({ ref, version, pieces: inPieces(text, phrase) })) }
     }),
   )
   return found.filter(({ verses }) => verses.length > 0)

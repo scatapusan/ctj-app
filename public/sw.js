@@ -17,7 +17,7 @@
 const ON = true
 
 /** Pages to read, the same for everybody. An address is on this list, or it's never kept. Of the Bibles, only those that are free for everyone. */
-const CHAPTER = /^\/bible\/([a-z0-9-]+)\/\d+(?:\/(kjv))?$/
+const CHAPTER = /^\/bible\/([a-z0-9-]+)\/\d+(?:\/(kjv|asnd))?$/
 /** Also in a publisher's Bible. That's never kept, but the same chapter may be here in one of ours. */
 const IN_ANY_BIBLE = /^\/bible\/([a-z0-9-]+)\/\d+(?:\/([a-z]+))?$/
 const KEPT = [

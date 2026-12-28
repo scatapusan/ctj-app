@@ -15,6 +15,7 @@ export type { ChapterText, Verse } from "@/lib/bible/chapter"
 const FROM: Record<OurVersion, (code: string) => Promise<{ default: unknown }>> = {
   bsb: (code) => import(`../../content/bible/${code}.json`),
   kjv: (code) => import(`../../content/bible-kjv/${code}.json`),
+  asnd: (code) => import(`../../content/bible-asnd/${code}.json`),
 }
 const files = new Map<string, Promise<BookFile>>()
 

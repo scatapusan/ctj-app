@@ -4,6 +4,7 @@ import { BackLink } from "@/components/public/bible/back-link"
 import { Chapter } from "@/components/public/bible/chapter"
 import { Jump } from "@/components/public/bible/jump"
 import { OnTheWay } from "@/components/public/bible/on-the-way"
+import { TagalogRights } from "@/components/public/bible/tagalog-rights"
 import { TextSize } from "@/components/public/bible/text-size"
 import { WhichBible } from "@/components/public/bible/which-bible"
 import { PublicShell } from "@/components/public/shell"
@@ -11,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { bookByCode } from "@/lib/bible/books"
 import { numbersOf, type ChapterText } from "@/lib/bible/chapter"
 import { chapterBeside, formatRef, refHref, type Ref } from "@/lib/bible/refs"
-import { FIRST, inVersion, isOurs, versionById, type PublishedVersion, type VersionId } from "@/lib/bible/versions"
+import { FIRST, inVersion, isOurs, TAGALOG, versionById, type PublishedVersion, type VersionId } from "@/lib/bible/versions"
 
 /** On paper there's only the chapter. */
 const ON_PAPER = "@media print{header{display:none!important}}"
@@ -79,6 +80,10 @@ export function ChapterPage({
           {(notInTheOldest ?? missing).length > 0 && missing.every((n) => (notInTheOldest ?? missing).includes(n)) && ` The oldest copies of the Bible don't have ${missing.length === 1 ? "it" : "them"}.`}
         </p>
       )}
+      {/* The Tagalog one has them all, and says which. */}
+      {version === TAGALOG && text.verses.some((verse) => /[[\]]/.test(verse.text)) && (
+        <p className="mt-6 text-sm text-muted-foreground">The words in [brackets] aren&apos;t in every old copy of the Bible.</p>
+      )}
       <EventPrint
         seed={bookByCode(here.book).slug}
         width={360}
@@ -108,6 +113,7 @@ export function ChapterPage({
         <p>
           {bible.name} ({bible.short}). {rights ?? (isOurs(version) && "Free for everyone.")}
         </p>
+        {version === TAGALOG && <TagalogRights />}
         <WhichBible here={here} version={version} lent={lent} className="mt-3 text-foreground">
           Read it in another Bible
         </WhichBible>
