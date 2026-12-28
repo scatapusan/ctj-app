@@ -13,7 +13,9 @@ import { PUBLISHED, type LentVersion, type Published } from "@/lib/bible/version
  *
  * Both are free for an app that's free itself. Neither lets anyone keep a copy,
  * so nothing is: a chapter stays in the server's memory for ten minutes at most,
- * for the thirty people who open it at the same moment.
+ * for the thirty people who open it at the same moment. The ESV allows that for
+ * 500 verses. YouVersion says with each answer how long it may be used again
+ * (developers.youversion.com/guides/caching).
  */
 export interface Lent {
   text: ChapterText
@@ -21,6 +23,8 @@ export interface Lent {
   notInTheOldest: number[]
   /** Has to be under the words, in the publisher's own. */
   rights: string
+  /** For how long it may be used again. */
+  forMs: number
   site: { name: string; href: string }
 }
 
@@ -33,7 +37,7 @@ const TOO_LONG_MS = 8_000
 const FOR_MS = 10 * 60_000
 /** The most that these services let anyone hold on to. */
 const MOST_VERSES = 500
-const lately = new Map<string, { at: number; lent: Lent }>()
+const lately = new Map<string, { until: number; lent: Lent }>()
 
 class Refused extends Error {}
 
@@ -50,7 +54,8 @@ async function doesOpen(id: LentVersion): Promise<boolean> {
   const known = opens.get(id)
   if (known && Date.now() - known.at < AN_HOUR) return known.yes
   try {
-    await (lent === "esv" ? askCrossway(key, { q: "John 11:35" }, SHORT_MS) : askYouVersion(key, id, "/passages/JHN.11.35?format=text", SHORT_MS))
+    // Without a license YouVersion tells about a Bible, but not about a book in it.
+    await (lent === "esv" ? askCrossway(key, { q: "John 11:35" }, SHORT_MS) : askYouVersion(key, id, "/books/JHN", SHORT_MS))
     opens.set(id, { at: Date.now(), yes: true })
   } catch (error) {
     // Without an answer it may still be on its way back.
@@ -76,7 +81,7 @@ export async function borrow(id: LentVersion, book: Book, chapter: number): Prom
   if (!key) return null
   const name = `${id} ${book.code} ${chapter}`
   const known = lately.get(name)
-  if (known && Date.now() - known.at < FOR_MS) return known.lent
+  if (known && Date.now() < known.until) return known.lent
   if (!asking.has(name)) asking.set(name, askFor(name, key, id, book, chapter).finally(() => asking.delete(name)))
   return asking.get(name)!
 }
@@ -102,23 +107,35 @@ async function askFor(name: string, key: string, id: LentVersion, book: Book, ch
 
 function remember(name: string, lent: Lent) {
   lately.delete(name)
-  lately.set(name, { at: Date.now(), lent })
+  lately.set(name, { until: Date.now() + lent.forMs, lent })
   let verses = 0
-  for (const [one, { at, lent }] of [...lately].reverse()) {
+  for (const [one, { until, lent }] of [...lately].reverse()) {
     verses += lent.text.verses.length
-    if (verses > MOST_VERSES || Date.now() - at > FOR_MS) lately.delete(one)
+    if (verses > MOST_VERSES || Date.now() >= until) lately.delete(one)
   }
 }
+
+/** What a publisher says about using an answer again. Nothing means no. */
+export function mayUseAgainFor({ headers }: Pick<Response, "headers">): number {
+  const said = headers.get("Cache-Control") ?? ""
+  const seconds = Number(/(?:^|[\s,])max-age=(\d+)/i.exec(said)?.[1] ?? 0) - Number(headers.get("Age") ?? 0)
+  return /\b(?:no-store|no-cache|private)\b/i.test(said) || !(seconds > 0) ? 0 : Math.min(seconds * 1000, FOR_MS)
+}
+/** Who has heard enough of us, and until when. */
+const waitFor = new Map<string, number>()
 
 /**
  * Next keeps no answer that nobody told it to keep. Don't say `cache: "no-store"`
  * as well: our own chapters are made once and kept, with a menu that says which
  * of these open, and Next breaks off a page like that when it's told so.
  */
-async function ask<T>(url: string, headers: Record<string, string>, waitMs = TOO_LONG_MS): Promise<T> {
+async function ask<T>(url: string, headers: Record<string, string>, waitMs = TOO_LONG_MS): Promise<{ it: T; forMs: number }> {
+  const { host } = new URL(url)
+  if (Date.now() < (waitFor.get(host) ?? 0)) throw new Error(`${host} wants us to wait`)
   const answer = await fetch(url, { headers: { Accept: "application/json", ...headers }, redirect: "error", signal: AbortSignal.timeout(waitMs) })
-  if (!answer.ok) throw new ([401, 403, 404].includes(answer.status) ? Refused : Error)(`${new URL(url).host} said ${answer.status}`)
-  return answer.json() as Promise<T>
+  if (answer.status === 429) waitFor.set(host, Date.now() + (Number(answer.headers.get("Retry-After")) || 60) * 1000)
+  if (!answer.ok) throw new ([401, 403, 404].includes(answer.status) ? Refused : Error)(`${host} said ${answer.status}`)
+  return { it: (await answer.json()) as T, forMs: mayUseAgainFor(answer) }
 }
 
 /** What's in a page stays what it is: '&amp;' is '&'. */
@@ -204,9 +221,9 @@ async function fromYouVersion(key: string, id: LentVersion, book: Book, chapter:
     askYouVersion<{ title: string; copyright?: string | null; promotional_content?: string | null }>(key, id, ""),
     askYouVersion<{ content: string }>(key, id, `/passages/${book.code}.${chapter}?format=html&include_headings=false&include_notes=false`),
   ])
-  const rights = decode((about.copyright || about.promotional_content || "").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim()
+  const rights = decode((about.it.copyright || about.it.promotional_content || "").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim()
   if (!rights) throw new Error("it came without a word about whose it is")
-  return { text: readTheirPage(passage.content, chapter), rights, site: { name: "YouVersion", href: "https://www.youversion.com" } }
+  return { text: readTheirPage(passage.it.content, chapter), rights, forMs: Math.min(about.forMs, passage.forMs), site: { name: "YouVersion", href: "https://www.youversion.com" } }
 }
 
 /** '[1] In the beginning was the Word, … [2] He was …', with an empty line between paragraphs. */
@@ -228,7 +245,7 @@ const askCrossway = <T>(key: string, query: Record<string, string>, waitMs?: num
 
 const POEMS = new Set(["PSA", "PRO", "SNG", "LAM", "JOB"])
 async function fromCrossway(key: string, book: Book, chapter: number): Promise<Omit<Lent, "notInTheOldest">> {
-  const { passages } = await askCrossway<{ passages: string[] }>(key, {
+  const { it } = await askCrossway<{ passages: string[] }>(key, {
     // With a number behind it, Jude has verses.
     q: book.chapters === 1 ? book.name : `${book.name} ${chapter}`,
     "include-passage-references": "false",
@@ -244,9 +261,13 @@ async function fromCrossway(key: string, book: Book, chapter: number): Promise<O
     "line-length": "0",
   })
   return {
-    text: readTheirWords(passages[0] ?? "", chapter, POEMS.has(book.code)),
+    text: readTheirWords(it.passages[0] ?? "", chapter, POEMS.has(book.code)),
+    // Word for word from api.esv.org.
     rights:
-      "Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved.",
+      "Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved. " +
+      "The ESV text may not be quoted in any publication made available to the public by a Creative Commons license. The ESV may not be translated into any other language. " +
+      "Users may not copy or download more than 500 verses of the ESV Bible or more than one half of any book of the ESV Bible.",
+    forMs: FOR_MS,
     site: { name: "esv.org", href: "https://www.esv.org" },
   }
 }

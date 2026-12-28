@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { readFileSync } from "node:fs"
 import { bookBySlug, BOOKS } from "@/lib/bible/books"
 import { FILES } from "@/lib/bible/chapter"
-import { borrow, lentHere, readTheirPage, readTheirWords } from "@/lib/bible/publishers"
+import { borrow, lentHere, mayUseAgainFor, readTheirPage, readTheirWords } from "@/lib/bible/publishers"
 import { parseRef, refHref } from "@/lib/bible/refs"
 import { openBook, readChapter } from "@/lib/bible/text"
 import { versionNamedIn } from "@/lib/bible/version-named"
@@ -163,7 +163,10 @@ describe("borrowing from a publisher", () => {
   let answer: (url: string) => Response
   beforeEach(() => {
     asked.length = 0
-    answer = (url) => Response.json(url.includes("/passages/") ? { id: "JHN.3", content: whole(36), reference: "John 3" } : { title: "New International Version", copyright: "Holy Bible, NIV® Copyright © 2011 by Biblica, Inc.®" })
+    answer = (url) =>
+      Response.json(url.includes("/passages/") ? { id: "JHN.3", content: whole(36), reference: "John 3" } : { title: "New International Version", copyright: "Holy Bible, NIV® Copyright © 2011 by Biblica, Inc.®" }, {
+        headers: { "Cache-Control": "public, max-age=86400" },
+      })
     vi.stubGlobal("fetch", vi.fn(async (url: string, { headers }: { headers: Record<string, string> }) => (asked.push([url, headers]), answer(url))))
     vi.spyOn(console, "error").mockImplementation(() => {})
   })
@@ -185,16 +188,19 @@ describe("borrowing from a publisher", () => {
   })
 
   it("only counts the ones whose license was accepted, and doesn't ask that again for every page", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-28T10:00:00Z") })
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2030-01-01T10:00:00Z") })
     vi.stubEnv("YOUVERSION_APP_KEY", "church-key")
     vi.stubEnv("ESV_API_KEY", "church-key")
     answer = (url) => Response.json({}, { status: /\/bibles\/(2692|1588)\//.test(url) ? 403 : 200 })
     expect(await lentHere()).toEqual(["niv", "esv"])
     expect(asked).toHaveLength(4)
+    // A verse isn't needed for that, and theirs come with rules.
+    expect(asked.map(([url]) => url).filter((url) => url.includes("youversion"))).toEqual(expect.arrayContaining(["https://api.youversion.com/v1/bibles/111/books/JHN"]))
+    expect(asked.map(([url]) => url).join()).not.toContain("/passages/")
     expect(await lentHere()).toEqual(["niv", "esv"])
     expect(asked).toHaveLength(4)
     // They've accepted the next one. And while nobody answers, it's as it was.
-    vi.setSystemTime(new Date("2026-12-28T11:01:00Z"))
+    vi.setSystemTime(new Date("2030-01-01T11:01:00Z"))
     answer = (url) => {
       if (url.includes("/1588/")) throw new TypeError("fetch failed")
       return Response.json({})
@@ -206,7 +212,7 @@ describe("borrowing from a publisher", () => {
     vi.stubEnv("YOUVERSION_APP_KEY", "church-key")
     vi.stubEnv("ESV_API_KEY", "church-key")
     // Whether they open is known for an hour, and it was asked just now.
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-29T10:00:00Z") })
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2031-01-01T10:00:00Z") })
     await lentHere()
     await borrow("esv", bookBySlug("ruth")!, 3)
     const told = vi.mocked(fetch).mock.calls.map(([, how]) => Object.keys(how!))
@@ -244,13 +250,42 @@ describe("borrowing from a publisher", () => {
     expect(asked).toHaveLength(4)
   })
 
+  it("uses an answer again only for as long as YouVersion says, and never for longer than ten minutes", async () => {
+    const says = (headers: Record<string, string>) => mayUseAgainFor(new Response(null, { headers }))
+    expect(says({ "Cache-Control": "public, max-age=86400" })).toBe(600_000)
+    expect(says({ "Cache-Control": "max-age=120", Age: "30" })).toBe(90_000)
+    for (const headers of [{}, { "Cache-Control": "public" }, { "Cache-Control": "no-store" }, { "Cache-Control": "private, max-age=600" }, { "Cache-Control": "no-cache, max-age=600" }, { "Cache-Control": "max-age=60", Age: "60" }, { "Cache-Control": "s-max-age=60" }]) {
+      expect(says(headers as Record<string, string>), JSON.stringify(headers)).toBe(0)
+    }
+    vi.stubEnv("YOUVERSION_APP_KEY", "church-key")
+    answer = (url) => Response.json(url.includes("/passages/") ? { content: whole(47) } : { copyright: "© Biblica" })
+    await borrow("niv", john, 5)
+    await borrow("niv", john, 5)
+    expect(asked).toHaveLength(4)
+  })
+
+  it("leaves a publisher alone for as long as it asks when we've asked too much", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2020-01-01T10:00:00Z") })
+    vi.stubEnv("YOUVERSION_APP_KEY", "church-key")
+    const well = answer
+    answer = () => new Response("Rate limit exceeded.", { status: 429, headers: { "Retry-After": "90" } })
+    expect(await borrow("niv", john, 6)).toBeNull()
+    const before = asked.length
+    answer = well
+    vi.setSystemTime(new Date("2020-01-01T10:01:00Z"))
+    expect(await borrow("niv", john, 3)).toBeNull()
+    expect(asked).toHaveLength(before)
+    vi.setSystemTime(new Date("2020-01-01T10:02:00Z"))
+    expect(await borrow("niv", john, 3)).not.toBeNull()
+  })
+
   it("asks Crossway for the ESV", async () => {
     vi.stubEnv("ESV_API_KEY", "church-key")
     answer = () => Response.json({ passages: [Array.from({ length: 51 }, (_, i) => `[${i + 1}] Verse ${i + 1}.`).join(" ")] })
     const lent = await borrow("esv", john, 1)
     expect(asked[0][0]).toMatch(/^https:\/\/api\.esv\.org\/v3\/passage\/text\/\?q=John\+1&/)
     expect(asked[0][1]).toMatchObject({ Authorization: "Token church-key" })
-    expect(lent!.rights).toContain("Crossway")
+    expect(lent!.rights).toMatch(/^Scripture quotations are from the ESV® Bible .* Crossway, .* one half of any book of the ESV Bible\.$/)
     expect(lent!.text.verses).toHaveLength(51)
   })
 
